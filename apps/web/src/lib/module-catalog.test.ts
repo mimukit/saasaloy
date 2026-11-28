@@ -279,6 +279,7 @@ describe("the real registry", () => {
       "subscription-stripe",
     ]);
     assert.deepEqual(namesOf("driver"), [
+      "ai-sdk",
       "api-keys-organization",
       "api-keys-user",
       "database-postgres",
