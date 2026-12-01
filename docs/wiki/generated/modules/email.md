@@ -31,8 +31,8 @@ pnpm install
 | Depends on | [`api`](api.md) |
 | Requires one of | none |
 | Conflicts with | none |
-| Depended on by | [`email-cloudflare`](email-cloudflare.md), [`email-console`](email-console.md), [`email-plunk`](email-plunk.md), [`email-react`](email-react.md), [`subscription`](subscription.md) |
-| Providers | [`email-cloudflare`](email-cloudflare.md), [`email-console`](email-console.md), [`email-plunk`](email-plunk.md) |
+| Depended on by | [`email-cloudflare`](email-cloudflare.md), [`email-console`](email-console.md), [`email-plunk`](email-plunk.md), [`email-react`](email-react.md), [`email-resend`](email-resend.md), [`subscription`](subscription.md) |
+| Providers | [`email-cloudflare`](email-cloudflare.md), [`email-console`](email-console.md), [`email-plunk`](email-plunk.md), [`email-resend`](email-resend.md) |
 
 ## Providers
 
@@ -42,6 +42,7 @@ pnpm install
 EMAIL_PROVIDER=cloudflare  uses email-cloudflare
 EMAIL_PROVIDER=console  uses email-console
 EMAIL_PROVIDER=plunk  uses email-plunk
+EMAIL_PROVIDER=resend  uses email-resend
 ```
 
 ## Environment variables
@@ -49,7 +50,7 @@ EMAIL_PROVIDER=plunk  uses email-plunk
 | Variable | Services | Optional | What it does |
 |---|---|---|---|
 | `EMAIL_FROM` | api | required when `EMAIL_PROVIDER!=console` | Default sender address (e.g. hello@x.com), on a domain the selected provider is allowed to send from. Overridable per message. Required for every provider except `console`, which logs instead of sending and falls back to its own sender (`dev@localhost`) when EMAIL_FROM is blank. |
-| `EMAIL_PROVIDER` | api | no | Which installed provider sends: `cloudflare` (add email-cloudflare), `plunk` (add email-plunk) or `console` (add email-console). Always required — there is no default, so nothing sends by accident and nothing stops sending silently. |
+| `EMAIL_PROVIDER` | api | no | Which installed provider sends: `cloudflare` (add email-cloudflare), `plunk` (add email-plunk), `resend` (add email-resend) or `console` (add email-console). Always required — there is no default, so nothing sends by accident and nothing stops sending silently. |
 
 ## Files and workspaces it writes
 
@@ -90,7 +91,7 @@ Skill source: `modules/email/skills/saasaloy-email/SKILL.md`
 `packages/email` (`@repo/email`) is the capability core: a template convention, an escaping
 `html` helper, and a **provider registry**. It has **zero runtime dependencies** and knows nothing
 about any particular email service. Each provider ships as its own module — `email-cloudflare`
-(Cloudflare Email Sending, via a Worker binding), `email-plunk` (Plunk, over HTTP) and
+(Cloudflare Email Sending, via a Worker binding), `email-plunk` (Plunk, over HTTP), `email-resend` (Resend, over HTTP) and
 `email-console` (dev) — dropping one file into `src/providers/` and registering itself in the array
 in `src/index.ts`.
 
@@ -167,15 +168,16 @@ and `EmailError.retryable` is the flag it will read.
 
 | Var | What | Required |
 |---|---|---|
-| `EMAIL_PROVIDER` | Which registered provider sends: `cloudflare`, `plunk`, `console`, … | **Always**, even with one provider installed |
+| `EMAIL_PROVIDER` | Which registered provider sends: `cloudflare`, `plunk`, `resend`, `console`, … | **Always**, even with one provider installed |
 | `EMAIL_FROM` | Default sender (`hello@x.com`), on a domain that provider may send from | While `EMAIL_PROVIDER` is not `console`. The env check skips it under `console`, which falls back to `dev@localhost` |
 | `PLUNK_API_KEY` | Plunk secret key (`email-plunk` only) | While `EMAIL_PROVIDER=plunk`. It may stay blank under any other provider |
+| `RESEND_API_KEY` | Resend API key (`email-resend` only) | While `EMAIL_PROVIDER=resend`. It may stay blank under any other provider |
 
 `EMAIL_PROVIDER` has **no default** on purpose. A default would mean a production deploy can
 silently stop sending, or a test run can silently start — both are worse than a startup error that
 names the providers you actually have.
 
-`EMAIL_FROM` and `PLUNK_API_KEY` are conditional keys. `packages/env/.env.example` writes `# @required-when EMAIL_PROVIDER!=console` above `EMAIL_FROM` and `# @required-when EMAIL_PROVIDER=plunk` above `PLUNK_API_KEY`. `pnpm env:setup`, the deploy check and `createEnv` require each key only while its condition holds. A project with `email-plunk` installed can develop on `console` with both keys blank, and the checks name the keys as soon as `EMAIL_PROVIDER` is `plunk`.
+`EMAIL_FROM` and each provider's vendor key, such as `PLUNK_API_KEY`, are conditional keys. `packages/env/.env.example` writes `# @required-when EMAIL_PROVIDER!=console` above `EMAIL_FROM` and `# @required-when EMAIL_PROVIDER=plunk` above `PLUNK_API_KEY` (`EMAIL_PROVIDER=resend` above `RESEND_API_KEY`). `pnpm env:setup`, the deploy check and `createEnv` require each key only while its condition holds. A project with `email-plunk` installed can develop on `console` with both keys blank, and the checks name the keys as soon as `EMAIL_PROVIDER` is `plunk`.
 
 #### Templates: `(props) => { subject, html, text? }`
 
@@ -244,6 +246,7 @@ idiom) is the **`saasaloy-email-react`** skill, which that module installs.
 |---|---|---|---|
 | `email-cloudflare` | `cloudflare` | Workers **paid plan** + a domain onboarded in the dashboard | `send_email` binding in `apps/api/wrangler.jsonc` |
 | `email-plunk` | `plunk` | a [Plunk](https://www.useplunk.com) account and its `sk_` secret key | `PLUNK_API_KEY`, optional `PLUNK_API_URL` |
+| `email-resend` | `resend` | a [Resend](https://resend.com) account, a verified domain and an `re_` API key | `RESEND_API_KEY` |
 | `email-console` | `console` | nothing | nothing — logs the rendered message |
 
 Installing another provider is the same command again (`saasaloy add email-console`). Each provider adds its own row to the `email.providers` table, so both can be registered at once and `EMAIL_PROVIDER` picks between them per environment.
@@ -309,6 +312,22 @@ Errors map on HTTP status, refined by Plunk's own `code`, with the raw value kep
 (not retryable — a bad key, a disabled project or a rejected payload cannot succeed on a resend), and
 5xx or a failed request → `provider_error` with `retryable: true`. Plunk's send endpoint takes no
 idempotency key, so a retry can deliver twice.
+
+##### Resend: the setup runbook
+
+`email-resend` sends with one `fetch` against `POST https://api.resend.com/emails`. There is no SDK, no binding and no Cloudflare plan involved, so the provider behaves the same under `wrangler dev` and in a deployed Worker. Resend has no self-hosted form, so there is no URL key.
+
+1. **Verify a sending domain in Resend** (dashboard → Domains → Add Domain). Add the SPF and DKIM records Resend shows to your DNS, and wait until the domain reads Verified. Set `EMAIL_FROM` to an address on that domain. Resend rejects an unverified sender with a 403, which this provider reports as `provider_error`, not retryable.
+2. **Create an API key** (dashboard → API Keys → Create API Key) with Sending access, limited to the verified domain. Put it in `packages/env/.env` as `RESEND_API_KEY=re_...` for dev (`saasaloy env` prompts for it), run `pnpm env:setup`, and run `wrangler secret put RESEND_API_KEY` for production.
+3. **Set `EMAIL_PROVIDER=resend`.**
+
+Behaviours worth knowing before your first send:
+
+- **`to` goes out as one message to every recipient.** Resend caps `to` at 50 addresses. A longer list comes back as a 422 and surfaces as `provider_error`, not retryable.
+- **`text` is kept.** The plaintext part the core derived from your HTML goes out beside the HTML. `replyTo` becomes Resend's `reply_to`, and it is omitted when unset.
+- **`messageId` is Resend's email `id`.**
+
+Errors map on HTTP status, refined by Resend's own code (the `name` field of its error body), with the raw value kept in `providerCode`: `rate_limit_exceeded` and any other 429 → `rate_limited` (retryable); `daily_quota_exceeded` and `monthly_quota_exceeded` → `rate_limited`, not retryable, because a resend in the same window fails again; `missing_api_key`, `restricted_api_key`, `suspended_api_key`, `validation_error` and `missing_required_field` → `provider_error`, not retryable; `application_error`, `service_unavailable`, any other 5xx and a failed request → `provider_error` with `retryable: true`. Any other code is `provider_error`, not retryable. The provider sends no `Idempotency-Key`, so a retry can deliver twice.
 
 ##### Local development
 
@@ -526,9 +545,9 @@ Then set `requireEmailVerification: true` in `auth`'s `emailAndPassword`. `packa
 
 #### Removal
 
-Remove the providers first. `email-console`, `email-cloudflare`, `email-plunk` and `email-react` each depend on `email`, so `remove email` refuses while any of them is installed. `subscription` depends on `email` too, so remove `subscription` first or keep `email`. `--force` overrides the refusal, and it leaves the dependents broken.
+Remove the providers first. `email-console`, `email-cloudflare`, `email-plunk`, `email-resend` and `email-react` each depend on `email`, so `remove email` refuses while any of them is installed. `subscription` depends on `email` too, so remove `subscription` first or keep `email`. `--force` overrides the refusal, and it leaves the dependents broken.
 
-`saasaloy remove email-<provider>` deletes the provider file, and the render without the module drops its row from `providers.generated.ts`. A provider that wrote a secret reader (`email-plunk` ships `env.ts`) loses that file too.
+`saasaloy remove email-<provider>` deletes the provider file, and the render without the module drops its row from `providers.generated.ts`. A provider that wrote a secret reader (`email-plunk` and `email-resend` ship `env.ts`) loses that file too.
 
 `saasaloy remove email` then deletes the `packages/email` workspace (`index.ts`, `define.ts`, `provider.ts`, `render.ts`, `templates/welcome.ts`, `env-preset.ts`) and drops the `api.envPresets` row that adds the email preset to `apps/api/src/env.generated.ts`. The same run takes the `@repo/email` line out of `apps/api/package.json`, because the render without the module has no such line. Run `pnpm install` afterwards. A file you edited by hand since `add` stays on disk, untracked, with one line in the report. `remove` does not edit `packages/env/.env`, so delete the `EMAIL_PROVIDER` and `EMAIL_FROM` lines by hand.
 
@@ -542,6 +561,7 @@ Every route or job that imports `@repo/email` stops compiling. Search for the im
 - `EmailError("invalid_message")` with `No recipients`. The `to` array is empty. Check the caller.
 - `EmailError("provider_error")` with ``No `<binding>` Email Sending binding on this Worker's env.`` from `email-cloudflare`. Add the `send_email` entry to `apps/api/wrangler.jsonc`.
 - `EmailError("provider_error")` with ``No `PLUNK_API_KEY` on this Worker's env.`` from `email-plunk`. Set the key in `packages/env/.env` and run `pnpm env:setup`, or `wrangler secret put PLUNK_API_KEY` for a deployed Worker.
+- `EmailError("provider_error")` with ``No `RESEND_API_KEY` on this Worker's env.`` from `email-resend`. Set the key in `packages/env/.env` and run `pnpm env:setup`, or `wrangler secret put RESEND_API_KEY` for a deployed Worker.
 - `EmailError("provider_error")` with `<provider>: send failed`. The provider threw a raw error, and the core wrapped it with `retryable: false`. Read `cause` for the vendor error.
 - Any other `EmailError`. Branch on `code` (`sender_not_verified`, `rate_limited`, `too_large`, `invalid_message`, `provider_error`), never on the message. Retry only when `retryable` is true. The vendor code is in `providerCode`.
 
