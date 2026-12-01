@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.13.0](https://github.com/mimukit/saasaloy/compare/v0.12.0...v0.13.0) (2026-12-01)
+
+### Features
+
+* **ai:** add the ai chat block and its useChat island ([4161caa](https://github.com/mimukit/saasaloy/commit/4161caa42539600e9fca26285398b785e7fe3352)), references [#403](https://github.com/mimukit/saasaloy/issues/403)
+* **ai:** add the ai core module with provider selection and model resolution ([e33dc30](https://github.com/mimukit/saasaloy/commit/e33dc30d56ed2c869e111c1af4f41ca1063f1dd2)), references [#403](https://github.com/mimukit/saasaloy/issues/403)
+* **ai:** add the ai-mock and ai-gateway providers ([e606b2c](https://github.com/mimukit/saasaloy/commit/e606b2cdaabff302a04e09cf4a86a490f747aee6)), references [#403](https://github.com/mimukit/saasaloy/issues/403)
+* **ai:** add the ai-sdk driver with streamChat, generate and tool approval ([54fbf95](https://github.com/mimukit/saasaloy/commit/54fbf95618381c09eccc51b9b3bece2ac070884b)), references [#403](https://github.com/mimukit/saasaloy/issues/403)
+* **api:** serve vite preview on the dev port ([b2c7971](https://github.com/mimukit/saasaloy/commit/b2c79710a96941447bef33470047de245084c1dd)), references [#399](https://github.com/mimukit/saasaloy/issues/399)
+* **docs:** write the module badge from docs:generate ([51b5fd5](https://github.com/mimukit/saasaloy/commit/51b5fd5db9445dd693b426ddf2650fef2d970fc9))
+* **e2e:** serve built apps with E2E_SERVE=built ([132844d](https://github.com/mimukit/saasaloy/commit/132844df8ab1b24b49216df439a6372d847284c3)), references [#399](https://github.com/mimukit/saasaloy/issues/399)
+* **email-reloop:** add the reloop email provider module ([dd59a02](https://github.com/mimukit/saasaloy/commit/dd59a0247abdbd019d4a9b57eddb8aa8313d3bfe)), references [#407](https://github.com/mimukit/saasaloy/issues/407)
+* **email-resend:** add the resend email provider module ([bb5c8df](https://github.com/mimukit/saasaloy/commit/bb5c8df174bd4c5b989376a237e28713bdf79d66)), references [#406](https://github.com/mimukit/saasaloy/issues/406)
+* **email-ses:** add the amazon ses email provider module ([a3e5c4a](https://github.com/mimukit/saasaloy/commit/a3e5c4a05a6181994704f658c5ad97f963e4fa7e)), closes [#408](https://github.com/mimukit/saasaloy/issues/408)
+* **env:** require a key only while its provider condition holds ([dbd30b9](https://github.com/mimukit/saasaloy/commit/dbd30b90946c99bba0a4bde67da681f0d9e29eb8)), references [#390](https://github.com/mimukit/saasaloy/issues/390)
+* **web:** add agent prompt tabs and compact copy buttons to the landing page ([05fd6d3](https://github.com/mimukit/saasaloy/commit/05fd6d31c1eef0bc565d08aeeaa672759f80de55)), references [#396](https://github.com/mimukit/saasaloy/issues/396)
+* **web:** add faq and freshness date to home json-ld ([4f042b2](https://github.com/mimukit/saasaloy/commit/4f042b206bbaa80941bc1320ada2775e06bbb0cf))
+* **web:** add the saasaloy-command docs fence and module install steps ([8cd2846](https://github.com/mimukit/saasaloy/commit/8cd284651f2f28d1fd67401b09ad87c438e2824b)), references [#396](https://github.com/mimukit/saasaloy/issues/396)
+* **web:** deploy the site without a cli release ([845c53d](https://github.com/mimukit/saasaloy/commit/845c53db5e2838812750cb6e79da4ab704198f94)), references [#401](https://github.com/mimukit/saasaloy/issues/401)
+* **web:** guard the paths the site reads from the repo ([2ba9439](https://github.com/mimukit/saasaloy/commit/2ba9439d691b29b0bc371666d704d3c6fae9d357)), references [#401](https://github.com/mimukit/saasaloy/issues/401)
+* **web:** keep raw markdown docs out of search indexes ([a3a4891](https://github.com/mimukit/saasaloy/commit/a3a4891cd9a67df08a47afe53b6c1e8c480f746e))
+* **web:** lengthen docs titles and module descriptions ([3acefa8](https://github.com/mimukit/saasaloy/commit/3acefa83603cffb6a971a98077441caa2b3854cd))
+* **web:** let a saasaloy-command fence name the page its prompt fetches ([92c4a79](https://github.com/mimukit/saasaloy/commit/92c4a79bcccb31d3a4d01198516f9123157e3741))
+* **web:** move the copy button into a small tab strip ([a021a11](https://github.com/mimukit/saasaloy/commit/a021a11b8d073042dcc41c5a60cc935d95afddaa))
+* **web:** name the starter kit in the built-on heading ([2ce1f14](https://github.com/mimukit/saasaloy/commit/2ce1f14741e2f5244e039ade2780184e54198bb2))
+* **web:** use the blueprint banner as the og image ([8a34b31](https://github.com/mimukit/saasaloy/commit/8a34b31f91906875077a494d2862bed24db57567))
+
+### Bug Fixes
+
+* **ai:** guard every ai payload file against a value spec import ([4b9da62](https://github.com/mimukit/saasaloy/commit/4b9da629b7116baeb89d3245b63287a1874b808b)), references [#403](https://github.com/mimukit/saasaloy/issues/403)
+* **ai:** make the ai payload pass a project's lint and ui-sources test ([c80d105](https://github.com/mimukit/saasaloy/commit/c80d105941b271d12ad43832cc0edb7926ed87a6))
+* **ai:** require the ai-sdk driver from the ai core ([170ee4b](https://github.com/mimukit/saasaloy/commit/170ee4b71ecba9417acde25678b2901a41bf04cf)), references [#403](https://github.com/mimukit/saasaloy/issues/403)
+* **base:** hash the env files in the turbo build task ([7797274](https://github.com/mimukit/saasaloy/commit/7797274a60f8185cf125f6a46c8538273ede0bc4)), references [#399](https://github.com/mimukit/saasaloy/issues/399)
+* **e2e:** serve the built apps on every interface ([76ce8ce](https://github.com/mimukit/saasaloy/commit/76ce8ce5b1a9a2b6b26ddf7a9d01810452d628d4)), references [#399](https://github.com/mimukit/saasaloy/issues/399)
+* **email:** require EMAIL_FROM and PLUNK_API_KEY only for a provider that sends ([329f37a](https://github.com/mimukit/saasaloy/commit/329f37ac52885fc9141b6a1e34bd04109ff77abd)), references [#390](https://github.com/mimukit/saasaloy/issues/390)
+* **env:** keep a key required when one preset requires it outright ([609e7f0](https://github.com/mimukit/saasaloy/commit/609e7f02bb34a2594caaf9a491688e29414c2bba)), references [#390](https://github.com/mimukit/saasaloy/issues/390)
+* **repo:** fill a provider key from a mock provider in the release smoke ([6987a1e](https://github.com/mimukit/saasaloy/commit/6987a1e2ab7e751f2ec7fc6b304fc27002f272ac))
+* **repo:** read conditional keys from the env:setup message ([4537c42](https://github.com/mimukit/saasaloy/commit/4537c42f93fc8b7a2ab67f77e531f77386a5acea)), references [#390](https://github.com/mimukit/saasaloy/issues/390)
+* **web:** allowlist the diff previews and restamp the covering pages ([aba1a79](https://github.com/mimukit/saasaloy/commit/aba1a792d7c55459ba49b3fb713971d0d15218e6)), references [#396](https://github.com/mimukit/saasaloy/issues/396)
+* **web:** drop unreleased content from a site deploy ([495cd01](https://github.com/mimukit/saasaloy/commit/495cd0156eab315d635aab2dbec30deed2903a8a)), references [#401](https://github.com/mimukit/saasaloy/issues/401)
+* **web:** underline the active tab of the docs command block ([792e0e6](https://github.com/mimukit/saasaloy/commit/792e0e6800ca24b5191e88bfbf64d2a11ff9be2f)), references [#396](https://github.com/mimukit/saasaloy/issues/396)
+
 ## [0.12.0](https://github.com/mimukit/saasaloy/compare/v0.11.0...v0.12.0) (2026-11-22)
 
 ### Features
