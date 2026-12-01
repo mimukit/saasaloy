@@ -60,7 +60,7 @@ Prerequisites install first, then the names in the order you typed them. A modul
 
 Most modules install a `saasaloy-<name>` agent skill alongside their files — real files in
 `.agents/skills/`, symlinked from `.claude/skills/` so Claude Code picks them up as slash
-commands. Provider modules such as `email-plunk`, `kv-memory` and `storage-cloudflare` ship no skill of their own; the capability they plug into carries the runbook. The skill is the module's runbook: `saasaloy-api` covers adding a route,
+commands. Most provider modules, such as `email-plunk`, `kv-memory` and `storage-cloudflare`, ship no skill of their own; the capability they plug into carries the runbook. `ai-gateway` and `ai-mock` are the exceptions, with a skill each for their own setup. The skill is the module's runbook: `saasaloy-api` covers adding a route,
 `saasaloy-database` covers tables and migrations, `saasaloy-auth` covers sessions and
 roles. After an install, that skill is the manual for working inside what just landed, for
 you and for any agent in the project.
@@ -184,4 +184,4 @@ A project an older CLI (0.9.0 or earlier) wrote holds a version 1 manifest. `add
 - [Architecture](../architecture.md) for what the engine does with renders, hashes and aliases
 - [Reference](../reference.md#saasaloy-add) for the full flag list
 
-_Verified against `main`@`be6eca1e` on 2026-11-25._
+_Verified against `main`@`dd495d79` on 2026-12-01._
