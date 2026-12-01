@@ -101,6 +101,39 @@ describe("GATE_SCRIPTS", () => {
   });
 });
 
+/**
+ * The scripts the root `gate` script chains, in order. Each link must read
+ * `pnpm run <script>`, so a link written any other way fails the comparison below.
+ */
+function gateScriptsInPackageJson(gate: string): string[] {
+  return gate
+    .split(" && ")
+    .map(
+      (link) => /^pnpm run ([\w:]+)$/.exec(link)?.[1] ?? `<unparsed: ${link}>`
+    );
+}
+
+describe("the root gate script", () => {
+  // `pnpm gate` is the done-gate an agent runs before a push. A local gate that skips a
+  // CI step lets a red CI run through, so read both files rather than trust either one.
+  it("runs the scripts ci.yml's gate job runs, in the same order", async () => {
+    const [yaml, manifest] = await Promise.all([
+      readFile(
+        join(import.meta.dirname, "../.github/workflows/ci.yml"),
+        "utf-8"
+      ),
+      readFile(join(import.meta.dirname, "../package.json"), "utf-8"),
+    ]);
+    const { scripts } = JSON.parse(manifest) as {
+      scripts: Record<string, string>;
+    };
+    assert.deepEqual(
+      gateScriptsInPackageJson(scripts.gate ?? ""),
+      gateStepsInCi(yaml)
+    );
+  });
+});
+
 describe("hasGitHubToken", () => {
   it("is false when the variable is unset", () => {
     assert.equal(hasGitHubToken({}), false);
