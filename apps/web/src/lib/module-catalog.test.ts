@@ -253,6 +253,8 @@ describe("the real registry", () => {
 
   it("gives the README's providers and drivers", () => {
     assert.deepEqual(namesOf("provider"), [
+      "ai-gateway",
+      "ai-mock",
       "email-cloudflare",
       "email-console",
       "email-plunk",
@@ -277,6 +279,7 @@ describe("the real registry", () => {
       "subscription-stripe",
     ]);
     assert.deepEqual(namesOf("driver"), [
+      "ai-sdk",
       "api-keys-organization",
       "api-keys-user",
       "database-postgres",
