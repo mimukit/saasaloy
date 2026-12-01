@@ -130,6 +130,10 @@ pnpm lint
 ```
 
 ```sh
+pnpm --filter @saasaloy/web test
+```
+
+```sh
 pnpm docs:check
 ```
 
@@ -164,6 +168,7 @@ grep -c "email-ses" README.md modules/README.md
 - ✅ C7 · `pnpm test:modules` → exit 0, 1763 pass, 0 fail, at `f04332a1`.
 - ✅ C7 · `pnpm test:scripts` → exit 0, 1073 pass, 0 fail, at `f04332a1`. This includes `scripts/env-presets.test.ts`, so the descriptor and the preset agree.
 - ✅ C7 · `pnpm lint` → exit 0 at `f04332a1`.
+- ✅ `pnpm --filter @saasaloy/web test` → exit 0, 114 pass, after the fix round updated the two tests that pin the provider count (`module-catalog.test.ts`, `docs-blocks.test.ts`). At `f04332a1` CI failed these two tests, because the first run of this plan did not run the web suite.
 - ✅ C7 · `pnpm docs:check` → exit 0 at `f04332a1`.
 - ❌ C7 · `pnpm deps:check` → exit 1, "156 pending — run pnpm deps:update". `origin/main` at `a5b57104` gives the same exit and count. The output does not name `aws4fetch`. This failure is pre-existing.
 - ✅ C1 · `saasaloy add email-ses` in `.dev/playground` → `providers.generated.ts` holds `import { ses } from "./providers/ses"` and `[ses()]`. `packages/env/.env.example` has `# @required-when EMAIL_PROVIDER=ses` above `SES_ACCESS_KEY_ID`, `SES_REGION` and `SES_SECRET_ACCESS_KEY`. `packages/email/package.json` has `"aws4fetch": "1.0.20"`.
