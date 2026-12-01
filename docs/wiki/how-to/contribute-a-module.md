@@ -102,7 +102,7 @@ Test the removal side too. `saasaloy remove` renders the project again without t
 
 ## Submitting
 
-Open a pull request against `main` the same as any other change. A GitHub Actions gate runs on every push and pull request, and it runs the same seven scripts you run locally, in this order: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm verify:content`, `pnpm verify:pins`, `pnpm docs:check` and `pnpm badges:check`. `pnpm deps:verify` is deliberately left out of it. A green local tree is a green CI run, so run the seven before you push. A new module changes the module count that `badges:check` compares, so run `pnpm docs:generate`, which also writes `apps/web/public/badges.json`, and commit that file with the module.
+Open a pull request against `main` the same as any other change. A GitHub Actions gate runs on every push and pull request, and it runs the same seven scripts you run locally, in this order: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm verify:content`, `pnpm verify:pins`, `pnpm docs:check` and `pnpm badges:check`. `pnpm deps:verify` is deliberately left out of it. A green local tree is a green CI run, so run `pnpm gate`, which runs the seven in the same order, before you push. A new module changes the module count that `badges:check` compares, so run `pnpm docs:generate`, which also writes `apps/web/public/badges.json`, and commit that file with the module.
 
 The CLI reads the default registry at the tag of its own version. `saasaloy list @main` and a local checkout can show modules before the next release. See [ADR 0062](../../adr/0062-adr-the-default-registry-reads-the-release-tag-of-the-cli-2026-11-17.md) and the [runbook for a bad descriptor on `main`](../runbooks/bad-descriptor-on-main.md).
 
