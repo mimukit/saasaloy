@@ -453,6 +453,13 @@ file routes to the AI-merge path instead of being clobbered. Author with this in
 - Declare `dependsOn` so the applier can resolve and topologically sort prerequisites.
 - **Prefix every account-scoped name with `{{PROJECT_NAME}}`**: a Worker `name`, a KV namespace, a queue, an R2 bucket. `saasaloy add` renders the token in module files and in patch entries, as `init` does for the base, so two projects in one Cloudflare account never deploy over each other. The token renders in every module file, skills included, so a skill that means the placeholder writes `<project>` instead.
 
+## After you add or remove a descriptor
+
+A descriptor change moves derived files and hand-kept lists, and CI fails on each one that is stale:
+
+- Run `pnpm docs:generate` and commit what it changes under `docs/wiki/generated/` and in `apps/web/public/badges.json`, the module count.
+- Add or remove the module in its tier row of the README's Modules table. For a provider or a driver, also edit the matching list and the count in the test name in `apps/web/src/lib/module-catalog.test.ts`, which compares them with the registry on purpose.
+
 ## Authoring checklist
 
 - [ ] The skeleton came from `saasaloy new module <name>`, not from a hand-written file.
