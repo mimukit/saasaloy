@@ -87,7 +87,7 @@ Rejected alternatives:
 - **One runtime interface over every framework.** It keeps only what all frameworks share, so it loses tool approval, structured output and agents.
 - **AI SDK folded into the core.** It breaks the zero-dependency core rule. The owner chose the separate driver.
 
-### Phase 1: chat block mockup
+### Phase 1: chat block mockup (#403)
 
 Attended: the owner approves a mockup round for the chat block.
 
@@ -99,7 +99,7 @@ Attended: the owner approves a mockup round for the chat block.
 
 Done when: Design decisions holds a "Mockup approved" row that names the round and the gist files.
 
-### Phase 2: the `ai` core module
+### Phase 2: the `ai` core module (#403)
 
 1. Create `modules/ai` with `registry-item.json`, `files/` and `skills/saasaloy-ai/SKILL.md`, using the `create-module` skill.
 2. Scaffold `packages/ai` (`@repo/ai`) with `package.json` (a `clean` script on `rimraf`, the exact-pinned `@ai-sdk/provider`), `tsconfig.json` and `src/providers/.gitkeep`.
@@ -114,7 +114,7 @@ Done when: Design decisions holds a "Mockup approved" row that names the round a
 
 Done when: `pnpm --filter @repo/ai test` passes in a `.dev` project with `ai` added, `scripts/env-presets.test.ts` and the type-import test pass, and `grep -rn "from \"ai\"" packages/ai/src` in that project prints nothing.
 
-### Phase 3: the `ai-mock` provider
+### Phase 3: the `ai-mock` provider (#403)
 
 1. Create `modules/ai-mock` with the provider file and its entry in `ai.providers`.
 2. Implement a `LanguageModelV4` with no imports. `doGenerate` returns the echo. `doStream` sends the echo as `text-start`, `text-delta` and `text-end` parts, then `finish` with usage.
@@ -123,7 +123,7 @@ Done when: `pnpm --filter @repo/ai test` passes in a `.dev` project with `ai` ad
 
 Done when: the `ai-mock` tests pass, and `createAi({ AI_PROVIDER: "mock" }).model("default")` returns a model whose `specificationVersion` is `"v4"`.
 
-### Phase 4: the `ai-gateway` provider
+### Phase 4: the `ai-gateway` provider (#403)
 
 1. Create `modules/ai-gateway` with an exact-pinned `@ai-sdk/openai-compatible` patch into `packages/ai/package.json`.
 2. Write the provider file. It builds the model from `AI_GATEWAY_URL`, `AI_GATEWAY_API_KEY`, the parsed `AI_GATEWAY_HEADERS` and the model id.
@@ -134,7 +134,7 @@ Done when: the `ai-mock` tests pass, and `createAi({ AI_PROVIDER: "mock" }).mode
 
 Done when: the `ai-gateway` tests pass, the env gate refuses a blank `AI_GATEWAY_API_KEY` while `AI_PROVIDER=gateway` and accepts it under `AI_PROVIDER=mock`, and the gate refuses `AI_GATEWAY_HEADERS=[1]`.
 
-### Phase 5: the `ai-sdk` driver
+### Phase 5: the `ai-sdk` driver (#403)
 
 1. Create `modules/ai-sdk` with exact-pinned `ai` in `packages/ai` and `@ai-sdk/react` in `apps/app`.
 2. Write the server helpers: a `generate` wrapper that turns a thrown error into `AiError`, and a `streamChat` helper that calls `streamText`, passes `toolApproval` for each tool that asks for it, and returns `toUIMessageStreamResponse`. Both pass an `onError` that normalizes the error and logs it, and both log the usage line at the end of the turn.
@@ -143,7 +143,7 @@ Done when: the `ai-gateway` tests pass, the env gate refuses a blank `AI_GATEWAY
 
 Done when: the `ai-sdk` tests pass, and a 429 from `ai-mock` reaches the test as `AiError` with `code: "rate_limited"` and `retryable: true` after 3 model calls.
 
-### Phase 6: the chat block and its island
+### Phase 6: the chat block and its island (#403)
 
 1. Build `@ui/blocks/ai-chat.tsx` in the `ai` core module from the approved Phase 1 round.
 2. Build the island `@app/components/ai-chat.tsx` in the `ai-sdk` driver. It calls `useChat`, maps each `UIMessage` to the block's props, and sends approve and deny answers.
@@ -152,7 +152,7 @@ Done when: the `ai-sdk` tests pass, and a 429 from `ai-mock` reaches the test as
 
 Done when: `scripts/block-tokens.test.ts` passes, `@repo/ui` and `apps/app` typecheck in a `.dev` project, and the rendered block matches the approved round in light and dark.
 
-### Phase 7: end to end in `.dev`, docs and the ADR
+### Phase 7: end to end in `.dev`, docs and the ADR (#403)
 
 1. In `.dev`, init a project and run `saasaloy add ai ai-sdk ai-mock`. Mount a test route that calls `streamChat` with one tool that asks for approval, and place the island on an app page.
 2. Run the app with `wrangler dev` and send messages that drive each mock script: text, reasoning, the tool call with approve and with deny, a source, and a 429 failure. Check the `x-vercel-ai-ui-message-stream: v1` header.
