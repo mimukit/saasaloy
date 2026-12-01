@@ -383,6 +383,9 @@ function AssistantMessage({
               <ToolCall key={key} part={part} copy={copy} />
             );
           }
+          case "source": {
+            return null;
+          }
           default: {
             return null;
           }

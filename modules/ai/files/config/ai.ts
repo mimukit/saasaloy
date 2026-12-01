@@ -4,6 +4,12 @@ import { defineSection } from "@repo/config/define";
 // URL and its key are not here: they can differ between two deployments of one project,
 // so they are env values. `AI_MODEL` and `<FEATURE>_MODEL` override a model id per deploy.
 
+/**
+ * A model id per feature, such as `{ copilot: "anthropic/claude-sonnet-5.5" }`. The
+ * feature's `<FEATURE>_MODEL` env key wins over its entry here. Empty by default.
+ */
+const models: Readonly<Record<string, string>> = {};
+
 /** The `ai` section. Override it in `packages/config/src/project.ts`. */
 export function aiConfig() {
   return defineSection("ai", {
@@ -13,10 +19,6 @@ export function aiConfig() {
      * OpenRouter and Vercel AI Gateway all listed under this same id on 2026-11-28.
      */
     defaultModel: "openai/gpt-6-luna",
-    /**
-     * A model id per feature, such as `{ copilot: "anthropic/claude-sonnet-5.5" }`. The
-     * feature's `<FEATURE>_MODEL` env key wins over its entry here. Empty by default.
-     */
-    models: {} as Readonly<Record<string, string>>,
+    models,
   });
 }
