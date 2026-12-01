@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -304,10 +306,26 @@ describe("remarkDocsBlocks", () => {
       (item: { name: string }) => item.name === "email"
     );
     assert.deepEqual(email.needs, ["api"]);
+    const modules = join(ROOT, "modules");
+    const emailProviders = readdirSync(modules, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map(
+        (entry) =>
+          JSON.parse(
+            readFileSync(
+              join(modules, entry.name, "registry-item.json"),
+              "utf-8"
+            )
+          ) as BlockDescriptor
+      )
+      .filter((item) =>
+        item.entries?.some((entry) => entry.table === "email.providers")
+      ).length;
+    assert.ok(emailProviders > 0);
     assert.equal(
       email.variants.filter((v: { tier: string }) => v.tier === "provider")
         .length,
-      4
+      emailProviders
     );
   });
 

@@ -697,6 +697,13 @@ cd .dev/playground && ./saasaloy add email-<provider>   # or logger-, sms-, queu
 
 That resolves `email` first, scaffolds `packages/email`, drops your file, applies your patches and writes `packages/email/src/providers.generated.ts` in one run. A provider's file target and its table both resolve against a workspace that did not exist when the run started, because the render sees every module of the run at once. Then run it **a second time** and confirm it is a no-op: one call to your factory in the generated file, one binding in `wrangler.jsonc`, comments intact.
 
+## After you add or remove a descriptor
+
+A descriptor change moves derived files and two hand-kept lists, and CI fails on each one that is stale:
+
+- Run `pnpm docs:generate` and commit what it changes under `docs/wiki/generated/` and in `apps/web/public/badges.json`, the module count.
+- Add or remove the module in the Provider row of the README's Modules table, and in the provider list and the count in the test name in `apps/web/src/lib/module-catalog.test.ts`. That test compares the list with the registry on purpose, so update it by hand.
+
 ## Authoring checklist
 
 - [ ] The capability is on the provider side of the system-of-record test (ADR 0001, ADR 0033).

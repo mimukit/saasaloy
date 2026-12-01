@@ -739,4 +739,4 @@ The trusted publisher stays the normal path. npm keeps token publishes allowed o
 
 ## README module badge
 
-The module badge reads `apps/web/public/badges.json` through the raw GitHub URL. After you add or remove a module descriptor, run `pnpm badges:generate` and include the JSON file in your commit. The count includes providers and drivers. CI and the release preflight run `pnpm badges:check` to reject a missing or stale file.
+The module badge reads `apps/web/public/badges.json` through the raw GitHub URL. After you add or remove a module descriptor, run `pnpm docs:generate`, which also writes the badge file, and include the JSON file in your commit. The count includes providers and drivers. `pnpm docs:check` and `pnpm badges:check` both reject a missing or stale file, and CI and the release preflight run both.

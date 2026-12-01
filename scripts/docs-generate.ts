@@ -11,6 +11,9 @@
 //   glossary.md          `CONTEXT.md`
 //   adr.md               an index of `docs/adr/`
 //
+// It also writes `apps/web/public/badges.json`, the module count the README badge reads, so
+// one command refreshes every file a descriptor change moves.
+//
 //   pnpm docs:generate  → write the files.
 //   pnpm docs:check     → regenerate in memory and exit non-zero on any difference, the way
 //                         `pnpm deps:check` does. CI runs it, so a descriptor change that
@@ -38,6 +41,7 @@ import {
 import { dirname, join, posix, resolve } from "node:path";
 import { fenceReader } from "../apps/web/src/lib/docs-fence.ts";
 import { DESCRIPTIONS } from "../packages/cli/src/commands/descriptions.ts";
+import { BADGES_PATH, badgesContent } from "./badges-generate.ts";
 import type { CliSurface } from "./llms-txt.ts";
 
 const GENERATED_DIR = "docs/wiki/generated";
@@ -1054,14 +1058,15 @@ export function writeGenerated(root: string, output: Output): void {
 function main(argv: string[]): number {
   const root = resolve(import.meta.dirname, "..");
   const output = generate(root);
+  output.set(BADGES_PATH, badgesContent(root));
   if (argv.includes("--check")) {
     const stale = stalePaths(root, output);
     if (stale.length === 0) {
-      console.log(`docs:check: ${output.size} generated pages are current.`);
+      console.log(`docs:check: ${output.size} generated files are current.`);
       return 0;
     }
     console.error(
-      `docs:check: ${stale.length} generated page(s) differ from their source:\n${stale
+      `docs:check: ${stale.length} generated file(s) differ from their source:\n${stale
         .map((path) => `  ${path}`)
         .join("\n")}\nRun \`pnpm docs:generate\` and commit the result.`
     );
@@ -1069,7 +1074,7 @@ function main(argv: string[]): number {
   }
   writeGenerated(root, output);
   console.log(
-    `docs:generate: wrote ${output.size} pages to ${GENERATED_DIR}/.`
+    `docs:generate: wrote ${output.size - 1} pages to ${GENERATED_DIR}/ and ${BADGES_PATH}.`
   );
   return 0;
 }
