@@ -177,7 +177,7 @@ export function localEnvValue(
   const provider = /^([A-Z0-9_]+)_PROVIDER$/.exec(key);
   if (provider !== null) {
     const capability = (provider[1] ?? "").toLowerCase().replaceAll("_", "-");
-    return ["console", "memory"].find((local) =>
+    return ["console", "memory", "mock"].find((local) =>
       modules.includes(`${capability}-${local}`)
     );
   }
@@ -934,7 +934,7 @@ async function setupEnv(
       `pnpm env:setup in ${label} names keys with no local value`,
       [
         unfilled.map(([key]) => key).join(", "),
-        "A <CAP>_PROVIDER key needs a <cap>-console or <cap>-memory module in the registry.",
+        "A <CAP>_PROVIDER key needs a <cap>-console, <cap>-memory or <cap>-mock module in the registry.",
       ]
     );
   }

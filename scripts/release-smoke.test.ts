@@ -729,6 +729,8 @@ describe("missingEnvKeys", () => {
 
 describe("localEnvValue", () => {
   const modules = [
+    "ai-gateway",
+    "ai-mock",
     "email-console",
     "kv-memory",
     "kv-upstash",
@@ -742,6 +744,10 @@ describe("localEnvValue", () => {
 
   it("gives a provider key the memory provider when there is no console one", () => {
     assert.equal(localEnvValue("KV_PROVIDER", modules), "memory");
+  });
+
+  it("gives a provider key the mock provider when there is no console or memory one", () => {
+    assert.equal(localEnvValue("AI_PROVIDER", modules), "mock");
   });
 
   it("gives no value to a provider key with no local provider", () => {
