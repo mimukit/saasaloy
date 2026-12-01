@@ -62,7 +62,7 @@ Rejected alternatives, one line each:
 - One `email-http` module with a vendor switch: breaks the one-provider-one-module rule and makes a project install code for vendors it does not use.
 - Vendor SDKs everywhere: adds runtime dependencies to `packages/email` for single POST calls.
 
-### Phase 1: `email-resend`
+### Phase 1: `email-resend` (#406)
 
 - `modules/email-resend/registry-item.json`: `type: "saasaloy:feature"`, `dependsOn: ["email"]`, `needs: ["vendor-account", "domain"]`, `requires.saasaloy: ">=0.13.0"`, `envVars.RESEND_API_KEY`, `envRequiredWhen`, `envServices.default: ["api"]`, the two `entries` rows, the two `files` rows.
 - `files/resend.ts`: the payload mapping, the error table from Resend's errors page (`rate_limit_exceeded`, the two quota codes, `missing_api_key`, `restricted_api_key`, `suspended_api_key`, `validation_error`, `missing_required_field`, `application_error`, `service_unavailable`), and `{ id }` as `messageId`.
@@ -71,7 +71,7 @@ Rejected alternatives, one line each:
 
 Done when: `pnpm test:modules` and `pnpm test:scripts` pass, `saasaloy add email-resend` in `.dev` writes the `resend` row into `packages/email/src/providers.generated.ts` and `RESEND_API_KEY` with `# @required-when EMAIL_PROVIDER=resend` into `packages/env/.env.example`, a second `add` changes nothing, `pnpm lint` and `pnpm docs:check` pass, and `grep -c "email-resend" README.md modules/README.md` returns at least 1 for each file.
 
-### Phase 2: `email-reloop`
+### Phase 2: `email-reloop` (#407)
 
 - `modules/email-reloop/registry-item.json`: as Phase 1, with `RELOOP_API_KEY` required when `reloop` and `RELOOP_API_URL` in `envOptional`.
 - `files/reloop.ts`: `x-api-key` auth, the payload mapping, `validateBaseUrl` on `RELOOP_API_URL`, the error table from Reloop's documented codes (`bad_request`, `unauthorized`, `payment_required`, `forbidden`, `not_found`, `payload_too_large` → `too_large`, `validation_error` with its `errors[]` detail, `rate_limited`, `internal_error`, `service_unavailable`), and `id` as `messageId`.
@@ -79,7 +79,7 @@ Done when: `pnpm test:modules` and `pnpm test:scripts` pass, `saasaloy add email
 
 Done when: the same checks as Phase 1 pass for `email-reloop`, and a test proves an `http://` non-loopback `RELOOP_API_URL` throws before any `fetch`.
 
-### Phase 3: `email-ses`
+### Phase 3: `email-ses` (#408)
 
 - `modules/email-ses/registry-item.json`: the three `SES_*` keys required when `ses`, plus a `package-json-dependency` patch adding `aws4fetch` `1.0.20` to `packages/email/package.json` `dependencies`.
 - `files/ses.ts`: an `AwsClient` from `aws4fetch` with `service: "ses"` and the region; `sign()` builds the request and the provider sends it with its own `fetch`, never `aws.fetch()`. The signed POST goes to `https://email.${SES_REGION}.amazonaws.com/v2/email/outbound-emails`, the payload mapping, the error table from the SendEmail error list, and `MessageId` as `messageId`. The region gets a format check (`/^[a-z]{2}(-[a-z]+)+-\d$/`) so a typo fails before a request goes to a wrong host.
