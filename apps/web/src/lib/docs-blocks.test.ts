@@ -307,7 +307,7 @@ describe("remarkDocsBlocks", () => {
     assert.equal(
       email.variants.filter((v: { tier: string }) => v.tier === "provider")
         .length,
-      3
+      4
     );
   });
 
