@@ -31,8 +31,8 @@ pnpm install
 | Depends on | [`api`](api.md) |
 | Requires one of | none |
 | Conflicts with | none |
-| Depended on by | [`email-cloudflare`](email-cloudflare.md), [`email-console`](email-console.md), [`email-plunk`](email-plunk.md), [`email-react`](email-react.md), [`email-reloop`](email-reloop.md), [`email-resend`](email-resend.md), [`subscription`](subscription.md) |
-| Providers | [`email-cloudflare`](email-cloudflare.md), [`email-console`](email-console.md), [`email-plunk`](email-plunk.md), [`email-reloop`](email-reloop.md), [`email-resend`](email-resend.md) |
+| Depended on by | [`email-cloudflare`](email-cloudflare.md), [`email-console`](email-console.md), [`email-plunk`](email-plunk.md), [`email-react`](email-react.md), [`email-reloop`](email-reloop.md), [`email-resend`](email-resend.md), [`email-ses`](email-ses.md), [`subscription`](subscription.md) |
+| Providers | [`email-cloudflare`](email-cloudflare.md), [`email-console`](email-console.md), [`email-plunk`](email-plunk.md), [`email-reloop`](email-reloop.md), [`email-resend`](email-resend.md), [`email-ses`](email-ses.md) |
 
 ## Providers
 
@@ -44,6 +44,7 @@ EMAIL_PROVIDER=console  uses email-console
 EMAIL_PROVIDER=plunk  uses email-plunk
 EMAIL_PROVIDER=reloop  uses email-reloop
 EMAIL_PROVIDER=resend  uses email-resend
+EMAIL_PROVIDER=ses  uses email-ses
 ```
 
 ## Environment variables
@@ -51,7 +52,7 @@ EMAIL_PROVIDER=resend  uses email-resend
 | Variable | Services | Optional | What it does |
 |---|---|---|---|
 | `EMAIL_FROM` | api | required when `EMAIL_PROVIDER!=console` | Default sender address (e.g. hello@x.com), on a domain the selected provider is allowed to send from. Overridable per message. Required for every provider except `console`, which logs instead of sending and falls back to its own sender (`dev@localhost`) when EMAIL_FROM is blank. |
-| `EMAIL_PROVIDER` | api | no | Which installed provider sends: `cloudflare` (add email-cloudflare), `plunk` (add email-plunk), `reloop` (add email-reloop), `resend` (add email-resend) or `console` (add email-console). Always required — there is no default, so nothing sends by accident and nothing stops sending silently. |
+| `EMAIL_PROVIDER` | api | no | Which installed provider sends: `cloudflare` (add email-cloudflare), `plunk` (add email-plunk), `reloop` (add email-reloop), `resend` (add email-resend), `ses` (add email-ses) or `console` (add email-console). Always required — there is no default, so nothing sends by accident and nothing stops sending silently. |
 
 ## Files and workspaces it writes
 
@@ -92,8 +93,8 @@ Skill source: `modules/email/skills/saasaloy-email/SKILL.md`
 `packages/email` (`@repo/email`) is the capability core: a template convention, an escaping
 `html` helper, and a **provider registry**. It has **zero runtime dependencies** and knows nothing
 about any particular email service. Each provider ships as its own module — `email-cloudflare`
-(Cloudflare Email Sending, via a Worker binding), `email-plunk` (Plunk, over HTTP), `email-reloop` (Reloop, over HTTP), `email-resend` (Resend, over HTTP) and
-`email-console` (dev) — dropping one file into `src/providers/` and registering itself in the array
+(Cloudflare Email Sending, via a Worker binding), `email-plunk` (Plunk, over HTTP), `email-reloop` (Reloop, over HTTP), `email-resend` (Resend, over HTTP),
+`email-ses` (Amazon SES, over signed HTTP) and `email-console` (dev) — dropping one file into `src/providers/` and registering itself in the array
 in `src/index.ts`.
 
 Callers import `@repo/email`, call `createEmail(env)`, and never learn which provider is active.
@@ -174,12 +175,13 @@ and `EmailError.retryable` is the flag it will read.
 | `PLUNK_API_KEY` | Plunk secret key (`email-plunk` only) | While `EMAIL_PROVIDER=plunk`. It may stay blank under any other provider |
 | `RESEND_API_KEY` | Resend API key (`email-resend` only) | While `EMAIL_PROVIDER=resend`. It may stay blank under any other provider |
 | `RELOOP_API_KEY` | Reloop API key (`email-reloop` only) | While `EMAIL_PROVIDER=reloop`. It may stay blank under any other provider |
+| `SES_REGION`, `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY` | AWS region and IAM access key (`email-ses` only) | While `EMAIL_PROVIDER=ses`. They may stay blank under any other provider |
 
 `EMAIL_PROVIDER` has **no default** on purpose. A default would mean a production deploy can
 silently stop sending, or a test run can silently start — both are worse than a startup error that
 names the providers you actually have.
 
-`EMAIL_FROM` and each provider's vendor key, such as `PLUNK_API_KEY`, are conditional keys. `packages/env/.env.example` writes `# @required-when EMAIL_PROVIDER!=console` above `EMAIL_FROM` and `# @required-when EMAIL_PROVIDER=plunk` above `PLUNK_API_KEY` (`EMAIL_PROVIDER=resend` above `RESEND_API_KEY`). `pnpm env:setup`, the deploy check and `createEnv` require each key only while its condition holds. A project with `email-plunk` installed can develop on `console` with both keys blank, and the checks name the keys as soon as `EMAIL_PROVIDER` is `plunk`.
+`EMAIL_FROM` and each provider's vendor key, such as `PLUNK_API_KEY`, are conditional keys. `packages/env/.env.example` writes `# @required-when EMAIL_PROVIDER!=console` above `EMAIL_FROM` and `# @required-when EMAIL_PROVIDER=plunk` above `PLUNK_API_KEY` (`EMAIL_PROVIDER=resend` above `RESEND_API_KEY`, and `EMAIL_PROVIDER=ses` above each of the three `SES_*` keys of `email-ses`). `pnpm env:setup`, the deploy check and `createEnv` require each key only while its condition holds. A project with `email-plunk` installed can develop on `console` with both keys blank, and the checks name the keys as soon as `EMAIL_PROVIDER` is `plunk`.
 
 #### Templates: `(props) => { subject, html, text? }`
 
@@ -250,6 +252,7 @@ idiom) is the **`saasaloy-email-react`** skill, which that module installs.
 | `email-plunk` | `plunk` | a [Plunk](https://www.useplunk.com) account and its `sk_` secret key | `PLUNK_API_KEY`, optional `PLUNK_API_URL` |
 | `email-resend` | `resend` | a [Resend](https://resend.com) account, a verified domain and an `re_` API key | `RESEND_API_KEY` |
 | `email-reloop` | `reloop` | a [Reloop](https://reloop.sh) account (hosted or self-hosted), a verified sending domain and its `rl_` API key | `RELOOP_API_KEY`, optional `RELOOP_API_URL` |
+| `email-ses` | `ses` | an [AWS](https://aws.amazon.com/ses/) account, a verified SES identity and an IAM key allowed `ses:SendEmail` | `SES_REGION`, `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY`, `aws4fetch` in `packages/email` |
 | `email-console` | `console` | nothing | nothing — logs the rendered message |
 
 Installing another provider is the same command again (`saasaloy add email-console`). Each provider adds its own row to the `email.providers` table, so both can be registered at once and `EMAIL_PROVIDER` picks between them per environment.
@@ -348,6 +351,34 @@ Behaviours to know before your first send:
 - **Both `html` and the derived `text` go out**, so the message carries a plaintext part.
 
 Errors map on HTTP status, refined by Reloop's own `code`, with the raw code kept in `providerCode` and the `errors[]` field detail of a `validation_error` kept in the message: 429 `rate_limited` → `rate_limited` (retryable), 402 `payment_required` → `rate_limited` (not retryable, because the quota stays spent), 413 `payload_too_large` → `too_large`, 400/401/403/404/409/422 → `provider_error` (not retryable), and 500/503 or a failed request → `provider_error` with `retryable: true`. Reloop accepts an `Idempotency-Key`, but the provider sends none, so a retry can deliver twice.
+
+##### Amazon SES: the setup runbook
+
+`email-ses` sends with one signed `fetch` against `POST https://email.<SES_REGION>.amazonaws.com/v2/email/outbound-emails`, the SES v2 `SendEmail` call. `aws4fetch` signs the request with AWS Signature V4, so the module adds `aws4fetch` to `packages/email/package.json`. No AWS SDK and no binding is involved, so the provider behaves the same under `wrangler dev` and in a deployed Worker.
+
+1. **Verify an identity in SES.** In the AWS console, open **Amazon SES** → **Identities** → **Create identity** in the region you will send from. Verify a domain (SES gives you DKIM CNAME records to add to your DNS) or a single email address. Set `EMAIL_FROM` to an address on that identity. An identity is verified per region, so `SES_REGION` must name the same region.
+2. **Request production access.** A new SES account is in the sandbox: it sends only to verified addresses, and at most 200 messages a day. Open **Account dashboard** → **Request production access**, describe your mail type and your bounce handling, and wait for AWS to approve it. Until then, a send to an unverified recipient fails with `MessageRejected`.
+3. **Create an IAM user that may only send.** In **IAM** → **Users**, create a user with no console access and attach this inline policy, then create an access key for it:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       { "Effect": "Allow", "Action": "ses:SendEmail", "Resource": "*" }
+     ]
+   }
+   ```
+
+   To restrict the user to one identity, replace `*` with the identity ARN, `arn:aws:ses:<region>:<account-id>:identity/<domain>`.
+4. **Set the three keys.** Put `SES_REGION`, `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY` in `packages/env/.env` for dev (`saasaloy env` prompts for them), run `pnpm env:setup`, and run `wrangler secret put` for each key in production. `SES_REGION` must be a region name such as `us-east-1`. The provider refuses any other value before it sends a request.
+
+Three behaviours worth knowing before your first send:
+
+- **One message goes to every recipient.** `to` becomes `Destination.ToAddresses`, so every recipient sees the others. SES caps a message at 50 recipients, and a larger list fails as `provider_error`, not retryable.
+- **The message carries both parts.** The HTML goes to `Body.Html` and the `text` the core derived goes to `Body.Text`, each with `Charset: "UTF-8"`. `messageId` is the SES `MessageId`.
+- **The provider never retries.** It calls only `AwsClient.sign()`, because `AwsClient.fetch()` retries up to ten times on its own. SES takes no idempotency key, so a caller that retries a `retryable` failure can deliver the message twice.
+
+Errors map on the HTTP status, refined by the SES error type from the `x-amzn-ErrorType` header or the body, with the type kept in `providerCode`: `TooManyRequestsException` (429) → `rate_limited`, retryable; `LimitExceededException` → `rate_limited`, not retryable, because a resend in the same quota window fails again; `MailFromDomainNotVerifiedException` → `sender_not_verified`; `SendingPausedException`, `AccountSuspendedException`, `MessageRejected`, `BadRequestException` and `NotFoundException` → `provider_error`, not retryable; 5xx or a failed request → `provider_error`, retryable. A sandbox rejection ("Email address is not verified") arrives as `MessageRejected` and is `provider_error` for now.
 
 ##### Local development
 
@@ -565,9 +596,9 @@ Then set `requireEmailVerification: true` in `auth`'s `emailAndPassword`. `packa
 
 #### Removal
 
-Remove the providers first. `email-console`, `email-cloudflare`, `email-plunk`, `email-reloop`, `email-resend` and `email-react` each depend on `email`, so `remove email` refuses while any of them is installed. `subscription` depends on `email` too, so remove `subscription` first or keep `email`. `--force` overrides the refusal, and it leaves the dependents broken.
+Remove the providers first. `email-console`, `email-cloudflare`, `email-plunk`, `email-reloop`, `email-resend`, `email-ses` and `email-react` each depend on `email`, so `remove email` refuses while any of them is installed. `subscription` depends on `email` too, so remove `subscription` first or keep `email`. `--force` overrides the refusal, and it leaves the dependents broken.
 
-`saasaloy remove email-<provider>` deletes the provider file, and the render without the module drops its row from `providers.generated.ts`. A provider that wrote a secret reader (`email-plunk`, `email-reloop` and `email-resend` ship `env.ts`) loses that file too.
+`saasaloy remove email-<provider>` deletes the provider file, and the render without the module drops its row from `providers.generated.ts`. A provider that wrote a secret reader (`email-plunk`, `email-reloop`, `email-resend` and `email-ses` ship `env.ts`) loses that file too. Removing `email-ses` also takes `aws4fetch` out of `packages/email/package.json`.
 
 `saasaloy remove email` then deletes the `packages/email` workspace (`index.ts`, `define.ts`, `provider.ts`, `render.ts`, `templates/welcome.ts`, `env-preset.ts`) and drops the `api.envPresets` row that adds the email preset to `apps/api/src/env.generated.ts`. The same run takes the `@repo/email` line out of `apps/api/package.json`, because the render without the module has no such line. Run `pnpm install` afterwards. A file you edited by hand since `add` stays on disk, untracked, with one line in the report. `remove` does not edit `packages/env/.env`, so delete the `EMAIL_PROVIDER` and `EMAIL_FROM` lines by hand.
 
@@ -583,6 +614,7 @@ Every route or job that imports `@repo/email` stops compiling. Search for the im
 - `EmailError("provider_error")` with ``No `PLUNK_API_KEY` on this Worker's env.`` from `email-plunk`. Set the key in `packages/env/.env` and run `pnpm env:setup`, or `wrangler secret put PLUNK_API_KEY` for a deployed Worker.
 - `EmailError("provider_error")` with ``No `RESEND_API_KEY` on this Worker's env.`` from `email-resend`. Set the key in `packages/env/.env` and run `pnpm env:setup`, or `wrangler secret put RESEND_API_KEY` for a deployed Worker.
 - `EmailError("provider_error")` with ``No `RELOOP_API_KEY` on this Worker's env.`` from `email-reloop`. Set the key in `packages/env/.env` and run `pnpm env:setup`, or `wrangler secret put RELOOP_API_KEY` for a deployed Worker.
+- `EmailError("provider_error")` with ``No `SES_REGION` on this Worker's env.`` (or `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY`) from `email-ses`. Set the key in `packages/env/.env` and run `pnpm env:setup`, or `wrangler secret put <key>` for a deployed Worker.
 - `EmailError("provider_error")` with `<provider>: send failed`. The provider threw a raw error, and the core wrapped it with `retryable: false`. Read `cause` for the vendor error.
 - Any other `EmailError`. Branch on `code` (`sender_not_verified`, `rate_limited`, `too_large`, `invalid_message`, `provider_error`), never on the message. Retry only when `retryable` is true. The vendor code is in `providerCode`.
 

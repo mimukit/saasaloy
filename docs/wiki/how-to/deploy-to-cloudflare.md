@@ -120,6 +120,7 @@ Two kinds of setup stay manual:
 | `storage-cloudflare` | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` |
 | `email-plunk` | `PLUNK_API_KEY`, `PLUNK_API_URL` |
 | `email-reloop` | `RELOOP_API_KEY`, `RELOOP_API_URL` |
+| `email-ses` | `SES_REGION`, `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY` |
 | `payment` | `PAYMENT_PROVIDER`, `PAYMENT_APP_URL` |
 | `subscription` | `SUBSCRIPTION_PROVIDER`, `SUBSCRIPTION_APP_URL` |
 | `subscription-stripe` | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` |

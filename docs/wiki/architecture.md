@@ -124,7 +124,7 @@ No patch has an inverse, and none needs one. `remove` renders the project withou
 Select a module to see what it depends on, what depends on it, and its providers or drivers. The graph reads the descriptors, so it shows the registry as it is. The [module catalog](generated/modules.md) shows the same graph with every module.
 
 ```saasaloy-graph focus=email
-email (capability): depends on api; used by email-react, subscription; providers email-cloudflare, email-console, email-plunk, email-reloop, email-resend
+email (capability): depends on api; used by email-react, subscription; providers email-cloudflare, email-console, email-plunk, email-reloop, email-resend, email-ses
 ```
 
 ## The base is nearly empty
