@@ -1,0 +1,62 @@
+{
+  "$schema": "https://saasaloy.dev/schemas/registry-item.schema.json",
+  "name": "email-ses",
+  "type": "saasaloy:feature",
+  "description": "An email provider on Amazon SES v2, signed with AWS Signature V4 by aws4fetch; needs an AWS account, a verified identity and an IAM key that may call ses:SendEmail.",
+  "stage": "mvp",
+  "needs": ["vendor-account", "domain"],
+  "requires": { "saasaloy": ">=0.13.0" },
+  "dependsOn": ["email"],
+  "dependencies": [],
+  "envVars": {
+    "SES_REGION": "Required while EMAIL_PROVIDER=ses, and may stay blank under any other provider. The AWS region your SES identity is verified in, such as us-east-1. The provider sends to https://email.<region>.amazonaws.com and refuses a value that is not a region name, so a typo fails before a request leaves the Worker. An identity verified in one region cannot send from another.",
+    "SES_ACCESS_KEY_ID": "Required while EMAIL_PROVIDER=ses, and may stay blank under any other provider. Access key id of an IAM user whose only permission is ses:SendEmail. Read from apps/api/.env in local dev (saasaloy env, then pnpm env:setup) and from a Workers secret (`wrangler secret put SES_ACCESS_KEY_ID`) in production.",
+    "SES_SECRET_ACCESS_KEY": "Required while EMAIL_PROVIDER=ses, and may stay blank under any other provider. Secret access key paired with SES_ACCESS_KEY_ID. Read from apps/api/.env in local dev and from a Workers secret (`wrangler secret put SES_SECRET_ACCESS_KEY`) in production. Unset, every send through this provider throws EmailError(\"provider_error\") before the request leaves the Worker."
+  },
+  "envServices": {
+    "default": ["api"]
+  },
+  "envRequiredWhen": {
+    "SES_REGION": { "key": "EMAIL_PROVIDER", "is": "ses" },
+    "SES_ACCESS_KEY_ID": { "key": "EMAIL_PROVIDER", "is": "ses" },
+    "SES_SECRET_ACCESS_KEY": { "key": "EMAIL_PROVIDER", "is": "ses" }
+  },
+  "patches": [
+    {
+      "file": "packages/email/package.json",
+      "kind": "package-json-dependency",
+      "section": "dependencies",
+      "name": "aws4fetch",
+      "range": "1.0.20"
+    }
+  ],
+  "files": [
+    {
+      "path": "files/ses.ts",
+      "target": "@email/providers/ses.ts"
+    },
+    {
+      "path": "files/env.ts",
+      "target": "@email/env/ses.ts"
+    }
+  ],
+  "entries": [
+    {
+      "table": "email.providers",
+      "call": "ses",
+      "import": {
+        "name": "ses",
+        "from": "./providers/ses"
+      }
+    },
+    {
+      "table": "email.envPresets",
+      "call": "sesEnv",
+      "import": {
+        "name": "sesEnv",
+        "from": "./env/ses"
+      }
+    }
+  ],
+  "scaffolds": []
+}
