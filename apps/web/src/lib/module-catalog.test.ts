@@ -258,6 +258,7 @@ describe("the real registry", () => {
       "email-plunk",
       "email-reloop",
       "email-resend",
+      "email-ses",
       "kv-cloudflare",
       "kv-memory",
       "kv-upstash",
