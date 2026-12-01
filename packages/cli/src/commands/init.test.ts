@@ -632,7 +632,13 @@ describe("runInit — the first commit", () => {
   });
 
   afterEach(() => {
-    process.env = { ...ORIGINAL_ENV };
+    // Restore in place: from Node 24.23, spawn() ignores a replaced process.env object.
+    for (const key of Object.keys(process.env)) {
+      if (!(key in ORIGINAL_ENV)) {
+        delete process.env[key];
+      }
+    }
+    Object.assign(process.env, ORIGINAL_ENV);
     process.stdin.isTTY = ORIGINAL_STDIN_TTY;
     process.stdout.isTTY = ORIGINAL_STDOUT_TTY;
   });
