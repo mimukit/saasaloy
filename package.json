@@ -15,6 +15,7 @@
     "build": "turbo run build",
     "clean": "turbo run clean && rimraf -g node_modules .turbo \"packages/*/node_modules\" \"packages/*/.turbo\"",
     "dev": "turbo run dev",
+    "gate": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run verify:content && pnpm run verify:pins && pnpm run docs:check && pnpm run badges:check",
     "lint": "pnpm run lint:types && pnpm run lint:code && pnpm run lint:css && pnpm run format:check",
     "lint:types": "oxlint -c oxlint.config.mjs --type-aware --deny-warnings packages/cli/src scripts",
     "lint:code": "oxlint -c oxlint.config.mjs --deny-warnings .",
