@@ -251,11 +251,12 @@ describe("the real registry", () => {
     );
   });
 
-  it("gives the README's 20 providers and 3 drivers", () => {
+  it("gives the README's providers and drivers", () => {
     assert.deepEqual(namesOf("provider"), [
       "email-cloudflare",
       "email-console",
       "email-plunk",
+      "email-reloop",
       "email-resend",
       "kv-cloudflare",
       "kv-memory",

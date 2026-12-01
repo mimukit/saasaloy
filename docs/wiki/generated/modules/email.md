@@ -31,8 +31,8 @@ pnpm install
 | Depends on | [`api`](api.md) |
 | Requires one of | none |
 | Conflicts with | none |
-| Depended on by | [`email-cloudflare`](email-cloudflare.md), [`email-console`](email-console.md), [`email-plunk`](email-plunk.md), [`email-react`](email-react.md), [`email-resend`](email-resend.md), [`subscription`](subscription.md) |
-| Providers | [`email-cloudflare`](email-cloudflare.md), [`email-console`](email-console.md), [`email-plunk`](email-plunk.md), [`email-resend`](email-resend.md) |
+| Depended on by | [`email-cloudflare`](email-cloudflare.md), [`email-console`](email-console.md), [`email-plunk`](email-plunk.md), [`email-react`](email-react.md), [`email-reloop`](email-reloop.md), [`email-resend`](email-resend.md), [`subscription`](subscription.md) |
+| Providers | [`email-cloudflare`](email-cloudflare.md), [`email-console`](email-console.md), [`email-plunk`](email-plunk.md), [`email-reloop`](email-reloop.md), [`email-resend`](email-resend.md) |
 
 ## Providers
 
@@ -42,6 +42,7 @@ pnpm install
 EMAIL_PROVIDER=cloudflare  uses email-cloudflare
 EMAIL_PROVIDER=console  uses email-console
 EMAIL_PROVIDER=plunk  uses email-plunk
+EMAIL_PROVIDER=reloop  uses email-reloop
 EMAIL_PROVIDER=resend  uses email-resend
 ```
 
@@ -50,7 +51,7 @@ EMAIL_PROVIDER=resend  uses email-resend
 | Variable | Services | Optional | What it does |
 |---|---|---|---|
 | `EMAIL_FROM` | api | required when `EMAIL_PROVIDER!=console` | Default sender address (e.g. hello@x.com), on a domain the selected provider is allowed to send from. Overridable per message. Required for every provider except `console`, which logs instead of sending and falls back to its own sender (`dev@localhost`) when EMAIL_FROM is blank. |
-| `EMAIL_PROVIDER` | api | no | Which installed provider sends: `cloudflare` (add email-cloudflare), `plunk` (add email-plunk), `resend` (add email-resend) or `console` (add email-console). Always required — there is no default, so nothing sends by accident and nothing stops sending silently. |
+| `EMAIL_PROVIDER` | api | no | Which installed provider sends: `cloudflare` (add email-cloudflare), `plunk` (add email-plunk), `reloop` (add email-reloop), `resend` (add email-resend) or `console` (add email-console). Always required — there is no default, so nothing sends by accident and nothing stops sending silently. |
 
 ## Files and workspaces it writes
 
@@ -91,7 +92,7 @@ Skill source: `modules/email/skills/saasaloy-email/SKILL.md`
 `packages/email` (`@repo/email`) is the capability core: a template convention, an escaping
 `html` helper, and a **provider registry**. It has **zero runtime dependencies** and knows nothing
 about any particular email service. Each provider ships as its own module — `email-cloudflare`
-(Cloudflare Email Sending, via a Worker binding), `email-plunk` (Plunk, over HTTP), `email-resend` (Resend, over HTTP) and
+(Cloudflare Email Sending, via a Worker binding), `email-plunk` (Plunk, over HTTP), `email-reloop` (Reloop, over HTTP), `email-resend` (Resend, over HTTP) and
 `email-console` (dev) — dropping one file into `src/providers/` and registering itself in the array
 in `src/index.ts`.
 
@@ -168,10 +169,11 @@ and `EmailError.retryable` is the flag it will read.
 
 | Var | What | Required |
 |---|---|---|
-| `EMAIL_PROVIDER` | Which registered provider sends: `cloudflare`, `plunk`, `resend`, `console`, … | **Always**, even with one provider installed |
+| `EMAIL_PROVIDER` | Which registered provider sends: `cloudflare`, `plunk`, `reloop`, `resend`, `console`, … | **Always**, even with one provider installed |
 | `EMAIL_FROM` | Default sender (`hello@x.com`), on a domain that provider may send from | While `EMAIL_PROVIDER` is not `console`. The env check skips it under `console`, which falls back to `dev@localhost` |
 | `PLUNK_API_KEY` | Plunk secret key (`email-plunk` only) | While `EMAIL_PROVIDER=plunk`. It may stay blank under any other provider |
 | `RESEND_API_KEY` | Resend API key (`email-resend` only) | While `EMAIL_PROVIDER=resend`. It may stay blank under any other provider |
+| `RELOOP_API_KEY` | Reloop API key (`email-reloop` only) | While `EMAIL_PROVIDER=reloop`. It may stay blank under any other provider |
 
 `EMAIL_PROVIDER` has **no default** on purpose. A default would mean a production deploy can
 silently stop sending, or a test run can silently start — both are worse than a startup error that
@@ -247,6 +249,7 @@ idiom) is the **`saasaloy-email-react`** skill, which that module installs.
 | `email-cloudflare` | `cloudflare` | Workers **paid plan** + a domain onboarded in the dashboard | `send_email` binding in `apps/api/wrangler.jsonc` |
 | `email-plunk` | `plunk` | a [Plunk](https://www.useplunk.com) account and its `sk_` secret key | `PLUNK_API_KEY`, optional `PLUNK_API_URL` |
 | `email-resend` | `resend` | a [Resend](https://resend.com) account, a verified domain and an `re_` API key | `RESEND_API_KEY` |
+| `email-reloop` | `reloop` | a [Reloop](https://reloop.sh) account (hosted or self-hosted), a verified sending domain and its `rl_` API key | `RELOOP_API_KEY`, optional `RELOOP_API_URL` |
 | `email-console` | `console` | nothing | nothing — logs the rendered message |
 
 Installing another provider is the same command again (`saasaloy add email-console`). Each provider adds its own row to the `email.providers` table, so both can be registered at once and `EMAIL_PROVIDER` picks between them per environment.
@@ -328,6 +331,23 @@ Behaviours worth knowing before your first send:
 - **`messageId` is Resend's email `id`.**
 
 Errors map on HTTP status, refined by Resend's own code (the `name` field of its error body), with the raw value kept in `providerCode`: `rate_limit_exceeded` and any other 429 → `rate_limited` (retryable); `daily_quota_exceeded` and `monthly_quota_exceeded` → `rate_limited`, not retryable, because a resend in the same window fails again; `missing_api_key`, `restricted_api_key`, `suspended_api_key`, `validation_error` and `missing_required_field` → `provider_error`, not retryable; `application_error`, `service_unavailable`, any other 5xx and a failed request → `provider_error` with `retryable: true`. Any other code is `provider_error`, not retryable. The provider sends no `Idempotency-Key`, so a retry can deliver twice.
+
+##### Reloop: the setup runbook
+
+`email-reloop` sends with one `fetch` against `POST https://reloop.sh/api/mail/v1/send`, with the API key in an `x-api-key` header. There is no SDK and no binding, so the provider behaves the same under `wrangler dev` and in a deployed Worker.
+
+1. **Verify a sending domain in Reloop** and set `EMAIL_FROM` to an address on it. Reloop rejects an unverified sender, and this provider reports that rejection as `provider_error`, not retryable.
+2. **Create an API key.** Put it in `packages/env/.env` as `RELOOP_API_KEY=rl_...` for dev (`saasaloy env` prompts for it), run `pnpm env:setup`, and run `wrangler secret put RELOOP_API_KEY` for production.
+3. **Self-hosting only:** set `RELOOP_API_URL` to the origin of your instance, such as `https://mail.example.com`, with no path. The provider appends `/api/mail/v1/send`. It defaults to the hosted `https://reloop.sh`, so leave it unset otherwise. The URL must use HTTPS, because the request carries your API key. Plain `http://` is accepted for localhost only, for a local Reloop under `wrangler dev`.
+
+Behaviours to know before your first send:
+
+- **`replyTo` must be on the `from` domain or a parent of it.** Reloop rejects a reply address on any other domain. With `from: "app@mail.example.com"`, `replyTo: "support@example.com"` passes and `replyTo: "help@other.com"` fails with a 422 `validation_error`.
+- **`messageId` is Reloop's email log id**, the `id` field of the response. It is the id that `GET /api/logs/v1/emails/{id}` and `POST /api/mail/v1/resend/{id}` take. The response's own `messageId` field is the SMTP header value, and the provider does not return it.
+- **One send goes to every recipient.** `to` goes to Reloop as one array, capped at 50 addresses. A longer list comes back as a vendor error and surfaces as `provider_error`, not retryable.
+- **Both `html` and the derived `text` go out**, so the message carries a plaintext part.
+
+Errors map on HTTP status, refined by Reloop's own `code`, with the raw code kept in `providerCode` and the `errors[]` field detail of a `validation_error` kept in the message: 429 `rate_limited` → `rate_limited` (retryable), 402 `payment_required` → `rate_limited` (not retryable, because the quota stays spent), 413 `payload_too_large` → `too_large`, 400/401/403/404/409/422 → `provider_error` (not retryable), and 500/503 or a failed request → `provider_error` with `retryable: true`. Reloop accepts an `Idempotency-Key`, but the provider sends none, so a retry can deliver twice.
 
 ##### Local development
 
@@ -545,9 +565,9 @@ Then set `requireEmailVerification: true` in `auth`'s `emailAndPassword`. `packa
 
 #### Removal
 
-Remove the providers first. `email-console`, `email-cloudflare`, `email-plunk`, `email-resend` and `email-react` each depend on `email`, so `remove email` refuses while any of them is installed. `subscription` depends on `email` too, so remove `subscription` first or keep `email`. `--force` overrides the refusal, and it leaves the dependents broken.
+Remove the providers first. `email-console`, `email-cloudflare`, `email-plunk`, `email-reloop`, `email-resend` and `email-react` each depend on `email`, so `remove email` refuses while any of them is installed. `subscription` depends on `email` too, so remove `subscription` first or keep `email`. `--force` overrides the refusal, and it leaves the dependents broken.
 
-`saasaloy remove email-<provider>` deletes the provider file, and the render without the module drops its row from `providers.generated.ts`. A provider that wrote a secret reader (`email-plunk` and `email-resend` ship `env.ts`) loses that file too.
+`saasaloy remove email-<provider>` deletes the provider file, and the render without the module drops its row from `providers.generated.ts`. A provider that wrote a secret reader (`email-plunk`, `email-reloop` and `email-resend` ship `env.ts`) loses that file too.
 
 `saasaloy remove email` then deletes the `packages/email` workspace (`index.ts`, `define.ts`, `provider.ts`, `render.ts`, `templates/welcome.ts`, `env-preset.ts`) and drops the `api.envPresets` row that adds the email preset to `apps/api/src/env.generated.ts`. The same run takes the `@repo/email` line out of `apps/api/package.json`, because the render without the module has no such line. Run `pnpm install` afterwards. A file you edited by hand since `add` stays on disk, untracked, with one line in the report. `remove` does not edit `packages/env/.env`, so delete the `EMAIL_PROVIDER` and `EMAIL_FROM` lines by hand.
 
@@ -562,6 +582,7 @@ Every route or job that imports `@repo/email` stops compiling. Search for the im
 - `EmailError("provider_error")` with ``No `<binding>` Email Sending binding on this Worker's env.`` from `email-cloudflare`. Add the `send_email` entry to `apps/api/wrangler.jsonc`.
 - `EmailError("provider_error")` with ``No `PLUNK_API_KEY` on this Worker's env.`` from `email-plunk`. Set the key in `packages/env/.env` and run `pnpm env:setup`, or `wrangler secret put PLUNK_API_KEY` for a deployed Worker.
 - `EmailError("provider_error")` with ``No `RESEND_API_KEY` on this Worker's env.`` from `email-resend`. Set the key in `packages/env/.env` and run `pnpm env:setup`, or `wrangler secret put RESEND_API_KEY` for a deployed Worker.
+- `EmailError("provider_error")` with ``No `RELOOP_API_KEY` on this Worker's env.`` from `email-reloop`. Set the key in `packages/env/.env` and run `pnpm env:setup`, or `wrangler secret put RELOOP_API_KEY` for a deployed Worker.
 - `EmailError("provider_error")` with `<provider>: send failed`. The provider threw a raw error, and the core wrapped it with `retryable: false`. Read `cause` for the vendor error.
 - Any other `EmailError`. Branch on `code` (`sender_not_verified`, `rate_limited`, `too_large`, `invalid_message`, `provider_error`), never on the message. Retry only when `retryable` is true. The vendor code is in `providerCode`.
 

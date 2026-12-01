@@ -119,6 +119,7 @@ Two kinds of setup stay manual:
 | `storage` | `STORAGE_PROVIDER`, `STORAGE_URL_SECRET`, `STORAGE_PROXY_URL` |
 | `storage-cloudflare` | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` |
 | `email-plunk` | `PLUNK_API_KEY`, `PLUNK_API_URL` |
+| `email-reloop` | `RELOOP_API_KEY`, `RELOOP_API_URL` |
 | `payment` | `PAYMENT_PROVIDER`, `PAYMENT_APP_URL` |
 | `subscription` | `SUBSCRIPTION_PROVIDER`, `SUBSCRIPTION_APP_URL` |
 | `subscription-stripe` | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` |

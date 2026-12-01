@@ -1,0 +1,51 @@
+{
+  "$schema": "https://saasaloy.dev/schemas/registry-item.schema.json",
+  "name": "email-reloop",
+  "type": "saasaloy:feature",
+  "description": "An email provider on Reloop, hosted or self-hosted, over plain HTTP with no SDK and no binding; needs a Reloop API key.",
+  "stage": "mvp",
+  "needs": ["vendor-account", "domain"],
+  "requires": { "saasaloy": ">=0.13.0" },
+  "dependsOn": ["email"],
+  "dependencies": [],
+  "envVars": {
+    "RELOOP_API_KEY": "Required while EMAIL_PROVIDER=reloop, and may stay blank under any other provider. Reloop API key, the `rl_...` one from the Reloop dashboard. Read from apps/api/.env in local dev (saasaloy env, then pnpm env:setup) and from a Workers secret (`wrangler secret put RELOOP_API_KEY`) in production. Unset, every send through this provider throws EmailError(\"provider_error\") before the request leaves the Worker.",
+    "RELOOP_API_URL": "Origin of the Reloop instance, without a path; the provider appends /api/mail/v1/send. Optional: it defaults to the hosted https://reloop.sh, and only a self-hosted Reloop instance needs to set it. It must use HTTPS (plain HTTP is accepted for localhost only) because the request carries RELOOP_API_KEY."
+  },
+  "envServices": {
+    "default": ["api"]
+  },
+  "envOptional": ["RELOOP_API_URL"],
+  "envRequiredWhen": {
+    "RELOOP_API_KEY": { "key": "EMAIL_PROVIDER", "is": "reloop" }
+  },
+  "files": [
+    {
+      "path": "files/reloop.ts",
+      "target": "@email/providers/reloop.ts"
+    },
+    {
+      "path": "files/env.ts",
+      "target": "@email/env/reloop.ts"
+    }
+  ],
+  "entries": [
+    {
+      "table": "email.providers",
+      "call": "reloop",
+      "import": {
+        "name": "reloop",
+        "from": "./providers/reloop"
+      }
+    },
+    {
+      "table": "email.envPresets",
+      "call": "reloopEnv",
+      "import": {
+        "name": "reloopEnv",
+        "from": "./env/reloop"
+      }
+    }
+  ],
+  "scaffolds": []
+}
