@@ -7,6 +7,7 @@ import { CommandPalette } from "@repo/ui/blocks/command/command-palette";
 import { Keycaps } from "@repo/ui/blocks/command/keycaps";
 import { ShortcutHelp } from "@repo/ui/blocks/command/shortcut-help";
 import { Button } from "@repo/ui/components/shell/button";
+import { cn } from "@repo/ui/lib/utils";
 import {
   formatKeycaps,
   usePendingSequences,
@@ -14,6 +15,11 @@ import {
   useShortcutEngine,
 } from "@repo/ui/lib/command/engine";
 import type { EngineBinding } from "@repo/ui/lib/command/engine";
+import {
+  recordQuery,
+  scheduleRecordSearch,
+} from "@repo/ui/lib/command/record-search";
+import type { RecordSearchOutcome } from "@repo/ui/lib/command/record-search";
 import {
   COMMAND_KEYS,
   dropRegistration,
@@ -46,6 +52,11 @@ import type {
   ShortcutHints,
 } from "@repo/ui/lib/shell/commands";
 import type { ShellExtension } from "@repo/ui/lib/shell/extensions";
+import { useRecordSearch } from "@repo/ui/lib/shell/record-search";
+import type {
+  RecordSearch,
+  RecordSearchSource,
+} from "@repo/ui/lib/shell/record-search";
 
 // The `command` module's root: the provider every `useCommands` call registers with, the
 // two key bindings that open its views, the palette and the shortcut sheet, the key hints
@@ -127,8 +138,42 @@ function usePendingHints(
   );
 }
 
+const NO_SOURCES: readonly RecordSearchSource[] = [];
+
+/**
+ * The record groups the palette shows for `query`: the latest outcome, while it answers
+ * the query in the box now. A result of an older query never shows, so Enter can never
+ * open a record the box no longer asks for.
+ */
+function useRecordResults(
+  search: RecordSearch | null,
+  query: string
+): RecordSearchOutcome | null {
+  const [outcome, setOutcome] = useState<RecordSearchOutcome | null>(null);
+  const sources = search?.sources ?? NO_SOURCES;
+  const request = search?.request;
+  useEffect(
+    () =>
+      request === undefined
+        ? undefined
+        : scheduleRecordSearch({
+            text: query,
+            sources,
+            request,
+            onOutcome: setOutcome,
+          }),
+    [query, sources, request]
+  );
+  const current = recordQuery(query);
+  return outcome !== null && current !== null && outcome.query === current
+    ? outcome
+    : null;
+}
+
 interface CommandUi {
   openPalette: () => void;
+  /** True when the app has a record search source, which changes the trigger's words. */
+  searchesRecords: boolean;
   platform: Platform;
   /** The palette shortcut's parsed steps, for the trigger's keycaps. */
   paletteSteps: readonly Chord[];
@@ -162,6 +207,12 @@ function CommandProvider({
   >([]);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const platform = usePlatform();
+  const recordSearch = useRecordSearch();
+  const searchesRecords = (recordSearch?.sources.length ?? 0) > 0;
+  // The palette's search text, mirrored here because the record search runs in this
+  // container. The palette clears it whenever it closes or runs a row.
+  const [paletteQuery, setPaletteQuery] = useState("");
+  const records = useRecordResults(recordSearch, paletteQuery);
 
   // `register` keeps a registration's place when the same `useCommands` call registers
   // again: `useCommands` registers a changed list under the same id without unregistering
@@ -278,10 +329,11 @@ function CommandProvider({
       openPalette: () => {
         setOverlay("palette");
       },
+      searchesRecords,
       platform,
       paletteSteps,
     }),
-    [platform, paletteSteps]
+    [searchesRecords, platform, paletteSteps]
   );
 
   return (
@@ -303,6 +355,15 @@ function CommandProvider({
           onShowShortcuts={() => {
             setOverlay("shortcuts");
           }}
+          searchesRecords={searchesRecords}
+          records={records?.groups}
+          noRecordMatch={records?.noMatch === true ? records.query : null}
+          onQueryChange={setPaletteQuery}
+          onOpenRecord={(record) => {
+            setOverlay(null);
+            recordSearch?.open(record.to);
+          }}
+          recordIcon={recordSearch?.iconFor}
         />
         <ShortcutHelp
           open={overlay === "shortcuts"}
@@ -318,7 +379,8 @@ function CommandProvider({
 }
 
 /**
- * The header trigger. From 640 px up it is a 240 px field that reads "Search commands…"
+ * The header trigger. From 640 px up it is a 240 px field that reads "Search records or
+ * commands…" when the app has a search source and "Search commands…" when it has none,
  * with the palette's keycaps; below 640 px it is a 32 px icon button.
  */
 function CommandTrigger(): React.ReactElement | null {
@@ -326,24 +388,31 @@ function CommandTrigger(): React.ReactElement | null {
   if (ui === null) {
     return null;
   }
+  const label = ui.searchesRecords
+    ? "Search records or commands"
+    : "Search commands";
   return (
     <>
       <Button
         variant="outline"
-        className="text-muted-foreground hidden w-60 justify-start gap-2 ps-2.5 pe-1.5 font-normal sm:inline-flex"
+        // 288 px from 1024 px up when it reads the longer "Search records or commands…".
+        className={cn(
+          "text-muted-foreground hidden w-60 justify-start gap-2 ps-2.5 pe-1.5 font-normal sm:inline-flex",
+          ui.searchesRecords && "lg:w-72"
+        )}
         onClick={() => {
           ui.openPalette();
         }}
       >
         <SearchIcon aria-hidden="true" />
-        <span className="flex-1 text-start">Search commands…</span>
+        <span className="flex-1 truncate text-start">{label}…</span>
         <Keycaps steps={formatKeycaps(ui.paletteSteps, ui.platform)} />
       </Button>
       <Button
         variant="ghost"
         size="icon"
         className="size-8 sm:hidden"
-        aria-label="Search commands"
+        aria-label={label}
         onClick={() => {
           ui.openPalette();
         }}

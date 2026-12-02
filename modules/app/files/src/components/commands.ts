@@ -39,6 +39,21 @@ export function commandSlug(label: string): string {
     .replaceAll(/^-|-$/g, "");
 }
 
+/** Where a "Go to" row comes from: the sidebar or the Settings frame. */
+export type GoToSource = "nav" | "settings";
+
+/**
+ * The id of a row's "Go to" command. A settings row's id carries `settings-`, because a
+ * module may name a settings page after its own sidebar row ("Notifications").
+ */
+export function goToId(
+  label: string,
+  source: GoToSource
+): `${string}.${string}` {
+  const prefix = source === "settings" ? "go-to-settings-" : "go-to-";
+  return `app.${prefix}${commandSlug(label)}`;
+}
+
 const THEMES: readonly {
   value: Theme;
   label: string;
@@ -55,15 +70,20 @@ export function appCommands({
   setTheme,
   currentTheme,
 }: AppCommandActions): Command[] {
-  const items: readonly (NavItem | SettingsItem)[] = [
+  // Annotated, because two groups hold two different tuple types and `flatMap` would
+  // otherwise infer its element type from the first one alone.
+  const rows: readonly {
+    item: NavItem | SettingsItem;
+    source: GoToSource;
+  }[] = [
     ...NAV_AREAS.flatMap((area) =>
       area.groups.flatMap((group): readonly NavItem[] => group.items)
-    ),
-    ...SETTINGS,
+    ).map((item) => ({ item, source: "nav" as const })),
+    ...SETTINGS.map((item) => ({ item, source: "settings" as const })),
   ];
 
-  const goTo = items.map((item): Command => ({
-    id: `app.go-to-${commandSlug(item.label)}`,
+  const goTo = rows.map(({ item, source }): Command => ({
+    id: goToId(item.label, source),
     title: `Go to ${item.label}`,
     group: "navigation",
     icon: item.icon,

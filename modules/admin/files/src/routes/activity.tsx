@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { HistoryIcon, SearchIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { DataTable } from "@repo/ui/blocks/shell/data-table";
 import type { DataTableColumn } from "@repo/ui/blocks/shell/data-table";
@@ -272,8 +272,15 @@ function Activity() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // The settled search text goes to the address, as the other filters do. `replace`, so
-  // each pause in the typing does not add a history entry.
+  // each pause in the typing does not add a history entry. Only a change of the settled
+  // text navigates: `navigate` changes with every location, and a run on that change
+  // would replace a navigation away from this page with `/activity` again.
+  const sentText = useRef(settled);
   useEffect(() => {
+    if (sentText.current === settled) {
+      return;
+    }
+    sentText.current = settled;
     void navigate({
       replace: true,
       search: (prev) =>

@@ -19,6 +19,7 @@ import {
   variantPrices,
 } from "../../schema/ecommerce";
 import { payments } from "../../schema/payment";
+import { containsPattern } from "../record-search";
 import { newId } from "./shared";
 import type { Executor, Tx } from "./shared";
 import {
@@ -609,4 +610,36 @@ export async function restockReturnedOrder(
       actorUserId: actor.type === "staff" ? actor.userId : null,
     });
   });
+}
+
+/** An order a search found: what the palette row shows. */
+export interface OrderMatch {
+  id: string;
+  number: number;
+  contactName: string;
+  status: string;
+}
+
+/**
+ * Up to `limit` orders whose number with `numberPrefix` (`ORD-1042`), contact name or
+ * contact phone holds `text`, in any case, newest first.
+ */
+export async function searchOrders(
+  db: Executor,
+  input: { text: string; numberPrefix: string; limit: number }
+): Promise<OrderMatch[]> {
+  const pattern = containsPattern(input.text);
+  return db
+    .select({
+      contactName: orders.contactName,
+      id: orders.id,
+      number: orders.number,
+      status: orders.status,
+    })
+    .from(orders)
+    .where(
+      sql`((${input.numberPrefix} || ${orders.number}::text) ilike ${pattern} or ${orders.contactName} ilike ${pattern} or ${orders.contactPhone} ilike ${pattern})`
+    )
+    .orderBy(desc(orders.createdAt), desc(orders.number))
+    .limit(input.limit);
 }

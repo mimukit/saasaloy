@@ -41,7 +41,7 @@ pnpm install
 
 ## Files and workspaces it writes
 
-- Workspace `apps/admin`, 41 files.
+- Workspace `apps/admin`, 42 files.
   - Alias `@admin` points at `apps/admin/src`.
 Files:
 - `@config/sections/admin.ts`
@@ -59,10 +59,12 @@ Files:
 - `@api/routes/admin-members.ts`
 - `@api/routes/admin-audit.ts`
 - `@api/lib/members.ts`
+- `@api/lib/record-search.ts`
 - `@api/lib/audit-query.ts`
 - `@api/routes/admin-members.test.ts`
 - `@api/routes/admin-audit.test.ts`
 - `@db/repositories/members.ts`
+- `@db/repositories/record-search.ts`
 - `@db/seed/slices/audit-events.ts`
 - `@db/column-classes/audit-events.ts`
 - `@ui/styles/admin.css`
@@ -78,6 +80,7 @@ The CLI writes each table in full on every run, from the rows of the installed m
 | Table | Generated file | Shape |
 |---|---|---|
 | `admin.navCounts` | `@admin/components/nav-counts.generated.ts` | `objects` |
+| `admin.searchSources` | `@admin/components/search-sources.generated.ts` | `objects` |
 | `admin.nav` | `@admin/components/nav.generated.ts` | `nav` |
 | `admin.settings` | `@admin/components/settings.generated.ts` | `nav` |
 | `admin.actions` | `@admin/components/actions.generated.ts` | `nav` |
@@ -90,6 +93,7 @@ The CLI writes each table in full on every run, from the rows of the installed m
 |---|---|
 | `config.sections` | 1 |
 | `api.routes` | 3 |
+| `admin.searchSources` | 1 |
 | `env.services` | 1 |
 | `tooling.deployTargets` | 1 |
 | `tooling.smokeChecks` | 1 |

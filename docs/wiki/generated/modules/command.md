@@ -43,6 +43,7 @@ Files:
 - `@ui/lib/command/registry.ts`
 - `@ui/lib/command/engine.ts`
 - `@ui/lib/command/filter.ts`
+- `@ui/lib/command/record-search.ts`
 - `@ui/blocks/command/keycaps.tsx`
 - `@ui/blocks/command/command-palette.tsx`
 - `@ui/blocks/command/shortcut-help.tsx`

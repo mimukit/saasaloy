@@ -41,7 +41,7 @@ pnpm install
 
 ## Files and workspaces it writes
 
-- Workspace `apps/app`, 32 files.
+- Workspace `apps/app`, 33 files.
   - Alias `@app` points at `apps/app/src`.
 Files:
 - `@ui/styles/app.css`
@@ -57,6 +57,7 @@ The CLI writes each table in full on every run, from the rows of the installed m
 | Table | Generated file | Shape |
 |---|---|---|
 | `app.navCounts` | `@app/components/nav-counts.generated.ts` | `objects` |
+| `app.searchSources` | `@app/components/search-sources.generated.ts` | `objects` |
 | `app.nav` | `@app/components/nav.generated.ts` | `nav` |
 | `app.settings` | `@app/components/settings.generated.ts` | `nav` |
 | `app.shellExtensions` | `@app/components/shell-extensions.generated.ts` | `calls` |

@@ -126,6 +126,14 @@
       }
     },
     {
+      "table": "admin.searchSources",
+      "entry": {
+        "id": "entries",
+        "label": "Entries",
+        "path": "/admin/cms/search"
+      }
+    },
+    {
       "table": "web.agentEntries",
       "call": "cmsAgentEntry",
       "import": {

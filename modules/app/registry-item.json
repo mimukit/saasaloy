@@ -31,6 +31,15 @@
       }
     },
     {
+      "id": "app.searchSources",
+      "file": "@app/components/search-sources.generated.ts",
+      "shape": "objects",
+      "type": {
+        "from": "./search-sources",
+        "name": "SearchSource"
+      }
+    },
+    {
       "id": "app.nav",
       "file": "@app/components/nav.generated.ts",
       "shape": "nav"
@@ -185,6 +194,10 @@
         {
           "path": "files/src/components/nav-counts.ts",
           "target": "src/components/nav-counts.ts"
+        },
+        {
+          "path": "files/src/components/search-sources.ts",
+          "target": "src/components/search-sources.ts"
         },
         {
           "path": "files/src/components/quick-actions.ts",

@@ -118,6 +118,7 @@ Files:
 - `@ui/lib/shell/greeting.ts`
 - `@ui/lib/shell/group-rows.ts`
 - `@ui/lib/shell/nav-counts.ts`
+- `@ui/lib/shell/record-search.ts`
 - `@ui/lib/shell/quick-actions.ts`
 - `@ui/lib/shell/shell-keys.ts`
 - `@ui/lib/shell/shortcut-hints.ts`

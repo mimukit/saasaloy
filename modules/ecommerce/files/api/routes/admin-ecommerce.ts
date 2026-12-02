@@ -21,6 +21,7 @@ import {
   listCategories,
   listProducts,
   removeProductImage,
+  searchProducts,
   removeVariantPrice,
   setProductOptions,
   setProductStatus,
@@ -34,6 +35,7 @@ import {
   findUserByPhone,
   getCustomer,
   listCustomers,
+  searchCustomers,
   userNames,
 } from "@repo/db/repositories/ecommerce/customers";
 import {
@@ -45,6 +47,7 @@ import {
   orderListExtras,
   orderPayments,
   restockReturnedOrder,
+  searchOrders,
   wasRestocked,
 } from "@repo/db/repositories/ecommerce/orders";
 import type {
@@ -95,6 +98,8 @@ import { createMiddleware } from "hono/factory";
 import { apiEnv } from "../env";
 import { adminWrite } from "../lib/admin-write";
 import type { AdminWriteScope } from "../lib/admin-write";
+import { searchQuery } from "../lib/record-search";
+import type { SearchResult } from "../lib/record-search";
 import { imagesOf } from "../lib/ecommerce/catalog-view";
 import { invalidInput, shopError } from "../lib/ecommerce/http";
 import {
@@ -352,6 +357,12 @@ const validZonePatch = zValidator(
   invalidInput
 );
 const validReport = zValidator("query", reportQuery, invalidInput);
+const validSearch = zValidator("query", searchQuery, invalidInput);
+
+/** A status word as a palette subtitle shows it: `placed` reads "Placed". */
+function statusWord(status: string): string {
+  return `${status.charAt(0).toUpperCase()}${status.slice(1)}`;
+}
 
 export const adminEcommerce = new Hono<{ Bindings: Bindings }>()
   // Products ------------------------------------------------------------------------
@@ -432,6 +443,31 @@ export const adminEcommerce = new Hono<{ Bindings: Bindings }>()
         } catch (error) {
           return writeError(c, error);
         }
+      })
+  )
+
+  // The command palette's Products source (`admin.searchSources`). Before `/products/:id`,
+  // which would otherwise take "search" as an id.
+  .get(
+    "/products/search",
+    declare({
+      name: "admin_shop_products_search",
+      description: "Find products by a part of the title or of a SKU.",
+      agent: { callable: false, reason: "Admin routes are never callable." },
+    }),
+    shopGate,
+    validSearch,
+    (c) =>
+      staff(c, async (db) => {
+        const { q, limit } = c.req.valid("query");
+        const found = await searchProducts(db, q, limit);
+        const results: SearchResult[] = found.map((product) => ({
+          id: product.id,
+          title: product.title,
+          subtitle: statusWord(product.status),
+          to: `/shop/products/${encodeURIComponent(product.id)}`,
+        }));
+        return c.json({ results }, 200);
       })
   )
 
@@ -837,6 +873,35 @@ export const adminEcommerce = new Hono<{ Bindings: Bindings }>()
       staff(c, async (db) => c.json({ count: await countPlacedCod(db) }, 200))
   )
 
+  // The command palette's Orders source (`admin.searchSources`). A leading `#` is dropped,
+  // so "#1042" finds the order shown as "ORD-1042".
+  .get(
+    "/orders/search",
+    declare({
+      name: "admin_shop_orders_search",
+      description: "Find orders by number, contact name or contact phone.",
+      agent: { callable: false, reason: "Admin routes are never callable." },
+    }),
+    shopGate,
+    validSearch,
+    (c) =>
+      staff(c, async (db) => {
+        const { q, limit } = c.req.valid("query");
+        const found = await searchOrders(db, {
+          limit,
+          numberPrefix: shop().orderNumberPrefix,
+          text: q.replace(/^#/u, ""),
+        });
+        const results: SearchResult[] = found.map((order) => ({
+          id: order.id,
+          title: orderLabel(order),
+          subtitle: `${order.contactName} · ${statusWord(order.status)}`,
+          to: `/shop/orders/${encodeURIComponent(order.id)}`,
+        }));
+        return c.json({ results }, 200);
+      })
+  )
+
   .get(
     "/orders/:id",
     declare({
@@ -1062,6 +1127,39 @@ export const adminEcommerce = new Hono<{ Bindings: Bindings }>()
           { customer: { ...user, ...(await customerStats(db, user.id)) } },
           200
         );
+      })
+  )
+
+  // The command palette's Customers source (`admin.searchSources`). The Customers screen
+  // has no page of its own for one customer, so a result opens the list searched for the
+  // customer's phone or email.
+  .get(
+    "/customers/search",
+    declare({
+      name: "admin_shop_customers_search",
+      description: "Find customers by a part of the name, email or phone.",
+      agent: { callable: false, reason: "Admin routes are never callable." },
+    }),
+    shopGate,
+    validSearch,
+    (c) =>
+      staff(c, async (db) => {
+        const { q, limit } = c.req.valid("query");
+        const found = await searchCustomers(db, q, limit);
+        const results: SearchResult[] = found.map((customer) => {
+          const contact =
+            customer.phoneNumber !== null &&
+            customer.email === placeholderEmail(customer.phoneNumber)
+              ? customer.phoneNumber
+              : customer.email;
+          return {
+            id: customer.id,
+            title: customer.name || contact,
+            subtitle: contact,
+            to: `/shop/customers?${new URLSearchParams({ q: contact }).toString()}`,
+          };
+        });
+        return c.json({ results }, 200);
       })
   )
 

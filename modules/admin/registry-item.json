@@ -85,6 +85,10 @@
       "target": "@api/lib/members.ts"
     },
     {
+      "path": "files/api/lib/record-search.ts",
+      "target": "@api/lib/record-search.ts"
+    },
+    {
       "path": "files/api/lib/audit-query.ts",
       "target": "@api/lib/audit-query.ts"
     },
@@ -101,6 +105,10 @@
     {
       "path": "files/db/repositories/members.ts",
       "target": "@db/repositories/members.ts"
+    },
+    {
+      "path": "files/db/repositories/record-search.ts",
+      "target": "@db/repositories/record-search.ts"
     },
     {
       "path": "files/db/seed/audit-events.ts",
@@ -123,6 +131,15 @@
       "type": {
         "from": "./nav-counts",
         "name": "NavCountSource"
+      }
+    },
+    {
+      "id": "admin.searchSources",
+      "file": "@admin/components/search-sources.generated.ts",
+      "shape": "objects",
+      "type": {
+        "from": "./search-sources",
+        "name": "SearchSource"
       }
     },
     {
@@ -185,6 +202,14 @@
       "import": {
         "name": "adminAudit",
         "from": "./routes/admin-audit"
+      }
+    },
+    {
+      "table": "admin.searchSources",
+      "entry": {
+        "id": "users",
+        "label": "Users",
+        "path": "/admin/users/search"
       }
     },
     {
@@ -333,6 +358,10 @@
         {
           "path": "files/src/components/nav-counts.ts",
           "target": "src/components/nav-counts.ts"
+        },
+        {
+          "path": "files/src/components/search-sources.ts",
+          "target": "src/components/search-sources.ts"
         },
         {
           "path": "files/src/components/quick-actions.ts",

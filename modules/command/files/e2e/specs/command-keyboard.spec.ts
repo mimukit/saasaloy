@@ -8,12 +8,16 @@ import { SEED_ADMIN, SEED_MEMBER, URLS } from "../lib/project.ts";
 // Mod+K opens and closes the palette, every sidebar nav row is reachable through its
 // "Go to" row in the palette and, when it declares one, through its `G` sequence, and the
 // `?` sheet lists every binding the palette shows. Admin also walks the users table with
-// J and K, opens a row with Enter and closes it with Escape.
+// J and K, opens a row with Enter and closes it with Escape, and finds a seeded user by
+// email through the palette's record search.
 //
 // The nav rows are read from the sidebar at run time, not written out here. Other modules
 // add rows through `<app>.nav` table rows, and a fixed list would go stale with the next.
 // A row's `G` sequence is optional (plan 0084), so a row without one is checked through the
 // palette only; a run that finds no `G` row at all fails, so the check cannot pass empty.
+
+/** The sidebar row that stands for every settings page. */
+const SETTINGS_PATH = "/settings";
 
 /** One sidebar row: the label it shows and the path its link points at. */
 interface NavRow {
@@ -157,10 +161,22 @@ async function coverApp(page: Page, origin: string): Promise<void> {
   const rows = await readNavRows(page);
   const sheetLines = await readSheet(page);
 
+  // `/settings` has no page of its own and opens the first settings page, so the Settings
+  // row lands where a direct visit to `/settings` lands.
+  let settingsLanding = SETTINGS_PATH;
+  if (rows.some((row) => row.href === SETTINGS_PATH)) {
+    await page.goto(`${origin}${SETTINGS_PATH}`);
+    await expect(page).not.toHaveURL(`${origin}${SETTINGS_PATH}`);
+    settingsLanding = new URL(page.url()).pathname;
+    await expect(navLinks(page).first()).toBeVisible();
+  }
+  const landing = (href: string): string =>
+    href === SETTINGS_PATH ? settingsLanding : href;
+
   // Every nav row through its "Go to" row in the palette.
   for (const row of rows) {
     await runFromPalette(page, `Go to ${row.label}`);
-    await expect(page).toHaveURL(`${origin}${row.href}`);
+    await expect(page).toHaveURL(`${origin}${landing(row.href)}`);
   }
 
   // Every nav row that declares a `G` sequence, through that sequence. The row for the
@@ -184,7 +200,7 @@ async function coverApp(page: Page, origin: string): Promise<void> {
     for (const cap of caps) {
       await page.keyboard.press(keyFor(cap));
     }
-    await expect(page).toHaveURL(`${origin}${row.href}`);
+    await expect(page).toHaveURL(`${origin}${landing(row.href)}`);
   }
 }
 
@@ -278,6 +294,41 @@ test.describe(
       await expect(panel).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(panel).toBeHidden();
+    });
+
+    test("a seeded user's email finds the user under Users, and Enter opens them", async ({
+      page,
+    }) => {
+      await signIn(page, `${URLS.admin}/login`, SEED_ADMIN);
+      await expect(
+        page.getByRole("button", { name: "Search records or commands" })
+      ).toBeVisible();
+
+      const dialog = await openPalette(page);
+      await page.keyboard.type(SEED_MEMBER.email);
+      const usersGroup = dialog.locator('[data-slot="command-group"]').filter({
+        has: page.locator('[data-slot="command-group-label"]', {
+          hasText: /^Users$/u,
+        }),
+      });
+      const record = usersGroup
+        .locator('[data-slot="command-item"]')
+        .filter({ hasText: SEED_MEMBER.email });
+      await expect(record).toBeVisible();
+      // Record groups sit above the commands, so the first record holds the highlight.
+      await expect(record).toHaveAttribute("data-highlighted", "");
+
+      await page.keyboard.press("Enter");
+      await expect(dialog).toBeHidden();
+      await expect(page).toHaveURL(
+        new RegExp(`^${URLS.admin}/users\\?user=[^&]+$`, "u")
+      );
+      await expect(
+        page
+          .getByRole("region")
+          .filter({ hasText: SEED_MEMBER.email })
+          .filter({ has: page.getByRole("button", { name: /^Close / }) })
+      ).toBeVisible();
     });
   }
 );

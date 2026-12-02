@@ -21,7 +21,7 @@ import {
   SIDEBAR_KEYS,
   TABLE_KEYS,
 } from "../../../../shell/files/ui/lib/shell/shell-keys.ts";
-import { appCommands } from "./commands.ts";
+import { appCommands, goToId } from "./commands.ts";
 import { NAV_AREAS } from "./nav.ts";
 import { QUICK_ACTION_ORDER, QUICK_ACTION_SOURCES } from "./quick-actions.ts";
 import { SETTINGS, settingsFor } from "./settings.ts";
@@ -274,6 +274,20 @@ describe("every module's app rows", () => {
         `${second.command.id} (${second.command.shortcut ?? ""})`
     );
     assert.deepEqual(conflicts, []);
+  });
+
+  it("give no two commands one id, across the shipped rows and every module's rows", () => {
+    const { commands } = build();
+    const ids = [
+      ...commands.map((command) => command.id),
+      ...moduleRows.map((row) =>
+        row.table === "app.settings"
+          ? goToId(row.label ?? "", "settings")
+          : goToId(row.label ?? "", "nav")
+      ),
+    ];
+    const repeated = ids.filter((id, index) => ids.indexOf(id) !== index);
+    assert.deepEqual(repeated, []);
   });
 
   it("name every quick action in QUICK_ACTION_ORDER", () => {

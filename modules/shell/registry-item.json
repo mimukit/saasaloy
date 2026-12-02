@@ -333,6 +333,10 @@
       "target": "@ui/lib/shell/nav-counts.ts"
     },
     {
+      "path": "files/ui/lib/shell/record-search.ts",
+      "target": "@ui/lib/shell/record-search.ts"
+    },
+    {
       "path": "files/ui/lib/shell/quick-actions.ts",
       "target": "@ui/lib/shell/quick-actions.ts"
     },

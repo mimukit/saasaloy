@@ -104,6 +104,7 @@ The CLI writes each table in full on every run, from the rows of the installed m
 | `api.routes` | 2 |
 | `ui.pageLinks` | 1 |
 | `admin.nav` | 1 |
+| `admin.searchSources` | 1 |
 | `web.agentEntries` | 1 |
 | `audit.actions` | 1 |
 

@@ -37,7 +37,19 @@ import type { AdminUser } from "@admin/lib/users-query";
 // checked against the generated route tree, so the row and the route arrive together or
 // neither does. The request itself lives in src/lib/users-query.ts, beside the overview's
 // own newest-users request, so the two keys share one prefix.
+/** `?user=<id>` opens that user's panel, so a palette result can link to one user. */
+interface UsersSearch {
+  user?: string;
+}
+
+function parseSearch(search: Record<string, unknown>): UsersSearch {
+  return typeof search.user === "string" && search.user !== ""
+    ? { user: search.user }
+    : {};
+}
+
 export const Route = createFileRoute("/users")({
+  validateSearch: parseSearch,
   loader: ({ context }) => context.queryClient.ensureQueryData(usersQuery),
   component: Users,
   errorComponent: UsersError,
@@ -151,7 +163,17 @@ function Users() {
   // press and DataTable reports a click; deciding what either means is this route's job,
   // which is what keeps the primitives reusable by the next screen.
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // The open panel lives in the search params, so a record search result can open it. The
+  // panel shows only a user the loaded page holds, which the api caps at 100.
+  const selectedId =
+    Route.useSearch({ select: (search) => search.user }) ?? null;
+  const navigate = Route.useNavigate();
+  const setSelectedId = (id: string | null): void => {
+    void navigate({
+      search: id === null ? {} : { user: id },
+      replace: true,
+    });
+  };
 
   const users = useMemo(() => data?.users ?? [], [data]);
 

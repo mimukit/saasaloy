@@ -1,7 +1,8 @@
 import { useQueries } from "@tanstack/react-query";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
-import { useState } from "react";
+import type { LucideIcon } from "lucide-react";
+import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 import { AttentionMenu } from "@repo/ui/blocks/shell/attention-menu";
@@ -15,17 +16,22 @@ import type { ShellLinkProps } from "@repo/ui/containers/shell/shell-nav";
 import { attentionRows } from "@repo/ui/lib/shell/attention";
 import type { AttentionSource } from "@repo/ui/lib/shell/attention";
 import { useCommands } from "@repo/ui/lib/shell/commands";
+import { RecordSearchContext } from "@repo/ui/lib/shell/record-search";
+import type { RecordSearch } from "@repo/ui/lib/shell/record-search";
 
 import { adminCommands } from "@admin/components/commands";
 import { NAV_AREAS, areaFor } from "@admin/components/nav";
 import { NAV_COUNTS } from "@admin/components/nav-counts";
 import { PageTrailContext } from "@admin/components/page-trail";
+import { SEARCH_SOURCES } from "@admin/components/search-sources";
 import type { PageTrailStep } from "@admin/components/page-trail";
 import { SETTINGS, settingsFor } from "@admin/components/settings";
 import { shellExtensions } from "@admin/components/shell-extensions";
 import { useSignOut } from "@admin/components/sign-out-button";
 import { rootWrappers } from "@admin/extend/root";
 import type { AdminSession } from "@admin/lib/auth";
+import { API_CREDENTIALS, API_HEADERS } from "@admin/lib/api";
+import { apiBaseUrl } from "@admin/lib/auth";
 import { initialsOf } from "@admin/lib/initials";
 import { navCountQuery } from "@admin/lib/nav-count";
 
@@ -37,7 +43,8 @@ import { navCountQuery } from "@admin/lib/nav-count";
 // one file to edit to add a screen. The live counts some rows show come from
 // ./nav-counts.ts, which a module extends with an `admin.navCounts` row. The same counts
 // feed the "Needs attention" menu in the header, so a module that adds a count gets a row
-// there too, with no second row.
+// there too, with no second row. The record lists the command palette searches come from
+// ./search-sources.ts, which a module extends with an `admin.searchSources` row.
 
 /** The sidebar row that stands for every settings page. */
 const SETTINGS_PATH = "/settings";
@@ -124,6 +131,45 @@ const ATTENTION_SOURCES: readonly AttentionSource[] = NAV_COUNTS.flatMap(
   }
 );
 
+/** A nav row as the record search reads it, for the icon of a result. */
+interface NavIconRow {
+  readonly to: string;
+  readonly icon: LucideIcon;
+}
+
+const NAV_ICON_ROWS: readonly NavIconRow[] = NAV_AREAS.flatMap((area) =>
+  area.groups.flatMap((group): readonly NavIconRow[] => group.items)
+);
+
+/**
+ * A record result's icon: the icon of the nav row whose path holds the result's path, the
+ * longest one when several do. `/shop/orders/abc` takes the Orders row's icon.
+ */
+function recordIcon(to: string): LucideIcon | undefined {
+  const path = to.split(/[?#]/u)[0] ?? to;
+  let found: NavIconRow | undefined;
+  for (const row of NAV_ICON_ROWS) {
+    const holds =
+      row.to !== "/" && (path === row.to || path.startsWith(`${row.to}/`));
+    if (holds && (found === undefined || row.to.length > found.to.length)) {
+      found = row;
+    }
+  }
+  return found?.icon;
+}
+
+/**
+ * One record search request. Plain `fetch` for the reason `fetchNavCount` gives: a source's
+ * `path` is data a module's table row wrote, with no route type to call it through.
+ */
+function searchRequest(path: string, signal: AbortSignal): Promise<Response> {
+  return fetch(`${apiBaseUrl}${path}`, {
+    credentials: API_CREDENTIALS,
+    headers: API_HEADERS,
+    signal,
+  });
+}
+
 /**
  * The live counts for every NAV_COUNTS entry, keyed by the row's `to`.
  *
@@ -200,60 +246,75 @@ export function AppShell({
   const settings = settingsFor(pathname);
   const navigate = useNavigate();
 
+  // A result's `to` may carry a search string (`/users?user=…`), so it goes in as `href`.
+  const recordSearch = useMemo<RecordSearch>(
+    () => ({
+      sources: SEARCH_SOURCES,
+      request: searchRequest,
+      open: (to) => {
+        void navigate({ href: to });
+      },
+      iconFor: recordIcon,
+    }),
+    [navigate]
+  );
+
   // The project's root wrappers go around the whole layout, so the sidebar, the header and
   // every page sit inside them. A wrapper here renders only for a signed-in admin.
   return (
     <RootWrappers>
-      <ShellLayout
-        areas={NAV_AREAS}
-        // With a single seeded area this always resolves to it, and adding a second area
-        // needs no change here.
-        area={areaFor(pathname)}
-        currentPath={pathname}
-        link={ShellNavLink}
-        account={{
-          name,
-          email: session.user.email,
-          initials: initialsOf(name),
-        }}
-        signOut={signOut}
-        extensions={shellExtensions}
-        counts={counts}
-        attention={
-          <AttentionMenu
-            rows={attention.rows}
-            total={attention.total}
-            link={ShellNavLink}
-            title={ATTENTION_WORDS.title}
-            emptyText={ATTENTION_WORDS.empty}
-          />
-        }
-        trail={
-          trail ??
-          (settings === undefined ? undefined : [{ label: settings.label }])
-        }
-        // Plain text: the sidebar row is the link to Settings, and a link here would carry
-        // the sidebar row's aria-current too.
-        root={settings === undefined ? undefined : { label: "Settings" }}
-      >
-        <AdminCommands signOut={signOut.signOut} />
-        <PageTrailContext value={setTrail}>
-          {settings === undefined ? (
-            children
-          ) : (
-            <SettingsLayout
-              items={SETTINGS_ITEMS}
-              current={settings.to}
+      <RecordSearchContext value={recordSearch}>
+        <ShellLayout
+          areas={NAV_AREAS}
+          // With a single seeded area this always resolves to it, and adding a second area
+          // needs no change here.
+          area={areaFor(pathname)}
+          currentPath={pathname}
+          link={ShellNavLink}
+          account={{
+            name,
+            email: session.user.email,
+            initials: initialsOf(name),
+          }}
+          signOut={signOut}
+          extensions={shellExtensions}
+          counts={counts}
+          attention={
+            <AttentionMenu
+              rows={attention.rows}
+              total={attention.total}
               link={ShellNavLink}
-              onSelect={(to) => {
-                void navigate({ to: to as LinkProps["to"] });
-              }}
-            >
-              {children}
-            </SettingsLayout>
-          )}
-        </PageTrailContext>
-      </ShellLayout>
+              title={ATTENTION_WORDS.title}
+              emptyText={ATTENTION_WORDS.empty}
+            />
+          }
+          trail={
+            trail ??
+            (settings === undefined ? undefined : [{ label: settings.label }])
+          }
+          // Plain text: the sidebar row is the link to Settings, and a link here would carry
+          // the sidebar row's aria-current too.
+          root={settings === undefined ? undefined : { label: "Settings" }}
+        >
+          <AdminCommands signOut={signOut.signOut} />
+          <PageTrailContext value={setTrail}>
+            {settings === undefined ? (
+              children
+            ) : (
+              <SettingsLayout
+                items={SETTINGS_ITEMS}
+                current={settings.to}
+                link={ShellNavLink}
+                onSelect={(to) => {
+                  void navigate({ to: to as LinkProps["to"] });
+                }}
+              >
+                {children}
+              </SettingsLayout>
+            )}
+          </PageTrailContext>
+        </ShellLayout>
+      </RecordSearchContext>
     </RootWrappers>
   );
 }

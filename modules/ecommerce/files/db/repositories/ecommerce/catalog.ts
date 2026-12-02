@@ -25,6 +25,7 @@ import {
   stockReservations,
   variantPrices,
 } from "../../schema/ecommerce";
+import { containsPattern } from "../record-search";
 import { newId } from "./shared";
 import type { Executor } from "./shared";
 import { stockLevels } from "./stock";
@@ -810,4 +811,31 @@ export async function onHandFor(
     .from(inventoryLevels)
     .where(eq(inventoryLevels.variantId, variantId));
   return row?.onHand ?? 0;
+}
+
+/** A product a search found: what the palette row shows. */
+export interface ProductMatch {
+  id: string;
+  title: string;
+  status: string;
+}
+
+/**
+ * Up to `limit` products whose title or a variant's SKU holds `text`, in any case, by
+ * title. Every status, so staff find a draft too.
+ */
+export async function searchProducts(
+  db: Executor,
+  text: string,
+  limit: number
+): Promise<ProductMatch[]> {
+  const pattern = containsPattern(text);
+  return db
+    .select({ id: products.id, status: products.status, title: products.title })
+    .from(products)
+    .where(
+      sql`(${products.title} ilike ${pattern} or exists (select 1 from ${productVariants} where ${productVariants.productId} = ${products.id} and ${productVariants.sku} ilike ${pattern}))`
+    )
+    .orderBy(asc(products.title), asc(products.id))
+    .limit(limit);
 }

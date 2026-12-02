@@ -40,6 +40,10 @@
       "target": "@ui/lib/command/filter.ts"
     },
     {
+      "path": "files/ui/lib/command/record-search.ts",
+      "target": "@ui/lib/command/record-search.ts"
+    },
+    {
       "path": "files/ui/blocks/command/keycaps.tsx",
       "target": "@ui/blocks/command/keycaps.tsx"
     },

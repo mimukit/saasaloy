@@ -143,6 +143,30 @@
       }
     },
     {
+      "table": "admin.searchSources",
+      "entry": {
+        "id": "customers",
+        "label": "Customers",
+        "path": "/admin/shop/customers/search"
+      }
+    },
+    {
+      "table": "admin.searchSources",
+      "entry": {
+        "id": "orders",
+        "label": "Orders",
+        "path": "/admin/shop/orders/search"
+      }
+    },
+    {
+      "table": "admin.searchSources",
+      "entry": {
+        "id": "products",
+        "label": "Products",
+        "path": "/admin/shop/products/search"
+      }
+    },
+    {
       "table": "admin.nav",
       "area": "/",
       "group": "Shop",
