@@ -38,9 +38,31 @@ import { adminNav } from "./nav.generated";
 //
 // The Settings row stands for every page in ./settings.ts, and is active on each of them.
 //
+// Every group label is one of NAV_GROUPS, and the sidebar shows the groups in that order.
+// A row that names another group fails typecheck, so a new group is a change to the list.
+//
 // The seed ships one area, "Admin". The sidebar lists every area's groups
 // in order, and the area's label is the first step of the header's page path; nothing
 // else has to change for a second area.
+/**
+ * The sidebar groups, in the order the sidebar shows them. A nav row names one of these;
+ * a new group is an edit to this list, never a label of a row's own.
+ */
+export const NAV_GROUPS = [
+  "Work",
+  "People",
+  "Shop",
+  "Payments",
+  "Content",
+  "Messaging",
+  "Team",
+] as const;
+
+export type NavGroupLabel = (typeof NAV_GROUPS)[number];
+
+/** The Settings row, the last row of the last group whatever the installed rows add. */
+const SETTINGS_PATH = "/settings";
+
 const SHIPPED_AREAS = [
   {
     label: "Admin",
@@ -48,21 +70,28 @@ const SHIPPED_AREAS = [
     icon: LayoutDashboardIcon,
     groups: [
       {
-        label: "Manage",
+        label: "Work",
         items: [
-          { to: "/", label: "Overview", icon: GaugeIcon, shortcut: "G O" },
+          { to: "/", label: "Dashboard", icon: GaugeIcon, shortcut: "G O" },
+        ],
+      },
+      {
+        label: "People",
+        items: [
           { to: "/users", label: "Users", icon: UsersIcon, shortcut: "G U" },
+        ],
+      },
+      {
+        label: "Team",
+        items: [
           {
             to: "/activity",
             label: "Activity",
             icon: HistoryIcon,
             shortcut: "G A",
           },
+          { to: SETTINGS_PATH, label: "Settings", icon: SettingsIcon },
         ],
-      },
-      {
-        label: "Team",
-        items: [{ to: "/settings", label: "Settings", icon: SettingsIcon }],
       },
     ],
   },
@@ -146,8 +175,8 @@ export function areaFor(pathname: string): NavArea {
 interface NavRow {
   /** The `to` of the area. */
   readonly area: string;
-  /** The label of the group. A group the area does not have yet goes after its last one. */
-  readonly group: string;
+  /** The label of the group, one of NAV_GROUPS. */
+  readonly group: NavGroupLabel;
   readonly to: string;
   readonly label: string;
 }
@@ -156,7 +185,7 @@ interface NavRow {
 interface ShippedArea {
   readonly to: string;
   readonly groups: readonly {
-    readonly label: string;
+    readonly label: NavGroupLabel;
     readonly items: readonly object[];
   }[];
 }
@@ -179,10 +208,11 @@ type WithRows<A extends readonly ShippedArea[], R> = {
 
 /**
  * The shipped areas with each row added to the group its `area` and `group` name, in the
- * order the rows come. A row whose area does not exist throws, so a typo fails the first
- * test that loads the nav.
+ * order the rows come. Groups follow NAV_GROUPS, and the Settings row ends the last one.
+ * A row whose area or group does not exist throws, so a typo fails the first test that
+ * loads the nav.
  */
-function withRows<
+export function withRows<
   const A extends readonly ShippedArea[],
   const R extends readonly NavRow[],
 >(areas: A, rows: R): WithRows<A, R[number]> {
@@ -197,12 +227,32 @@ function withRows<
         `The nav row ${item.to} names the area ${to}, and NAV_AREAS has no area with that \`to\`.`
       );
     }
+    if (!NAV_GROUPS.includes(label)) {
+      throw new Error(
+        `The nav row ${item.to} names the group ${label}, and NAV_GROUPS has no such group.`
+      );
+    }
     let group = area.groups.find((candidate) => candidate.label === label);
     if (group === undefined) {
       group = { items: [], label };
       area.groups.push(group);
     }
     group.items.push(item);
+  }
+  for (const area of merged) {
+    area.groups.sort(
+      (left, right) =>
+        NAV_GROUPS.indexOf(left.label) - NAV_GROUPS.indexOf(right.label)
+    );
+    const settings = area.groups
+      .flatMap((group) => group.items)
+      .find((item) => "to" in item && item.to === SETTINGS_PATH);
+    if (settings !== undefined) {
+      for (const group of area.groups) {
+        group.items = group.items.filter((item) => item !== settings);
+      }
+      area.groups.at(-1)?.items.push(settings);
+    }
   }
   return merged as unknown as WithRows<A, R[number]>;
 }

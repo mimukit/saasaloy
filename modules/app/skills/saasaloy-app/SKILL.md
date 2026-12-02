@@ -41,11 +41,23 @@ A screen an anonymous visitor must open, such as a second sign-in screen, needs 
 Then put it in the sidebar: add a row to `NAV_AREAS` in `src/components/nav.ts`. The `to` is checked against the route tree, so a typo fails `pnpm typecheck`. A row takes an optional `shortcut`, `G` then a letter written as `"G P"`; pick the letter by hand and keep it unique, because the tool repo's `commands.test.ts` fails on two rows with one shortcut. Every row becomes a "Go to <label>" command in `src/components/commands.ts`, which `AppShell` declares next to sign out and the three theme choices. A screen declares its own with `useCommands(commands, { scope: "route", label })`. They do nothing until the `command` module is installed, which appends itself to `src/components/shell-extensions.ts`.
 
 ```ts
-items: [
-  { to: "/", label: "Home", icon: HouseIcon, shortcut: "G H" },
-  { to: "/projects", label: "Projects", icon: FolderIcon, shortcut: "G P" },
-],
+{
+  label: "Workspace",
+  items: [
+    { to: "/projects", label: "Projects", icon: FolderIcon, shortcut: "G P" },
+  ],
+},
 ```
+
+Every row names one group of `NAV_GROUPS` in `nav.ts`. The sidebar shows the groups in this order:
+
+| Group | Rows |
+|---|---|
+| Work | Home |
+| Workspace | Agents (`agent`), Notifications (`notification`) |
+| Account | Settings |
+
+A row that names another group fails `pnpm typecheck`, throws when the nav loads, and fails the tool repo's `nav.test.ts`, which reads every module's `app.nav` rows. A new group needs a change to `NAV_GROUPS`, at the position the sidebar should show it. A module adds its row with an `app.nav` table row (`area`, `group`, `entry` and the icon `import`), which the CLI writes into `src/components/nav.generated.ts`. Settings is always the last row of the last group: `withRows` moves it there after it adds the module rows.
 
 ### Add a live count to a nav row
 

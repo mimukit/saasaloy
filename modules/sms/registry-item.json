@@ -63,7 +63,7 @@
     {
       "table": "admin.nav",
       "area": "/",
-      "group": "Manage",
+      "group": "Messaging",
       "entry": {
         "to": "/sms",
         "label": "SMS"

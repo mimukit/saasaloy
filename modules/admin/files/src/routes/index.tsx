@@ -171,7 +171,7 @@ function Dashboard() {
     // No `detail` prop here: the overview has nothing to select, so PageLayout renders a
     // single column. /users is the screen that passes one.
     <PageLayout>
-      <PageHeader title="Overview" />
+      <PageHeader title="Dashboard" />
 
       <PageBody>
         {/* Each card owns its own loading and failure. The two cards share one request.
@@ -192,7 +192,7 @@ function Dashboard() {
 function DashboardError({ error, reset }: ErrorComponentProps) {
   return (
     <PageLayout>
-      <PageHeader title="Overview" />
+      <PageHeader title="Dashboard" />
       <ErrorState
         code={errors.renderFailure.code}
         title={errors.renderFailure.title}

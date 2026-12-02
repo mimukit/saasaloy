@@ -335,7 +335,7 @@ describe("pageExample", () => {
 
   it("names the second Navigation row, past the root page", () => {
     assert.equal(
-      pageExample(navigation(["Go to Overview", "Go to Users"])),
+      pageExample(navigation(["Go to Dashboard", "Go to Users"])),
       "users"
     );
   });

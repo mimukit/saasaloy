@@ -193,9 +193,9 @@ Loading, not-found and error handling come with the app as well:
 - `src/main.tsx` sets `defaultPendingComponent` to the `PageSkeleton` block and `defaultErrorComponent` to `RouteError` (`src/components/route-error.tsx`), which renders the shell `ErrorState` with a retry and the error's message. Every route gets a skeleton while its loader runs and an error screen when it throws, inside the frame, with no code of its own.
 - `__root.tsx` carries a `notFoundComponent` and an `errorComponent` that render the same shell `ErrorState`, so an unknown address shows the themed 404 inside the shell.
 
-A route sets its own `errorComponent` only when its words should differ, as `/users` and the overview do. Never register a second `notFoundComponent`: it captures every miss below it. Change the words in `packages/ui/src/content/errors.ts`, not in a new component. The router types `error` as `unknown`, so read a message with `error instanceof Error ? error.message : undefined` and pass it as `detail`.
+A route sets its own `errorComponent` only when its words should differ, as `/users` and the dashboard do. Never register a second `notFoundComponent`: it captures every miss below it. Change the words in `packages/ui/src/content/errors.ts`, not in a new component. The router types `error` as `unknown`, so read a message with `error instanceof Error ? error.message : undefined` and pass it as `detail`.
 
-Putting the screen in the sidebar is a separate, optional step. See [The shell](#the-shell) below.
+Putting the screen in the sidebar is a separate, optional step. The row goes in one of the fixed groups of `NAV_GROUPS` in `src/components/nav.ts`: Work, People, Shop, Payments, Content, Messaging, Team. A new group needs a change to that list. See [The shell](#the-shell) below.
 
 #### The shell
 
@@ -212,30 +212,48 @@ Active state is `aria-current`. `AppShell`'s link component wraps TanStack Route
 
 ##### Add a nav group or an area
 
-`NAV_AREAS` in `src/components/nav.ts` is the one list to edit:
+`NAV_GROUPS` and `NAV_AREAS` in `src/components/nav.ts` are the two lists to edit. `NAV_GROUPS` holds the sidebar groups, in the order the sidebar shows them:
+
+| Group | Rows |
+|---|---|
+| Work | Dashboard |
+| People | Users, Teams (`teams`), Login codes (`auth-phone`) |
+| Shop | Products, Orders, Customers, Reports (`ecommerce`) |
+| Payments | Payments (`payment`), Subscription (`subscription`) |
+| Content | Blog (`cms`) |
+| Messaging | SMS (`sms`) |
+| Team | Activity, Settings |
+
+Every nav row names one of these groups. A row that names another group fails `pnpm typecheck`, throws when the nav loads, and fails the tool repo's `nav.test.ts`, which reads every module's `admin.nav` rows. Pick the group by the activity the screen serves, never a group of the module's own. A new group needs a change to `NAV_GROUPS`, at the position the sidebar should show it. Settings is always the last row of the last group: `withRows` moves it there after it adds the module rows.
 
 ```tsx
-export const NAV_AREAS = [
+const SHIPPED_AREAS = [
   {
     label: "Admin",
     to: "/",
     icon: LayoutDashboardIcon,
     groups: [
       {
-        label: "Manage",
+        label: "Work",
         items: [
-          { to: "/", label: "Overview", icon: GaugeIcon, shortcut: "G O" },
+          { to: "/", label: "Dashboard", icon: GaugeIcon, shortcut: "G O" },
+        ],
+      },
+      {
+        label: "People",
+        items: [
           { to: "/users", label: "Users", icon: UsersIcon, shortcut: "G U" },
         ],
       },
+      // Team: Activity, then Settings
     ],
   },
 ] as const;
 ```
 
 - **A new nav row** is one entry in an existing group's `items`. It needs `to`, `label` and `icon`, and takes an optional `count` and an optional `shortcut`, `G` then a letter written as `"G R"`. Pick the letter by hand and keep it unique; the tool repo's `commands.test.ts` fails on two rows with one shortcut, and the `command` module reports a conflict. A feature module adds its row with an `admin.nav` table row (`area`, `group`, `entry` and the icon `import`), which the CLI writes into `src/components/nav.generated.ts`. A row of your own goes in `nav.ts`, never in the generated file.
-- **A new group** is one entry in an area's `groups`, with a `label` and its own `items`. The sidebar renders it under the ones above it, with its label.
-- **A new area** is one entry in `NAV_AREAS`. The sidebar lists every area's groups in order, and `areaFor(pathname)` picks the area whose label starts the header's page path.
+- **A new group** is one label added to `NAV_GROUPS`, then one entry in an area's `groups` or a row that names it. The sidebar shows the groups in list order, whatever order the rows come in.
+- **A new area** is one entry in `SHIPPED_AREAS`. The sidebar lists every area's groups in order, and `areaFor(pathname)` picks the area whose label starts the header's page path.
 
 Keep the `as const`. It is what holds every `to` at a literal type the router can check, so a nav entry naming a route that does not exist fails `pnpm typecheck` instead of 404-ing in the browser. The shell in `@repo/ui` reads the entries through structural types with `to: string`; the one cast from that string back to a route lives in `AppShell`'s link component.
 
@@ -527,7 +545,7 @@ The scaffold's defaults are `retry: 1` and `staleTime: 30_000` — backoffice nu
 ones. An admin clicks between a handful of screens, so a short stale window keeps a revisit instant,
 and one retry absorbs a dropped packet without sitting on a down api for seconds.
 
-A data route needs no `errorComponent` of its own: the router's default renders the shell `ErrorState` for a loader's throw and for a render failure. Add one only when the words should say more, as `/users` and the overview do.
+A data route needs no `errorComponent` of its own: the router's default renders the shell `ErrorState` for a loader's throw and for a render failure. Add one only when the words should say more, as `/users` and the dashboard do.
 
 The overview at `/` is the exception to awaiting in the loader. Its loader calls `prefetchQuery` for `/health` and for `newestUsersQuery` and awaits neither, so the page paints at once, and each card renders its own skeleton, its data, or its own failure. A down api shows "Unreachable" in the health card and never swaps the page for an error screen. Copy that shape for a dashboard whose cards read separate requests; await in the loader for a screen that is one list.
 

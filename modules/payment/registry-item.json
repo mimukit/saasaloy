@@ -90,7 +90,7 @@
     {
       "table": "admin.nav",
       "area": "/",
-      "group": "Manage",
+      "group": "Payments",
       "entry": {
         "to": "/payments",
         "label": "Payments"

@@ -122,7 +122,7 @@
     {
       "table": "admin.nav",
       "area": "/",
-      "group": "Manage",
+      "group": "Payments",
       "entry": {
         "to": "/subscription",
         "label": "Subscription"

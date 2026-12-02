@@ -161,7 +161,7 @@
     {
       "table": "admin.nav",
       "area": "/",
-      "group": "Manage",
+      "group": "People",
       "entry": {
         "to": "/login-codes",
         "label": "Login codes"

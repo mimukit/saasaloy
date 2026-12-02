@@ -145,7 +145,7 @@ describe("teams module descriptor", () => {
         {
           table: "admin.nav",
           area: "/",
-          group: "Manage",
+          group: "People",
           entry: { to: "/teams", label: "Teams" },
           import: { name: "UsersRoundIcon", from: "lucide-react" },
         },

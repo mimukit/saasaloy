@@ -66,11 +66,11 @@ describe("adminCommands", () => {
     }
   });
 
-  it("binds G O to Overview and G U to Users", () => {
+  it("binds G O to Dashboard and G U to Users", () => {
     const { commands } = build();
     const keyOf = (title: string) =>
       commands.find((command) => command.title === title)?.shortcut;
-    assert.equal(keyOf("Go to Overview"), "G O");
+    assert.equal(keyOf("Go to Dashboard"), "G O");
     assert.equal(keyOf("Go to Users"), "G U");
   });
 
