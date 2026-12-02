@@ -37,6 +37,7 @@ Target: no numeric target (owner, grill Q5). No baseline exists, and the goal is
 | Test approach (grill Q16: no new runner) | Pure rules (group list check, chip text, search debounce and grouping) as `node --test` units beside the source, as `commands.test.ts` does today. Each new search endpoint gets a vitest route test, as `admin-users.vitest.ts` does. One Playwright spec extends `modules/command/files/e2e/specs/command-keyboard.spec.ts` for record results. |
 | UI house rules | `modules/admin/files/DESIGN.md` (dense, panelled backoffice, alpha hairlines, coss primitives) and the shell skill. Cards in one row share one height. The theme toggle keeps light, dark and system. Every new screen renders in both themes. |
 | Visual reference | The two PrimeShopr screenshots above set the direction. The approval of Saasaloy's own mockups is still to come, in Phase 1, which stays attended and runs before every other phase (grill Q17). |
+| Mockup approved | Round 0130-r1, approved by the owner on 2026-12-02. Gist `https://gist.github.com/mimukit/60e583e0d41a1156c2a59e4b5a6a4b2a`, files `0130-r1-*`, issue comment `https://github.com/mimukit/saasaloy/issues/416#issuecomment-7344058169`. Approved with four changes that the build makes in code, with no second round: every app screen's palette trigger reads "Search commands…"; the dashboard behind the palette matches the dashboard images and sidebar counts are right-aligned numbers; one product mark and one icon per row on every screen; the greeting is centered. Final group labels: admin Work (Dashboard), People (Users, Teams, Login codes), Shop (Products, Orders, Customers, Reports), Payments (Payments, Subscription), Content (Blog), Messaging (SMS), Team (Activity, Settings); app Work (Home), Workspace (Agents, Notifications), Account (Settings). The admin dashboard drops the newest-users card. Quick actions: admin Find a user `G U`, Review payments `G P`, Open orders `G R`, Add a product `C P`, See activity `G A`, Show all shortcuts `?`; app Open notifications `G N`, Open agents `G A`, Edit your profile `G S`, Show all shortcuts `?`. |
 | Outward actions | Commit and push this plan to `main`. File the issues later with issuekit, as a separate step (grill Q18). |
 
 ## Approach
@@ -98,7 +99,7 @@ Done when: `pnpm docs:check` and `pnpm docs:stale` pass, and the repo's done-gat
 
 ## Open questions
 
-None. The grill on 2026-12-02 settled every decision. The sidebar group labels stay open by design until the mockup approval in Phase 1.
+None. The grill on 2026-12-02 settled every decision, and the mockup approval on 2026-12-02 made the sidebar group labels final.
 
 ## Non-goals
 
