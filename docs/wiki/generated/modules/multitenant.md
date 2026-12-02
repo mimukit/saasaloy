@@ -78,7 +78,7 @@ The CLI writes each table in full on every run, from the rows of the installed m
 | Table | Rows |
 |---|---|
 | `api.routes` | 2 |
-| `admin.nav` | 1 |
+| `admin.settings` | 1 |
 
 ## See the rest
 

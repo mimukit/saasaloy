@@ -62,6 +62,8 @@ Files:
 - `@app/lib/notifications.ts`
 - `@app/components/notification-extension.tsx`
 - `@app/routes/notifications.tsx`
+- `@app/components/notification-preferences-panel.tsx`
+- `@app/routes/notification-settings.tsx`
 
 ## Patches it applies
 
@@ -82,6 +84,7 @@ This module owns no registration table.
 | `worker.handlers` | 1 |
 | `app.shellExtensions` | 1 |
 | `app.nav` | 1 |
+| `app.settings` | 1 |
 | `app.navCounts` | 1 |
 
 ## See the rest

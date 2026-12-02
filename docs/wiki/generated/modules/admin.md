@@ -41,7 +41,7 @@ pnpm install
 
 ## Files and workspaces it writes
 
-- Workspace `apps/admin`, 35 files.
+- Workspace `apps/admin`, 38 files.
   - Alias `@admin` points at `apps/admin/src`.
 Files:
 - `@config/sections/admin.ts`
@@ -79,6 +79,7 @@ The CLI writes each table in full on every run, from the rows of the installed m
 |---|---|---|
 | `admin.navCounts` | `@admin/components/nav-counts.generated.ts` | `objects` |
 | `admin.nav` | `@admin/components/nav.generated.ts` | `nav` |
+| `admin.settings` | `@admin/components/settings.generated.ts` | `nav` |
 | `admin.shellExtensions` | `@admin/components/shell-extensions.generated.ts` | `calls` |
 | `audit.actions` | `@api/lib/audit-actions.generated.ts` | `calls` |
 

@@ -173,7 +173,8 @@ This module owns no registration table.
 | `audit.actions` | 1 |
 | `payment.listeners` | 1 |
 | `admin.navCounts` | 1 |
-| `admin.nav` | 5 |
+| `admin.nav` | 4 |
+| `admin.settings` | 1 |
 | `ui.pageLinks` | 1 |
 
 ## See the rest

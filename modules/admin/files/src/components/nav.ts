@@ -14,7 +14,7 @@ import {
   GaugeIcon,
   HistoryIcon,
   LayoutDashboardIcon,
-  ShieldIcon,
+  SettingsIcon,
   UsersIcon,
 } from "lucide-react";
 import { adminNav } from "./nav.generated";
@@ -36,7 +36,9 @@ import { adminNav } from "./nav.generated";
 // that carries it, and components/commands.test.ts fails on two rows with one shortcut.
 // It binds only when the `command` module is installed; without it the key does nothing.
 //
-// The seed ships one area, "Admin", with one group. The sidebar lists every area's groups
+// The Settings row stands for every page in ./settings.ts, and is active on each of them.
+//
+// The seed ships one area, "Admin". The sidebar lists every area's groups
 // in order, and the area's label is the first step of the header's page path; nothing
 // else has to change for a second area.
 const SHIPPED_AREAS = [
@@ -51,18 +53,16 @@ const SHIPPED_AREAS = [
           { to: "/", label: "Overview", icon: GaugeIcon, shortcut: "G O" },
           { to: "/users", label: "Users", icon: UsersIcon, shortcut: "G U" },
           {
-            to: "/members",
-            label: "Members",
-            icon: ShieldIcon,
-            shortcut: "G M",
-          },
-          {
             to: "/activity",
             label: "Activity",
             icon: HistoryIcon,
             shortcut: "G A",
           },
         ],
+      },
+      {
+        label: "Team",
+        items: [{ to: "/settings", label: "Settings", icon: SettingsIcon }],
       },
     ],
   },

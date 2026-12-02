@@ -11,6 +11,9 @@ import {
 } from "./convert-tables.ts";
 
 const MODULES = fileURLToPath(new URL("../modules", import.meta.url));
+const BASE_DESCRIPTOR = fileURLToPath(
+  new URL("../packages/cli/templates/base/_saasaloy-base.json", import.meta.url)
+);
 
 const PROVIDER = `{
   "name": "email-console",
@@ -101,8 +104,22 @@ describe("the converted registry", () => {
   });
 
   it("names a table for every row, and an owner for every table", () => {
-    const ids = new Set(Object.values(TABLES).map((spec) => spec.id));
-    assert.equal(ids.size, 50);
+    const converted = new Set(Object.values(TABLES).map((spec) => spec.id));
+    assert.equal(converted.size, 50);
+    // A table declared after the conversion is in a descriptor's `tables`, not in TABLES.
+    const declared = [
+      ...names.map((name) => join(MODULES, name, "registry-item.json")),
+      BASE_DESCRIPTOR,
+    ].flatMap((path) =>
+      (
+        (
+          JSON.parse(readFileSync(path, "utf-8")) as {
+            tables?: { id: string }[];
+          }
+        ).tables ?? []
+      ).map((table) => table.id)
+    );
+    const ids = new Set([...converted, ...declared]);
     for (const name of names) {
       const item = JSON.parse(
         readFileSync(join(MODULES, name, "registry-item.json"), "utf-8")

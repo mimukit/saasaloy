@@ -285,6 +285,10 @@
       "target": "@ui/containers/shell/page-layout.tsx"
     },
     {
+      "path": "files/ui/containers/shell/settings-layout.tsx",
+      "target": "@ui/containers/shell/settings-layout.tsx"
+    },
+    {
       "path": "files/ui/containers/shell/shell-layout.tsx",
       "target": "@ui/containers/shell/shell-layout.tsx"
     },

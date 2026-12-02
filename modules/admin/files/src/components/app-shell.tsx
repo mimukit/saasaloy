@@ -9,6 +9,7 @@ import {
   applyThemeChoice,
   currentThemeChoice,
 } from "@repo/ui/blocks/shell/theme-toggle";
+import { SettingsLayout } from "@repo/ui/containers/shell/settings-layout";
 import { ShellLayout } from "@repo/ui/containers/shell/shell-layout";
 import type { ShellLinkProps } from "@repo/ui/containers/shell/shell-nav";
 import { attentionRows } from "@repo/ui/lib/shell/attention";
@@ -21,6 +22,7 @@ import { NAV_AREAS, areaFor } from "@admin/components/nav";
 import { NAV_COUNTS } from "@admin/components/nav-counts";
 import { PageTrailContext } from "@admin/components/page-trail";
 import type { PageTrailStep } from "@admin/components/page-trail";
+import { SETTINGS, settingsFor } from "@admin/components/settings";
 import { shellExtensions } from "@admin/components/shell-extensions";
 import { useSignOut } from "@admin/components/sign-out-button";
 import { rootWrappers } from "@admin/extend/root";
@@ -39,6 +41,15 @@ import { initialsOf } from "@admin/lib/initials";
 // feed the "Needs attention" menu in the header, so a module that adds a count gets a row
 // there too, with no second row.
 
+/** The sidebar row that stands for every settings page. */
+const SETTINGS_PATH = "/settings";
+
+/** The router's `aria-current` on an inactive link: unset. */
+const NOT_CURRENT = {};
+
+/** The settings row's look on every settings page, where the router sees no match. */
+const SETTINGS_CURRENT = { "aria-current": "page" } as const;
+
 /**
  * The link the shell renders for every nav entry. TanStack Router sets aria-current on
  * the active link, which is the attribute the shell styles.
@@ -48,10 +59,29 @@ import { initialsOf } from "@admin/lib/initials";
  * from NAV_AREAS.
  */
 function ShellNavLink({ to, exact, ...props }: ShellLinkProps) {
+  const inSettings = useRouterState({
+    select: (state) => settingsFor(state.location.pathname) !== undefined,
+  });
   return (
-    <Link {...props} to={to as LinkProps["to"]} activeOptions={{ exact }} />
+    <Link
+      {...props}
+      to={to as LinkProps["to"]}
+      activeOptions={{ exact }}
+      // A settings page keeps its own path, so the router never matches `/settings` there.
+      inactiveProps={
+        to === SETTINGS_PATH && inSettings ? SETTINGS_CURRENT : NOT_CURRENT
+      }
+    />
   );
 }
+
+/** The rows of the Settings frame, in the shape the shell reads. */
+const SETTINGS_ITEMS = SETTINGS.map(({ to, label, icon, group }) => ({
+  to,
+  label,
+  icon,
+  section: group,
+}));
 
 /**
  * Wraps `children` in each of the project's root wrappers, the first entry outermost.
@@ -200,6 +230,10 @@ export function AppShell({
 
   const name = session.user.name || session.user.email;
 
+  // A settings page sits in the Settings frame, and its path reads "Settings / <page>".
+  const settings = settingsFor(pathname);
+  const navigate = useNavigate();
+
   // The project's root wrappers go around the whole layout, so the sidebar, the header and
   // every page sit inside them. A wrapper here renders only for a signed-in admin.
   return (
@@ -228,10 +262,31 @@ export function AppShell({
             emptyText={ATTENTION_WORDS.empty}
           />
         }
-        trail={trail}
+        trail={
+          trail ??
+          (settings === undefined ? undefined : [{ label: settings.label }])
+        }
+        // Plain text: the sidebar row is the link to Settings, and a link here would carry
+        // the sidebar row's aria-current too.
+        root={settings === undefined ? undefined : { label: "Settings" }}
       >
         <AdminCommands signOut={signOut.signOut} />
-        <PageTrailContext value={setTrail}>{children}</PageTrailContext>
+        <PageTrailContext value={setTrail}>
+          {settings === undefined ? (
+            children
+          ) : (
+            <SettingsLayout
+              items={SETTINGS_ITEMS}
+              current={settings.to}
+              link={ShellNavLink}
+              onSelect={(to) => {
+                void navigate({ to: to as LinkProps["to"] });
+              }}
+            >
+              {children}
+            </SettingsLayout>
+          )}
+        </PageTrailContext>
       </ShellLayout>
     </RootWrappers>
   );

@@ -1,15 +1,13 @@
-import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
-import { ArrowRightIcon, RefreshCwIcon } from "lucide-react";
+import { ArrowRightIcon } from "lucide-react";
 
 import { ErrorState } from "@repo/ui/blocks/shell/error-state";
 import { PageHeader } from "@repo/ui/blocks/shell/page-header";
 import { Avatar, AvatarFallback } from "@repo/ui/components/shell/avatar";
-import { Button } from "@repo/ui/components/shell/button";
 import {
   Card,
-  CardAction,
   CardDescription,
   CardFooter,
   CardHeader,
@@ -22,49 +20,24 @@ import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 import { errors } from "@repo/ui/content/errors";
 
 import { whenLabel } from "@admin/lib/activity";
-import { api } from "@admin/lib/api";
 import { initialsOf } from "@admin/lib/initials";
 import { NEWEST_USERS_COUNT, newestUsersQuery } from "@admin/lib/users-query";
 
-// The convention every admin screen follows, written once here so a feature module can
-// copy it: describe the request as `queryOptions(...)`, prefetch it in the route's
-// `loader`, read it in the component with `useQuery`, and invalidate it by key.
-//
-// `queryOptions` is what ties those three together. The key and the fetcher are declared
-// in one object, so the loader, the component and any invalidation elsewhere in the app
-// cannot drift apart the way three hand-written `queryKey` arrays would.
-//
-// The fetcher throws on a non-2xx answer on purpose. `fetch` resolves a 500 like any
-// other response, so without the check a failed request would land in the cache as data
-// and the screen would render an error body as if it were health.
-const healthQuery = queryOptions({
-  queryKey: ["health"],
-  queryFn: async () => {
-    const res = await api.health.$get();
-    if (!res.ok) {
-      throw new Error(`The api answered ${res.status}.`);
-    }
-    // Typed from apps/api's route chain, not asserted here. Change what
-    // src/routes/health.ts returns and this call site is where the compiler complains.
-    return res.json();
-  },
-});
-
-// The dashboard at `/`: the api's health, the user count, and the five newest sign-ups.
-// Two requests, `GET /health` and `GET /admin/users?limit=5&sortBy=createdAt&sortDirection=desc`.
-// The api sorts and counts: the answer holds the five newest rows and `total`, the count
-// of every account, so the overview fetches five rows to show five.
+// The dashboard at `/`: the user count and the five newest sign-ups, from one request,
+// `GET /admin/users?limit=5&sortBy=createdAt&sortDirection=desc`. The api's health is on
+// the System settings page. The api sorts and counts: the answer holds the five newest
+// rows and `total`, the count of every account, so the overview fetches five rows to
+// show five.
 // `createFileRoute("/")` is generated from this file's path under src/routes/; the router
 // plugin writes the id, so never rename it by hand.
 //
-// The loader starts both requests and awaits neither. `prefetchQuery` never throws, so a
+// The loader starts the request and does not await it. `prefetchQuery` never throws, so a
 // down api cannot hold the first paint or swap the page for an error screen: the page
 // paints at once, and each card shows its own skeleton, then its data or its own failure.
 // Starting them here rather than on mount still buys the head start `defaultPreload:
 // "intent"` gives on hover, and a cached, unexpired entry skips the fetch.
 export const Route = createFileRoute("/")({
   loader: ({ context }) => {
-    void context.queryClient.prefetchQuery(healthQuery);
     void context.queryClient.prefetchQuery(newestUsersQuery);
   },
   component: Dashboard,
@@ -78,72 +51,6 @@ function CardFailure({ label, error }: { label: string; error: Error }) {
       <StatusPill label={label} tone="bad" />
       <p className="text-muted-foreground text-xs">{error.message}</p>
     </div>
-  );
-}
-
-function HealthCard() {
-  const queryClient = useQueryClient();
-  const health = useQuery(healthQuery);
-  const status = health.data?.status;
-
-  let body;
-  if (health.isPending) {
-    body = (
-      <div className="flex flex-col gap-2" aria-busy="true">
-        <Skeleton className="h-6 w-28" />
-        <Skeleton className="h-3 w-44" />
-        <p className="text-muted-foreground text-xs">Checking…</p>
-      </div>
-    );
-  } else if (health.isError) {
-    body = (
-      <div className="flex flex-col items-start gap-1.5" role="alert">
-        <StatusPill label="Unreachable" tone="bad" />
-        <p className="text-muted-foreground text-xs">
-          The api did not answer <code className="font-mono">/health</code>.
-          Retry, or check the api logs.
-        </p>
-      </div>
-    );
-  } else {
-    body = (
-      <div className="flex flex-col items-start gap-1.5">
-        {/* "ok" is the one healthy answer; anything else is worth a second look,
-            so it takes the `warn` tone rather than a quiet neutral one. */}
-        {status === "ok" ? (
-          <StatusPill label="Healthy" tone="ok" />
-        ) : (
-          <StatusPill label={status ?? "Unknown"} tone="warn" />
-        )}
-        <p className="text-muted-foreground text-xs">
-          Checked {new Date(health.dataUpdatedAt).toLocaleTimeString()}
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardDescription>API health</CardDescription>
-        <CardAction>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Check the api again"
-            loading={health.isFetching}
-            // Invalidation, not `refetch()`: marking the key stale refreshes every screen
-            // holding it, and it is the same call a mutation's `onSuccess` makes.
-            onClick={() =>
-              queryClient.invalidateQueries({ queryKey: healthQuery.queryKey })
-            }
-          >
-            <RefreshCwIcon />
-          </Button>
-        </CardAction>
-      </CardHeader>
-      <CardPanel className="pt-0">{body}</CardPanel>
-    </Card>
   );
 }
 
@@ -267,13 +174,10 @@ function Dashboard() {
       <PageHeader title="Overview" />
 
       <PageBody>
-        {/* Each card reads its own query and owns its own loading and failure, so one
-            slow or failed request never blanks the other two. The users and newest
-            cards share one request. `grid-cols-1` gives the single column a zero
-            minimum, so a long name truncates inside its card instead of widening
-            every card past a phone screen. */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <HealthCard />
+        {/* Each card owns its own loading and failure. The two cards share one request.
+            `grid-cols-1` gives the single column a zero minimum, so a long name truncates
+            inside its card instead of widening every card past a phone screen. */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <UsersCard />
           <NewestCard />
         </div>

@@ -103,9 +103,10 @@
       }
     },
     {
-      "table": "admin.nav",
+      "table": "admin.settings",
       "area": "/",
-      "group": "Manage",
+      "group": "General",
+      "order": 10,
       "entry": {
         "to": "/roles",
         "label": "Roles"

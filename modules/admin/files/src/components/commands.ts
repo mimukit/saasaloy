@@ -7,9 +7,11 @@ import type { Theme } from "@repo/ui/lib/theme";
 // `node --test`, and that runner resolves no workspace alias.
 import { NAV_AREAS, navShortcut } from "./nav";
 import type { NavItem } from "./nav";
+import { SETTINGS } from "./settings";
+import type { SettingsItem } from "./settings";
 
-// The admin app's own commands: one "Go to …" per NAV_AREAS row, sign out, and the three
-// theme choices. app-shell.tsx declares them in the `global` scope through `useCommands`,
+// The admin app's own commands: one "Go to …" per NAV_AREAS row and per SETTINGS row, sign
+// out, and the three theme choices. app-shell.tsx declares them in the `global` scope through `useCommands`,
 // and a page declares its own in the `route` scope (see routes/users.tsx).
 //
 // With no `command` module installed, nothing reads them, and the app behaves as it did.
@@ -21,7 +23,7 @@ import type { NavItem } from "./nav";
 
 /** The side effects the commands call. app-shell.tsx passes the real ones in. */
 export interface AdminCommandActions {
-  navigate: (to: NavItem["to"]) => void;
+  navigate: (to: NavItem["to"] | SettingsItem["to"]) => void;
   signOut: () => void;
   setTheme: (theme: Theme) => void;
   /** The theme choice in use now, read when the palette renders its "Current" mark. */
@@ -54,9 +56,12 @@ export function adminCommands({
 }: AdminCommandActions): Command[] {
   // Annotated, because two groups hold two different tuple types and `flatMap` would
   // otherwise infer its element type from the first one alone.
-  const items: readonly NavItem[] = NAV_AREAS.flatMap((area) =>
-    area.groups.flatMap((group): readonly NavItem[] => group.items)
-  );
+  const items: readonly (NavItem | SettingsItem)[] = [
+    ...NAV_AREAS.flatMap((area) =>
+      area.groups.flatMap((group): readonly NavItem[] => group.items)
+    ),
+    ...SETTINGS,
+  ];
 
   const goTo = items.map((item): Command => ({
     id: `admin.go-to-${commandSlug(item.label)}`,

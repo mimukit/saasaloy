@@ -7,9 +7,11 @@ import type { Theme } from "@repo/ui/lib/theme";
 // `node --test`, and that runner resolves no workspace alias.
 import { NAV_AREAS, navShortcut } from "./nav";
 import type { NavItem } from "./nav";
+import { SETTINGS } from "./settings";
+import type { SettingsItem } from "./settings";
 
-// The app's own commands: one "Go to …" per NAV_AREAS row, sign out, and the three
-// theme choices. app-shell.tsx declares them in the `global` scope through `useCommands`.
+// The app's own commands: one "Go to …" per NAV_AREAS row and per SETTINGS row, sign out,
+// and the three theme choices. app-shell.tsx declares them in the `global` scope through `useCommands`.
 // A screen declares its own with `useCommands(commands, { scope: "route", label })`, where
 // `label` is the page title the palette groups them under.
 //
@@ -22,7 +24,7 @@ import type { NavItem } from "./nav";
 
 /** The side effects the commands call. app-shell.tsx passes the real ones in. */
 export interface AppCommandActions {
-  navigate: (to: NavItem["to"]) => void;
+  navigate: (to: NavItem["to"] | SettingsItem["to"]) => void;
   signOut: () => void;
   setTheme: (theme: Theme) => void;
   /** The theme choice in use now, read when the palette renders its "Current" mark. */
@@ -53,9 +55,12 @@ export function appCommands({
   setTheme,
   currentTheme,
 }: AppCommandActions): Command[] {
-  const items: readonly NavItem[] = NAV_AREAS.flatMap((area) =>
-    area.groups.flatMap((group) => group.items)
-  );
+  const items: readonly (NavItem | SettingsItem)[] = [
+    ...NAV_AREAS.flatMap((area) =>
+      area.groups.flatMap((group): readonly NavItem[] => group.items)
+    ),
+    ...SETTINGS,
+  ];
 
   const goTo = items.map((item): Command => ({
     id: `app.go-to-${commandSlug(item.label)}`,

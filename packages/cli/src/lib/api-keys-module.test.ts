@@ -149,13 +149,13 @@ describe("the api-keys-organization owner", () => {
     ]);
   });
 
-  it("owns the tenant resolver and the sidebar entry", async () => {
+  it("owns the tenant resolver and the settings row", async () => {
     const rows = (await readDescriptor("api-keys-organization"))
       .entries as RowEntry[];
 
     expect(rows.map((row) => row.table)).toStrictEqual([
       "multitenant.resolvers",
-      "admin.nav",
+      "admin.settings",
     ]);
   });
 
@@ -210,6 +210,11 @@ describe("the api-keys-user owner", () => {
         path: "files/db/column-classes/api-keys.ts",
         target: "@db/column-classes/api-keys.ts",
       },
+      {
+        path: "files/app/routes/api-keys.tsx",
+        target: "@app/routes/api-keys.tsx",
+        when: { installed: ["app"] },
+      },
     ]);
   });
 
@@ -221,6 +226,7 @@ describe("the api-keys-user owner", () => {
     ).toStrictEqual([
       ["userCaller.resolvers", "apiKeyUser", "./caller"],
       ["adminAuth.plugins", "apiKeyAdminGuard", "./plugins/api-key"],
+      ["app.settings", undefined, "lucide-react"],
     ]);
   });
 

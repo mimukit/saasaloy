@@ -57,9 +57,10 @@
       }
     },
     {
-      "table": "admin.nav",
+      "table": "admin.settings",
       "area": "/",
-      "group": "Manage",
+      "group": "General",
+      "order": 30,
       "entry": {
         "to": "/api-keys",
         "label": "API keys"

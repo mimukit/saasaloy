@@ -21,6 +21,7 @@ import {
 } from "../../../../shell/files/ui/lib/shell/shell-keys.ts";
 import { adminCommands } from "./commands.ts";
 import { NAV_AREAS } from "./nav.ts";
+import { SETTINGS, settingsFor } from "./settings.ts";
 
 function build() {
   const calls: string[] = [];
@@ -39,19 +40,20 @@ function build() {
   return { commands, calls };
 }
 
-const rows = NAV_AREAS.flatMap((area) =>
-  area.groups.flatMap((group) => group.items)
-);
+const rows = [
+  ...NAV_AREAS.flatMap((area) => area.groups.flatMap((group) => group.items)),
+  ...SETTINGS,
+];
 
 describe("adminCommands", () => {
-  it("gives every NAV_AREAS row a Go to command that opens the row", () => {
+  it("gives every NAV_AREAS and SETTINGS row a Go to command that opens the row", () => {
     const { commands, calls } = build();
     assert.ok(rows.length > 0);
     for (const row of rows) {
       const command = commands.find(
         (candidate) => candidate.title === `Go to ${row.label}`
       );
-      assert.ok(command, `no command for the nav row "${row.label}"`);
+      assert.ok(command, `no command for the row "${row.label}"`);
       assert.equal(command.group, "navigation");
       assert.match(command.id, /^admin\.go-to-[a-z0-9-]+$/);
       assert.equal(
@@ -70,6 +72,15 @@ describe("adminCommands", () => {
       commands.find((command) => command.title === title)?.shortcut;
     assert.equal(keyOf("Go to Overview"), "G O");
     assert.equal(keyOf("Go to Users"), "G U");
+  });
+
+  it("binds G M to Members, a settings row, and opens /members", () => {
+    const { commands, calls } = build();
+    const members = commands.find((command) => command.shortcut === "G M");
+    assert.ok(members);
+    assert.equal(members.title, "Go to Members");
+    members.run({ source: "shortcut" });
+    assert.deepEqual(calls, ["navigate /members"]);
   });
 
   it("gives no two commands one shortcut", () => {
@@ -166,5 +177,30 @@ describe("the default key map", () => {
         `${second.command.id} (${second.command.shortcut ?? ""})`
     );
     assert.deepEqual(conflicts, []);
+  });
+});
+
+describe("the settings rows", () => {
+  it("start with Members and end with System", () => {
+    assert.equal(SETTINGS[0].to, "/members");
+    assert.equal(SETTINGS.at(-1)?.to, "/system");
+  });
+
+  it("are not nav rows, and the sidebar has one Settings row", () => {
+    const navPaths = NAV_AREAS.flatMap((area) =>
+      area.groups.flatMap((group) => group.items.map((item) => item.to))
+    );
+    for (const row of SETTINGS) {
+      assert.ok(!navPaths.includes(row.to), `${row.to} is also a nav row`);
+    }
+    assert.equal(navPaths.filter((to) => to === "/settings").length, 1);
+  });
+
+  it("own their path and the paths under it, and nothing else", () => {
+    assert.equal(settingsFor("/members")?.label, "Members");
+    assert.equal(settingsFor("/system/queue")?.label, "System");
+    assert.equal(settingsFor("/membership"), undefined);
+    assert.equal(settingsFor("/settings"), undefined);
+    assert.equal(settingsFor("/"), undefined);
   });
 });

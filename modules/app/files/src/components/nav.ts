@@ -1,4 +1,4 @@
-import { HouseIcon, LayoutGridIcon } from "lucide-react";
+import { HouseIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
 
 import { config } from "@repo/config";
 import { appNav } from "./nav.generated";
@@ -25,7 +25,8 @@ import { appNav } from "./nav.generated";
 // shortcut. It binds only when the `command` module is installed.
 //
 // The area label is the product name, not "Admin": it is the first step of the header's
-// page path. The scaffold ships one row, Home. Your first feature adds the second.
+// page path. The scaffold ships two rows, Home and Settings. The Settings row stands for
+// every page in ./settings.ts, and is active on each of them.
 const SHIPPED_AREAS = [
   {
     label: config.app.name,
@@ -35,6 +36,10 @@ const SHIPPED_AREAS = [
       {
         label: "Workspace",
         items: [{ to: "/", label: "Home", icon: HouseIcon, shortcut: "G H" }],
+      },
+      {
+        label: "Account",
+        items: [{ to: "/settings", label: "Settings", icon: SettingsIcon }],
       },
     ],
   },

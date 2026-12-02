@@ -74,7 +74,7 @@ This module owns no registration table.
 |---|---|
 | `config.sections` | 1 |
 | `api.routes` | 1 |
-| `admin.nav` | 1 |
+| `admin.settings` | 1 |
 | `audit.actions` | 1 |
 
 ## See the rest

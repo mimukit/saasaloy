@@ -178,9 +178,10 @@
       }
     },
     {
-      "table": "admin.nav",
+      "table": "admin.settings",
       "area": "/",
-      "group": "Shop",
+      "group": "General",
+      "order": 40,
       "entry": {
         "to": "/shop/shipping-zones",
         "label": "Shipping zones"

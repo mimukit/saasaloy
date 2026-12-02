@@ -106,6 +106,7 @@ Files:
 - `@ui/containers/shell/page-body.tsx`
 - `@ui/containers/shell/page-frame.tsx`
 - `@ui/containers/shell/page-layout.tsx`
+- `@ui/containers/shell/settings-layout.tsx`
 - `@ui/containers/shell/shell-layout.tsx`
 - `@ui/containers/shell/shell-nav.tsx`
 - `@ui/containers/shell/shell-sidebar.tsx`
