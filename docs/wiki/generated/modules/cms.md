@@ -129,7 +129,7 @@ Staff write and publish content in `apps/admin`, and `apps/web` serves it with n
 | `packages/db/src/repositories/cms.ts` | publish, restore, pruning, redirects and every other query |
 | `packages/validators/src/cms.ts` | the request bodies and queries |
 | `packages/config/src/sections/cms.ts` | the `cms` config section |
-| `apps/api/src/routes/cms.ts` | the admin routes at `/admin/cms` and the public routes at `/cms` |
+| `apps/api/src/routes/cms.ts` | the admin routes at `/admin/cms` and the public routes at `/cms`. `GET /admin/cms/search` is the command palette's "Entries" source (an `admin.searchSources` row): it matches a part of the title or slug in every registered collection and opens the entry's editor |
 | `apps/admin/src/routes/cms/$collection/` | the list, new-entry and editor screens |
 | `apps/web/src/pages/blog/` | the index, the post page, `rss.xml` and `sitemap.xml`, all on demand |
 | `apps/web/src/lib/cms.ts` | `cmsClient()`, the blog copy and the prose styles |

@@ -200,7 +200,7 @@ Loading, not-found and error handling come with the app as well:
 
 A route sets its own `errorComponent` only when its words should differ, as `/users` and the dashboard do. Never register a second `notFoundComponent`: it captures every miss below it. Change the words in `packages/ui/src/content/errors.ts`, not in a new component. The router types `error` as `unknown`, so read a message with `error instanceof Error ? error.message : undefined` and pass it as `detail`.
 
-Putting the screen in the sidebar is a separate, optional step. The row goes in one of the fixed groups of `NAV_GROUPS` in `src/components/nav.ts`: Work, People, Shop, Payments, Content, Messaging, Team. A new group needs a change to that list. See [The shell](#the-shell) below.
+Putting the screen in the sidebar is a separate, optional step. The row goes in one of the fixed groups of `NAV_GROUPS` in `src/components/nav.ts`: Work, People, Shop, Payments, Content, Messaging, Team. A new group needs a change to that list. See [The shell](#the-shell) below. A configuration page goes in Settings instead of the sidebar; see [Settings pages](#settings-pages).
 
 #### The shell
 
@@ -256,7 +256,7 @@ const SHIPPED_AREAS = [
 ] as const;
 ```
 
-- **A new nav row** is one entry in an existing group's `items`. It needs `to`, `label` and `icon`, and takes an optional `count` and an optional `shortcut`, `G` then a letter written as `"G R"`. Pick the letter by hand and keep it unique; the tool repo's `commands.test.ts` fails on two rows with one shortcut, and the `command` module reports a conflict. A feature module adds its row with an `admin.nav` table row (`area`, `group`, `entry` and the icon `import`), which the CLI writes into `src/components/nav.generated.ts`. A row of your own goes in `nav.ts`, never in the generated file.
+- **A new nav row** is one entry in an existing group's `items`. It needs `to`, `label` and `icon`, and takes an optional `count`, an optional `quickAction` (see [The dashboard](#the-dashboard)) and an optional `shortcut`, `G` then a letter written as `"G R"`. Pick the letter by hand and keep it unique; the tool repo's `commands.test.ts` fails on two rows with one shortcut, and the `command` module reports a conflict. A feature module adds its row with an `admin.nav` table row (`area`, `group`, `entry` and the icon `import`), which the CLI writes into `src/components/nav.generated.ts`. A row of your own goes in `nav.ts`, never in the generated file.
 - **A new group** is one label added to `NAV_GROUPS`, then one entry in an area's `groups` or a row that names it. The sidebar shows the groups in list order, whatever order the rows come in.
 - **A new area** is one entry in `SHIPPED_AREAS`. The sidebar lists every area's groups in order, and `areaFor(pathname)` picks the area whose label starts the header's page path.
 
@@ -275,9 +275,15 @@ A module adds its entry with a row of the `admin.navCounts` table. The CLI write
 ```json
 {
   "table": "admin.navCounts",
-  "entry": { "to": "/payments", "path": "/admin/payment/review-count" }
+  "entry": {
+    "to": "/payments",
+    "path": "/admin/payment/review-count",
+    "chip": { "one": "payment to review", "other": "payments to review" }
+  }
 }
 ```
+
+`chip` is optional. With it, the dashboard shows the count as a chip too; see [The dashboard](#the-dashboard).
 
 A count of your own goes after the spread in `nav-counts.ts`, never in the generated file. The CLI overwrites that file, and `saasaloy update` refuses when it was edited.
 
@@ -298,6 +304,77 @@ await queryClient.invalidateQueries({ queryKey: ["nav-count", "/payments"] });
 
 Keep the route that answers the count cheap: the shell calls it on every focus and every minute while the tab is open.
 
+##### Settings pages
+
+Configuration pages sit in the Settings frame, not in the sidebar. The sidebar has one Settings row, last in Team, and it is active on every settings page. The admin ships Members (`/members`, `G M`) first and System (`/system`, the api health card) last. Modules add Roles (`multitenant`), Flags (`feature-flags`), API keys (`api-keys-organization`) and Shipping zones (`ecommerce`) between them. Payments and SMS stay in the sidebar, because staff work through those lists every day.
+
+`SETTINGS` in `src/components/settings.ts` lists the pages. A module adds one with an `admin.settings` row, which the CLI writes into `src/components/settings.generated.ts`:
+
+```json
+{
+  "table": "admin.settings",
+  "area": "/",
+  "group": "General",
+  "order": 20,
+  "entry": { "to": "/flags", "label": "Flags" },
+  "import": { "name": "FlagIcon", "from": "lucide-react" }
+}
+```
+
+- A row is `{ to, label, icon, group, shortcut?, quickAction? }`, the `nav` table shape. `group` is the section heading; every shipped row uses "General", and the headings show only when the rows name two or more. `order` sorts the module rows: Roles 10, Flags 20, API keys 30, Shipping zones 40. A row of your own goes in `SETTINGS` where you want it.
+- The page keeps its own route path, such as `/flags`, never `/settings/flags`, so a module moves no route file into Settings. `SettingsTargets` fails `pnpm typecheck` on a `to` with no route.
+- A settings page has no nav row. Do not add one for the same `to`.
+- `AppShell` calls `settingsFor(pathname)`, which matches a row's path and every path under it, and wraps the page in the shell's `SettingsLayout`. The header path reads "Settings / Flags". Below 768 px the column becomes a Select above the page.
+- `/settings` (`src/routes/settings.tsx`) redirects to `FIRST_SETTINGS_PATH`, the first row.
+- Each row becomes a "Go to <label>" command with its `shortcut`, so `G M` opens Members.
+
+##### Page actions
+
+A page with no sidebar row of its own can still be a palette command, such as ecommerce's "Add a product" at `/shop/products/new`. `ACTIONS` in `src/components/actions.ts` lists them. A module adds one with an `admin.actions` row (`nav` shape), which the CLI writes into `src/components/actions.generated.ts`:
+
+```json
+{
+  "table": "admin.actions",
+  "area": "/",
+  "group": "actions",
+  "entry": { "to": "/shop/products/new", "label": "Add a product", "shortcut": "C P", "quickAction": true },
+  "import": { "name": "PlusIcon", "from": "lucide-react" }
+}
+```
+
+A row is `{ to, label, icon, group, shortcut?, quickAction? }`. `group` is the palette group the command sits in (`page`, `navigation`, `actions` or `preferences`), and `ActionGroups` fails `pnpm typecheck` on another value. `area` is always `"/"`. `commands.ts` turns each row into a command that opens `to`, with the row's `shortcut`. The tool repo's `commands.test.ts` fails on two commands with one shortcut. The rows exist without the `command` module too, so a row marked `quickAction` still shows on the dashboard.
+
+##### The dashboard
+
+`src/routes/index.tsx` renders the shell's `Dashboard` block, which the `saasaloy-shell` skill describes. The admin's side:
+
+- **Chips** come from the `NAV_COUNTS` entries with a `chip` field: "5 orders awaiting a call" (`ecommerce`), "2 payments to review" (`payment`). A chip shows while its live count is above 0 and links to the entry's `to`.
+- **Quick actions** come from the nav rows, settings rows and action rows marked `quickAction`, and from the commands marked `quickAction`. `quickAction: true` shows the label; a string shows that text. `QUICK_ACTION_ORDER` in `src/components/quick-actions.ts` sets the order, by a row's `to` or a command's `id`. As shipped: Find a user (`/users`, `G U`), Review payments (`/payments`, `G P`), Open orders (`/shop/orders`, `G R`), Add a product (`/shop/products/new`, `C P`), See activity (`/activity`, `G A`), Show all shortcuts (`command.show-shortcuts`, `?`). An action whose module is absent does not show. The tool repo's `commands.test.ts` fails when a descriptor marks a quick action that `QUICK_ACTION_ORDER` does not name, so add the key there with the row.
+- Without the `command` module, the search box and the keycaps hide, and the rest still renders.
+
+##### Record search sources
+
+The command palette searches records, such as users and orders, through `SEARCH_SOURCES` in `src/components/search-sources.ts`. The admin ships Users; `ecommerce` adds Customers, Orders and Products, and `cms` adds Entries. A module adds a source with an `admin.searchSources` row, which the CLI writes into `src/components/search-sources.generated.ts`:
+
+```json
+{
+  "table": "admin.searchSources",
+  "entry": { "id": "orders", "label": "Orders", "path": "/admin/shop/orders/search" }
+}
+```
+
+A source is `{ id, label, path }`. `id` is unique in the list, and `label` is the palette group's heading. `AppShell` provides `RecordSearchContext` with the sources, a `request` that sends the session cookie and `x-auth-audience: admin`, the router's navigate, and an icon for each result from the nav row whose path holds the result's `to`.
+
+The endpoint at `path` answers `GET <path>?q=<text>&limit=<n>` with `{ results: [{ id, title, subtitle?, to }] }`, where `to` is the admin path that opens the record. `GET /admin/users/search` in `apps/api/src/routes/admin-users.ts` is the model:
+
+- Put it behind the router's existing gate: `adminGate` before the validator, then `requireAdmin` (or the module's own staff check).
+- Validate the query with `searchQuery` from `apps/api/src/lib/record-search.ts`: `q` is 1 to 100 characters after trimming, and `limit` is 1 to 10, 5 by default. Anything else answers 400.
+- Run one bounded `ilike` through the module's repository, with the pattern from `containsPattern` in `packages/db/src/repositories/record-search.ts`, which escapes `%` and `_`. A query of `%` then matches only a literal `%`.
+- Register the route before any `/:id` route of the same path, or the `/:id` route takes `search` as an id.
+- Declare `agent: { callable: false }`. The route writes nothing, so it needs no audit action.
+
+A source that fails drops only its own group from the palette, with no error. Add a vitest route test beside the route, as `admin-users.vitest.ts` does, for the gate, the 400 cases and the `%` escape.
+
 #### The shell primitive set and the page blocks
 
 The `shell` module writes the UI kit this app uses into `packages/ui/src/{components,blocks,containers,lib}/shell/`, and admin code uses nothing else. The `saasaloy-shell` skill lists every primitive and block, their props, the `DataTable` column shape and the lint rule. Two admin-only facts sit here:
@@ -316,7 +393,7 @@ The `shell` module writes the UI kit this app uses into `packages/ui/src/{compon
 - `FilterChips` narrows the loaded rows by role, in the component, with no refetch.
 - `DataTable` renders name with an avatar, email, role as a `StatusPill`, verified as an `ok` or `warn` `StatusPill`, and created. The columns are a module-scope constant.
 - An empty list shows one `EmptyState`, and a list filtered to nothing shows another with a "Show all users" button.
-- The selected user is `useState` in the route. The route builds the `DetailPanel`, with the role pill in its `status` slot, and hands it to `PageLayout` as `detail`.
+- The selected user is the `user` search param (`/users?user=<id>`), set with a replace navigation, so a palette result can open a user. The panel shows only a user the loaded page holds. The route builds the `DetailPanel`, with the role pill in its `status` slot, and hands it to `PageLayout` as `detail`.
 - `UsersError` is the worked example of a route overriding the router's default error screen.
 
 Copy that split when you add a screen: **the route owns the state and the data, the blocks own the pixels.**
@@ -449,7 +526,7 @@ There is deliberately **no sign-up route** here, and `adminAuth` sets `disableSi
 
 #### The members screen
 
-`src/routes/members.tsx` manages the admin group, the accounts in `ADMIN_ROLES`. Users lists every account; Members manages only the admin group. The api is `apps/api/src/routes/admin-members.ts` at `/admin/members`, and `membersQuery` in `src/lib/members-query.ts` reads `GET /admin/members`, which answers `{ me, members, removed }`. The route pages `listUsers` with a role filter until it has the whole group, so nothing is cut off at 100.
+`src/routes/members.tsx` manages the admin group, the accounts in `ADMIN_ROLES`. It is the first settings page, at `/members`. Users lists every account; Members manages only the admin group. The api is `apps/api/src/routes/admin-members.ts` at `/admin/members`, and `membersQuery` in `src/lib/members-query.ts` reads `GET /admin/members`, which answers `{ me, members, removed }`. The route pages `listUsers` with a role filter until it has the whole group, so nothing is cut off at 100.
 
 - Active and Removed tabs. Removing a member bans the account and ends its sessions. The account keeps its id, so its audit rows still name a real person, and a restore unbans the same account with its password.
 - The Removed tab's "Removed" date and "Removed by" name come from the newest `member.remove` row. An account banned outside the screen falls back to `updatedAt` and no name.
@@ -480,7 +557,7 @@ Some module files take a project's own code through a seed file under `src/exten
 
 A search key such as `payment: z.string().optional().catch(undefined)` keeps a malformed value in a pasted link from failing the screen. A key does nothing by itself: read it with `Route.useSearch()` in the screen, and that edit is the one change left in the managed file.
 
-`__root.tsx` takes no edit for a wrapper; `app-shell.tsx` applies them. The overview, `index.tsx`, has no seam yet.
+`__root.tsx` takes no edit for a wrapper; `app-shell.tsx` applies them. The dashboard, `index.tsx`, has no seam yet.
 
 #### The typed client
 

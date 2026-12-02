@@ -164,7 +164,7 @@ The table rows did the wiring. The CLI writes each row into the `.generated.ts` 
 | Table | Generated file | Effect |
 |---|---|---|
 | `api.baseRoutes` | `apps/api/src/routes.generated.ts` | mounts `agent` at `/` on `base`, which serves `/mcp`, `/openapi.json`, `/llms.txt` and the Server Card |
-| `app.nav` | `apps/app/src/components/nav.generated.ts` | adds Agents (`BotIcon`, shortcut `G A`) to the Workspace group of the `/` area in `NAV_AREAS`, only with `api-keys-user` |
+| `app.nav` | `apps/app/src/components/nav.generated.ts` | adds Agents (`BotIcon`, shortcut `G A`, quick action "Open agents") to the Workspace group of the `/` area in `NAV_AREAS`, only with `api-keys-user` |
 | `config.sections` | `packages/config/src/sections.generated.ts` | adds `agentConfig()` to `sections` |
 | `web.agentEntries` | `apps/web/src/lib/agent-entries.generated.ts` | adds the "API for agents" section to the site's `/llms.txt` |
 

@@ -184,4 +184,4 @@ A project an older CLI (0.9.0 or earlier) wrote holds a version 1 manifest. `add
 - [Architecture](../architecture.md) for what the engine does with renders, hashes and aliases
 - [Reference](../reference.md#saasaloy-add) for the full flag list
 
-_Verified against `main`@`dd495d79` on 2026-12-01._
+_Verified against `main`@`08a3e237` on 2026-12-02._

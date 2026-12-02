@@ -68,7 +68,7 @@ Reads usually stay on `requireTenant`. `member` holds `project: ["read"]` in `ac
 
 The screen ships here rather than in `teams` because it calls `GET /tenant`, and this module mounts that route. A `teams`-only project would render the screen onto a 404.
 
-An `admin.nav` row adds the screen to the admin sidebar: `{ to: "/roles", label: "Roles" }` with `ShieldCheckIcon`, in the `Manage` group of `NAV_AREAS`, through `apps/admin/src/components/nav.generated.ts`. `remove multitenant` takes the row out.
+An `admin.settings` row adds the screen to the admin's Settings pages: `{ to: "/roles", label: "Roles" }` with `ShieldCheckIcon` and `order` 10, through `apps/admin/src/components/settings.generated.ts`. The page keeps its path, `/roles`, and has no sidebar row. `remove multitenant` takes the row out.
 
 ## Three different questions
 

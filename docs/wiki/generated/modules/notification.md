@@ -252,8 +252,9 @@ The table rows did the wiring. The CLI writes each row into the `.generated.ts` 
 | Table | Generated file | Effect |
 |---|---|---|
 | `app.shellExtensions` | `apps/app/src/components/shell-extensions.generated.ts` | adds `notificationExtension()` to `extensions`, so the bell renders in the header |
-| `app.nav` | `apps/app/src/components/nav.generated.ts` | adds Notifications (`BellIcon`, shortcut `G N`) to the Workspace group of the `/` area in `NAV_AREAS` |
-| `app.navCounts` | `apps/app/src/components/nav-counts.generated.ts` | adds `{ to: "/notifications", path: "/notifications/unread-count" }` to `NAV_COUNTS`, so the row shows the live count |
+| `app.nav` | `apps/app/src/components/nav.generated.ts` | adds Notifications (`BellIcon`, shortcut `G N`, quick action "Open notifications") to the Workspace group of the `/` area in `NAV_AREAS` |
+| `app.settings` | `apps/app/src/components/settings.generated.ts` | adds the Notifications settings page at `/notification-settings`, which shows the same preferences panel as the inbox's Preferences tab |
+| `app.navCounts` | `apps/app/src/components/nav-counts.generated.ts` | adds `{ to: "/notifications", path: "/notifications/unread-count", chip: { one: "unread notification", other: "unread notifications" } }` to `NAV_COUNTS`, so the row shows the live count and the dashboard shows a chip |
 | `api.routes` | `apps/api/src/routes.generated.ts` | mounts `notifications` at `/notifications` |
 | `config.sections` | `packages/config/src/sections.generated.ts` | adds `notificationConfig()` to `sections` |
 | `queue.jobs`, `queue.schedules` | `packages/queue/src/jobs.generated.ts`, `schedules.generated.ts` | adds `pruneNotificationsJob()` to `jobs` and `pruneNotificationsSchedule()` to `schedules`, only with `queue` |
@@ -283,7 +284,7 @@ The seed does not reset `read_at` on a seed row. A seed row you marked read stay
 
 #### What `remove` leaves behind
 
-`saasaloy remove notification` deletes the files it wrote and takes out its table rows: the shell extension, the nav row, the `NAV_COUNTS` entry, the api mount, the config section, and the queue and worker rows when they were written. It leaves these for you:
+`saasaloy remove notification` deletes the files it wrote and takes out its table rows: the shell extension, the nav row, the settings row, the `NAV_COUNTS` entry, the api mount, the config section, and the queue and worker rows when they were written. It leaves these for you:
 
 - The `notifications` and `notification_opt_outs` tables. Run `pnpm db:generate`, read the drop migration, and apply it only when you want the rows gone.
 - Every `notify()` call you added to your own routes. Its import of `../lib/notify` breaks the build. Search `apps/api` for `lib/notify` before you remove the module.

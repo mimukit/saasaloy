@@ -158,9 +158,9 @@ It holds **no auth logic and no router**. Each app reads its own session and rou
 | Folder in `packages/ui/src/` | What it holds |
 |---|---|
 | `components/shell/` | the primitives and `NOTICE.md` (the MIT notice the copy needs) |
-| `blocks/shell/` | `PageHeader`, `DataTable`, `DetailPanel`, `FilterChips`, `AttributeList`, `EmptyState`, `ErrorState`, `PageSkeleton`, `AttentionMenu`, `BrandMark`, `ThemeMenuItem` |
-| `containers/shell/` | `ShellLayout`, `ShellSidebar`, `ShellNav` types, `PageFrame`, `PageLayout`, `PageBody` |
-| `lib/shell/` | `withLiveCounts`, `useMediaQuery`, the segmented-control variants, `attentionRows`, `groupRows`, `updatedLabel`, the command contract and the key-hint context (`commands.ts`), the sidebar's hint split (`shortcut-hints.ts`) and the extension seam (`extensions.ts`) |
+| `blocks/shell/` | `PageHeader`, `DataTable`, `DetailPanel`, `FilterChips`, `AttributeList`, `EmptyState`, `ErrorState`, `PageSkeleton`, `AttentionMenu`, `BrandMark`, `ThemeMenuItem`, `Dashboard` |
+| `containers/shell/` | `ShellLayout`, `ShellSidebar`, `ShellNav` types, `PageFrame`, `PageLayout`, `PageBody`, `SettingsLayout` |
+| `lib/shell/` | `withLiveCounts`, `useMediaQuery`, the segmented-control variants, `attentionRows`, `groupRows`, `updatedLabel`, the command contract and the key-hint context (`commands.ts`), the sidebar's hint split (`shortcut-hints.ts`), the extension seam (`extensions.ts`), the dashboard rules (`chipText` and `dashboardChips` in `nav-counts.ts`, `quick-actions.ts`, `greeting.ts`) and the record search contract (`record-search.ts`) |
 | `assets/shell/` | `brand-mark-light.svg` and `brand-mark-dark.svg` (replace both with your own mark, see [The brand mark](#the-brand-mark)) and `assets.d.ts` |
 | `styles/shell.css` | the `@source` line for the primitives, the status and sort tokens with defaults, the skeleton and toast motion |
 
@@ -209,6 +209,7 @@ A new signed-in app is a Vite SPA like `apps/admin` or `apps/app`. Four steps pu
    | `counts?` | live nav counts keyed by a row's `to` (see `saasaloy-admin`) |
    | `subtitle?` | the line under the product name; `"Admin"` by default, `null` hides it |
    | `trail?` | `readonly { label: string; to?: string }[]`, the page path after the area when it goes deeper than the nav label, for example Projects / New project. A step with `to` renders through `link`; the last step is the current page |
+   | `root?` | `{ label: string; to?: string }`, the first step of the page path in place of the area label. On a settings page `AppShell` passes `{ label: "Settings" }` with no `to`, because the sidebar's Settings row is already the link, and the page path reads "Settings / Flags" |
    | `organizationPicker?` | the #141 organization picker slot |
    | `extensions?` | the app's `shellExtensions` list; see [Shell extensions](#shell-extensions) |
    | `attention?` | a node rendered last in the header, after the extension headers; the admin passes an `AttentionMenu` (see [The attention menu](#the-attention-menu)) |
@@ -221,12 +222,91 @@ The guard stays in the app's root `beforeLoad`. The shell renders whatever the a
 
 The nav data lives in the app, in `src/components/nav.ts`, as `NAV_AREAS` with `as const`. The shell reads it through the structural types in `containers/shell/shell-nav.tsx`, where `to` is a plain string, because `@repo/ui` imports no router.
 
-- **A row** is one `{ to, label, icon, count?, shortcut? }` in a group's `items`. A module adds it with a row of the `<app>.nav` table (`area`, `group`, `entry` and the icon `import`), which the CLI writes into `apps/<app>/src/components/nav.generated.ts`. When the area has no group with the row's `group` label, `nav.ts` adds that group after the last one, and removing the group's last row removes the group too. A row of your own goes in `nav.ts`, never in the generated file.
+- **A row** is one `{ to, label, icon, count?, shortcut?, quickAction? }` in a group's `items`. A module adds it with a row of the `<app>.nav` table (`area`, `group`, `entry` and the icon `import`), which the CLI writes into `apps/<app>/src/components/nav.generated.ts`. The row's `group` must be one label of the app's `NAV_GROUPS` list in `nav.ts`: another label fails `pnpm typecheck`, and `withRows` throws when the nav loads. When the area has no group with that label yet, `withRows` adds it, sorts the groups in `NAV_GROUPS` order, and moves the Settings row to the end of the last group. Removing a group's last row removes the group too. A row of your own goes in `nav.ts`, never in the generated file.
 - **`shortcut`** is the row's key sequence, the same string as its "Go to …" command's `shortcut` (`"G U"`). The sidebar matches a hint to a row by that string, so a row whose `shortcut` differs from its command's gets no hint, and the command shows in the "Also" panel instead. See [Key hints in the sidebar](#key-hints-in-the-sidebar).
-- **A group** is one `{ label, items }` in an area's `groups`.
+- **`quickAction`** puts the row on the dashboard's quick action list: `true` shows the row's label, and a string shows that text in its place, such as "Find a user" for the Users row. See [The dashboard](#the-dashboard).
+- **A group** is one `{ label, items }` in an area's `groups`. Its label comes from the app's fixed `NAV_GROUPS` list, so modules cannot grow a catch-all group. `saasaloy-admin` and `saasaloy-app` list each app's groups.
 - **An area** is one entry in `NAV_AREAS`. The header's page path starts with its label.
 
 Keep the `as const`: it holds every `to` at a literal type the router checks, so a row for a missing route fails `pnpm typecheck`. `saasaloy-admin` has the full nav and live-count recipe.
+
+A configuration page does not take a nav row. It takes a settings row; see [Settings pages](#settings-pages).
+
+#### Settings pages
+
+Each app keeps its settings pages in `src/components/settings.ts` as `SETTINGS`, and the sidebar shows one Settings row for all of them. A module adds a page with a row of the `<app>.settings` table (`admin.settings` or `app.settings`). The table has the `nav` shape: `area` is `"/"`, `group` is the section heading (every shipped row uses `"General"`), `order` sorts the rows, and the icon comes as `import`. The CLI writes the rows into `src/components/settings.generated.ts`, and `SETTINGS` spreads that file between the app's own first and last rows.
+
+```json
+{
+  "table": "admin.settings",
+  "area": "/",
+  "group": "General",
+  "order": 20,
+  "entry": { "to": "/flags", "label": "Flags" },
+  "import": { "name": "FlagIcon", "from": "lucide-react" }
+}
+```
+
+- **A row** is `{ to, label, icon, group, shortcut?, quickAction? }`. `shortcut` and `quickAction` work as on a nav row: the row becomes a "Go to <label>" command with that key, and `quickAction` puts it on the dashboard.
+- **A settings page keeps its own route path.** `/flags` stays `/flags`, never `/settings/flags`, so a module that moves a page into Settings moves no route file. `settings.ts` checks every `to` against the route tree, so a row for a missing route fails `pnpm typecheck`.
+- **A settings page has no sidebar row.** The sidebar's Settings row is active on every settings page. Do not add a nav row for the same `to`.
+- **`settingsFor(pathname)`** returns the row that owns a path: the row's own path and every path under it. `AppShell` calls it and, when a row matches, wraps the page in `SettingsLayout`, and passes `root={{ label: "Settings" }}` and `trail={[{ label: row.label }]}` to `ShellLayout`, so the page path reads "Settings / <page>". The page itself imports nothing of the frame.
+- **`/settings`** has no page of its own. `src/routes/settings.tsx` redirects to `FIRST_SETTINGS_PATH`, the first row.
+
+`SettingsLayout` (`containers/shell/settings-layout`) takes `items` (`{ to, label, icon, section }[]`), `current` (the `to` of the page on screen), `link`, `onSelect` (the router's navigate), an optional `title` ("Settings" by default) and `children`. From `md` up it draws the rows as a column beside the page. Below `md` the rows become a `Select` above the page. The section headings show only when the rows name two or more sections.
+
+#### The dashboard
+
+`Dashboard` (`blocks/shell/dashboard`) is the first screen of an app. Both apps render it from `routes/index.tsx`. It shows four parts:
+
+- **A greeting**, centred: "Good morning" before 12:00, "Good afternoon" before 18:00, "Good evening" after, from the local hour, plus the first word of the session name. A blank name gives a greeting with no name. The rule is `greeting` in `lib/shell/greeting.ts`.
+- **A search box** that opens the palette, with the palette's keycaps.
+- **Chips** under "Needs attention": one chip for each live count above 0 whose `NAV_COUNTS` entry carries a `chip`. The chip reads `<count> <text>` and links to the entry's `to`.
+- **Quick actions**: the nav rows, settings rows and (in admin) action rows marked `quickAction`, plus the commands marked `quickAction`, each with its key sequence.
+
+It takes `name`, `countSources` (the app's `NAV_COUNTS`), `counts` (the live counts keyed by `to`, from the same `["nav-count", to]` queries the sidebar runs), `actions` (`quickActionRows(QUICK_ACTION_SOURCES)`), `order` (`QUICK_ACTION_ORDER`) and `link`. Each app keeps the two lists in `src/components/quick-actions.ts`.
+
+**A chip** comes from an optional `chip: { one, other }` field on a `<app>.navCounts` entry:
+
+```json
+{
+  "table": "admin.navCounts",
+  "entry": {
+    "to": "/shop/orders",
+    "path": "/admin/shop/orders/awaiting-call-count",
+    "chip": { "one": "order awaiting a call", "other": "orders awaiting a call" }
+  }
+}
+```
+
+`chipText(count, chip, locale)` picks the form with `Intl.PluralRules` in `config.app.locale`, and every form other than `one` takes `other`. A zero count, a count still loading and a count whose last fetch failed show no chip. A count with no `chip` shows its sidebar badge and no chip.
+
+**A quick action** comes from `quickAction?: true | string` on a nav row, a settings row, an admin action row or a command. `true` shows the row's label or the command's title, and a string shows that text. `QUICK_ACTION_ORDER` lists the keys in the order the list shows them: a row's `to` or a command's `id`. A key whose module is not installed is skipped, and an action the list does not name goes after the rest. The tool repo's `commands.test.ts` fails when a descriptor marks a quick action that the list does not name.
+
+**Without `command`** the search box and the keycaps hide, and commands add no quick actions. The greeting, the chips and the row quick actions still render, because they read only the app's own data. The block detects `command` through `useShortcutHints() === null`.
+
+#### Record search
+
+The palette can list records, such as a user or an order, above the commands. The contract lives in `lib/shell/record-search.ts`, and the `command` module's palette reads it. The shell itself does no search.
+
+- **`RecordSearchContext`** holds a `RecordSearch`: `sources` (`{ id, label, path }[]`), `request(path, signal)` (one GET with the app's api origin, cookie and headers), `open(to)` (the router's navigate) and an optional `iconFor(to)`. Each app's `AppShell` provides it around `ShellLayout`. With no provider, or no source, the palette searches commands only.
+- **A source** is a row of the `<app>.searchSources` table (`admin.searchSources` or `app.searchSources`, `objects` shape). The CLI writes it into `src/components/search-sources.generated.ts`, and `SEARCH_SOURCES` in `src/components/search-sources.ts` spreads that file. A source of your own goes after the spread.
+
+```json
+{
+  "table": "admin.searchSources",
+  "entry": { "id": "orders", "label": "Orders", "path": "/admin/shop/orders/search" }
+}
+```
+
+**The endpoint contract.** `path` is an api path that answers `GET <path>?q=<text>&limit=<n>` behind the app's session with `{ results: [{ id, title, subtitle?, to }] }`. `to` is the app path that opens the record, and it must start with one `/`; the palette drops a source whose answer holds another `to`. Every endpoint keeps these rules:
+
+- It sits behind its own module's existing gate. In admin that is the admin session gate of the router it joins. An app source filters to the session user.
+- It escapes `%` and `_` before the `ILIKE`, so a query of `%` matches only a literal `%`. Admin's `containsPattern` in `packages/db/src/repositories/record-search.ts` is the shared escape.
+- It answers 400 to a missing or blank `q`, a `q` over 100 characters after trimming, or a `limit` outside 1 to 10. The default limit is 5. The shared zod schema is `searchQuery` in admin's `apps/api/src/lib/record-search.ts`.
+- It runs one bounded query through its module's repository and writes nothing, so it records no audit action.
+
+**Failure isolation.** A source that answers a status other than 2xx, fails on the network, or sends a body of the wrong shape drops out of the list on its own and shows no error. The other sources still show. The `saasaloy-command` skill has the palette's timing rules.
 
 #### The primitive set and the page blocks
 
@@ -343,13 +423,14 @@ useCommands(
 );
 ```
 
-A command is `{ id, title, group, keywords?, icon?, shortcut?, when?, active?, run(ctx) }`:
+A command is `{ id, title, group, keywords?, icon?, shortcut?, when?, active?, quickAction?, run(ctx) }`:
 
 - `id` is `<module>.<verb>`, for example `admin.go-to-users`. It is unique across the app.
 - `group` is `page`, `navigation`, `actions` or `preferences`. The palette shows the page group first, under the registration's `label`.
 - `shortcut` is a logical key, so it follows the typed character on every layout: `Mod+K` (Cmd on macOS, Ctrl elsewhere), `?`, `J`, `Enter`, `Escape`, or a sequence written with spaces, such as `G U`. A key exists only on a command, so the palette and the sheet can never miss one.
 - `when` hides the command and disables its key while it returns `false`. `run` receives `{ source: "palette" | "shortcut" }`.
 - `active` marks the current choice of a set, such as the theme in use. The palette reads it when it renders and shows "Current" in place of the keycap.
+- `quickAction` puts the command on the dashboard's quick actions while it is available: `true` shows its title, and a string shows that text, such as "Show all shortcuts". See [The dashboard](#the-dashboard).
 
 `useCommands` registers in an effect and unregisters when the component unmounts. A new `run` or `when` closure on each render does not register again; the registered command calls the latest one. A change to an id, a title, a group, a shortcut, the keywords or the scope does register again, under the same registration id, and the provider replaces the entry in its place. `icon` is read at registration time, so pass a module-level icon component.
 
@@ -365,7 +446,7 @@ The shell declares two sets itself. `SidebarProvider` declares `shell.toggle-sid
 
 ##### Key hints in the sidebar
 
-The sidebar reads key data through `useShortcutHints()` from `@repo/ui/lib/shell/commands`. The `command` module's provider fills `ShortcutHintsContext`; with no provider mounted the hook returns `null`, and the sidebar draws no keys and no menu item, exactly as before. The shell never imports `lib/command/*`.
+The sidebar reads key data through `useShortcutHints()` from `@repo/ui/lib/shell/commands`. The `command` module's provider fills `ShortcutHintsContext`; with no provider mounted the hook returns `null`, and the sidebar draws no keys and no menu item, exactly as before. The shell never imports `lib/command/*`. The context holds `keycaps(shortcut)`, `pending`, `sheetKeycaps`, `openShortcuts`, `paletteKeycaps`, `openPalette` and `quickActions` (the available commands marked `quickAction`); the dashboard reads the last three.
 
 With `command` mounted:
 

@@ -86,10 +86,11 @@ A project gets one keyboard model for every signed-in SPA on the shell. Cmd+K (C
 | `files/ui/lib/command/registry.ts` | `packages/ui/src/lib/command/registry.ts`: the pure rules. It merges the registrations, parses shortcuts, finds conflicts, and builds the palette groups, the sheet sections and the pending-sequence hints (`pendingShortcuts`) |
 | `files/ui/lib/command/engine.ts` | `packages/ui/src/lib/command/engine.ts`: the only file that imports `@tanstack/react-hotkeys`. It also reports the sequences in progress (`usePendingSequences`) |
 | `files/ui/lib/command/filter.ts` | `packages/ui/src/lib/command/filter.ts`: the palette filter on `@leeoniya/ufuzzy` |
+| `files/ui/lib/command/record-search.ts` | `packages/ui/src/lib/command/record-search.ts`: the record search rules. It decides when the palette asks (`recordQuery`, `scheduleRecordSearch`), builds each request (`sourceUrl`), reads an answer (`parseResults`) and keeps a failed source to itself (`searchRecords`) |
 | `files/ui/blocks/command/keycaps.tsx` | `packages/ui/src/blocks/command/keycaps.tsx`: a shortcut drawn as shell `Kbd` caps |
 | `files/ui/blocks/command/command-palette.tsx` | `packages/ui/src/blocks/command/command-palette.tsx`: the palette |
 | `files/ui/blocks/command/shortcut-help.tsx` | `packages/ui/src/blocks/command/shortcut-help.tsx`: the `?` sheet |
-| `files/ui/containers/command/command-root.tsx` | `packages/ui/src/containers/command/command-root.tsx`: the provider, the two bindings that open the views, the key hints it puts in the shell's `ShortcutHintsContext`, the header trigger, and `commandExtension()` |
+| `files/ui/containers/command/command-root.tsx` | `packages/ui/src/containers/command/command-root.tsx`: the provider, the two bindings that open the views, the key hints, the palette opener and the quick action commands it puts in the shell's `ShortcutHintsContext`, the record search effect, the header trigger, and `commandExtension()` |
 | `files/e2e/specs/command-keyboard.spec.ts` | `packages/e2e/specs/command-keyboard.spec.ts`, only when `e2e` is installed: the keyboard flow in admin and app. See "The keyboard e2e flow" below |
 
 It also adds two exact-pinned dependencies to `packages/ui/package.json`: `@tanstack/react-hotkeys` and `@leeoniya/ufuzzy`. Run `pnpm install` after `add`.
@@ -142,9 +143,10 @@ The fields:
 - `shortcut` is optional. Most commands are palette-only. See the key map below before you add one.
 - `when` hides the row and makes the key pass through while it returns `false`. It is read when the palette opens and when the key is pressed, so it may close over fresh state.
 - `active` marks the current choice of a set, such as the theme in use. The palette reads it when it renders and shows "Current" in place of the keycap.
+- `quickAction` puts the command on the dashboard's quick actions while it is available: `true` shows its title, and a string shows that text. This module marks `command.show-shortcuts` as "Show all shortcuts". The order comes from the app's `QUICK_ACTION_ORDER`; see "The dashboard" in the `saasaloy-shell` skill.
 - `run` receives `{ source: "palette" | "shortcut" }`. The palette closes before `run` is called.
 
-A navigation command per nav row comes from `NAV_AREAS`: give the item a `shortcut` in `src/components/nav.ts` and `commands.ts` turns it into "Go to …" with that key. Never derive the letter from the label.
+A navigation command per nav row comes from `NAV_AREAS`: give the item a `shortcut` in `src/components/nav.ts` and `commands.ts` turns it into "Go to …" with that key. Never derive the letter from the label. Each settings row in `src/components/settings.ts` becomes a "Go to <label>" command too, with the id `<app>.go-to-settings-<slug>`, so `G M` still opens Members in admin. In admin, each row of the `admin.actions` table becomes a command in the row's `group` (a palette group, usually `actions`) that opens the row's `to`, such as ecommerce's "Add a product" on `C P`. The tool repo's `commands.test.ts` fails on two ids or two shortcuts across the shipped rows and every module's nav, settings and action rows.
 
 #### Scopes
 
@@ -165,7 +167,7 @@ Every mounted scope overlaps the others: a page's table, the page and the shell 
 | `Mod+K` | open and close the palette (`command.open-palette`) | everywhere, also inside a text field |
 | `?` | open the shortcut sheet (`command.show-shortcuts`) | everywhere outside a text field; `?` typed into an empty palette search does the same |
 | `Mod+B` | toggle the sidebar (`shell.toggle-sidebar`) | everywhere |
-| `G` then a letter | go to a nav row: `G O` Overview and `G U` Users in admin, `G H` Home in app | outside a text field |
+| `G` then a letter | go to a nav row or a settings row: `G O` Dashboard, `G U` Users and `G M` Members in admin, `G H` Home and `G S` Profile in app | outside a text field |
 | `J` / `K` | next / previous table row | while a `DataTable` is mounted |
 | `Enter` | open the highlighted row | while a row is highlighted |
 | `Escape` | drop the row highlight, and close the detail panel when the page passes `onDismiss` to `DataTable` | while a row is highlighted or selected |
@@ -209,11 +211,26 @@ In your project the development-mode throw is the check: open the app with `pnpm
 
 The palette follows the approved mockup in plan 0084, Phase 1: 576 px wide, 12vh from the top (8 px below 640 px), a 48 px search row, a list capped at `min(480px, 60vh)`, 34 px rows and a 40 px footer of key hints. Matched letters are semibold and underlined. Keycaps inside both popups take a 1 px `input` hairline with no fill. The sheet groups the bindings under General, one heading per page that binds keys, Navigation, and Data table, in two columns from 640 px.
 
-The trigger sits in the header: a 240 px "Search commands…" field with the palette's keycaps from 640 px up, and a 32 px search icon button below.
+The trigger sits in the header: a 240 px field with the palette's keycaps from 640 px up, and a 32 px search icon button below. It reads "Search records or commands…" when the app has a search source, and then widens to 288 px from 1024 px up. With no source it reads "Search commands…". The palette input's accessible name follows the same rule.
+
+#### Record search
+
+The palette lists records above the commands when the app provides `RecordSearchContext` with one or more sources. The contract, the `<app>.searchSources` table and the endpoint rules are in "Record search" in the `saasaloy-shell` skill. The palette's side:
+
+- It asks only for a query of 2 to 100 characters after trimming (`RECORD_SEARCH_MIN_LENGTH`, `RECORD_SEARCH_MAX_LENGTH`). A longer query sends nothing, because every endpoint answers 400 to it.
+- It waits 200 ms after the last key (`RECORD_SEARCH_DELAY_MS`), then asks every source at once with `GET <path>?q=<query>&limit=5` (`RECORD_SEARCH_LIMIT`) through the context's `request`. A new key aborts the requests in flight.
+- Each source's results show under the source's label, in the order of the sources, above the command groups. A row shows the title, the subtitle and the icon `iconFor(to)` picks. Enter or a click calls `open(to)`.
+- The record groups show only while they answer the query now in the box. While a newer query waits, they hide, so Enter never opens a record of an older query.
+- A source that answers a status other than 2xx, fails on the network, or sends a body of the wrong shape (a `to` that does not start with one `/` included) drops out with no error. The other groups still show.
+- When every source answered 2xx with no result, one muted line reads "No records match “<query>”." above the commands. If any source failed, the line stays hidden.
+
+The rules are pure and live in `lib/command/record-search.ts`, which `record-search.test.ts` covers in the tool repo. `command-root.tsx` only runs them in an effect.
+
+**This version needs the matching `shell`.** `command-root.tsx` imports `RecordSearchContext` from the shell's `lib/shell/record-search.ts`. Run `saasaloy update` with no module name. The update note `command/0003-record-search` says the same.
 
 #### The keyboard e2e flow
 
-With `e2e` installed, `pnpm e2e` runs `command-keyboard.spec.ts` in each SPA the project has. It signs in once, then uses the keyboard only. It reads the nav rows from the sidebar at run time, so a row a module adds is covered with no change to the spec. It fails when a row cannot be reached through its "Go to" palette row, when a row's `G` sequence in the `?` sheet does not move to the row, when no row has a `G` sequence, or when a palette row with keycaps is missing from the sheet or has other keys there. In admin it also drives the users table with J, K, Enter and Escape. A nav row with no `shortcut` is checked through the palette only.
+With `e2e` installed, `pnpm e2e` runs `command-keyboard.spec.ts` in each SPA the project has. It signs in once, then uses the keyboard only. It reads the nav rows from the sidebar at run time, so a row a module adds is covered with no change to the spec. It fails when a row cannot be reached through its "Go to" palette row, when a row's `G` sequence in the `?` sheet does not move to the row, when no row has a `G` sequence, or when a palette row with keycaps is missing from the sheet or has other keys there. In admin it also drives the users table with J, K, Enter and Escape, and types a seeded user's email into the palette, expects the user under "Users", and opens the user with Enter. A nav row with no `shortcut` is checked through the palette only. The Settings row is expected to land where a direct visit to `/settings` lands, because `/settings` redirects to the first settings page.
 
 #### Swapping the engine
 

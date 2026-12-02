@@ -289,11 +289,11 @@ If you wired `maintenance()` into `apps/api/src/index.ts` by hand, remove that l
 
 #### Wire-up
 
-`add feature-flags` writes the block and the screen that renders it, so no page needs a manual import. The block lands at `packages/ui/src/blocks/admin/feature-flags.tsx`, the route at `apps/admin/src/routes/flags.tsx`, and an `admin.nav` row adds Flags to `NAV_AREAS` through `apps/admin/src/components/nav.generated.ts`.
+`add feature-flags` writes the block and the screen that renders it, so no page needs a manual import. The block lands at `packages/ui/src/blocks/admin/feature-flags.tsx`, the route at `apps/admin/src/routes/flags.tsx`, and an `admin.settings` row adds Flags to the admin's Settings pages (`SETTINGS`) through `apps/admin/src/components/settings.generated.ts`. Flags is a settings page at its own path, `/flags`, with no sidebar row; the `saasaloy-admin` skill describes Settings.
 
 1. Run `pnpm db:generate` and apply the migration with your driver's command, so the two flag tables exist.
 2. Run `pnpm dev`, sign in to `admin` as an admin, and open `/flags`. The router plugin regenerates `routeTree.gen.ts` on the first start.
-3. When the screen is missing from the nav, check that `NAV_AREAS` still holds the Flags entry. A hand edit to `nav.ts` can drop it.
+3. When the screen is missing from Settings, check that `SETTINGS` in `apps/admin/src/components/settings.ts` still spreads `adminSettings`. A hand edit to `settings.ts` can drop it.
 
 #### Next
 
