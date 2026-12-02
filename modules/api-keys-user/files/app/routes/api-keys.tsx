@@ -43,9 +43,11 @@ import { auth } from "@app/lib/auth";
 // The API keys settings page: the signed-in person's own keys, a create form and a revoke.
 //
 // Every call goes through the auth client's `apiKey.*` endpoints on `/auth`, which answer
-// for the session user only, so the page can never list or revoke another user's key. The
-// query key is the one the `agent` module's Agents page reads, so a key made on either page
-// shows on both.
+// for the session user only, so the page can never list or revoke another user's key.
+//
+// The `agent` module's Agents page caches the same keys in another shape, so each page has
+// its own key under the `["api-keys"]` prefix. A create or revoke invalidates the prefix,
+// so the other page refetches on its next mount.
 //
 // The scope travels as `metadata.scope`: the plugin refuses `permissions` from a browser,
 // and `apiKeyScopeGuard()` checks the scope against `API_KEY_SCOPES` before the row is
@@ -54,7 +56,7 @@ import { auth } from "@app/lib/auth";
 export const Route = createFileRoute("/api-keys")({ component: ApiKeys });
 
 const KEYS_QUERY = queryOptions({
-  queryKey: ["api-keys"],
+  queryKey: ["api-keys", "settings"],
   queryFn: async () => {
     const result = await auth.apiKey.list();
     if (result.error) {
@@ -90,7 +92,7 @@ function ApiKeys() {
   );
 
   const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: KEYS_QUERY.queryKey });
+    queryClient.invalidateQueries({ queryKey: ["api-keys"] });
 
   const revoke = useMutation({
     mutationFn: async (keyId: string) => {

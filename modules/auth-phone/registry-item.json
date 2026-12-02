@@ -162,6 +162,7 @@
       "table": "admin.nav",
       "area": "/",
       "group": "People",
+      "order": 20,
       "entry": {
         "to": "/login-codes",
         "label": "Login codes"

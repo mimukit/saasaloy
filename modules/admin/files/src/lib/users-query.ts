@@ -20,6 +20,30 @@ export const usersQuery = queryOptions({
 });
 
 /**
+ * One user by id, for a `?user=<id>` link to a user the first page does not hold. A
+ * `null` answer is an id the api does not know, so the screen shows no panel.
+ */
+export function userQuery(id: string) {
+  return queryOptions({
+    queryKey: ["admin", "users", "by-id", id],
+    queryFn: async () => {
+      const res = await api.admin.users[":id"].$get({ param: { id } });
+      // Read before the narrowing: the typed statuses are 200 and 404, and a 401 or 403
+      // still arrives at run time.
+      const status: number = res.status;
+      if (status === 404) {
+        return null;
+      }
+      if (!res.ok) {
+        throw new Error(`The api answered ${status}.`);
+      }
+      const { user } = await res.json();
+      return user;
+    },
+  });
+}
+
+/**
  * One user row, taken from the query's own return type rather than redeclared. Writing
  * the fields out by hand would compile happily after the api dropped one of them; this
  * way a change in apps/api lands as a typecheck failure in the screens that read it.

@@ -25,8 +25,10 @@ export const Route = createFileRoute("/agents")({
   component: Agents,
 });
 
+// Its own key under the `["api-keys"]` prefix: the API keys settings page caches the same
+// list in another shape. A create or revoke invalidates the prefix, so both pages refetch.
 const KEYS_QUERY = queryOptions({
-  queryKey: ["api-keys"],
+  queryKey: ["api-keys", "agents"],
   queryFn: async (): Promise<AgentKeyRow[]> => {
     const result = await auth.apiKey.list();
     if (result.error) {
@@ -90,7 +92,7 @@ function Agents() {
         if (result.error) {
           throw new Error(result.error.message);
         }
-        await queryClient.invalidateQueries({ queryKey: KEYS_QUERY.queryKey });
+        await queryClient.invalidateQueries({ queryKey: ["api-keys"] });
         return result.data.key;
       }}
       onRevoke={async (keyId) => {
@@ -99,7 +101,7 @@ function Agents() {
           throw new Error(result.error.message);
         }
         toastManager.add({ type: "success", title: agent.revoke.doneTitle });
-        await queryClient.invalidateQueries({ queryKey: KEYS_QUERY.queryKey });
+        await queryClient.invalidateQueries({ queryKey: ["api-keys"] });
       }}
     />
   );

@@ -11,6 +11,8 @@ const IPHONE_SAFARI =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
 const WINDOWS_EDGE =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0";
+const LINUX_HEADLESS_CHROME =
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36";
 const ANDROID_FIREFOX =
   "Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0";
 
@@ -22,6 +24,13 @@ describe("deviceLabel", () => {
     });
     assert.deepEqual(deviceLabel(WINDOWS_EDGE), {
       label: "Edge on Windows",
+      mobile: false,
+    });
+  });
+
+  it("names headless Chrome as Chrome, though it also says Safari", () => {
+    assert.deepEqual(deviceLabel(LINUX_HEADLESS_CHROME), {
+      label: "Chrome on Linux",
       mobile: false,
     });
   });

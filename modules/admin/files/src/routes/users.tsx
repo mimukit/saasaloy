@@ -21,7 +21,7 @@ import type { Command } from "@repo/ui/lib/shell/commands";
 
 import { ADMIN_ROLE } from "@admin/lib/auth";
 import { initialsOf } from "@admin/lib/initials";
-import { usersQuery } from "@admin/lib/users-query";
+import { userQuery, usersQuery } from "@admin/lib/users-query";
 import type { AdminUser } from "@admin/lib/users-query";
 
 // The worked example of a real admin screen, at `/users`. It is the one place in the
@@ -163,8 +163,7 @@ function Users() {
   // press and DataTable reports a click; deciding what either means is this route's job,
   // which is what keeps the primitives reusable by the next screen.
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
-  // The open panel lives in the search params, so a record search result can open it. The
-  // panel shows only a user the loaded page holds, which the api caps at 100.
+  // The open panel lives in the search params, so a record search result can open it.
   const selectedId =
     Route.useSearch({ select: (search) => search.user }) ?? null;
   const navigate = Route.useNavigate();
@@ -201,7 +200,14 @@ function Users() {
     [users]
   );
 
-  const selected = users.find((user) => user.id === selectedId);
+  const listed = users.find((user) => user.id === selectedId);
+  // The list holds the first 100 users only, so a search result past them is read by id.
+  const { data: fetched } = useQuery({
+    ...userQuery(selectedId ?? ""),
+    enabled: selectedId !== null && listed === undefined,
+  });
+  const selected: AdminUser | undefined =
+    listed ?? (selectedId === null ? undefined : (fetched ?? undefined));
 
   // This page's commands. They drive the same state the chips and the panel's close
   // button do, and the palette lists them first, under "Users". Each one hides while it

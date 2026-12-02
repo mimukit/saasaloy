@@ -135,6 +135,7 @@
       "table": "admin.nav",
       "area": "/",
       "group": "People",
+      "order": 10,
       "entry": {
         "to": "/teams",
         "label": "Teams"

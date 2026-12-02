@@ -386,14 +386,14 @@ The `shell` module writes the UI kit this app uses into `packages/ui/src/{compon
 
 `src/routes/users.tsx` is the worked example, and every row in it is real data from `GET /admin/users`.
 
-- `usersQuery` in `src/lib/users-query.ts` is a `queryOptions` over `api.admin.users.$get({ query: {} })`, keyed `["admin", "users"]`.
+- `usersQuery` in `src/lib/users-query.ts` is a `queryOptions` over `api.admin.users.$get({ query: {} })`, keyed `["admin", "users"]`. `userQuery(id)` beside it reads one user from `GET /admin/users/:id`, keyed `["admin", "users", "by-id", id]`, and answers `null` for a 404.
 - `GET /admin/users` takes `limit` (1 to `config.admin.userListLimit`, which is also the default; 100 as shipped, changed in `packages/config/src/project.ts`), `sortBy` (`createdAt` or `name`) and `sortDirection` (`asc` or `desc`), validated after `adminGate`, and passes them to `listUsers`. `total` is always the count of every account.
 - The row type is derived from the query's own return type, so a field dropped in `apps/api` lands as a typecheck failure here.
 - `PageHeader` shows `data.total`, the api's count. The endpoint caps its answer at `config.admin.userListLimit` users, so the loaded page and the real total can differ.
 - `FilterChips` narrows the loaded rows by role, in the component, with no refetch.
 - `DataTable` renders name with an avatar, email, role as a `StatusPill`, verified as an `ok` or `warn` `StatusPill`, and created. The columns are a module-scope constant.
 - An empty list shows one `EmptyState`, and a list filtered to nothing shows another with a "Show all users" button.
-- The selected user is the `user` search param (`/users?user=<id>`), set with a replace navigation, so a palette result can open a user. The panel shows only a user the loaded page holds. The route builds the `DetailPanel`, with the role pill in its `status` slot, and hands it to `PageLayout` as `detail`.
+- The selected user is the `user` search param (`/users?user=<id>`), set with a replace navigation, so a palette result can open a user. A user outside the loaded page of 100 is read through `userQuery(id)`, so the panel opens for any user. The route builds the `DetailPanel`, with the role pill in its `status` slot, and hands it to `PageLayout` as `detail`.
 - `UsersError` is the worked example of a route overriding the router's default error screen.
 
 Copy that split when you add a screen: **the route owns the state and the data, the blocks own the pixels.**

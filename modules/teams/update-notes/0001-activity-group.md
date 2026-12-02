@@ -6,7 +6,7 @@ This note needs `admin/0009-activity-groups`. Apply it first.
 
 ## What update does
 
-The module's `admin.nav` row moves from the "Manage" group to the "People" group. The CLI writes the new group into `apps/admin/src/components/nav.generated.ts`. The URL, the route file and the "Go to Teams" command do not change.
+The module's `admin.nav` row moves from the "Manage" group to the "People" group. The CLI writes the new group into `apps/admin/src/components/nav.generated.ts`. It sorts with `order` 10, so People reads Users, Teams, Login codes. The URL, the route file and the "Go to Teams" command do not change.
 
 ## What update merges
 

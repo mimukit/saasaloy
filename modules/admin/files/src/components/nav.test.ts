@@ -16,29 +16,40 @@ interface Entry {
   readonly table?: string;
   readonly area?: string;
   readonly group?: string;
+  readonly order?: number;
   readonly entry?: { readonly to: string; readonly label: string };
 }
 
-/** Every `admin.nav` row any module's descriptor declares, gated or not. */
-const rows = readdirSync(modules).flatMap((name) => {
-  let descriptor: { entries?: readonly Entry[] };
-  try {
-    descriptor = JSON.parse(
-      readFileSync(join(modules, name, "registry-item.json"), "utf-8")
-    );
-  } catch {
-    return [];
-  }
-  return (descriptor.entries ?? [])
-    .filter((entry) => entry.table === TABLE)
-    .map((entry) => ({
-      module: name,
-      area: entry.area ?? "",
-      group: entry.group ?? "",
-      to: entry.entry?.to ?? "",
-      label: entry.entry?.label ?? "",
-    }));
-});
+/** The CLI's row order for a generated table: by `order` (1000 when unset), then module. */
+const UNSET_ORDER = 1000;
+
+/** Every `admin.nav` row any module's descriptor declares, gated or not, in CLI order. */
+const rows = readdirSync(modules)
+  .flatMap((name) => {
+    let descriptor: { entries?: readonly Entry[] };
+    try {
+      descriptor = JSON.parse(
+        readFileSync(join(modules, name, "registry-item.json"), "utf-8")
+      );
+    } catch {
+      return [];
+    }
+    return (descriptor.entries ?? [])
+      .filter((entry) => entry.table === TABLE)
+      .map((entry) => ({
+        module: name,
+        order: entry.order ?? UNSET_ORDER,
+        area: entry.area ?? "",
+        group: entry.group ?? "",
+        to: entry.entry?.to ?? "",
+        label: entry.entry?.label ?? "",
+      }));
+  })
+  .toSorted(
+    (left, right) =>
+      left.order - right.order ||
+      (left.module < right.module ? -1 : left.module > right.module ? 1 : 0)
+  );
 
 const labels: readonly string[] = NAV_GROUPS;
 
@@ -87,6 +98,17 @@ describe("withRows", () => {
     assert.equal(
       itemsOf(merged).length,
       itemsOf(NAV_AREAS).length + rows.length
+    );
+  });
+
+  it("lists People as Users, Teams, Login codes with every module's rows", () => {
+    const merged = withRows(NAV_AREAS, rows);
+    const people = merged
+      .flatMap((area) => area.groups)
+      .find((group) => group.label === "People");
+    assert.deepEqual(
+      people?.items.map((item) => item.label),
+      ["Users", "Teams", "Login codes"]
     );
   });
 

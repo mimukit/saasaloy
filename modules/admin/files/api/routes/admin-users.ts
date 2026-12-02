@@ -11,6 +11,7 @@ import { withDb } from "@repo/db/client";
 import { searchUsers } from "@repo/db/repositories/record-search";
 import { Hono } from "hono";
 import { z } from "zod";
+import { authRefusal } from "../lib/members";
 import { searchQuery } from "../lib/record-search";
 import type { SearchResult } from "../lib/record-search";
 
@@ -157,5 +158,36 @@ export const adminUsers = new Hono<{ Bindings: AuthDbBindings }>()
           to: `/users?user=${encodeURIComponent(user.id)}`,
         }));
         return c.json({ results }, 200);
+      })
+  )
+
+  // One user by id, for a `?user=<id>` link to a user the first page of `GET /admin/users`
+  // does not hold. Registered after `/users/search`, or `search` would match as an id.
+  .get(
+    "/users/:id",
+    declare({
+      name: "admin_users_get",
+      description: "Read one user for the admin console.",
+      agent: { callable: false, reason: "Admin routes are never callable." },
+    }),
+    adminGate,
+    (c) =>
+      withAuthScope(c, async () => {
+        await requireAdmin(c);
+        try {
+          const user = await adminAuth.api.getUser({
+            headers: c.req.raw.headers,
+            query: { id: c.req.param("id") },
+          });
+          return c.json({ user }, 200);
+        } catch (error) {
+          if (authRefusal(error)?.status === 404) {
+            return c.json(
+              { error: { code: "not_found", message: "No such user." } },
+              404
+            );
+          }
+          throw error;
+        }
       })
   );

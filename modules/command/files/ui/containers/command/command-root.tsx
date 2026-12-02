@@ -379,7 +379,7 @@ function CommandProvider({
 }
 
 /**
- * The header trigger. From 640 px up it is a 240 px field that reads "Search records or
+ * The header trigger. From 640 px up it is a 256 to 320 px field that reads "Search records or
  * commands…" when the app has a search source and "Search commands…" when it has none,
  * with the palette's keycaps; below 640 px it is a 32 px icon button.
  */
@@ -395,10 +395,12 @@ function CommandTrigger(): React.ReactElement | null {
     <>
       <Button
         variant="outline"
-        // 288 px from 1024 px up when it reads the longer "Search records or commands…".
+        // Sized so each label fits beside the "Ctrl K" keycaps at 14 px, with about 16 px to
+        // spare: 256 px, or 320 px from 1024 px up for "Search records or commands…". Below
+        // that the label truncates.
         className={cn(
-          "text-muted-foreground hidden w-60 justify-start gap-2 ps-2.5 pe-1.5 font-normal sm:inline-flex",
-          ui.searchesRecords && "lg:w-72"
+          "text-muted-foreground hidden w-64 justify-start gap-2 ps-2.5 pe-1.5 font-normal sm:inline-flex",
+          ui.searchesRecords && "lg:w-80"
         )}
         onClick={() => {
           ui.openPalette();

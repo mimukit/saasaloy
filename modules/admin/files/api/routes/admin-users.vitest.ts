@@ -215,3 +215,50 @@ describe("GET /admin/users/search", () => {
     expect(res.status).toBe(200);
   });
 });
+
+function one(id: string, cookie?: string) {
+  return app.request(
+    `/admin/users/${encodeURIComponent(id)}`,
+    {
+      headers: {
+        [AUDIENCE_HEADER]: "admin",
+        ...(cookie === undefined ? {} : { cookie }),
+        ...ORIGIN,
+      },
+    },
+    database.env
+  );
+}
+
+describe("GET /admin/users/:id", () => {
+  it("answers one user in the shape a row of GET /admin/users has", async () => {
+    const cookie = await adminCookie();
+    const listRes = await list("", cookie);
+    const listed = (await listRes.json()) as {
+      users: Record<string, unknown>[];
+    };
+    const [first] = listed.users;
+    const res = await one(String(first?.id), cookie);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { user: Record<string, unknown> };
+    expect(body.user).toStrictEqual(first);
+  });
+
+  it("answers 404 for an id no user has", async () => {
+    const res = await one("no-such-user", await adminCookie());
+    expect(res.status).toBe(404);
+    const body = (await res.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("not_found");
+  });
+
+  it("answers 401 with no session and 403 to an admin session that lost its role", async () => {
+    const anonymous = await one("no-such-user");
+    const cookie = await adminCookie();
+    await database.db
+      .update(users)
+      .set({ role: "user" })
+      .where(eq(users.email, "superadmin@example.test"));
+    const demoted = await one("no-such-user", cookie);
+    expect([anonymous.status, demoted.status]).toStrictEqual([401, 403]);
+  });
+});

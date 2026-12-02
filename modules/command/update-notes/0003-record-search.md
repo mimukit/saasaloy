@@ -13,7 +13,7 @@ This note needs `shell/0005-record-search`. Apply it first.
 
 - A source that fails (a status other than 2xx, a network error, a body of the wrong shape) leaves out only its own group and shows no error.
 - When every source answers with no result, one muted line reads "No records match “<query>”." above the commands.
-- The header trigger reads "Search records or commands…" when the app has a search source, and "Search commands…" when it has none.
+- The header trigger reads "Search records or commands…" when the app has a search source, and "Search commands…" when it has none. It is 256 px wide, and 320 px from 1024 px up with a source, so the full label fits beside the "Ctrl K" keycaps.
 
 `packages/ui/src/blocks/command/command-palette.tsx` draws the record rows: the source's group label, the title, the subtitle and the icon the app picks. New file: `packages/ui/src/lib/command/record-search.ts`, the timing, the 2-character minimum, the request and the per-source failure rule.
 

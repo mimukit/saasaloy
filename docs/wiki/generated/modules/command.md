@@ -211,7 +211,7 @@ In your project the development-mode throw is the check: open the app with `pnpm
 
 The palette follows the approved mockup in plan 0084, Phase 1: 576 px wide, 12vh from the top (8 px below 640 px), a 48 px search row, a list capped at `min(480px, 60vh)`, 34 px rows and a 40 px footer of key hints. Matched letters are semibold and underlined. Keycaps inside both popups take a 1 px `input` hairline with no fill. The sheet groups the bindings under General, one heading per page that binds keys, Navigation, and Data table, in two columns from 640 px.
 
-The trigger sits in the header: a 240 px field with the palette's keycaps from 640 px up, and a 32 px search icon button below. It reads "Search records or commands…" when the app has a search source, and then widens to 288 px from 1024 px up. With no source it reads "Search commands…". The palette input's accessible name follows the same rule.
+The trigger sits in the header: a 256 px field with the palette's keycaps from 640 px up, and a 32 px search icon button below. It reads "Search records or commands…" when the app has a search source, and then widens to 320 px from 1024 px up. Each width fits its full label beside the "Ctrl K" keycaps; a narrower header truncates the label. With no source it reads "Search commands…". The palette input's accessible name follows the same rule.
 
 #### Record search
 
