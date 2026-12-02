@@ -5,14 +5,17 @@ import type { Theme } from "@repo/ui/lib/theme";
 
 // Relative, not `@admin/components/nav`: commands.test.ts loads this file under
 // `node --test`, and that runner resolves no workspace alias.
+import { ACTIONS } from "./actions";
+import type { ActionItem } from "./actions";
 import { NAV_AREAS, navShortcut } from "./nav";
 import type { NavItem } from "./nav";
 import { SETTINGS } from "./settings";
 import type { SettingsItem } from "./settings";
 
-// The admin app's own commands: one "Go to …" per NAV_AREAS row and per SETTINGS row, sign
-// out, and the three theme choices. app-shell.tsx declares them in the `global` scope through `useCommands`,
-// and a page declares its own in the `route` scope (see routes/users.tsx).
+// The admin app's own commands: one "Go to …" per NAV_AREAS row and per SETTINGS row, one
+// per ACTIONS row under its own label, sign out, and the three theme choices.
+// app-shell.tsx declares them in the `global` scope through `useCommands`, and a page
+// declares its own in the `route` scope (see routes/users.tsx).
 //
 // With no `command` module installed, nothing reads them, and the app behaves as it did.
 // With it, each one is a palette row, and a row's `shortcut` is its key binding.
@@ -23,7 +26,7 @@ import type { SettingsItem } from "./settings";
 
 /** The side effects the commands call. app-shell.tsx passes the real ones in. */
 export interface AdminCommandActions {
-  navigate: (to: NavItem["to"] | SettingsItem["to"]) => void;
+  navigate: (to: NavItem["to"] | SettingsItem["to"] | ActionItem["to"]) => void;
   signOut: () => void;
   setTheme: (theme: Theme) => void;
   /** The theme choice in use now, read when the palette renders its "Current" mark. */
@@ -74,6 +77,17 @@ export function adminCommands({
     },
   }));
 
+  const actions = ACTIONS.map((action): Command => ({
+    id: `admin.${commandSlug(action.label)}`,
+    title: action.label,
+    group: action.group,
+    icon: action.icon,
+    shortcut: navShortcut(action),
+    run: () => {
+      navigate(action.to);
+    },
+  }));
+
   const themes = THEMES.map(({ value, label, icon }): Command => ({
     id: `admin.theme-${value}`,
     title: `Theme: ${label}`,
@@ -88,6 +102,7 @@ export function adminCommands({
 
   return [
     ...goTo,
+    ...actions,
     {
       id: "admin.sign-out",
       title: "Sign out",

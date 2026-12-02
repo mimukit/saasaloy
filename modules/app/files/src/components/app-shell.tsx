@@ -43,7 +43,7 @@ const SETTINGS_CURRENT = { "aria-current": "page" } as const;
  * active link, which is the attribute the shell styles. The cast is the one place a nav
  * `to` loses its route typing; NAV_AREAS is already checked against the route tree.
  */
-function ShellNavLink({ to, exact, ...props }: ShellLinkProps) {
+export function ShellNavLink({ to, exact, ...props }: ShellLinkProps) {
   const inSettings = useRouterState({
     select: (state) => settingsFor(state.location.pathname) !== undefined,
   });

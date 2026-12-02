@@ -136,6 +136,11 @@
       "shape": "nav"
     },
     {
+      "id": "admin.actions",
+      "file": "@admin/components/actions.generated.ts",
+      "shape": "nav"
+    },
+    {
       "id": "admin.shellExtensions",
       "file": "@admin/components/shell-extensions.generated.ts",
       "shape": "calls"
@@ -314,6 +319,10 @@
           "target": "src/components/settings.ts"
         },
         {
+          "path": "files/src/components/actions.ts",
+          "target": "src/components/actions.ts"
+        },
+        {
           "path": "files/src/components/commands.ts",
           "target": "src/components/commands.ts"
         },
@@ -324,6 +333,10 @@
         {
           "path": "files/src/components/nav-counts.ts",
           "target": "src/components/nav-counts.ts"
+        },
+        {
+          "path": "files/src/components/quick-actions.ts",
+          "target": "src/components/quick-actions.ts"
         },
         {
           "path": "files/src/components/page-trail.tsx",
@@ -360,6 +373,10 @@
         {
           "path": "files/src/lib/users-query.ts",
           "target": "src/lib/users-query.ts"
+        },
+        {
+          "path": "files/src/lib/nav-count.ts",
+          "target": "src/lib/nav-count.ts"
         },
         {
           "path": "files/src/routes/members.tsx",

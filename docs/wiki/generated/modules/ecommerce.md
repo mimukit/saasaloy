@@ -175,6 +175,7 @@ This module owns no registration table.
 | `admin.navCounts` | 1 |
 | `admin.nav` | 4 |
 | `admin.settings` | 1 |
+| `admin.actions` | 1 |
 | `ui.pageLinks` | 1 |
 
 ## See the rest

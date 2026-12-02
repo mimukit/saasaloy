@@ -19,6 +19,7 @@ export function commandsKey(commands: readonly Command[]): string {
       command.keywords ?? [],
       command.when !== undefined,
       command.active !== undefined,
+      command.quickAction ?? null,
     ])
   );
 }

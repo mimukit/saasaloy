@@ -19,29 +19,6 @@ export const usersQuery = queryOptions({
   },
 });
 
-/** How many sign-ups the overview lists. */
-export const NEWEST_USERS_COUNT = 5;
-
-// The overview's request: the five newest accounts, sorted by the api, and `total`.
-// Its key sits under `["admin", "users"]`, so an invalidation of `usersQuery.queryKey`
-// (a create or a delete on /users) refreshes the overview too.
-export const newestUsersQuery = queryOptions({
-  queryKey: ["admin", "users", "newest"],
-  queryFn: async () => {
-    const res = await api.admin.users.$get({
-      query: {
-        limit: String(NEWEST_USERS_COUNT),
-        sortBy: "createdAt",
-        sortDirection: "desc",
-      },
-    });
-    if (!res.ok) {
-      throw new Error(`The api answered ${res.status}.`);
-    }
-    return res.json();
-  },
-});
-
 /**
  * One user row, taken from the query's own return type rather than redeclared. Writing
  * the fields out by hand would compile happily after the api dropped one of them; this

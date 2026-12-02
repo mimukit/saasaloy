@@ -204,7 +204,7 @@ The `shell` module writes the UI kit this app uses into `packages/ui/src/{compon
 
 `src/routes/users.tsx` is the worked example, and every row in it is real data from `GET /admin/users`.
 
-- `usersQuery` in `src/lib/users-query.ts` is a `queryOptions` over `api.admin.users.$get({ query: {} })`, keyed `["admin", "users"]`. `newestUsersQuery` beside it asks `?limit=5&sortBy=createdAt&sortDirection=desc` for the overview and is keyed `["admin", "users", "newest"]`, so invalidating `usersQuery.queryKey` refreshes both.
+- `usersQuery` in `src/lib/users-query.ts` is a `queryOptions` over `api.admin.users.$get({ query: {} })`, keyed `["admin", "users"]`.
 - `GET /admin/users` takes `limit` (1 to `config.admin.userListLimit`, which is also the default; 100 as shipped, changed in `packages/config/src/project.ts`), `sortBy` (`createdAt` or `name`) and `sortDirection` (`asc` or `desc`), validated after `adminGate`, and passes them to `listUsers`. `total` is always the count of every account.
 - The row type is derived from the query's own return type, so a field dropped in `apps/api` lands as a typecheck failure here.
 - `PageHeader` shows `data.total`, the api's count. The endpoint caps its answer at `config.admin.userListLimit` users, so the loaded page and the real total can differ.
@@ -447,7 +447,7 @@ and one retry absorbs a dropped packet without sitting on a down api for seconds
 
 A data route needs no `errorComponent` of its own: the router's default renders the shell `ErrorState` for a loader's throw and for a render failure. Add one only when the words should say more, as `/users` and the dashboard do.
 
-The overview at `/` is the exception to awaiting in the loader. Its loader calls `prefetchQuery` for `/health` and for `newestUsersQuery` and awaits neither, so the page paints at once, and each card renders its own skeleton, its data, or its own failure. A down api shows "Unreachable" in the health card and never swaps the page for an error screen. Copy that shape for a dashboard whose cards read separate requests; await in the loader for a screen that is one list.
+The dashboard at `/` has no loader. It renders the shell `Dashboard` block from nav data, and its chips read the same `["nav-count", to]` queries the sidebar runs, through `navCountQuery` in `src/lib/nav-count.ts`. For a screen whose cards read separate requests, call `prefetchQuery` in the loader and do not await it, so the page paints at once and each card shows its own skeleton, data or failure; await in the loader for a screen that is one list.
 
 ## Theme and font
 

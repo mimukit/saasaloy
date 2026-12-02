@@ -22,6 +22,7 @@ import {
   parseShortcut,
   pendingShortcuts,
   placeRegistration,
+  quickActionCommands,
   resolveBindings,
   shortcutSections,
 } from "./registry.ts";
@@ -477,6 +478,39 @@ describe("pendingShortcuts", () => {
     assert.deepEqual(
       pendingShortcuts(bound(), ["admin.sign-out", "admin.gone"], "linux"),
       []
+    );
+  });
+});
+
+describe("quickActionCommands", () => {
+  it("lists the available commands marked quickAction, in registry order", () => {
+    let open = true;
+    const resolved = mergeRegistrations(
+      [
+        registration("command", "global", [
+          command("command.show-shortcuts", "actions", {
+            shortcut: "?",
+            quickAction: "Show all shortcuts",
+          }),
+          command("command.open-palette", "actions", { shortcut: "Mod+K" }),
+        ]),
+        registration("app", "global", [
+          command("app.export", "actions", {
+            quickAction: true,
+            when: () => open,
+          }),
+        ]),
+      ],
+      devOptions()
+    );
+    assert.deepEqual(
+      quickActionCommands(resolved).map((entry) => entry.id),
+      ["command.show-shortcuts", "app.export"]
+    );
+    open = false;
+    assert.deepEqual(
+      quickActionCommands(resolved).map((entry) => entry.id),
+      ["command.show-shortcuts"]
     );
   });
 });

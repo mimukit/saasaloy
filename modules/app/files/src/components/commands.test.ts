@@ -8,6 +8,8 @@
 // real NAV_AREAS loads here unchanged.
 
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { Command } from "@repo/ui/lib/shell/commands";
 import {
@@ -21,6 +23,7 @@ import {
 } from "../../../../shell/files/ui/lib/shell/shell-keys.ts";
 import { appCommands } from "./commands.ts";
 import { NAV_AREAS } from "./nav.ts";
+import { QUICK_ACTION_ORDER, QUICK_ACTION_SOURCES } from "./quick-actions.ts";
 import { SETTINGS, settingsFor } from "./settings.ts";
 
 function build() {
@@ -193,5 +196,97 @@ describe("the settings rows", () => {
     assert.equal(settingsFor("/profiles"), undefined);
     assert.equal(settingsFor("/settings"), undefined);
     assert.equal(settingsFor("/"), undefined);
+  });
+});
+
+interface Entry {
+  readonly table?: string;
+  readonly entry?: {
+    readonly to?: string;
+    readonly label?: string;
+    readonly shortcut?: string;
+    readonly quickAction?: true | string;
+  };
+}
+
+/** Every app.nav and app.settings row of every module, gated or not. */
+const moduleRows = (() => {
+  const modules = join(import.meta.dirname, "../../../..");
+  return readdirSync(modules).flatMap((name) => {
+    let descriptor: { entries?: readonly Entry[] };
+    try {
+      descriptor = JSON.parse(
+        readFileSync(join(modules, name, "registry-item.json"), "utf-8")
+      );
+    } catch {
+      return [];
+    }
+    return (descriptor.entries ?? []).flatMap((entry) =>
+      ["app.nav", "app.settings"].includes(entry.table ?? "") &&
+      entry.entry !== undefined
+        ? [{ module: name, table: entry.table ?? "", ...entry.entry }]
+        : []
+    );
+  });
+})();
+
+// The shipped list holds no module row, because this repo ships no generated table; the
+// rows below come from every module's descriptor, as a project with all of them gets.
+describe("every module's app rows", () => {
+  it("add no shortcut that collides with another or with a default binding", () => {
+    const { commands } = build();
+    const rowCommands = moduleRows.flatMap((row): Command[] =>
+      row.shortcut === undefined
+        ? []
+        : [
+            {
+              id: `${row.module}.${row.table}-${row.to ?? ""}`,
+              title: row.label ?? "",
+              group: "navigation",
+              shortcut: row.shortcut,
+              run: () => {
+                // The conflict check never runs a command.
+              },
+            },
+          ]
+    );
+    assert.ok(rowCommands.some((command) => command.shortcut === "G N"));
+    const resolved = mergeRegistrations([
+      {
+        id: "command",
+        scope: "global",
+        commands: Object.values(COMMAND_KEYS).map(({ id, shortcut }) => ({
+          id,
+          title: id,
+          group: "actions" as const,
+          shortcut,
+          run: () => {
+            // The conflict check never runs a command.
+          },
+        })),
+      },
+      { id: "app", scope: "global", commands },
+      { id: "modules", scope: "global", commands: rowCommands },
+    ]);
+    const conflicts = findConflicts(resolved).map(
+      ({ first, second }) =>
+        `${first.command.id} (${first.command.shortcut ?? ""}) / ` +
+        `${second.command.id} (${second.command.shortcut ?? ""})`
+    );
+    assert.deepEqual(conflicts, []);
+  });
+
+  it("name every quick action in QUICK_ACTION_ORDER", () => {
+    const marked = [...QUICK_ACTION_SOURCES, ...moduleRows].filter(
+      (row) => row.quickAction !== undefined
+    );
+    assert.ok(marked.length > 0);
+    for (const row of marked) {
+      assert.ok(
+        QUICK_ACTION_ORDER.includes(row.to ?? ""),
+        `the quick action ${row.to ?? ""} is not in QUICK_ACTION_ORDER`
+      );
+    }
+    assert.ok(QUICK_ACTION_ORDER.includes(COMMAND_KEYS.showShortcuts.id));
   });
 });

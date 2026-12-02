@@ -190,7 +190,8 @@
       "entry": {
         "to": "/notifications",
         "label": "Notifications",
-        "shortcut": "G N"
+        "shortcut": "G N",
+        "quickAction": "Open notifications"
       },
       "import": {
         "name": "BellIcon",
@@ -215,7 +216,11 @@
       "table": "app.navCounts",
       "entry": {
         "to": "/notifications",
-        "path": "/notifications/unread-count"
+        "path": "/notifications/unread-count",
+        "chip": {
+          "one": "unread notification",
+          "other": "unread notifications"
+        }
       }
     }
   ],

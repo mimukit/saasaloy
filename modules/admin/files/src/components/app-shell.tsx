@@ -15,7 +15,6 @@ import type { ShellLinkProps } from "@repo/ui/containers/shell/shell-nav";
 import { attentionRows } from "@repo/ui/lib/shell/attention";
 import type { AttentionSource } from "@repo/ui/lib/shell/attention";
 import { useCommands } from "@repo/ui/lib/shell/commands";
-import { navCountFromBody } from "@repo/ui/lib/shell/nav-counts";
 
 import { adminCommands } from "@admin/components/commands";
 import { NAV_AREAS, areaFor } from "@admin/components/nav";
@@ -26,10 +25,9 @@ import { SETTINGS, settingsFor } from "@admin/components/settings";
 import { shellExtensions } from "@admin/components/shell-extensions";
 import { useSignOut } from "@admin/components/sign-out-button";
 import { rootWrappers } from "@admin/extend/root";
-import { API_CREDENTIALS, API_HEADERS } from "@admin/lib/api";
-import { apiBaseUrl } from "@admin/lib/auth";
 import type { AdminSession } from "@admin/lib/auth";
 import { initialsOf } from "@admin/lib/initials";
+import { navCountQuery } from "@admin/lib/nav-count";
 
 // The router and session side of the shell. The layout itself lives in @repo/ui as
 // ShellLayout, which imports no router and no session; this file is where both are
@@ -58,7 +56,7 @@ const SETTINGS_CURRENT = { "aria-current": "page" } as const;
  * checked against the route tree, and the shell only ever hands back a `to` it read
  * from NAV_AREAS.
  */
-function ShellNavLink({ to, exact, ...props }: ShellLinkProps) {
+export function ShellNavLink({ to, exact, ...props }: ShellLinkProps) {
   const inSettings = useRouterState({
     select: (state) => settingsFor(state.location.pathname) !== undefined,
   });
@@ -126,31 +124,6 @@ const ATTENTION_SOURCES: readonly AttentionSource[] = NAV_COUNTS.flatMap(
   }
 );
 
-/** How often the sidebar's live counts refetch while the tab is visible. */
-const NAV_COUNT_INTERVAL_MS = 60_000;
-
-/**
- * One live nav count.
- *
- * Plain `fetch` rather than the typed `api` client: a NAV_COUNTS `path` is data a module's
- * table row wrote, so there is no route type to call it through. The origin, the cookie and
- * the audience header are the same three `src/lib/api.ts` sets, for the same reasons.
- *
- * Every failure (network, a non-OK status, a body that is not `{ count: number }`) throws,
- * so TanStack Query keeps the last count it read and the badge never drops because of a
- * failure. The query has no error UI, so a failure never reaches the screen.
- */
-async function fetchNavCount(path: string): Promise<number> {
-  const response = await fetch(`${apiBaseUrl}${path}`, {
-    credentials: API_CREDENTIALS,
-    headers: API_HEADERS,
-  });
-  if (!response.ok) {
-    throw new Error(`The nav count at ${path} answered ${response.status}.`);
-  }
-  return navCountFromBody(await response.json());
-}
-
 /**
  * The live counts for every NAV_COUNTS entry, keyed by the row's `to`.
  *
@@ -162,14 +135,7 @@ async function fetchNavCount(path: string): Promise<number> {
  */
 function useNavCounts(): Record<string, number | undefined> {
   return useQueries({
-    queries: NAV_COUNTS.map(({ to, path }) => ({
-      queryKey: ["nav-count", to],
-      queryFn: () => fetchNavCount(path),
-      refetchInterval: NAV_COUNT_INTERVAL_MS,
-      // "always", not `true`: `true` skips a count fetched inside the 30 s staleTime, so
-      // a row changed in another tab would not show here until the next interval.
-      refetchOnWindowFocus: "always",
-    })),
+    queries: NAV_COUNTS.map(navCountQuery),
     combine: (results) =>
       Object.fromEntries(
         NAV_COUNTS.map(({ to }, index) => [to, results[index]?.data])

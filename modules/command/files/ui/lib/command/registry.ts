@@ -351,6 +351,17 @@ export function isAvailable(command: Command): boolean {
   return command.when?.() ?? true;
 }
 
+/** The commands marked `quickAction` that are available now, in registry order. */
+export function quickActionCommands(
+  resolved: readonly ResolvedCommand[]
+): Command[] {
+  return resolved
+    .map((entry) => entry.command)
+    .filter(
+      (command) => command.quickAction !== undefined && isAvailable(command)
+    );
+}
+
 /** One group of rows in the palette. */
 export interface PaletteGroup {
   /** Stable across renders: the group, plus the page label for a page group. */

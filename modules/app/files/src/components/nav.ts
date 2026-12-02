@@ -16,13 +16,17 @@ import { appNav } from "./nav.generated";
 //
 // Shape, one area per top-level destination:
 //
-//   { label, to, icon, groups: [{ label, items: [{ to, label, icon, shortcut? }] }] }
+//   { label, to, icon, groups: [{ label, items: [{ to, label, icon, shortcut?,
+//     quickAction? }] }] }
 //
 // `shortcut` is the row's key sequence, `G` then a letter, written with a space: "G H".
 // Pick the letter by hand and never derive it from the label, so two rows that start
 // with one letter cannot collide. components/commands.ts turns each row into a "Go to"
 // command that carries it, and components/commands.test.ts fails on two rows with one
 // shortcut. It binds only when the `command` module is installed.
+//
+// `quickAction` lists the row on the dashboard: `true` shows its label, a string shows that
+// text in its place ("Open notifications"). components/quick-actions.ts sets the order.
 //
 // The area label is the product name, not "Admin": it is the first step of the header's
 // page path. The scaffold ships two rows, Home and Settings. The Settings row stands for

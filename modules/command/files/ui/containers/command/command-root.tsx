@@ -24,6 +24,7 @@ import {
   parseShortcut,
   pendingShortcuts,
   placeRegistration,
+  quickActionCommands,
   resolveBindings,
   shortcutSections,
 } from "@repo/ui/lib/command/registry";
@@ -204,6 +205,7 @@ function CommandProvider({
         keywords: ["help", "keys", "hotkeys"],
         icon: KeyboardIcon,
         shortcut: SHORTCUTS_SHORTCUT,
+        quickAction: "Show all shortcuts",
         run: () => {
           setOverlay("shortcuts");
         },
@@ -262,8 +264,13 @@ function CommandProvider({
       openShortcuts: () => {
         setOverlay("shortcuts");
       },
+      paletteKeycaps: formatKeycaps(paletteSteps, platform),
+      openPalette: () => {
+        setOverlay("palette");
+      },
+      quickActions: quickActionCommands(resolved),
     }),
-    [pending, platform, shortcutsSteps]
+    [pending, platform, shortcutsSteps, paletteSteps, resolved]
   );
 
   const ui = useMemo<CommandUi>(

@@ -7,10 +7,10 @@
 // row. A settings page has no sidebar row of its own: the sidebar's Settings row stands
 // for all of them.
 //
-// Shape of a row: { to, label, icon, shortcut?, group }. `group` is the heading the row
-// sits under in the column; the headings show only when the rows name two or more, so
-// every row ships in "General" and the column is one flat list. `shortcut` is the row's
-// key sequence, as on a nav row in ./nav.ts.
+// Shape of a row: { to, label, icon, shortcut?, quickAction?, group }. `group` is the
+// heading the row sits under in the column; the headings show only when the rows name two
+// or more, so every row ships in "General" and the column is one flat list. `shortcut` and
+// `quickAction` work as on a nav row in ./nav.ts.
 
 import { ServerIcon, ShieldIcon } from "lucide-react";
 

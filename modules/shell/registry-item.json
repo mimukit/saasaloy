@@ -45,6 +45,10 @@
       "target": "@ui/blocks/shell/brand-mark.tsx"
     },
     {
+      "path": "files/ui/blocks/shell/dashboard.tsx",
+      "target": "@ui/blocks/shell/dashboard.tsx"
+    },
+    {
       "path": "files/ui/blocks/shell/data-table-cards.ts",
       "target": "@ui/blocks/shell/data-table-cards.ts"
     },
@@ -317,12 +321,20 @@
       "target": "@ui/lib/shell/extensions.ts"
     },
     {
+      "path": "files/ui/lib/shell/greeting.ts",
+      "target": "@ui/lib/shell/greeting.ts"
+    },
+    {
       "path": "files/ui/lib/shell/group-rows.ts",
       "target": "@ui/lib/shell/group-rows.ts"
     },
     {
       "path": "files/ui/lib/shell/nav-counts.ts",
       "target": "@ui/lib/shell/nav-counts.ts"
+    },
+    {
+      "path": "files/ui/lib/shell/quick-actions.ts",
+      "target": "@ui/lib/shell/quick-actions.ts"
     },
     {
       "path": "files/ui/lib/shell/shell-keys.ts",

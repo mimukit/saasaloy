@@ -85,3 +85,56 @@ export const NAV_COUNT_MAX = 99;
 export function navCountLabel(count: number): string {
   return count > NAV_COUNT_MAX ? `${NAV_COUNT_MAX}+` : String(count);
 }
+
+/**
+ * The words after the number on a dashboard chip, one per plural form: "order awaiting a
+ * call" and "orders awaiting a call". A NAV_COUNTS entry that carries one shows a chip.
+ */
+export interface NavCountChip {
+  readonly one: string;
+  readonly other: string;
+}
+
+/**
+ * A chip's text for a count: `3 orders awaiting a call`. `Intl.PluralRules` picks the
+ * form, so a locale whose "one" covers more than 1 still reads right; a form other than
+ * "one" takes `other`, because a chip carries only the two English forms.
+ */
+export function chipText(
+  count: number,
+  chip: NavCountChip,
+  locale = "en"
+): string {
+  const form = new Intl.PluralRules(locale).select(count);
+  return `${count.toLocaleString(locale)} ${form === "one" ? chip.one : chip.other}`;
+}
+
+/** One dashboard chip: the text and the nav row it opens. */
+export interface DashboardChip {
+  readonly to: string;
+  readonly text: string;
+}
+
+/**
+ * The dashboard chips, in NAV_COUNTS order: one per entry with a `chip` and a live count
+ * above 0. An entry with no known count (loading, failed) shows no chip, so a chip never
+ * shows a number the api has not just given.
+ */
+export function dashboardChips(
+  sources: readonly { readonly to: string; readonly chip?: NavCountChip }[],
+  counts: LiveCounts,
+  locale = "en"
+): DashboardChip[] {
+  return sources.flatMap(({ to, chip }) => {
+    const count = Object.hasOwn(counts, to) ? counts[to] : undefined;
+    if (
+      chip === undefined ||
+      typeof count !== "number" ||
+      !Number.isFinite(count) ||
+      count <= 0
+    ) {
+      return [];
+    }
+    return [{ to, text: chipText(count, chip, locale) }];
+  });
+}

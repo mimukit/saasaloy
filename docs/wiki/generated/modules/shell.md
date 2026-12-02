@@ -46,6 +46,7 @@ Files:
 - `@ui/blocks/shell/attention-menu.tsx`
 - `@ui/blocks/shell/attribute-list.tsx`
 - `@ui/blocks/shell/brand-mark.tsx`
+- `@ui/blocks/shell/dashboard.tsx`
 - `@ui/blocks/shell/data-table-cards.ts`
 - `@ui/blocks/shell/data-table.tsx`
 - `@ui/blocks/shell/data-table-highlight.ts`
@@ -114,8 +115,10 @@ Files:
 - `@ui/lib/shell/command-registration.ts`
 - `@ui/lib/shell/commands.ts`
 - `@ui/lib/shell/extensions.ts`
+- `@ui/lib/shell/greeting.ts`
 - `@ui/lib/shell/group-rows.ts`
 - `@ui/lib/shell/nav-counts.ts`
+- `@ui/lib/shell/quick-actions.ts`
 - `@ui/lib/shell/shell-keys.ts`
 - `@ui/lib/shell/shortcut-hints.ts`
 - `@ui/lib/shell/segmented-control.ts`

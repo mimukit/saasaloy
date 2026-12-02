@@ -135,7 +135,11 @@
       "table": "admin.navCounts",
       "entry": {
         "to": "/shop/orders",
-        "path": "/admin/shop/orders/awaiting-call-count"
+        "path": "/admin/shop/orders/awaiting-call-count",
+        "chip": {
+          "one": "order awaiting a call",
+          "other": "orders awaiting a call"
+        }
       }
     },
     {
@@ -157,7 +161,9 @@
       "group": "Shop",
       "entry": {
         "to": "/shop/orders",
-        "label": "Orders"
+        "label": "Orders",
+        "shortcut": "G R",
+        "quickAction": "Open orders"
       },
       "import": {
         "name": "ShoppingCartIcon",
@@ -201,6 +207,21 @@
       },
       "import": {
         "name": "ChartColumnIcon",
+        "from": "lucide-react"
+      }
+    },
+    {
+      "table": "admin.actions",
+      "area": "/",
+      "group": "actions",
+      "entry": {
+        "to": "/shop/products/new",
+        "label": "Add a product",
+        "shortcut": "C P",
+        "quickAction": true
+      },
+      "import": {
+        "name": "PlusIcon",
         "from": "lucide-react"
       }
     },

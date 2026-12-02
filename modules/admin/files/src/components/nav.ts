@@ -28,13 +28,17 @@ import { adminNav } from "./nav.generated";
 //
 // Shape, one area per top-level destination:
 //
-//   { label, to, icon, count?, groups: [{ label, items: [{ to, label, icon, count?, shortcut? }] }] }
+//   { label, to, icon, count?, groups: [{ label, items: [{ to, label, icon, count?, shortcut?,
+//     quickAction? }] }] }
 //
 // `shortcut` is the row's key sequence, `G` then a letter, written with a space: "G U".
 // Pick the letter by hand and never derive it from the label, so "Users" and a later
 // "Usage" cannot collide. components/commands.ts turns each row into a "Go to" command
 // that carries it, and components/commands.test.ts fails on two rows with one shortcut.
 // It binds only when the `command` module is installed; without it the key does nothing.
+//
+// `quickAction` lists the row on the dashboard: `true` shows its label, a string shows that
+// text in its place ("Find a user"). components/quick-actions.ts sets the list's order.
 //
 // The Settings row stands for every page in ./settings.ts, and is active on each of them.
 //
@@ -78,7 +82,13 @@ const SHIPPED_AREAS = [
       {
         label: "People",
         items: [
-          { to: "/users", label: "Users", icon: UsersIcon, shortcut: "G U" },
+          {
+            to: "/users",
+            label: "Users",
+            icon: UsersIcon,
+            shortcut: "G U",
+            quickAction: "Find a user",
+          },
         ],
       },
       {
@@ -89,6 +99,7 @@ const SHIPPED_AREAS = [
             label: "Activity",
             icon: HistoryIcon,
             shortcut: "G A",
+            quickAction: "See activity",
           },
           { to: SETTINGS_PATH, label: "Settings", icon: SettingsIcon },
         ],

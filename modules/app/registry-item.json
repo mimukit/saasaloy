@@ -187,6 +187,10 @@
           "target": "src/components/nav-counts.ts"
         },
         {
+          "path": "files/src/components/quick-actions.ts",
+          "target": "src/components/quick-actions.ts"
+        },
+        {
           "path": "files/src/components/use-sign-out.ts",
           "target": "src/components/use-sign-out.ts"
         },
