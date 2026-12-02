@@ -61,7 +61,7 @@ Attended: owner approves the mockup images in the planning session.
 - Publish the round to the gist with the description "mockups: mimukit/saasaloy". Record the approved round and the date as a Design decisions row.
 Done when: this plan carries a Design decisions row that names the approved mockup round, its date, and the final group labels.
 
-### Phase 2: Settings frame and tables (#416)
+### Phase 2: Settings frame and tables (#416) (built 2026-12-02)
 - Add the `admin.settings` and `app.settings` tables to the two descriptors, with a `settings.ts` beside `nav.ts` that spreads the generated rows and exports `settingsFor(pathname)`.
 - Add a `SettingsLayout` container to `shell` (sub-nav column, a Select under 768 px), and wrap the outlet in it from both `app-shell.tsx` files when `settingsFor` matches.
 - Add `routes/settings.tsx` to both apps; it redirects to the first settings row.
@@ -72,27 +72,27 @@ Done when: this plan carries a Design decisions row that names the approved mock
 - Write an update note in each changed module that says the page moved from the sidebar into Settings at the same URL.
 Done when: in a `.dev` project with those modules installed, `/settings` opens the first sub-page, `/flags` renders inside the Settings frame with the breadcrumb "Settings / Flags", the sidebar has no Flags row and marks Settings active, `G M` opens Members, and the repo's done-gate passes.
 
-### Phase 3: Activity groups (#416)
+### Phase 3: Activity groups (#416) (built 2026-12-02)
 - Export the group label list from both `nav.ts` files and add the unit test that fails on a row with an unknown group.
 - Reassign every `admin.nav` and `app.nav` row in the module descriptors to an activity group, and put Settings last in the last group.
 - Update the "Add a screen" section of the `saasaloy-app` and `saasaloy-admin` skills and the `create-module` skill with the group list.
 Done when: the new test passes with every module's rows installed, the admin sidebar in a `.dev` project with every module shows no "Manage" group, and the repo's done-gate passes.
 
-### Phase 4: Dashboard (#416)
+### Phase 4: Dashboard (#416) (built 2026-12-02)
 - Add a `Dashboard` block to `shell`: greeting by time of day and the session name, a search box that opens the palette, the chip row, the quick action list.
 - Add the optional `chip: { one, other }` field to the `navCounts` row type and the `quickAction` field to the nav row and command types; mark the first quick actions in `admin`, `app`, `ecommerce` and `payment`.
 - Replace both `routes/index.tsx` screens with the block. The health card is on the System page since Phase 2; the newest-users card stays only if the approved mockup keeps it.
 - Rename the admin "Overview" row to "Dashboard" and keep its `G O` sequence unless the mockup round changes it.
 Done when: a `.dev` admin with `ecommerce` and `payment` seeded shows one chip per non-zero count that links to its page, each quick action runs on click and on its key sequence, the box opens the palette, and the repo's done-gate passes.
 
-### Phase 5: Record search (#416)
+### Phase 5: Record search (#416) (built 2026-12-02)
 - Add the `admin.searchSources` and `app.searchSources` tables (`{ id, label, path }`) and a `search-sources.ts` beside `nav-counts.ts`. The app table ships with no rows.
 - Extend `command-root.tsx` to query the sources with the debounce, the 2-character minimum and the per-source limit, and to render record groups above command groups. Change the trigger text to "Search records or commands…" when at least one source is installed.
 - Add search endpoints and rows: users (`admin`), products, orders and customers (`ecommerce`), entries (`cms`). Each endpoint runs one bounded `ILIKE` query through its module's repository behind the existing admin gate, escapes `%` and `_`, and answers 400 to a `q` over 100 characters.
 - Add the vitest route tests and extend `command-keyboard.spec.ts` with a record result that opens its page on Enter.
 Done when: in a `.dev` admin, typing a seeded user's email into the palette lists that user and Enter opens the user, a source that answers 500 removes only its own group, a query of `%` matches only names that hold a literal `%`, and the repo's done-gate passes.
 
-### Phase 6: Docs (#416)
+### Phase 6: Docs (#416) (built 2026-12-02)
 - Run `pnpm docs:generate` for the descriptor changes, check the pages `docs/wiki/.wikimap.yaml` maps to the changed paths, and run `pnpm docs:stale`.
 - Update the `saasaloy-shell`, `saasaloy-command`, `saasaloy-app` and `saasaloy-admin` skills for the three new tables and two new fields.
 Done when: `pnpm docs:check` and `pnpm docs:stale` pass, and the repo's done-gate passes.
