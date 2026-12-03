@@ -41,6 +41,11 @@
     {
       "path": "files/db/column-classes/api-keys.ts",
       "target": "@db/column-classes/api-keys.ts"
+    },
+    {
+      "path": "files/app/routes/api-keys.tsx",
+      "target": "@app/routes/api-keys.tsx",
+      "when": { "installed": ["app"] }
     }
   ],
   "entries": [
@@ -59,6 +64,21 @@
         "name": "apiKeyAdminGuard",
         "from": "./plugins/api-key"
       }
+    },
+    {
+      "table": "app.settings",
+      "area": "/",
+      "group": "General",
+      "order": 20,
+      "entry": {
+        "to": "/api-keys",
+        "label": "API keys"
+      },
+      "import": {
+        "name": "KeyRoundIcon",
+        "from": "lucide-react"
+      },
+      "when": { "installed": ["app"] }
     }
   ]
 }

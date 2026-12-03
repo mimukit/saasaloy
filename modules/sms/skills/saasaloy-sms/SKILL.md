@@ -437,7 +437,7 @@ Inside `withAuthScope` (an `authGuards` middleware, or a route that opened the s
 
 ### The admin SMS screen
 
-With `admin` and `database` installed, `sms` adds an **SMS** row to the admin nav (group Manage) and the screen `apps/admin/src/routes/sms.tsx`. It lists the log newest first, 50 rows a page, with All, Sent and Failed chips and a detail panel. It is read only. The api half is `GET /admin/sms` in `apps/api/src/routes/admin-sms.ts`, mounted by an `api.routes` row. It takes `?page=` (from 1) and `?status=sent|failed`, answers 401 or 403 without an admin session, and passes every `error` through `maskCodes()`. A row shows `user_id` as text: the screen does not join `users`.
+With `admin` and `database` installed, `sms` adds an **SMS** row to the admin nav (group Messaging) and the screen `apps/admin/src/routes/sms.tsx`. It lists the log newest first, 50 rows a page, with All, Sent and Failed chips and a detail panel. It is read only. The api half is `GET /admin/sms` in `apps/api/src/routes/admin-sms.ts`, mounted by an `api.routes` row. It takes `?page=` (from 1) and `?status=sent|failed`, answers 401 or 403 without an admin session, and passes every `error` through `maskCodes()`. A row shows `user_id` as text: the screen does not join `users`.
 
 ## Removal
 

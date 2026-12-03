@@ -19,28 +19,29 @@ export const usersQuery = queryOptions({
   },
 });
 
-/** How many sign-ups the overview lists. */
-export const NEWEST_USERS_COUNT = 5;
-
-// The overview's request: the five newest accounts, sorted by the api, and `total`.
-// Its key sits under `["admin", "users"]`, so an invalidation of `usersQuery.queryKey`
-// (a create or a delete on /users) refreshes the overview too.
-export const newestUsersQuery = queryOptions({
-  queryKey: ["admin", "users", "newest"],
-  queryFn: async () => {
-    const res = await api.admin.users.$get({
-      query: {
-        limit: String(NEWEST_USERS_COUNT),
-        sortBy: "createdAt",
-        sortDirection: "desc",
-      },
-    });
-    if (!res.ok) {
-      throw new Error(`The api answered ${res.status}.`);
-    }
-    return res.json();
-  },
-});
+/**
+ * One user by id, for a `?user=<id>` link to a user the first page does not hold. A
+ * `null` answer is an id the api does not know, so the screen shows no panel.
+ */
+export function userQuery(id: string) {
+  return queryOptions({
+    queryKey: ["admin", "users", "by-id", id],
+    queryFn: async () => {
+      const res = await api.admin.users[":id"].$get({ param: { id } });
+      // Read before the narrowing: the typed statuses are 200 and 404, and a 401 or 403
+      // still arrives at run time.
+      const status: number = res.status;
+      if (status === 404) {
+        return null;
+      }
+      if (!res.ok) {
+        throw new Error(`The api answered ${status}.`);
+      }
+      const { user } = await res.json();
+      return user;
+    },
+  });
+}
 
 /**
  * One user row, taken from the query's own return type rather than redeclared. Writing

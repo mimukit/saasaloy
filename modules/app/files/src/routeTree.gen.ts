@@ -10,12 +10,30 @@
 
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
+import { Route as ProfileRouteImport } from "./routes/profile";
+import { Route as SecurityRouteImport } from "./routes/security";
+import { Route as SettingsRouteImport } from "./routes/settings";
 import { Route as SignInRouteImport } from "./routes/sign-in";
 import { Route as SignUpRouteImport } from "./routes/sign-up";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
   path: "/",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ProfileRoute = ProfileRouteImport.update({
+  id: "/profile",
+  path: "/profile",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const SecurityRoute = SecurityRouteImport.update({
+  id: "/security",
+  path: "/security",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const SettingsRoute = SettingsRouteImport.update({
+  id: "/settings",
+  path: "/settings",
   getParentRoute: () => rootRouteImport,
 } as any);
 const SignInRoute = SignInRouteImport.update({
@@ -31,30 +49,50 @@ const SignUpRoute = SignUpRouteImport.update({
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
+  "/profile": typeof ProfileRoute;
+  "/security": typeof SecurityRoute;
+  "/settings": typeof SettingsRoute;
   "/sign-in": typeof SignInRoute;
   "/sign-up": typeof SignUpRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
+  "/profile": typeof ProfileRoute;
+  "/security": typeof SecurityRoute;
+  "/settings": typeof SettingsRoute;
   "/sign-in": typeof SignInRoute;
   "/sign-up": typeof SignUpRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
+  "/profile": typeof ProfileRoute;
+  "/security": typeof SecurityRoute;
+  "/settings": typeof SettingsRoute;
   "/sign-in": typeof SignInRoute;
   "/sign-up": typeof SignUpRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: "/" | "/sign-in" | "/sign-up";
+  fullPaths:
+    "/" | "/profile" | "/security" | "/settings" | "/sign-in" | "/sign-up";
   fileRoutesByTo: FileRoutesByTo;
-  to: "/" | "/sign-in" | "/sign-up";
-  id: "__root__" | "/" | "/sign-in" | "/sign-up";
+  to: "/" | "/profile" | "/security" | "/settings" | "/sign-in" | "/sign-up";
+  id:
+    | "__root__"
+    | "/"
+    | "/profile"
+    | "/security"
+    | "/settings"
+    | "/sign-in"
+    | "/sign-up";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
+  ProfileRoute: typeof ProfileRoute;
+  SecurityRoute: typeof SecurityRoute;
+  SettingsRoute: typeof SettingsRoute;
   SignInRoute: typeof SignInRoute;
   SignUpRoute: typeof SignUpRoute;
 }
@@ -66,6 +104,27 @@ declare module "@tanstack/react-router" {
       path: "/";
       fullPath: "/";
       preLoaderRoute: typeof IndexRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/profile": {
+      id: "/profile";
+      path: "/profile";
+      fullPath: "/profile";
+      preLoaderRoute: typeof ProfileRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/security": {
+      id: "/security";
+      path: "/security";
+      fullPath: "/security";
+      preLoaderRoute: typeof SecurityRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/settings": {
+      id: "/settings";
+      path: "/settings";
+      fullPath: "/settings";
+      preLoaderRoute: typeof SettingsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/sign-in": {
@@ -87,6 +146,9 @@ declare module "@tanstack/react-router" {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ProfileRoute: ProfileRoute,
+  SecurityRoute: SecurityRoute,
+  SettingsRoute: SettingsRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
 };

@@ -1,9 +1,11 @@
+import type { NavCountChip } from "@repo/ui/lib/shell/nav-counts";
+
 import { appNavCounts } from "./nav-counts.generated";
 
 // The live counts on the sidebar's rows. app-shell.tsx reads this list, asks the api for
 // each entry's number, and the sidebar shows it at the right of the row whose `to` matches.
 //
-// An entry is `{ to, path }`. `to` is the nav row's route, the same string as its `to` in
+// An entry is `{ to, path, chip? }`. `to` is the nav row's route, the same string as its `to` in
 // NAV_AREAS (./nav.ts). `path` is an api path, joined to the api origin, that answers
 // `{ count: number }` behind the signed-in user's session.
 //
@@ -24,6 +26,11 @@ export interface NavCountSource {
   readonly to: string;
   /** The api path, from the api origin, that answers `{ count: number }`. */
   readonly path: string;
+  /**
+   * The dashboard chip's words after the number, singular and plural: `{ one: "order
+   * awaiting a call", other: "orders awaiting a call" }`. Without it the count has no chip.
+   */
+  readonly chip?: NavCountChip;
 }
 
 // The entries of the installed modules come from `./nav-counts.generated.ts`, which the CLI

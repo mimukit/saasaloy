@@ -186,7 +186,7 @@ These hold on better-auth 1.7.7. Check them again after a Better Auth upgrade, b
 
 #### Admin login codes screen
 
-With `admin` installed, `auth-phone` mounts `GET /admin/login-codes` with an `api.routes` row and adds a "Login codes" row under "SMS" in the admin nav with an `admin.nav` row. The screen lists every `login_code` SMS of the last 30 minutes, newest first: the phone, the account it belongs to, the purpose, the state, the tries left, the send result, and the send error through `maskCodes()`.
+With `admin` installed, `auth-phone` mounts `GET /admin/login-codes` with an `api.routes` row and adds a "Login codes" row under "People" in the admin nav with an `admin.nav` row. The screen lists every `login_code` SMS of the last 30 minutes, newest first: the phone, the account it belongs to, the purpose, the state, the tries left, the send result, and the send error through `maskCodes()`.
 
 The state comes from Better Auth's `verifications` row for the code. A sign-up or sign-in code sits under the identifier `<phone>`, a reset code under `<phone>-request-password-reset`, and the value is `<code>:<wrong tries>`. A request is `live` when it is the newest for its identifier and its row has tries left before `expiresAt`. A gone code is `ended` inside `codeTtlSeconds` (used, out of tries, or replaced by a newer code) and `expired` after it.
 

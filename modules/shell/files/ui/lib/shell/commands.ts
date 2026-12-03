@@ -25,9 +25,9 @@ import { commandsKey, delegateToLatest } from "./command-registration";
 /** Where a command sits in the palette. The page group is labelled by its registration. */
 export type CommandGroup = "page" | "navigation" | "actions" | "preferences";
 
-/** How a command was started: a palette row, or its key binding. */
+/** How a command was started: a palette row, its key binding, or a dashboard quick action. */
 export interface CommandContext {
-  source: "palette" | "shortcut";
+  source: "palette" | "shortcut" | "dashboard";
 }
 
 /**
@@ -43,6 +43,9 @@ export interface CommandContext {
  *
  * `active` marks the command as the current choice of a set, such as the theme in use.
  * The palette reads it when it renders and shows "Current" in place of the keycap.
+ *
+ * `quickAction` lists the command on the dashboard's quick actions: `true` shows its
+ * title, a string shows that text in its place, such as "Show all shortcuts".
  */
 export interface Command {
   id: `${string}.${string}`;
@@ -53,6 +56,7 @@ export interface Command {
   shortcut?: string;
   when?: () => boolean;
   active?: () => boolean;
+  quickAction?: true | string;
   run: (ctx: CommandContext) => void;
 }
 
@@ -180,6 +184,11 @@ export interface ShortcutHints {
   /** The keycaps of the key that opens the shortcut sheet. */
   sheetKeycaps: readonly (readonly string[])[];
   openShortcuts: () => void;
+  /** The keycaps of the key that opens the palette. */
+  paletteKeycaps: readonly (readonly string[])[];
+  openPalette: () => void;
+  /** The registered commands marked `quickAction` that are available now, in order. */
+  quickActions: readonly Command[];
 }
 
 export const ShortcutHintsContext: Context<ShortcutHints | null> =

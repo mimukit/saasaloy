@@ -77,7 +77,7 @@ The capability at `apps/app` that holds every screen a signed-in end user sees: 
 _Avoid: customer panel, dashboard, portal._
 
 ### Command
-One thing a person can do in a signed-in app, declared as `{ id, title, group, keywords?, icon?, shortcut?, when?, active?, run }`. The `id` is `<module>.<verb>`, for example `admin.go-to-users`. A screen, block or module declares its commands with `useCommands(commands, { scope })` from `@repo/ui/lib/shell/commands`, which does nothing when no provider is mounted, so the screen needs no dependency on the `command` module. When `command` is installed, its provider turns every declared command into a palette row, a key binding when it has a [shortcut](#shortcut), and an entry in the `?` sheet. The contract lives in `shell` and the engine in `command` ([ADR 0056](../../adr/0056-adr-ui-contract-and-seam-in-shell-engine-in-command-2026-10-24.md)).
+One thing a person can do in a signed-in app, declared as `{ id, title, group, keywords?, icon?, shortcut?, when?, active?, quickAction?, run }`. `quickAction` lists it on the app's dashboard. The `id` is `<module>.<verb>`, for example `admin.go-to-users`. A screen, block or module declares its commands with `useCommands(commands, { scope })` from `@repo/ui/lib/shell/commands`, which does nothing when no provider is mounted, so the screen needs no dependency on the `command` module. When `command` is installed, its provider turns every declared command into a palette row, a key binding when it has a [shortcut](#shortcut), and an entry in the `?` sheet. The contract lives in `shell` and the engine in `command` ([ADR 0056](../../adr/0056-adr-ui-contract-and-seam-in-shell-engine-in-command-2026-10-24.md)).
 _Avoid: action, menu item. Avoid hotkey for the command itself, which is the shortcut._
 
 ### Shortcut
@@ -91,6 +91,10 @@ _Avoid: context, layer._
 ### Shell extension
 A module's part of every shell app, declared as `{ id, Provider, header? }`: `Provider` wraps the whole layout and `header` renders in the header's right slot. Each app holds its own frozen list in `src/components/shell-extensions.ts`, built with `defineShellExtensions({ extensions: [...adminShellExtensions] })` and passed to `ShellLayout`; the first entry is the outermost provider. A module ships a factory, such as `commandExtension()`, and each app's own descriptor carries a [table row](#table-row) in its `<app>.shellExtensions` table, gated `when: { installed: ["<module>"] }`, that calls it, so the module names no app ([ADR 0056](../../adr/0056-adr-ui-contract-and-seam-in-shell-engine-in-command-2026-10-24.md)). Two entries with one `id` throw at module load.
 _Avoid: plugin, slot._
+
+### Search source
+One record list the command palette searches in a signed-in app, declared as `{ id, label, path }` in a row of the app's `<app>.searchSources` [registration table](#registration-table) (`admin.searchSources`, `app.searchSources`). `path` is an api route of the module that owns the records; it answers `GET <path>?q=&limit=` with `{ results: [{ id, title, subtitle?, to }] }` behind that module's own gate. The app hands its sources to the palette through `RecordSearchContext` from `@repo/ui/lib/shell/record-search`, the palette asks every source at once, and a source that fails drops only its own group. No search index and no vendor stand behind it.
+_Avoid: search provider, search index. A source is a plain api route, not a capability with providers._
 
 ### Team
 The product word for the `teams` feature module, which adds Better Auth organizations, members, invitations, and active-organization switching. It does not mean Better Auth's nested teams-within-an-organization sub-feature. That sub-feature stays disabled, so the module adds no `team` or `teamMember` table.

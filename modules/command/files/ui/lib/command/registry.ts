@@ -351,6 +351,17 @@ export function isAvailable(command: Command): boolean {
   return command.when?.() ?? true;
 }
 
+/** The commands marked `quickAction` that are available now, in registry order. */
+export function quickActionCommands(
+  resolved: readonly ResolvedCommand[]
+): Command[] {
+  return resolved
+    .map((entry) => entry.command)
+    .filter(
+      (command) => command.quickAction !== undefined && isAvailable(command)
+    );
+}
+
 /** One group of rows in the palette. */
 export interface PaletteGroup {
   /** Stable across renders: the group, plus the page label for a page group. */
@@ -443,7 +454,7 @@ export function paletteGroups(
 /**
  * The page the palette's empty state names: "Try a page name, such as “users”". It is the
  * second Navigation row, or the first when there is only one, with "Go to " removed and
- * lower-cased. The first row is the app's root page by the NAV_AREAS convention (Overview
+ * lower-cased. The first row is the app's root page by the NAV_AREAS convention (Dashboard
  * in admin, Home in the app), and a person who searches is rarely looking for the page
  * they start on, so admin reads "users" and the one-page app reads "home". With no
  * Navigation row it is `undefined`, and the hint drops the example.

@@ -173,7 +173,10 @@ This module owns no registration table.
 | `audit.actions` | 1 |
 | `payment.listeners` | 1 |
 | `admin.navCounts` | 1 |
-| `admin.nav` | 5 |
+| `admin.searchSources` | 3 |
+| `admin.nav` | 4 |
+| `admin.settings` | 1 |
+| `admin.actions` | 1 |
 | `ui.pageLinks` | 1 |
 
 ## See the rest
@@ -202,7 +205,7 @@ Staff manage products, stock, orders, customers, shipping zones and reports in `
 | The request schemas | `packages/validators/src/ecommerce.ts` |
 | The shop routes at `/shop` and the staff routes at `/admin/shop` | `apps/api/src/routes/ecommerce.ts`, `admin-ecommerce.ts` |
 | The order flow, the listener work, the audit actions | `apps/api/src/lib/ecommerce/`, `apps/api/src/audit/ecommerce.ts` |
-| The "Shop" nav group: Products, Orders, Customers, Shipping zones, Reports | `apps/admin/src/routes/shop/` |
+| The "Shop" nav group (Products, Orders, Customers, Reports), the Shipping zones settings page, the "Add a product" palette action (`C P`), the "orders awaiting a call" dashboard chip, and the Customers, Orders and Products record search sources | `apps/admin/src/routes/shop/` |
 | The storefront pages and islands, and the web auth client | `apps/web/src/pages/shop/`, `apps/web/src/components/shop/`, `apps/web/src/lib/` |
 | The browser journey (with `e2e` installed) | `packages/e2e/specs/ecommerce-journey.spec.ts` |
 

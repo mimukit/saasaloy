@@ -2,6 +2,7 @@ import { and, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { EcommerceError } from "@repo/ecommerce";
 import { users } from "../../schema/auth";
 import { customerAddresses, orders } from "../../schema/ecommerce";
+import { containsPattern } from "../record-search";
 import { newId } from "./shared";
 import type { Executor } from "./shared";
 
@@ -278,4 +279,44 @@ export async function userNames(
     .from(users)
     .where(inArray(users.id, ids));
   return new Map(rows.map((row) => [row.id, row.name]));
+}
+
+/** A customer a search found: what the palette row shows. */
+export interface CustomerMatch {
+  id: string;
+  name: string;
+  email: string;
+  phoneNumber: string | null;
+}
+
+/**
+ * Up to `limit` customers, the users with one or more orders, whose name, email or phone
+ * holds `text`, in any case, by name.
+ */
+export async function searchCustomers(
+  db: Executor,
+  text: string,
+  limit: number
+): Promise<CustomerMatch[]> {
+  const pattern = containsPattern(text);
+  return db
+    .select({
+      email: users.email,
+      id: users.id,
+      name: users.name,
+      phoneNumber: users.phoneNumber,
+    })
+    .from(users)
+    .where(
+      and(
+        or(
+          ilike(users.name, pattern),
+          ilike(users.email, pattern),
+          ilike(users.phoneNumber, pattern)
+        ),
+        sql`exists (select 1 from ${orders} where ${orders.userId} = ${users.id})`
+      )
+    )
+    .orderBy(users.name, users.id)
+    .limit(limit);
 }

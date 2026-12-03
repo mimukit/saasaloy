@@ -21,7 +21,7 @@ import type { Command } from "@repo/ui/lib/shell/commands";
 
 import { ADMIN_ROLE } from "@admin/lib/auth";
 import { initialsOf } from "@admin/lib/initials";
-import { usersQuery } from "@admin/lib/users-query";
+import { userQuery, usersQuery } from "@admin/lib/users-query";
 import type { AdminUser } from "@admin/lib/users-query";
 
 // The worked example of a real admin screen, at `/users`. It is the one place in the
@@ -37,7 +37,19 @@ import type { AdminUser } from "@admin/lib/users-query";
 // checked against the generated route tree, so the row and the route arrive together or
 // neither does. The request itself lives in src/lib/users-query.ts, beside the overview's
 // own newest-users request, so the two keys share one prefix.
+/** `?user=<id>` opens that user's panel, so a palette result can link to one user. */
+interface UsersSearch {
+  user?: string;
+}
+
+function parseSearch(search: Record<string, unknown>): UsersSearch {
+  return typeof search.user === "string" && search.user !== ""
+    ? { user: search.user }
+    : {};
+}
+
 export const Route = createFileRoute("/users")({
+  validateSearch: parseSearch,
   loader: ({ context }) => context.queryClient.ensureQueryData(usersQuery),
   component: Users,
   errorComponent: UsersError,
@@ -151,7 +163,16 @@ function Users() {
   // press and DataTable reports a click; deciding what either means is this route's job,
   // which is what keeps the primitives reusable by the next screen.
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // The open panel lives in the search params, so a record search result can open it.
+  const selectedId =
+    Route.useSearch({ select: (search) => search.user }) ?? null;
+  const navigate = Route.useNavigate();
+  const setSelectedId = (id: string | null): void => {
+    void navigate({
+      search: id === null ? {} : { user: id },
+      replace: true,
+    });
+  };
 
   const users = useMemo(() => data?.users ?? [], [data]);
 
@@ -179,7 +200,14 @@ function Users() {
     [users]
   );
 
-  const selected = users.find((user) => user.id === selectedId);
+  const listed = users.find((user) => user.id === selectedId);
+  // The list holds the first 100 users only, so a search result past them is read by id.
+  const { data: fetched } = useQuery({
+    ...userQuery(selectedId ?? ""),
+    enabled: selectedId !== null && listed === undefined,
+  });
+  const selected: AdminUser | undefined =
+    listed ?? (selectedId === null ? undefined : (fetched ?? undefined));
 
   // This page's commands. They drive the same state the chips and the panel's close
   // button do, and the palette lists them first, under "Users". Each one hides while it

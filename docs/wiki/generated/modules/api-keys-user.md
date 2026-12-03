@@ -47,6 +47,7 @@ Files:
 - `@auth/caller.ts`
 - `@db/seed/slices/api-keys.ts`
 - `@db/column-classes/api-keys.ts`
+- `@app/routes/api-keys.tsx`
 
 ## Patches it applies
 
@@ -62,6 +63,7 @@ This module owns no registration table.
 |---|---|
 | `userCaller.resolvers` | 1 |
 | `adminAuth.plugins` | 1 |
+| `app.settings` | 1 |
 
 ## See the rest
 

@@ -31,8 +31,22 @@
       }
     },
     {
+      "id": "app.searchSources",
+      "file": "@app/components/search-sources.generated.ts",
+      "shape": "objects",
+      "type": {
+        "from": "./search-sources",
+        "name": "SearchSource"
+      }
+    },
+    {
       "id": "app.nav",
       "file": "@app/components/nav.generated.ts",
+      "shape": "nav"
+    },
+    {
+      "id": "app.settings",
+      "file": "@app/components/settings.generated.ts",
       "shape": "nav"
     },
     {
@@ -154,12 +168,20 @@
           "target": "src/lib/contact.ts"
         },
         {
+          "path": "files/src/lib/device.ts",
+          "target": "src/lib/device.ts"
+        },
+        {
           "path": "files/src/components/app-shell.tsx",
           "target": "src/components/app-shell.tsx"
         },
         {
           "path": "files/src/components/nav.ts",
           "target": "src/components/nav.ts"
+        },
+        {
+          "path": "files/src/components/settings.ts",
+          "target": "src/components/settings.ts"
         },
         {
           "path": "files/src/components/commands.ts",
@@ -172,6 +194,14 @@
         {
           "path": "files/src/components/nav-counts.ts",
           "target": "src/components/nav-counts.ts"
+        },
+        {
+          "path": "files/src/components/search-sources.ts",
+          "target": "src/components/search-sources.ts"
+        },
+        {
+          "path": "files/src/components/quick-actions.ts",
+          "target": "src/components/quick-actions.ts"
         },
         {
           "path": "files/src/components/use-sign-out.ts",
@@ -196,6 +226,18 @@
         {
           "path": "files/src/routes/sign-up.tsx",
           "target": "src/routes/sign-up.tsx"
+        },
+        {
+          "path": "files/src/routes/settings.tsx",
+          "target": "src/routes/settings.tsx"
+        },
+        {
+          "path": "files/src/routes/profile.tsx",
+          "target": "src/routes/profile.tsx"
+        },
+        {
+          "path": "files/src/routes/security.tsx",
+          "target": "src/routes/security.tsx"
         }
       ]
     }

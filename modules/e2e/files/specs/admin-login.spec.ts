@@ -14,15 +14,6 @@ test.describe("admin login", { tag: ["@admin", "@auth"] }, () => {
     await page.getByLabel("Email").fill(SEED_ADMIN.email);
     await page.getByLabel("Password").fill(SEED_ADMIN.password);
 
-    // `GET /admin/users` is the guarded call, and watching it is what separates "the SPA let
-    // me in" from "the server agreed". The root guard runs in the browser and could pass on
-    // its own while `requireAdmin` on the api refuses. The overview at `/` makes that call
-    // as soon as the guard lets the admin in, so the wait starts before the click.
-    const guarded = page.waitForResponse(
-      (response) =>
-        response.url().startsWith(`${URLS.api}/admin/users`) &&
-        response.request().method() === "GET"
-    );
     await page.getByRole("button", { name: "Sign in" }).click();
 
     // The root guard sends a signed-in admin away from /login. Anything else — staying put,
@@ -36,11 +27,20 @@ test.describe("admin login", { tag: ["@admin", "@auth"] }, () => {
       page.getByText("This account cannot open the admin app")
     ).toBeHidden();
 
+    // `GET /admin/users` is the guarded call, and watching it is what separates "the SPA let
+    // me in" from "the server agreed". The root guard runs in the browser and could pass on
+    // its own while `requireAdmin` on the api refuses. The Users screen makes that call when
+    // it opens, so the wait starts before the click.
+    const guarded = page.waitForResponse(
+      (response) =>
+        response.url().startsWith(`${URLS.api}/admin/users`) &&
+        response.request().method() === "GET"
+    );
+    await page.getByRole("link", { name: "Users" }).first().click();
     const listed = await guarded;
     expect(listed.status()).toBe(200);
 
     // The worked example screen renders that data, not an error boundary.
-    await page.getByRole("link", { name: "Users" }).first().click();
     await expect(page).toHaveURL(`${URLS.admin}/users`);
     await expect(page.getByRole("table")).toBeVisible();
     await expect(

@@ -114,6 +114,14 @@
     {
       "path": "files/app/routes/notifications.tsx",
       "target": "@app/routes/notifications.tsx"
+    },
+    {
+      "path": "files/app/components/notification-preferences-panel.tsx",
+      "target": "@app/components/notification-preferences-panel.tsx"
+    },
+    {
+      "path": "files/app/routes/notification-settings.tsx",
+      "target": "@app/routes/notification-settings.tsx"
     }
   ],
   "entries": [
@@ -182,7 +190,22 @@
       "entry": {
         "to": "/notifications",
         "label": "Notifications",
-        "shortcut": "G N"
+        "shortcut": "G N",
+        "quickAction": "Open notifications"
+      },
+      "import": {
+        "name": "BellIcon",
+        "from": "lucide-react"
+      }
+    },
+    {
+      "table": "app.settings",
+      "area": "/",
+      "group": "General",
+      "order": 10,
+      "entry": {
+        "to": "/notification-settings",
+        "label": "Notifications"
       },
       "import": {
         "name": "BellIcon",
@@ -193,7 +216,11 @@
       "table": "app.navCounts",
       "entry": {
         "to": "/notifications",
-        "path": "/notifications/unread-count"
+        "path": "/notifications/unread-count",
+        "chip": {
+          "one": "unread notification",
+          "other": "unread notifications"
+        }
       }
     }
   ],

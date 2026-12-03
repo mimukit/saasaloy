@@ -62,7 +62,7 @@ This module owns no registration table.
 | Table | Rows |
 |---|---|
 | `multitenant.resolvers` | 1 |
-| `admin.nav` | 1 |
+| `admin.settings` | 1 |
 
 ## See the rest
 

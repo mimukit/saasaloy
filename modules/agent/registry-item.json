@@ -82,7 +82,8 @@
       "entry": {
         "to": "/agents",
         "label": "Agents",
-        "shortcut": "G A"
+        "shortcut": "G A",
+        "quickAction": "Open agents"
       },
       "import": {
         "name": "BotIcon",

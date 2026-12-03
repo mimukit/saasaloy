@@ -47,9 +47,10 @@
       }
     },
     {
-      "table": "admin.nav",
+      "table": "admin.settings",
       "area": "/",
-      "group": "Manage",
+      "group": "General",
+      "order": 20,
       "entry": {
         "to": "/flags",
         "label": "Flags"

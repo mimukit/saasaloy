@@ -13,6 +13,8 @@ import { Route as IndexRouteImport } from "./routes/index";
 import { Route as ActivityRouteImport } from "./routes/activity";
 import { Route as LoginRouteImport } from "./routes/login";
 import { Route as MembersRouteImport } from "./routes/members";
+import { Route as SettingsRouteImport } from "./routes/settings";
+import { Route as SystemRouteImport } from "./routes/system";
 import { Route as UsersRouteImport } from "./routes/users";
 
 const IndexRoute = IndexRouteImport.update({
@@ -35,6 +37,16 @@ const MembersRoute = MembersRouteImport.update({
   path: "/members",
   getParentRoute: () => rootRouteImport,
 } as any);
+const SettingsRoute = SettingsRouteImport.update({
+  id: "/settings",
+  path: "/settings",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const SystemRoute = SystemRouteImport.update({
+  id: "/system",
+  path: "/system",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const UsersRoute = UsersRouteImport.update({
   id: "/users",
   path: "/users",
@@ -46,6 +58,8 @@ export interface FileRoutesByFullPath {
   "/activity": typeof ActivityRoute;
   "/login": typeof LoginRoute;
   "/members": typeof MembersRoute;
+  "/settings": typeof SettingsRoute;
+  "/system": typeof SystemRoute;
   "/users": typeof UsersRoute;
 }
 export interface FileRoutesByTo {
@@ -53,6 +67,8 @@ export interface FileRoutesByTo {
   "/activity": typeof ActivityRoute;
   "/login": typeof LoginRoute;
   "/members": typeof MembersRoute;
+  "/settings": typeof SettingsRoute;
+  "/system": typeof SystemRoute;
   "/users": typeof UsersRoute;
 }
 export interface FileRoutesById {
@@ -61,14 +77,38 @@ export interface FileRoutesById {
   "/activity": typeof ActivityRoute;
   "/login": typeof LoginRoute;
   "/members": typeof MembersRoute;
+  "/settings": typeof SettingsRoute;
+  "/system": typeof SystemRoute;
   "/users": typeof UsersRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: "/" | "/activity" | "/login" | "/members" | "/users";
+  fullPaths:
+    | "/"
+    | "/activity"
+    | "/login"
+    | "/members"
+    | "/settings"
+    | "/system"
+    | "/users";
   fileRoutesByTo: FileRoutesByTo;
-  to: "/" | "/activity" | "/login" | "/members" | "/users";
-  id: "__root__" | "/" | "/activity" | "/login" | "/members" | "/users";
+  to:
+    | "/"
+    | "/activity"
+    | "/login"
+    | "/members"
+    | "/settings"
+    | "/system"
+    | "/users";
+  id:
+    | "__root__"
+    | "/"
+    | "/activity"
+    | "/login"
+    | "/members"
+    | "/settings"
+    | "/system"
+    | "/users";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -76,6 +116,8 @@ export interface RootRouteChildren {
   ActivityRoute: typeof ActivityRoute;
   LoginRoute: typeof LoginRoute;
   MembersRoute: typeof MembersRoute;
+  SettingsRoute: typeof SettingsRoute;
+  SystemRoute: typeof SystemRoute;
   UsersRoute: typeof UsersRoute;
 }
 
@@ -109,6 +151,20 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof MembersRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/settings": {
+      id: "/settings";
+      path: "/settings";
+      fullPath: "/settings";
+      preLoaderRoute: typeof SettingsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/system": {
+      id: "/system";
+      path: "/system";
+      fullPath: "/system";
+      preLoaderRoute: typeof SystemRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/users": {
       id: "/users";
       path: "/users";
@@ -124,6 +180,8 @@ const rootRouteChildren: RootRouteChildren = {
   ActivityRoute: ActivityRoute,
   LoginRoute: LoginRoute,
   MembersRoute: MembersRoute,
+  SettingsRoute: SettingsRoute,
+  SystemRoute: SystemRoute,
   UsersRoute: UsersRoute,
 };
 export const routeTree = rootRouteImport

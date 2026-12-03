@@ -41,7 +41,7 @@ pnpm install
 
 ## Files and workspaces it writes
 
-- Workspace `apps/app`, 26 files.
+- Workspace `apps/app`, 33 files.
   - Alias `@app` points at `apps/app/src`.
 Files:
 - `@ui/styles/app.css`
@@ -57,7 +57,9 @@ The CLI writes each table in full on every run, from the rows of the installed m
 | Table | Generated file | Shape |
 |---|---|---|
 | `app.navCounts` | `@app/components/nav-counts.generated.ts` | `objects` |
+| `app.searchSources` | `@app/components/search-sources.generated.ts` | `objects` |
 | `app.nav` | `@app/components/nav.generated.ts` | `nav` |
+| `app.settings` | `@app/components/settings.generated.ts` | `nav` |
 | `app.shellExtensions` | `@app/components/shell-extensions.generated.ts` | `calls` |
 | `app.authScreens` | `@app/lib/redirect.generated.ts` | `objects` |
 
@@ -89,9 +91,13 @@ Skill source: `modules/app/skills/saasaloy-app/SKILL.md`
 | `apps/app/` | the SPA: `vite.config.ts` (`DEV_PORT`, fallback 3002, `strictPort`), `wrangler.jsonc` (assets only), `src/env.ts` |
 | `apps/app/src/routes/__root.tsx` | the one guard: no session sends the visitor to `/sign-in?redirect=…` |
 | `apps/app/src/routes/sign-in.tsx`, `sign-up.tsx` | the `auth` module's `SignInCard` and `SignUpCard`, with the calls to the client instance |
-| `apps/app/src/routes/index.tsx` | the home screen: a welcome card and an empty state that points at `saasaloy-feature` |
-| `apps/app/src/components/nav.ts` | the sidebar's nav data |
+| `apps/app/src/routes/index.tsx` | the home screen: the shell `Dashboard` block (greeting, search box, count chips, quick actions) |
+| `apps/app/src/routes/settings.tsx`, `profile.tsx`, `security.tsx` | `/settings` redirects to the first settings page; Profile (`/profile`) edits the name; Security (`/security`) changes the password and lists the active sessions |
+| `apps/app/src/components/nav.ts` | the sidebar's nav data and `NAV_GROUPS` |
+| `apps/app/src/components/settings.ts` | the settings pages, `SETTINGS`, and `settingsFor(pathname)` |
 | `apps/app/src/components/nav-counts.ts` | the sidebar's live counts, `NAV_COUNTS`, empty until a module adds a row |
+| `apps/app/src/components/quick-actions.ts` | the dashboard's quick action sources and `QUICK_ACTION_ORDER` |
+| `apps/app/src/components/search-sources.ts` | the palette's record search sources, `SEARCH_SOURCES`, empty as shipped |
 | `apps/app/src/lib/auth.ts`, `api.ts`, `redirect.ts` | the auth client and session cache, the typed api client, the safe-destination check |
 | `packages/ui/src/styles/app.css` | the app's one stylesheet: `brand.css`, `shell.css`, two canvas values |
 
@@ -113,14 +119,65 @@ Drop `src/routes/<screen>.tsx` with a `createFileRoute` whose id matches the fil
 
 A screen an anonymous visitor must open, such as a second sign-in screen, needs a row in `AUTH_SCREENS` in `src/lib/redirect.ts`. The root guard lets an anonymous visitor in on those paths and sends a signed-in one to `/`, and `resolveDestination()` never returns to one. A module adds its row to the `app.authScreens` table (`"entry": { "path": "/phone/sign-in" }`), as `auth-phone` does, and the CLI writes it into `src/lib/redirect.generated.ts`. A row of your own goes after the spread in `redirect.ts`, never in the generated file.
 
-Then put it in the sidebar: add a row to `NAV_AREAS` in `src/components/nav.ts`. The `to` is checked against the route tree, so a typo fails `pnpm typecheck`. A row takes an optional `shortcut`, `G` then a letter written as `"G P"`; pick the letter by hand and keep it unique, because the tool repo's `commands.test.ts` fails on two rows with one shortcut. Every row becomes a "Go to <label>" command in `src/components/commands.ts`, which `AppShell` declares next to sign out and the three theme choices. A screen declares its own with `useCommands(commands, { scope: "route", label })`. They do nothing until the `command` module is installed, which appends itself to `src/components/shell-extensions.ts`.
+Then put it in the sidebar: add a row to `NAV_AREAS` in `src/components/nav.ts`. The `to` is checked against the route tree, so a typo fails `pnpm typecheck`. A row takes an optional `shortcut`, `G` then a letter written as `"G P"`; pick the letter by hand and keep it unique, because the tool repo's `commands.test.ts` fails on two rows with one shortcut. A row also takes an optional `quickAction` that puts it on the dashboard; see [The dashboard](#the-dashboard). A page a person uses to configure the account, not to do daily work, goes in Settings instead; see [Add a settings page](#add-a-settings-page). Every row becomes a "Go to <label>" command in `src/components/commands.ts`, which `AppShell` declares next to sign out and the three theme choices. A screen declares its own with `useCommands(commands, { scope: "route", label })`. They do nothing until the `command` module is installed, which appends itself to `src/components/shell-extensions.ts`.
 
 ```ts
-items: [
-  { to: "/", label: "Home", icon: HouseIcon, shortcut: "G H" },
-  { to: "/projects", label: "Projects", icon: FolderIcon, shortcut: "G P" },
-],
+{
+  label: "Workspace",
+  items: [
+    { to: "/projects", label: "Projects", icon: FolderIcon, shortcut: "G P" },
+  ],
+},
 ```
+
+Every row names one group of `NAV_GROUPS` in `nav.ts`. The sidebar shows the groups in this order:
+
+| Group | Rows |
+|---|---|
+| Work | Home |
+| Workspace | Agents (`agent`), Notifications (`notification`) |
+| Account | Settings |
+
+A row that names another group fails `pnpm typecheck`, throws when the nav loads, and fails the tool repo's `nav.test.ts`, which reads every module's `app.nav` rows. A new group needs a change to `NAV_GROUPS`, at the position the sidebar should show it. A module adds its row with an `app.nav` table row (`area`, `group`, `entry` and the icon `import`), which the CLI writes into `src/components/nav.generated.ts`. Settings is always the last row of the last group: `withRows` moves it there after it adds the module rows.
+
+##### Add a settings page
+
+Settings is one sidebar row that opens a frame with a column of settings pages. The app ships Profile (`/profile`, `G S`, quick action "Edit your profile") and Security (`/security`). The `notification` module adds Notifications (`/notification-settings`) and `api-keys-user` adds API keys (`/api-keys`).
+
+Drop the route file as for any screen, then add a row to `SETTINGS` in `src/components/settings.ts`, not to `NAV_AREAS`. A module adds its row with an `app.settings` table row, which the CLI writes into `src/components/settings.generated.ts`:
+
+```json
+{
+  "table": "app.settings",
+  "area": "/",
+  "group": "General",
+  "order": 10,
+  "entry": { "to": "/notification-settings", "label": "Notifications" },
+  "import": { "name": "BellIcon", "from": "lucide-react" }
+}
+```
+
+- A row is `{ to, label, icon, group, shortcut?, quickAction? }`. `group` is the section heading; every shipped row uses "General", and the headings show only when the rows name two or more. `order` sorts the module rows, which come after Profile and Security. A row of your own goes after the spread in `settings.ts`.
+- The page keeps its own route path, such as `/profile`, never `/settings/profile`. It has no sidebar row: the Settings row is active on every settings page.
+- `AppShell` calls `settingsFor(pathname)`, which matches a row's path and every path under it, and wraps the page in the shell's `SettingsLayout`. The page path reads "Settings / <page>". Below 768 px the column becomes a Select above the page.
+- `/settings` redirects to the first row.
+- Each row becomes a "Go to <label>" command, with its `shortcut` when it has one.
+
+The Security page shows the password section only when the account has a credential login, and always lists the active sessions, through Better Auth's `changePassword` and `listSessions`.
+
+##### The dashboard
+
+`src/routes/index.tsx` renders the shell's `Dashboard` block. The `saasaloy-shell` skill describes the block. The app's side:
+
+- **Chips.** A `NAV_COUNTS` entry with a `chip: { one, other }` field shows a chip such as "3 unread notifications" while its live count is above 0. The chip links to the entry's `to`.
+- **Quick actions.** A nav row, a settings row or a command with `quickAction: true` shows on the list under its label or title; `quickAction: "Open notifications"` shows that text. `QUICK_ACTION_ORDER` in `src/components/quick-actions.ts` sets the order by a row's `to` or a command's `id`. A key whose module is absent is skipped. As shipped the list is Open notifications (`G N`), Open agents (`G A`), Edit your profile (`G S`) and Show all shortcuts (`?`), each when its module is installed.
+- Without the `command` module, the search box and the keycaps hide, and the rest still renders.
+
+##### Add a record search source
+
+`SEARCH_SOURCES` in `src/components/search-sources.ts` lists the record lists the command palette searches. The app ships it empty, because no shipped module owns a record list a customer searches. With no source, the palette searches commands only and its trigger reads "Search commands…". A module adds a source with an `app.searchSources` row, `{ "table": "app.searchSources", "entry": { "id": "projects", "label": "Projects", "path": "/projects/search" } }`, which the CLI writes into `src/components/search-sources.generated.ts`. A source of your own goes after the spread.
+
+The api route at `path` answers `GET <path>?q=<text>&limit=<n>` with `{ results: [{ id, title, subtitle?, to }] }`. It must filter to the session user's own records, escape `%` and `_` before its `ILIKE`, and answer 400 to a `q` over 100 characters. "Record search" in the `saasaloy-shell` skill has the full contract.
 
 ##### Add a live count to a nav row
 
@@ -131,11 +188,15 @@ A module adds its entry with a row of the `app.navCounts` table. The CLI writes 
 ```json
 {
   "table": "app.navCounts",
-  "entry": { "to": "/notifications", "path": "/notifications/unread-count" }
+  "entry": {
+    "to": "/notifications",
+    "path": "/notifications/unread-count",
+    "chip": { "one": "unread notification", "other": "unread notifications" }
+  }
 }
 ```
 
-A count of your own goes after the spread in `nav-counts.ts`, never in the generated file. The CLI overwrites that file, and `saasaloy update` refuses when it was edited.
+`chip` is optional. With it, the dashboard shows the count as a chip too; see [The dashboard](#the-dashboard). A count of your own goes after the spread in `nav-counts.ts`, never in the generated file. The CLI overwrites that file, and `saasaloy update` refuses when it was edited.
 
 `AppShell` runs one TanStack query per entry under the key `["nav-count", to]` and passes the numbers to `ShellLayout` as `counts`. Each query fetches `PUBLIC_API_URL` plus `path` with the session cookie. It refetches every 60 s while the tab is visible, on every window focus (`refetchOnWindowFocus: "always"`, so a count fetched inside the 30 s `staleTime` still refetches), and on a `pageshow` with `persisted` set, which is a back-forward cache restore. A live count replaces the row's static `count`, and a live 0 hides the badge.
 

@@ -768,3 +768,105 @@ describe("the admin screens' flow (plan 0106, Phase 5)", () => {
     await expect(onHand(cookie, productId, variantId)).resolves.toBe(5);
   });
 });
+
+describe("the command palette's search sources", () => {
+  interface SearchBody {
+    results: { id: string; title: string; subtitle?: string; to: string }[];
+  }
+
+  async function found(path: string, q: string) {
+    const { body, status } = await staffAnswer(
+      `${path}?q=${encodeURIComponent(q)}`
+    );
+    expect(status).toBe(200);
+    return (body as SearchBody).results;
+  }
+
+  async function draftProduct(title: string, slug: string): Promise<string> {
+    const { body, status } = await staffAnswer("/products", { slug, title });
+    expect(status).toBe(201);
+    return (body as { id: string }).id;
+  }
+
+  it("finds a product by title and opens its editor", async () => {
+    const id = await draftProduct("Indigo field jacket", "indigo-field-jacket");
+    await expect(
+      found("/products/search", "indigo FIELD")
+    ).resolves.toStrictEqual([
+      {
+        id,
+        title: "Indigo field jacket",
+        subtitle: "Draft",
+        to: `/shop/products/${id}`,
+      },
+    ]);
+  });
+
+  it("finds an order by its phone, and a customer by name, each with its page", async () => {
+    const created = await manualOrder("01912345690", { name: "Rumana Search" });
+
+    const orders = await found("/orders/search", "1912345690");
+    const customers = await found("/customers/search", "rumana sea");
+
+    expect(orders).toStrictEqual([
+      {
+        id: created.order.id,
+        title: expect.stringMatching(/\d+$/u),
+        subtitle: "Rumana Search · Placed",
+        to: `/shop/orders/${created.order.id}`,
+      },
+    ]);
+    expect(customers).toStrictEqual([
+      {
+        id: created.customer.id,
+        title: "Rumana Search",
+        subtitle: "+8801912345690",
+        to: "/shop/customers?q=%2B8801912345690",
+      },
+    ]);
+  });
+
+  it("finds an order by its number, with or without the #", async () => {
+    const created = await manualOrder("01912345691");
+    const [order] = await found("/orders/search", "1912345691");
+    const number = order?.title.replace(/^\D+/u, "") ?? "";
+
+    const byNumber = await found("/orders/search", `#${number}`);
+
+    expect(byNumber.map((row) => row.id)).toContain(created.order.id);
+  });
+
+  it("matches a typed % only as a literal %, in all three sources", async () => {
+    const percent = await draftProduct("Sale 50% bundle", "sale-50-bundle");
+    const plain = await draftProduct("Sale 500 bundle", "sale-500-bundle");
+    const order = await manualOrder("01912345692", { name: "Nadia 100% Mia" });
+    await manualOrder("01912345693", { name: "Nadia 1000 Mia" });
+
+    const products = await found("/products/search", "%");
+    const orders = await found("/orders/search", "%");
+    const customers = await found("/customers/search", "%");
+
+    expect(products.map((row) => row.id)).toContain(percent);
+    expect(products.map((row) => row.id)).not.toContain(plain);
+    expect(orders.map((row) => row.id)).toStrictEqual([order.order.id]);
+    expect(customers.map((row) => row.id)).toStrictEqual([order.customer.id]);
+    for (const row of [...products, ...orders, ...customers]) {
+      expect(`${row.title} ${row.subtitle ?? ""}`).toContain("%");
+    }
+  });
+
+  it.each(["/products/search", "/orders/search", "/customers/search"])(
+    "%s answers 401 with no admin session and 400 to a q over 100 characters",
+    async (path) => {
+      const anonymous = await call(database, `/admin/shop${path}?q=ab`, {
+        admin: true,
+      });
+      const long = await staffAnswer(`${path}?q=${"a".repeat(101)}`);
+      const longest = await staffAnswer(`${path}?q=${"a".repeat(100)}`);
+
+      expect([anonymous.status, long.status, longest.status]).toStrictEqual([
+        401, 400, 200,
+      ]);
+    }
+  );
+});

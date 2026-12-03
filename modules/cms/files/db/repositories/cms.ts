@@ -4,6 +4,7 @@ import { users } from "../schema/auth";
 import { cmsEntries, cmsRedirects, cmsRevisions } from "../schema/cms";
 import { transaction } from "../client";
 import type { Db } from "../client";
+import { containsPattern } from "./record-search";
 import {
   assertDeletable,
   CmsRepositoryError,
@@ -726,4 +727,45 @@ export async function rerenderLiveRevisions(
     }
   }
   return rewritten;
+}
+
+/** An entry a search found: what the palette row shows. */
+export interface CmsEntryMatch {
+  id: string;
+  collection: string;
+  title: string;
+  status: string;
+}
+
+/**
+ * Up to `limit` entries of `collections` whose working title or slug holds `text`, in any
+ * case, the most recently updated first. Every status, so an editor finds a draft too.
+ */
+export async function searchEntries(
+  db: Db,
+  input: { text: string; collections: readonly string[]; limit: number }
+): Promise<CmsEntryMatch[]> {
+  if (input.collections.length === 0) {
+    return [];
+  }
+  const pattern = containsPattern(input.text);
+  return db
+    .select({
+      collection: cmsEntries.collection,
+      id: cmsEntries.id,
+      status: cmsEntries.status,
+      title: cmsEntries.title,
+    })
+    .from(cmsEntries)
+    .where(
+      and(
+        inArray(cmsEntries.collection, [...input.collections]),
+        or(
+          sql`${cmsEntries.title} ilike ${pattern}`,
+          sql`${cmsEntries.slug} ilike ${pattern}`
+        )
+      )
+    )
+    .orderBy(desc(cmsEntries.updatedAt), desc(cmsEntries.id))
+    .limit(input.limit);
 }

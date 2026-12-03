@@ -22,6 +22,7 @@ import {
   rerenderLiveRevisions,
   restoreRevision,
   saveDraft,
+  searchEntries,
   unpublishEntry,
 } from "@repo/db/repositories/cms";
 import {
@@ -37,6 +38,8 @@ import { errorBody } from "@repo/validators/common";
 import { Hono } from "hono";
 import { apiEnv } from "../env";
 import { adminWrite } from "../lib/admin-write";
+import { searchQuery } from "../lib/record-search";
+import type { SearchResult } from "../lib/record-search";
 import { publicImageUrl } from "../lib/file-uploads";
 import type { AuthDbBindings } from "@repo/auth/server";
 import type {
@@ -120,6 +123,7 @@ const validateDraft = zValidator("json", cmsDraftInput, invalid);
 const validateVersion = zValidator("json", cmsVersionInput, invalid);
 const validateList = zValidator("query", cmsListQuery, invalid);
 const validatePublicList = zValidator("query", cmsPublicListQuery, invalid);
+const validateSearch = zValidator("query", searchQuery, invalid);
 
 /** The registered collection called `name`, or undefined. */
 function collectionFor(name: string): Collection | undefined {
@@ -396,6 +400,38 @@ export const adminCms = new Hono<{ Bindings: Bindings }>()
         });
         return c.json({ rerendered, skipped }, 200);
       })
+  )
+
+  // The command palette's Entries source (`admin.searchSources`): every registered
+  // collection at once. An entry of a collection no longer registered has no editor to
+  // open, so it is left out.
+  .get(
+    "/search",
+    adminGate,
+    declare({
+      name: "cms_admin_entries_search",
+      description: "Find entries by a part of the title or slug.",
+      agent: { callable: false, reason: "Admin routes are never callable." },
+    }),
+    validateSearch,
+    async (c) => {
+      const { q, limit } = c.req.valid("query");
+      const collections = registry.collections as readonly Collection[];
+      const found = await withDb(c, (db) =>
+        searchEntries(db, {
+          collections: collections.map((collection) => collection.name),
+          limit,
+          text: q,
+        })
+      );
+      const results: SearchResult[] = found.map((entry) => ({
+        id: entry.id,
+        title: entry.title,
+        subtitle: `${collectionFor(entry.collection)?.label ?? entry.collection} · ${entry.status.charAt(0).toUpperCase()}${entry.status.slice(1)}`,
+        to: `/cms/${encodeURIComponent(entry.collection)}/${encodeURIComponent(entry.id)}`,
+      }));
+      return c.json({ results }, 200);
+    }
   )
 
   // The list, most recently updated first. `status` is the filter chip: `current` (draft

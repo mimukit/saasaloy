@@ -801,3 +801,76 @@ describe("GET /cms/:collection/entries/:slug (public)", () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe("GET /admin/cms/search (the command palette's Entries source)", () => {
+  interface SearchBody {
+    results: { id: string; title: string; subtitle?: string; to: string }[];
+  }
+
+  async function search(q: string, cookie: string) {
+    const res = await call(
+      `/admin/cms/search?q=${encodeURIComponent(q)}`,
+      cookie
+    );
+    expect(res.status).toBe(200);
+    return ((await res.json()) as SearchBody).results;
+  }
+
+  it("finds entries of every status by title or slug, each opening its editor", async () => {
+    const cookie = await signInAdmin();
+
+    await expect(search("WELCOME to", cookie)).resolves.toStrictEqual([
+      {
+        id: WELCOME,
+        title: "Welcome to the blog",
+        subtitle: "Blog · Published",
+        to: `/cms/blog/${WELCOME}`,
+      },
+    ]);
+    const bySlug = await search("second-post", cookie);
+    expect(bySlug.map((row) => row.id)).toStrictEqual([DRAFT]);
+    expect(bySlug[0]?.subtitle).toBe("Blog · Draft");
+  });
+
+  it("matches a typed % only as a literal %", async () => {
+    const cookie = await signInAdmin();
+    const percent = await create(cookie, "half-off", "Half 50% off");
+    const plain = await create(cookie, "five-hundred", "Half 500 off");
+
+    const found = await search("%", cookie);
+    const ids = found.map((row) => row.id);
+
+    expect(ids).toContain(percent.id);
+    expect(ids).not.toContain(plain.id);
+    expect(ids).not.toContain(WELCOME);
+  });
+
+  it("caps the answer at limit", async () => {
+    const cookie = await signInAdmin();
+    await create(cookie, "limit-one", "Limit check one");
+    await create(cookie, "limit-two", "Limit check two");
+
+    const res = await call("/admin/cms/search?q=limit%20check&limit=1", cookie);
+
+    expect(((await res.json()) as SearchBody).results).toHaveLength(1);
+  });
+
+  it("answers 401 with no session, 403 to a lost role and 400 to a q over 100 characters", async () => {
+    const cookie = await signInAdmin();
+    const long = await call(`/admin/cms/search?q=${"a".repeat(101)}`, cookie);
+    const anonymous = await app.request(
+      "/admin/cms/search?q=welcome",
+      {},
+      env()
+    );
+    await database.db
+      .update(users)
+      .set({ role: "user" })
+      .where(eq(users.id, ADMIN));
+    const demoted = await call("/admin/cms/search?q=welcome", cookie);
+
+    expect([long.status, anonymous.status, demoted.status]).toStrictEqual([
+      400, 401, 403,
+    ]);
+  });
+});

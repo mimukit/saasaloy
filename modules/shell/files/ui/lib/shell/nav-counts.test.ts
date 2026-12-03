@@ -12,6 +12,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  chipText,
+  dashboardChips,
   liveCount,
   navCountFromBody,
   navCountLabel,
@@ -139,5 +141,64 @@ describe("navCountLabel", () => {
   it("caps a count above 99 at 99+", () => {
     assert.equal(navCountLabel(100), "99+");
     assert.equal(navCountLabel(1284), "99+");
+  });
+});
+
+const orders = {
+  one: "order awaiting a call",
+  other: "orders awaiting a call",
+};
+
+describe("chipText", () => {
+  it("picks the singular for 1 and the plural otherwise", () => {
+    assert.equal(chipText(1, orders), "1 order awaiting a call");
+    assert.equal(chipText(3, orders), "3 orders awaiting a call");
+    assert.equal(chipText(1200, orders), "1,200 orders awaiting a call");
+  });
+
+  it("asks the locale's plural rules, not `count === 1`", () => {
+    // French puts 0 and 1 in "one"; a chip never shows 0, but 1.5 shows the rule is read.
+    assert.equal(
+      chipText(1.5, orders, "fr").endsWith("order awaiting a call"),
+      true
+    );
+    assert.equal(
+      chipText(1.5, orders, "en").endsWith("orders awaiting a call"),
+      true
+    );
+  });
+});
+
+describe("dashboardChips", () => {
+  const sources = [
+    { to: "/shop/orders", path: "/a", chip: orders },
+    {
+      to: "/payments",
+      path: "/b",
+      chip: { one: "payment to review", other: "payments to review" },
+    },
+    { to: "/sms", path: "/c" },
+  ];
+
+  it("shows one chip per entry with a chip and a count above 0, in order", () => {
+    assert.deepEqual(
+      dashboardChips(sources, { "/shop/orders": 3, "/payments": 1, "/sms": 9 }),
+      [
+        { to: "/shop/orders", text: "3 orders awaiting a call" },
+        { to: "/payments", text: "1 payment to review" },
+      ]
+    );
+  });
+
+  it("hides the chip of a zero, unknown or broken count", () => {
+    assert.deepEqual(
+      dashboardChips(sources, { "/shop/orders": 0, "/payments": undefined }),
+      []
+    );
+    assert.deepEqual(
+      dashboardChips(sources, { "/shop/orders": Number.NaN }),
+      []
+    );
+    assert.deepEqual(dashboardChips(sources, {}), []);
   });
 });

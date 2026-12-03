@@ -65,6 +65,7 @@ export function ShellLayout({
   counts,
   subtitle,
   trail,
+  root,
   extensions = NO_EXTENSIONS,
   attention,
   children,
@@ -88,6 +89,11 @@ export function ShellLayout({
    * plus the nav label that owns the current path.
    */
   trail?: readonly { label: string; to?: string }[];
+  /**
+   * The first step of the page path in place of the area's label, such as "Settings" on a
+   * settings page. With `to` it links through `link`.
+   */
+  root?: { label: string; to?: string };
   /** The app's `shellExtensions` list, from `defineShellExtensions`. */
   extensions?: readonly ShellExtension[];
   /** The "Needs attention" menu, rendered last in the header. */
@@ -124,7 +130,19 @@ export function ShellLayout({
           <SidebarTrigger className="size-8" />
           <nav aria-label="Page path" className="min-w-0 flex-1">
             <ol className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-sm">
-              <li className="shrink-0">{area.label}</li>
+              <li className="shrink-0">
+                {root?.to === undefined ? (
+                  (root?.label ?? area.label)
+                ) : (
+                  <Crumb
+                    to={root.to}
+                    exact
+                    className="hover:text-foreground focus-visible:ring-ring rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2"
+                  >
+                    {root.label}
+                  </Crumb>
+                )}
+              </li>
               {steps.map((step, index) => {
                 const last = index === steps.length - 1;
                 return (

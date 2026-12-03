@@ -40,6 +40,8 @@ describe("commandsKey", () => {
       { keywords: ["nav"] },
       { when: () => true },
       { active: () => true },
+      { quickAction: true },
+      { quickAction: "Hide the sidebar" },
     ];
     for (const change of changes) {
       assert.notEqual(
