@@ -8,22 +8,26 @@
 // `true` to show the label on the dashboard, or the text to show in its place.
 
 import type { CommandGroup } from "@repo/ui/lib/shell/commands";
+import type { LucideIcon } from "lucide-react";
 
 import type { NavPath } from "./nav";
 import { adminActions } from "./actions.generated";
 
+/**
+ * A page action. A row whose `to` matches no route, or whose `group` is not a palette
+ * group, fails typecheck on ACTIONS below.
+ */
+export interface ActionItem {
+  readonly area: string;
+  readonly group: CommandGroup;
+  readonly to: NavPath;
+  readonly label: string;
+  readonly icon: LucideIcon;
+  readonly shortcut?: string;
+  readonly quickAction?: true | string;
+}
+
 // The rows of the installed modules come from `./actions.generated.ts`, which the CLI
-// writes on every run. A row of your own goes after the spread.
-export const ACTIONS = [...adminActions] as const;
-
-export type ActionItem = (typeof ACTIONS)[number];
-
-type Checked<T extends NavPath> = T;
-
-/** A row whose `to` matches no route makes this line fail typecheck, as in ./nav.ts. */
-export type ActionTargets = Checked<ActionItem["to"]>;
-
-type CheckedGroup<T extends CommandGroup> = T;
-
-/** A row whose `group` is not a palette group makes this line fail typecheck. */
-export type ActionGroups = CheckedGroup<ActionItem["group"]>;
+// writes on every run. A row of your own goes after the spread. The annotation keeps the
+// row type when no installed module declares an action and the table is empty.
+export const ACTIONS: readonly ActionItem[] = [...adminActions];
