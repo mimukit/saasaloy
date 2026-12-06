@@ -1,0 +1,51 @@
+{
+  "$schema": "https://saasaloy.dev/schemas/registry-item.schema.json",
+  "name": "sms-whiteinfobd",
+  "type": "saasaloy:feature",
+  "description": "An sms provider on the White Info BD gateway for Bangladeshi numbers; needs a White Info BD account.",
+  "stage": "scale",
+  "needs": ["vendor-account"],
+  "requires": { "saasaloy": ">=0.13.0" },
+  "dependsOn": ["sms"],
+  "dependencies": [],
+  "envVars": {
+    "WHITEINFOBD_API_KEY": "Required while SMS_PROVIDER=whiteinfobd, and may stay blank under any other provider. White Info BD API key (the docs also call it the API token), from the White Info BD dashboard's API settings. The gateway also checks the caller's IP against the account's whitelist, so the key alone is not enough. Read from apps/api/.env in local dev (saasaloy env, then pnpm env:setup) and from a Workers secret (`wrangler secret put WHITEINFOBD_API_KEY`) in production. Unset, every send through this provider throws SmsError(\"provider_error\") before the request is built; set but wrong, the gateway rejects the send and it surfaces as SmsError(\"account_error\") with providerCode \"2002\".",
+    "WHITEINFOBD_API_URL": "Base URL of the White Info BD gateway, without a trailing path. Optional: it defaults to https://sms.whiteinfobd.com. Set it to a white-label host the vendor assigned, or to a relay the project owns with a fixed egress IP, because Cloudflare Workers have no fixed outbound IP and the gateway rejects an IP that is not whitelisted with providerCode \"2003\". The provider sends the Bearer key to whatever host this names, so point it only at a host you trust."
+  },
+  "envRequiredWhen": {
+    "WHITEINFOBD_API_KEY": { "key": "SMS_PROVIDER", "is": "whiteinfobd" }
+  },
+  "envServices": {
+    "default": ["api"]
+  },
+  "envOptional": ["WHITEINFOBD_API_URL"],
+  "files": [
+    {
+      "path": "files/whiteinfobd.ts",
+      "target": "@sms/providers/whiteinfobd.ts"
+    },
+    {
+      "path": "files/env.ts",
+      "target": "@sms/env/whiteinfobd.ts"
+    }
+  ],
+  "entries": [
+    {
+      "table": "sms.providers",
+      "call": "whiteinfobd",
+      "import": {
+        "name": "whiteinfobd",
+        "from": "./providers/whiteinfobd"
+      }
+    },
+    {
+      "table": "sms.envPresets",
+      "call": "whiteinfobdEnv",
+      "import": {
+        "name": "whiteinfobdEnv",
+        "from": "./env/whiteinfobd"
+      }
+    }
+  ],
+  "scaffolds": []
+}
