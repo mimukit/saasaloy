@@ -433,6 +433,7 @@ export const landing = {
           "subscription-stripe",
           "subscription-console",
           "sms-khudebarta",
+          "sms-whiteinfobd",
           "sms-console",
           "logger-console",
         ],
