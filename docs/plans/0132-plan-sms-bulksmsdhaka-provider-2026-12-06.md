@@ -110,7 +110,7 @@ modules/sms-bulksmsdhaka/
 
 The provider differs from `whiteinfobd.ts` in three places: it reads `success` and `error.code` instead of a numeric `code`, the error map is a string switch, and three codes are retryable.
 
-### Phase 1: descriptor and env preset
+### Phase 1: descriptor and env preset (#428)
 
 - `registry-item.json` copied from `sms-whiteinfobd`: `dependsOn: ["sms"]`, `needs: ["vendor-account"]`, `stage: "scale"`, the two `files`, the two `entries` rows, `envVars` descriptions in the house style (what it is, where to get it, where it is read, what breaks when it is wrong), `envRequiredWhen`, `envOptional: ["BULKSMSDHAKA_API_URL"]`.
 - `files/env.ts`: `bulksmsdhakaEnvPreset` with `requiredWhen`, and `bulksmsdhakaEnv()`.
@@ -118,7 +118,7 @@ The provider differs from `whiteinfobd.ts` in three places: it reads `success` a
 
 Done when: `scripts/env-presets.test.ts` passes with the new descriptor, and `files/env.test.ts` passes.
 
-### Phase 2: the provider and its test
+### Phase 2: the provider and its test (#428)
 
 `files/bulksmsdhaka.ts`, one export `bulksmsdhaka(): SmsProvider`, as the Design decisions table sets out: key check, sender check, `+880` guard over every recipient, sequential POST loop with the Bearer header, timeout and refused redirect, `success` branch, error map, first `message_id` returned as a string.
 
@@ -137,7 +137,7 @@ Done when: `scripts/env-presets.test.ts` passes with the new descriptor, and `fi
 
 Done when: `pnpm test:modules` runs the new test and it passes.
 
-### Phase 3: docs and listings
+### Phase 3: docs and listings (#428)
 
 - `modules/sms/skills/saasaloy-sms/SKILL.md`: the description line, the provider table row, a "Bulk SMS Dhaka (Bangladesh)" setup section (key, approved sender id or `1234`, optional IP whitelist, `SMS_PROVIDER`, `SMS_FROM`), the retry rule (only `RATE_LIMITED` and `SERVER_ERROR` are retryable), the flood-limit note for OTP resends (`FLOOD_LIMIT`: the number got 3 messages in 10 minutes, tell the person to wait), the IP-whitelist note (leave it off for a Worker, or use a relay through `BULKSMSDHAKA_API_URL`), the troubleshooting lines for `INVALID_API_KEY`, `IP_NOT_ALLOWED` and `SENDER_NOT_APPROVED`, and the `remove sms` note.
 - `SMS_PROVIDER` description in `modules/sms/registry-item.json` and in `modules/sms/files/src/env-preset.ts`.
@@ -146,7 +146,7 @@ Done when: `pnpm test:modules` runs the new test and it passes.
 
 Done when: `pnpm docs:check` shows no difference and the module catalog test passes.
 
-### Phase 4: install and live verification
+### Phase 4: install and live verification (#428)
 
 Attended: the owner's Bulk SMS Dhaka account with an API key, an approved sender id (or non-masking `1234`), and balance for a few messages. This phase blocks the merge.
 
