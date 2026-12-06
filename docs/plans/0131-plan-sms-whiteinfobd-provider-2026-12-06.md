@@ -94,7 +94,7 @@ modules/sms-whiteinfobd/
   files/env.test.ts           repo-only
 ```
 
-### Phase 1: vendor questions
+### Phase 1: vendor questions (#426)
 
 Attended: the owner sends the questions below to White Info BD and records the answers in this plan. Phases 2 to 4 do not wait for the answers. Phase 5 does.
 
@@ -105,7 +105,7 @@ Attended: the owner sends the questions below to White Info BD and records the a
 
 Done when: each answer is recorded in this plan. If the vendor cannot drop the whitelist, the runbook's "Fixed egress IP" section is the answer, and the plan does not stop.
 
-### Phase 2: descriptor and env preset
+### Phase 2: descriptor and env preset (#426)
 
 - `registry-item.json` copied from `sms-khudebarta`: `dependsOn: ["sms"]`, `needs: ["vendor-account"]`, `stage: "scale"`, the two `files`, the two `entries` rows, `envVars` descriptions in the house style (what it is, where to get it, where it is read, what breaks when it is wrong), `envRequiredWhen`, `envOptional: ["WHITEINFOBD_API_URL"]`.
 - `files/env.ts`: `whiteinfobdEnvPreset` with `requiredWhen`, and `whiteinfobdEnv()`.
@@ -113,7 +113,7 @@ Done when: each answer is recorded in this plan. If the vendor cannot drop the w
 
 Done when: `scripts/env-presets.test.ts` passes with the new descriptor, and `files/env.test.ts` passes.
 
-### Phase 3: the provider and its test
+### Phase 3: the provider and its test (#426)
 
 `files/whiteinfobd.ts`, one export `whiteinfobd(): SmsProvider`, as the Design decisions table sets out: key check, sender check, `+880` guard over every recipient, sequential POST loop with the Bearer header, timeout and refused redirect, `code` branch, error map, first `message_id` returned.
 
@@ -130,7 +130,7 @@ Done when: `scripts/env-presets.test.ts` passes with the new descriptor, and `fi
 
 Done when: `pnpm test:modules` runs the new test and it passes.
 
-### Phase 4: docs and listings
+### Phase 4: docs and listings (#426)
 
 - `modules/sms/skills/saasaloy-sms/SKILL.md`: the description line, the provider table row, a "White Info BD (Bangladesh)" setup section (key, IP whitelist, approved sender id, `SMS_PROVIDER`, `SMS_FROM`), a "Fixed egress IP" note (a relay the project owns, reached through `WHITEINFOBD_API_URL`), a note that a message can wait for vendor approval after `code: 1000`, the troubleshooting lines for `2002` and `2003`, and the `remove sms` note.
 - `SMS_PROVIDER` description in `modules/sms/registry-item.json` and in `modules/sms/files/src/env-preset.ts`.
@@ -139,7 +139,7 @@ Done when: `pnpm test:modules` runs the new test and it passes.
 
 Done when: `pnpm docs:check` shows no difference and the module catalog test passes.
 
-### Phase 5: install and live verification
+### Phase 5: install and live verification (#426)
 
 Attended: a White Info BD account with an approved sender id and a whitelisted (or unrestricted) key, and the Phase 1 answers.
 
