@@ -1,6 +1,6 @@
 ---
 name: saasaloy-sms
-description: Runbook for the sms capability — a provider-agnostic text sender in packages/sms with per-provider modules (sms-console for development, sms-khudebarta for Bangladesh). Use when sending an SMS from a route, authoring an SMS template, choosing or switching SMS_PROVIDER, estimating what a body costs in segments, writing a custom SMS provider, logging a send to the sms_messages table, counting sends for a send limit, reading the admin SMS log, or working out what consent and STOP handling the project still owes.
+description: Runbook for the sms capability — a provider-agnostic text sender in packages/sms with per-provider modules (sms-console for development, sms-khudebarta and sms-whiteinfobd for Bangladesh). Use when sending an SMS from a route, authoring an SMS template, choosing or switching SMS_PROVIDER, estimating what a body costs in segments, writing a custom SMS provider, logging a send to the sms_messages table, counting sends for a send limit, reading the admin SMS log, or working out what consent and STOP handling the project still owes.
 ---
 
 # sms — provider-agnostic texting from `packages/sms`
@@ -8,7 +8,7 @@ description: Runbook for the sms capability — a provider-agnostic text sender 
 `packages/sms` (`@repo/sms`) is the capability core: a template convention, a segment
 estimator, and a **provider registry**. It has **zero runtime dependencies** and knows nothing
 about any particular SMS service. Each provider ships as its own module — `sms-console` (dev)
-and `sms-khudebarta` (Bangladesh) today — dropping one file into `src/providers/` and registering itself in the array in
+`sms-khudebarta` and `sms-whiteinfobd` (Bangladesh) today — dropping one file into `src/providers/` and registering itself in the array in
 `src/index.ts`.
 
 Callers import `@repo/sms`, call `createSms(env)`, and never learn which provider is active.
@@ -89,7 +89,7 @@ carrying its payload — nobody has a second copy of a one-time code — so a si
 
 | Var | What | Required |
 |---|---|---|
-| `SMS_PROVIDER` | Which registered provider sends: `console`, `khudebarta`, … | **Always**, even with one provider installed |
+| `SMS_PROVIDER` | Which registered provider sends: `console`, `khudebarta`, `whiteinfobd`, … | **Always**, even with one provider installed |
 | `SMS_FROM` | Default sender — an E.164 number, a short code, or an alphanumeric id | Only if your provider needs one |
 
 `SMS_PROVIDER` has **no default** on purpose. A default would mean a production deploy can
@@ -186,6 +186,7 @@ numbers that legitimately disagree is worse than one estimate whose name says it
 |---|---|---|---|
 | `sms-console` | `console` | nothing | nothing — logs the message and its segment count |
 | `sms-khudebarta` | `khudebarta` | a Khudebarta account, an API key and secret, a registered sender id | `KHUDEBARTA_API_KEY`, `KHUDEBARTA_SECRET_KEY`, optional `KHUDEBARTA_API_URL`; sends to Bangladeshi (`+880`) numbers only |
+| `sms-whiteinfobd` | `whiteinfobd` | a White Info BD account, an API key, a whitelisted caller IP, an approved sender id | `WHITEINFOBD_API_KEY`, optional `WHITEINFOBD_API_URL`; sends to Bangladeshi (`+880`) numbers only |
 
 Installing another provider is the same command again (`saasaloy add sms-<provider>`). Each provider adds its own row to the `sms.providers` table, so several can be registered at once and `SMS_PROVIDER` picks between them per environment.
 
@@ -236,6 +237,36 @@ What this provider does differently:
 
 Delivery reports, inbound messages and the balance API are not wired up. `messageId` is the gateway's `Message_ID`, which is the key a later delivery-report feature would match on.
 
+### White Info BD (Bangladesh)
+
+`sms-whiteinfobd` sends through [White Info BD](https://sms.whiteinfobd.com/), a Bangladeshi bulk-SMS gateway, with one HTTPS `POST` to `/api/v1/messages` per recipient. The API key goes in an `Authorization: Bearer` header, never in the URL. It adds no npm dependency and no binding.
+
+Setup:
+
+1. Open a White Info BD account and get the API key from the dashboard. The docs also call it the API token; it is the same value.
+2. Whitelist the IP that calls the gateway, or ask White Info BD to turn the whitelist off for the account. See "Fixed egress IP" below before you deploy.
+3. Get a sender id approved for the account. The gateway rejects an unapproved sender with code `2005`.
+4. Run `saasaloy add sms-whiteinfobd`.
+5. Put `WHITEINFOBD_API_KEY` in `packages/env/.env` for local work (`saasaloy env` prompts for it, `pnpm env:setup` distributes it), and set it with `wrangler secret put` for a deployed Worker. The env check requires it only while `SMS_PROVIDER=whiteinfobd`, so it may stay blank while you develop on `console`.
+6. Set `SMS_PROVIDER=whiteinfobd` and `SMS_FROM` to the approved sender id.
+
+Leave `WHITEINFOBD_API_URL` unset unless White Info BD gave your account a white-label host, or you send through a relay. It defaults to `https://sms.whiteinfobd.com`. The provider sends the Bearer key to whatever host it names.
+
+#### Fixed egress IP
+
+The gateway checks the caller's IP against the account's whitelist and rejects any other IP with code `2003`. A Cloudflare Worker has no fixed outbound IP, so a deployed Worker can fail every send even with a correct key. Ask White Info BD first whether the account can turn the whitelist off. If it cannot, run a small relay with a fixed egress IP that you own (a VPS or a proxy with a static IP), whitelist that IP, and set `WHITEINFOBD_API_URL` to the relay's HTTPS base URL. The relay forwards `POST /api/v1/messages` with its body and `Authorization` header unchanged. The provider needs no code change for this, and the relay is yours to run and secure.
+
+What this provider does differently:
+
+- **Bangladesh only.** Every recipient must be `+880` followed by ten digits. Any other number raises `invalid_number`, and the check covers the whole `to` list before the first request goes out, so nothing is sent.
+- **`SMS_FROM` is required here.** A send with no `from` and no `SMS_FROM` raises `invalid_message`.
+- **The JSON `code` decides, not the HTTP status.** `code: 1000` is success. White Info BD does not document which HTTP status comes with an error code, so the provider reads the body for every response.
+- **A message can wait for vendor approval.** `code: 1000` means White Info BD accepted and queued the message. The response also carries an `approval` field, and a message can wait for approval by the vendor before it goes out. The provider returns success either way, because the contract has no pending state. Check the White Info BD dashboard when a message is accepted but not delivered.
+- **One request per recipient.** The batch form returns one `code` and one `message_id` for the whole list, which hides a partial rejection. The provider sends to each recipient in turn and throws on the first rejection. Recipients before it stay sent. The same Cloudflare subrequest limits as Khudebarta apply, so put a broadcast on the `queue` capability.
+- **No error is retryable.** White Info BD publishes no code that proves it did not accept a message, so a timeout (15 seconds per request), a network failure, a 5xx and an unreadable body all raise `provider_error` with `retryable: false`. `providerCode` carries the gateway's `code` on every rejection, so a wrong API key reads `account_error` with `providerCode: "2002"`.
+
+Delivery reports, the balance API, sender listing and scheduled sends are not wired up. `messageId` is the gateway's `message_id` for the first recipient.
+
 ## Compliance: what the provider handles and what you owe
 
 This is legal exposure, not a feature gap, so it is spelled out rather than left to be discovered.
@@ -265,7 +296,7 @@ than marketing ones.** If you are unsure which one you're sending, you're sendin
 
 `sms-khudebarta` exercises two contracts that `sms-console` could not. It requires a sender, so it raises `invalid_message` when `from` is missing. It has an account to fail, so `account_error` now has a source: a bad key, an empty balance, an unapproved sender id or a blocked account.
 
-Three error codes still ship as *contracts*, not as tested behavior, because no installed provider raises them. Khudebarta publishes no equivalent for any of them.
+Three error codes still ship as *contracts*, not as tested behavior, because no installed provider raises them. Neither Khudebarta nor White Info BD publishes an equivalent for any of them.
 
 - **`unroutable`**: no shipped provider tells a well-formed number with no route apart from an invalid one.
 - **`message_too_long`**: no shipped provider has a cap.
@@ -441,11 +472,11 @@ With `admin` and `database` installed, `sms` adds an **SMS** row to the admin na
 
 ## Removal
 
-Remove the providers first. `sms-console` and `sms-khudebarta` depend on `sms`, so `remove sms` refuses while either is installed. `--force` overrides the refusal, and it leaves the provider broken.
+Remove the providers first. `sms-console`, `sms-khudebarta` and `sms-whiteinfobd` depend on `sms`, so `remove sms` refuses while any of them is installed. `--force` overrides the refusal, and it leaves the provider broken.
 
 `saasaloy remove sms-<provider>` deletes the provider file, and the render without the module drops its row from `providers.generated.ts`.
 
-`saasaloy remove sms` then deletes the `packages/sms` workspace (`index.ts`, `define.ts`, `provider.ts`, `segments.ts`, `mask-codes.ts`, `templates/verification-code.ts`, `env-preset.ts`) and drops the `api.envPresets` row that adds the sms preset to `apps/api/src/env.generated.ts`. The same run takes the `@repo/sms` line out of `apps/api/package.json`, because the render without the module has no such line. Run `pnpm install` afterwards. A file you edited by hand since `add` stays on disk, untracked, with one line in the report. `remove` does not edit `packages/env/.env`, so delete the `SMS_PROVIDER`, `SMS_FROM` and any provider secret such as `KHUDEBARTA_API_KEY` lines by hand.
+`saasaloy remove sms` then deletes the `packages/sms` workspace (`index.ts`, `define.ts`, `provider.ts`, `segments.ts`, `mask-codes.ts`, `templates/verification-code.ts`, `env-preset.ts`) and drops the `api.envPresets` row that adds the sms preset to `apps/api/src/env.generated.ts`. The same run takes the `@repo/sms` line out of `apps/api/package.json`, because the render without the module has no such line. Run `pnpm install` afterwards. A file you edited by hand since `add` stays on disk, untracked, with one line in the report. `remove` does not edit `packages/env/.env`, so delete the `SMS_PROVIDER`, `SMS_FROM` and any provider secret such as `KHUDEBARTA_API_KEY` or `WHITEINFOBD_API_KEY` lines by hand.
 
 The `sms_messages` table, its repository and seed slice, and the admin screen leave with `sms`. The deployed table survives: run `pnpm --filter @repo/db db:generate` and review the drop migration before you apply it.
 
@@ -459,6 +490,9 @@ Every route or job that imports `@repo/sms` stops compiling. Search for the impo
 - `SmsError("invalid_message")` with `No recipients`. The `to` array is empty. Check the caller.
 - `SmsError("provider_error")` before any request, from `sms-khudebarta`. `KHUDEBARTA_API_KEY` is unset. Set it in `packages/env/.env` and run `pnpm env:setup`, or use `wrangler secret put` for a deployed Worker.
 - `SmsError("account_error")` with `providerCode` `"-66"`. The Khudebarta key is set but wrong. Replace it.
+- `SmsError("provider_error")` before any request, from `sms-whiteinfobd`. `WHITEINFOBD_API_KEY` is unset. Set it in `packages/env/.env` and run `pnpm env:setup`, or use `wrangler secret put` for a deployed Worker.
+- `SmsError("account_error")` with `providerCode` `"2002"`. The White Info BD key is set but invalid or expired. Replace it.
+- `SmsError("account_error")` with `providerCode` `"2003"`. White Info BD rejected the caller's IP. Whitelist it, or route through a fixed-IP relay as "Fixed egress IP" describes. Expect this on a deployed Worker when the account keeps its whitelist.
 - `SmsError("provider_error")` with `<provider>: send failed`. The provider threw a raw error. The core wraps it with `retryable: false`, because the gateway may already have accepted and billed the message. Do not retry it blindly.
 - `retryable` is true only for codes in the core's retryable set. A provider cannot mark any other code retryable. Branch on `code`, never on the message.
 

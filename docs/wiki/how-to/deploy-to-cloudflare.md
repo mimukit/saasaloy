@@ -100,6 +100,7 @@ Two kinds of setup stay manual:
 
 - **`email-cloudflare`** needs a Workers paid plan and a domain onboarded in the dashboard. An unverified sender fails with `sender_not_verified`.
 - **`email-plunk`, `email-reloop`, `email-resend` and `email-ses`** need an account at the vendor and the `EMAIL_FROM` domain verified there. `email-ses` reports an unverified sender as `sender_not_verified`; the others keep the vendor's code in `providerCode`.
+- **`sms-whiteinfobd`** needs the caller's IP whitelisted at White Info BD. A deployed Worker has no fixed outbound IP, so every send fails with `account_error` and `providerCode: "2003"` until the account drops the whitelist or `WHITEINFOBD_API_URL` points at a relay with a fixed IP. The sms runbook's "Fixed egress IP" section has the steps.
 - **`subscription-stripe`** needs a webhook endpoint registered at Stripe, pointing at `https://<your-api>/auth/stripe/webhook`, and its signing secret in `STRIPE_WEBHOOK_SECRET`.
 
 ## Environment variables and secrets
