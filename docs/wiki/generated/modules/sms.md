@@ -31,14 +31,15 @@ pnpm install
 | Depends on | [`api`](api.md) |
 | Requires one of | none |
 | Conflicts with | none |
-| Depended on by | [`auth-phone`](auth-phone.md), [`sms-console`](sms-console.md), [`sms-khudebarta`](sms-khudebarta.md), [`sms-whiteinfobd`](sms-whiteinfobd.md) |
-| Providers | [`sms-console`](sms-console.md), [`sms-khudebarta`](sms-khudebarta.md), [`sms-whiteinfobd`](sms-whiteinfobd.md) |
+| Depended on by | [`auth-phone`](auth-phone.md), [`sms-bulksmsdhaka`](sms-bulksmsdhaka.md), [`sms-console`](sms-console.md), [`sms-khudebarta`](sms-khudebarta.md), [`sms-whiteinfobd`](sms-whiteinfobd.md) |
+| Providers | [`sms-bulksmsdhaka`](sms-bulksmsdhaka.md), [`sms-console`](sms-console.md), [`sms-khudebarta`](sms-khudebarta.md), [`sms-whiteinfobd`](sms-whiteinfobd.md) |
 
 ## Providers
 
 `sms` picks its provider at runtime with `SMS_PROVIDER`. Select a provider to see the value to set.
 
 ```saasaloy-providers capability=sms
+SMS_PROVIDER=bulksmsdhaka  uses sms-bulksmsdhaka
 SMS_PROVIDER=console  uses sms-console
 SMS_PROVIDER=khudebarta  uses sms-khudebarta
 SMS_PROVIDER=whiteinfobd  uses sms-whiteinfobd
@@ -49,7 +50,7 @@ SMS_PROVIDER=whiteinfobd  uses sms-whiteinfobd
 | Variable | Services | Optional | What it does |
 |---|---|---|---|
 | `SMS_FROM` | api | yes | Default sender for messages that don't carry their own `from` — an E.164 number, a short code, or an alphanumeric sender id, whichever the selected provider is allowed to send from. Optional: a provider routing through a pool or a messaging service assigns the sender itself. When it is unset and the message carries no `from`, a provider that requires a sender rejects the send with `invalid_message`. |
-| `SMS_PROVIDER` | api | no | Which installed provider sends: `console` (add sms-console), `khudebarta` (add sms-khudebarta) or `whiteinfobd` (add sms-whiteinfobd). Always required — there is no default, so nothing sends by accident and nothing stops sending silently. |
+| `SMS_PROVIDER` | api | no | Which installed provider sends: `console` (add sms-console), `khudebarta` (add sms-khudebarta), `whiteinfobd` (add sms-whiteinfobd) or `bulksmsdhaka` (add sms-bulksmsdhaka). Always required — there is no default, so nothing sends by accident and nothing stops sending silently. |
 
 ## Files and workspaces it writes
 
@@ -100,7 +101,7 @@ Skill source: `modules/sms/skills/saasaloy-sms/SKILL.md`
 `packages/sms` (`@repo/sms`) is the capability core: a template convention, a segment
 estimator, and a **provider registry**. It has **zero runtime dependencies** and knows nothing
 about any particular SMS service. Each provider ships as its own module — `sms-console` (dev)
-`sms-khudebarta` and `sms-whiteinfobd` (Bangladesh) today — dropping one file into `src/providers/` and registering itself in the array in
+`sms-khudebarta`, `sms-whiteinfobd` and `sms-bulksmsdhaka` (Bangladesh) today — dropping one file into `src/providers/` and registering itself in the array in
 `src/index.ts`.
 
 Callers import `@repo/sms`, call `createSms(env)`, and never learn which provider is active.
@@ -181,7 +182,7 @@ carrying its payload — nobody has a second copy of a one-time code — so a si
 
 | Var | What | Required |
 |---|---|---|
-| `SMS_PROVIDER` | Which registered provider sends: `console`, `khudebarta`, `whiteinfobd`, … | **Always**, even with one provider installed |
+| `SMS_PROVIDER` | Which registered provider sends: `console`, `khudebarta`, `whiteinfobd`, `bulksmsdhaka`, … | **Always**, even with one provider installed |
 | `SMS_FROM` | Default sender — an E.164 number, a short code, or an alphanumeric id | Only if your provider needs one |
 
 `SMS_PROVIDER` has **no default** on purpose. A default would mean a production deploy can
@@ -279,6 +280,7 @@ numbers that legitimately disagree is worse than one estimate whose name says it
 | `sms-console` | `console` | nothing | nothing — logs the message and its segment count |
 | `sms-khudebarta` | `khudebarta` | a Khudebarta account, an API key and secret, a registered sender id | `KHUDEBARTA_API_KEY`, `KHUDEBARTA_SECRET_KEY`, optional `KHUDEBARTA_API_URL`; sends to Bangladeshi (`+880`) numbers only |
 | `sms-whiteinfobd` | `whiteinfobd` | a White Info BD account, an API key, a whitelisted caller IP, an approved sender id | `WHITEINFOBD_API_KEY`, optional `WHITEINFOBD_API_URL`; sends to Bangladeshi (`+880`) numbers only |
+| `sms-bulksmsdhaka` | `bulksmsdhaka` | a Bulk SMS Dhaka account, an API key, an approved sender id or non-masking `1234` | `BULKSMSDHAKA_API_KEY`, optional `BULKSMSDHAKA_API_URL`; sends to Bangladeshi (`+880`) numbers only |
 
 Installing another provider is the same command again (`saasaloy add sms-<provider>`). Each provider adds its own row to the `sms.providers` table, so several can be registered at once and `SMS_PROVIDER` picks between them per environment.
 
@@ -359,6 +361,36 @@ What this provider does differently:
 
 Delivery reports, the balance API, sender listing and scheduled sends are not wired up. `messageId` is the gateway's `message_id` for the first recipient.
 
+##### Bulk SMS Dhaka (Bangladesh)
+
+`sms-bulksmsdhaka` sends through [Bulk SMS Dhaka](https://bulksmsdhaka.net/), a Bangladeshi bulk-SMS gateway, with one HTTPS `POST` to `/api/v2/sms/send` per recipient. The API key goes in an `Authorization: Bearer` header, never in the URL: the gateway refuses a key in the URL with `KEY_IN_URL`. It adds no npm dependency and no binding.
+
+Setup:
+
+1. Open a Bulk SMS Dhaka account and get the API key from the dashboard's developer settings. Check it costs nothing with `curl -H "Authorization: Bearer <key>" https://bulksmsdhaka.net/api/v2/balance`.
+2. Get a sender id approved for the account, or use `1234` to send non-masking. The gateway rejects an unapproved sender with `SENDER_NOT_APPROVED`.
+3. Leave IP whitelisting off for the account. See "IP whitelist" below.
+4. Run `saasaloy add sms-bulksmsdhaka`.
+5. Put `BULKSMSDHAKA_API_KEY` in `packages/env/.env` for local work (`saasaloy env` prompts for it, `pnpm env:setup` distributes it), and set it with `wrangler secret put` for a deployed Worker. The env check requires it only while `SMS_PROVIDER=bulksmsdhaka`, so it may stay blank while you develop on `console`.
+6. Set `SMS_PROVIDER=bulksmsdhaka` and `SMS_FROM` to the approved sender id, or to `1234` for non-masking.
+
+Leave `BULKSMSDHAKA_API_URL` unset unless you send through a test host or a relay. It is the host only and defaults to `https://bulksmsdhaka.net`; the provider appends `/api/v2/sms/send`. The provider sends the Bearer key to whatever host it names.
+
+###### IP whitelist
+
+Bulk SMS Dhaka can check the caller's IP against a whitelist. For the single-send endpoint this provider uses, the whitelist is optional, so leave it off: a Cloudflare Worker has no fixed outbound IP, and with the whitelist on every send fails with `account_error` and `providerCode: "IP_NOT_ALLOWED"`. If the account must keep the whitelist, run a relay with a fixed egress IP that you own, whitelist that IP, and set `BULKSMSDHAKA_API_URL` to the relay's HTTPS base URL. The relay forwards `POST /api/v2/sms/send` with its body and `Authorization` header unchanged. The vendor's bulk endpoint always needs the whitelist, which is why the provider does not use it.
+
+What this provider does differently:
+
+- **Bangladesh only.** Every recipient must be `+880` followed by ten digits. Any other number raises `invalid_number`, and the check covers the whole `to` list before the first request goes out, so nothing is sent.
+- **`SMS_FROM` is required here.** A send with no `from` and no `SMS_FROM` raises `invalid_message`.
+- **`success: true` decides.** A response is a success only when its JSON body holds `success: true` and a `data.message_id`, whatever `data.status` holds. A `success: false` body maps by `error.code` whatever the HTTP status, and a page that is not JSON, such as a proxy's HTML, raises `provider_error`.
+- **One request per recipient.** The single-send endpoint takes one number. The provider sends to each recipient in turn and throws on the first rejection. Recipients before it stay sent. The same Cloudflare subrequest limits as Khudebarta apply, so put a broadcast on the `queue` capability.
+- **Only two codes are retryable.** `RATE_LIMITED` (`rate_limited`) and a JSON `SERVER_ERROR` (`provider_error`) carry `retryable: true`, because the gateway confirms it did not send and charges nothing for an error. Everything else is `retryable: false`, including a timeout (15 seconds per request), a network failure, a bare 5xx and an unreadable body: the endpoint takes no idempotency key, so the message may have gone out. `providerCode` carries the gateway's `error.code` verbatim, so a wrong API key reads `account_error` with `providerCode: "INVALID_API_KEY"`. A response with no readable code carries the HTTP status instead.
+- **The flood limit is ten minutes.** The gateway refuses a fourth message to one number within ten minutes with `FLOOD_LIMIT`, raised as `rate_limited` with `retryable: false`, because a retry after a few seconds fails again. An OTP resend button hits this first: tell the person to wait a few minutes rather than retrying.
+
+Delivery reports, the balance API, the bulk and dynamic endpoints, and the gateway's `Retry-After` header are not wired up. `messageId` is the gateway's `message_id` for the first recipient, as a string.
+
 #### Compliance: what the provider handles and what you owe
 
 This is legal exposure, not a feature gap, so it is spelled out rather than left to be discovered.
@@ -386,13 +418,14 @@ than marketing ones.** If you are unsure which one you're sending, you're sendin
 
 #### Not proven yet
 
+`sms-bulksmsdhaka` raises `rate_limited`, from the gateway's `RATE_LIMITED` and `FLOOD_LIMIT` codes. Only `RATE_LIMITED` is retryable.
+
 `sms-khudebarta` exercises two contracts that `sms-console` could not. It requires a sender, so it raises `invalid_message` when `from` is missing. It has an account to fail, so `account_error` now has a source: a bad key, an empty balance, an unapproved sender id or a blocked account.
 
-Three error codes still ship as *contracts*, not as tested behavior, because no installed provider raises them. Neither Khudebarta nor White Info BD publishes an equivalent for any of them.
+Two error codes still ship as *contracts*, not as tested behavior, because no installed provider raises them. Neither Khudebarta, White Info BD nor Bulk SMS Dhaka publishes an equivalent for any of them.
 
 - **`unroutable`**: no shipped provider tells a well-formed number with no route apart from an invalid one.
 - **`message_too_long`**: no shipped provider has a cap.
-- **`rate_limited`**: no shipped provider reports a rate limit.
 
 They are shaped against Twilio's real API rather than guessed at. Treat them as designed but unexercised: if you write a provider and one of them fits badly, say so rather than working around it.
 
@@ -564,11 +597,11 @@ With `admin` and `database` installed, `sms` adds an **SMS** row to the admin na
 
 #### Removal
 
-Remove the providers first. `sms-console`, `sms-khudebarta` and `sms-whiteinfobd` depend on `sms`, so `remove sms` refuses while any of them is installed. `--force` overrides the refusal, and it leaves the provider broken.
+Remove the providers first. `sms-console`, `sms-khudebarta`, `sms-whiteinfobd` and `sms-bulksmsdhaka` depend on `sms`, so `remove sms` refuses while any of them is installed. `--force` overrides the refusal, and it leaves the provider broken.
 
 `saasaloy remove sms-<provider>` deletes the provider file, and the render without the module drops its row from `providers.generated.ts`.
 
-`saasaloy remove sms` then deletes the `packages/sms` workspace (`index.ts`, `define.ts`, `provider.ts`, `segments.ts`, `mask-codes.ts`, `templates/verification-code.ts`, `env-preset.ts`) and drops the `api.envPresets` row that adds the sms preset to `apps/api/src/env.generated.ts`. The same run takes the `@repo/sms` line out of `apps/api/package.json`, because the render without the module has no such line. Run `pnpm install` afterwards. A file you edited by hand since `add` stays on disk, untracked, with one line in the report. `remove` does not edit `packages/env/.env`, so delete the `SMS_PROVIDER`, `SMS_FROM` and any provider secret such as `KHUDEBARTA_API_KEY` or `WHITEINFOBD_API_KEY` lines by hand.
+`saasaloy remove sms` then deletes the `packages/sms` workspace (`index.ts`, `define.ts`, `provider.ts`, `segments.ts`, `mask-codes.ts`, `templates/verification-code.ts`, `env-preset.ts`) and drops the `api.envPresets` row that adds the sms preset to `apps/api/src/env.generated.ts`. The same run takes the `@repo/sms` line out of `apps/api/package.json`, because the render without the module has no such line. Run `pnpm install` afterwards. A file you edited by hand since `add` stays on disk, untracked, with one line in the report. `remove` does not edit `packages/env/.env`, so delete the `SMS_PROVIDER`, `SMS_FROM` and any provider secret such as `KHUDEBARTA_API_KEY`, `WHITEINFOBD_API_KEY` or `BULKSMSDHAKA_API_KEY` lines by hand.
 
 The `sms_messages` table, its repository and seed slice, and the admin screen leave with `sms`. The deployed table survives: run `pnpm --filter @repo/db db:generate` and review the drop migration before you apply it.
 
@@ -585,6 +618,11 @@ Every route or job that imports `@repo/sms` stops compiling. Search for the impo
 - `SmsError("provider_error")` before any request, from `sms-whiteinfobd`. `WHITEINFOBD_API_KEY` is unset. Set it in `packages/env/.env` and run `pnpm env:setup`, or use `wrangler secret put` for a deployed Worker.
 - `SmsError("account_error")` with `providerCode` `"2002"`. The White Info BD key is set but invalid or expired. Replace it.
 - `SmsError("account_error")` with `providerCode` `"2003"`. White Info BD rejected the caller's IP. Whitelist it, or route through a fixed-IP relay as "Fixed egress IP" describes. Expect this on a deployed Worker when the account keeps its whitelist.
+- `SmsError("provider_error")` before any request, from `sms-bulksmsdhaka`. `BULKSMSDHAKA_API_KEY` is unset. Set it in `packages/env/.env` and run `pnpm env:setup`, or use `wrangler secret put` for a deployed Worker.
+- `SmsError("account_error")` with `providerCode` `"INVALID_API_KEY"`. The Bulk SMS Dhaka key is set but matches no account. Replace it.
+- `SmsError("account_error")` with `providerCode` `"IP_NOT_ALLOWED"`. The Bulk SMS Dhaka account has IP whitelisting on, and the caller's IP is not listed. Turn the whitelist off, or route through a fixed-IP relay as "IP whitelist" describes.
+- `SmsError("account_error")` with `providerCode` `"SENDER_NOT_APPROVED"`. `SMS_FROM` names a sender id Bulk SMS Dhaka has not approved for the account. Wait for the approval, or set `SMS_FROM=1234` to send non-masking.
+- `SmsError("rate_limited")` with `providerCode` `"FLOOD_LIMIT"` and `retryable: false`. The number got three messages from the account in the last ten minutes. Tell the person to wait; a retry now fails again.
 - `SmsError("provider_error")` with `<provider>: send failed`. The provider threw a raw error. The core wraps it with `retryable: false`, because the gateway may already have accepted and billed the message. Do not retry it blindly.
 - `retryable` is true only for codes in the core's retryable set. A provider cannot mark any other code retryable. Branch on `code`, never on the message.
 

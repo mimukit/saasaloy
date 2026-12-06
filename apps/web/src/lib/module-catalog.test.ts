@@ -271,6 +271,7 @@ describe("the real registry", () => {
       "payment-sslcommerz",
       "queue-cloudflare",
       "queue-memory",
+      "sms-bulksmsdhaka",
       "sms-console",
       "sms-khudebarta",
       "sms-whiteinfobd",

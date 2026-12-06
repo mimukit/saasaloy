@@ -1,0 +1,51 @@
+{
+  "$schema": "https://saasaloy.dev/schemas/registry-item.schema.json",
+  "name": "sms-bulksmsdhaka",
+  "type": "saasaloy:feature",
+  "description": "An sms provider on the Bulk SMS Dhaka gateway for Bangladeshi numbers; needs a Bulk SMS Dhaka account.",
+  "stage": "scale",
+  "needs": ["vendor-account"],
+  "requires": { "saasaloy": ">=0.13.0" },
+  "dependsOn": ["sms"],
+  "dependencies": [],
+  "envVars": {
+    "BULKSMSDHAKA_API_KEY": "Required while SMS_PROVIDER=bulksmsdhaka, and may stay blank under any other provider. Bulk SMS Dhaka API key, from the Bulk SMS Dhaka dashboard's developer settings. The provider sends it as a Bearer header, never in the URL. Read from apps/api/.env in local dev (saasaloy env, then pnpm env:setup) and from a Workers secret (`wrangler secret put BULKSMSDHAKA_API_KEY`) in production. Unset, every send through this provider throws SmsError(\"provider_error\") before the request is built; set but wrong, the gateway rejects the send and it surfaces as SmsError(\"account_error\") with providerCode \"INVALID_API_KEY\".",
+    "BULKSMSDHAKA_API_URL": "Base URL of the Bulk SMS Dhaka gateway, host only, without a trailing path. Optional: it defaults to https://bulksmsdhaka.net, and the provider appends /api/v2/sms/send. Set it to a test host, or to a relay the project owns with a fixed egress IP when the account turns on IP whitelisting, because Cloudflare Workers have no fixed outbound IP and the gateway then rejects the send with providerCode \"IP_NOT_ALLOWED\". The provider sends the Bearer key to whatever host this names, so point it only at a host you trust."
+  },
+  "envRequiredWhen": {
+    "BULKSMSDHAKA_API_KEY": { "key": "SMS_PROVIDER", "is": "bulksmsdhaka" }
+  },
+  "envServices": {
+    "default": ["api"]
+  },
+  "envOptional": ["BULKSMSDHAKA_API_URL"],
+  "files": [
+    {
+      "path": "files/bulksmsdhaka.ts",
+      "target": "@sms/providers/bulksmsdhaka.ts"
+    },
+    {
+      "path": "files/env.ts",
+      "target": "@sms/env/bulksmsdhaka.ts"
+    }
+  ],
+  "entries": [
+    {
+      "table": "sms.providers",
+      "call": "bulksmsdhaka",
+      "import": {
+        "name": "bulksmsdhaka",
+        "from": "./providers/bulksmsdhaka"
+      }
+    },
+    {
+      "table": "sms.envPresets",
+      "call": "bulksmsdhakaEnv",
+      "import": {
+        "name": "bulksmsdhakaEnv",
+        "from": "./env/bulksmsdhaka"
+      }
+    }
+  ],
+  "scaffolds": []
+}

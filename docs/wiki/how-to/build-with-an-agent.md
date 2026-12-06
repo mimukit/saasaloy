@@ -107,4 +107,4 @@ The build never does these, and it lists them under `## Left for a human`:
 - Edit a secret, or set a production value.
 - Delete data outside the local dev database.
 
-_Verified against `main`@`67e79718` on 2026-12-06._
+_Verified against `main`@`84277d74` on 2026-12-06._

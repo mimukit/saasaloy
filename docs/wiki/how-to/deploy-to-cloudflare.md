@@ -101,6 +101,7 @@ Two kinds of setup stay manual:
 - **`email-cloudflare`** needs a Workers paid plan and a domain onboarded in the dashboard. An unverified sender fails with `sender_not_verified`.
 - **`email-plunk`, `email-reloop`, `email-resend` and `email-ses`** need an account at the vendor and the `EMAIL_FROM` domain verified there. `email-ses` reports an unverified sender as `sender_not_verified`; the others keep the vendor's code in `providerCode`.
 - **`sms-whiteinfobd`** needs the caller's IP whitelisted at White Info BD. A deployed Worker has no fixed outbound IP, so every send fails with `account_error` and `providerCode: "2003"` until the account drops the whitelist or `WHITEINFOBD_API_URL` points at a relay with a fixed IP. The sms runbook's "Fixed egress IP" section has the steps.
+- **`sms-bulksmsdhaka`** needs IP whitelisting off on the Bulk SMS Dhaka account. A deployed Worker has no fixed outbound IP, so with the whitelist on every send fails with `account_error` and `providerCode: "IP_NOT_ALLOWED"`. The sms runbook's "IP whitelist" section has the steps.
 - **`subscription-stripe`** needs a webhook endpoint registered at Stripe, pointing at `https://<your-api>/auth/stripe/webhook`, and its signing secret in `STRIPE_WEBHOOK_SECRET`.
 
 ## Environment variables and secrets
@@ -196,4 +197,4 @@ A project scaffolded before this flow may still have an `infra/` workspace and a
 
 _The gated flow was checked against branch `issue-234-gate-order-and-tag-the-production-deploy` on 2026-10-23 with `pnpm deploy:production --dry-run` in a generated project; no live deploy ran. Checked against branch `issue-198` on 2026-10-21 with live deploys to a disposable Cloudflare account: the landing page, and a project with `api`, the database driver of that time (since removed, see [Why Postgres, not D1](../why-postgres.md)), `auth`, `kv-cloudflare` and `queue-cloudflare`. The teardown above ran in this order. R2 and the `infra` runbook were not run live._
 
-_Verified against `main`@`67e79718` on 2026-12-06._
+_Verified against `main`@`84277d74` on 2026-12-06._
