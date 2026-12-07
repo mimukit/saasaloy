@@ -7,16 +7,16 @@ description: Release a new version of the saasaloy CLI from this repo, from the 
 
 This skill releases `packages/cli` as [`saasaloy`](https://www.npmjs.com/package/saasaloy) on npm. It holds the order of the steps and the points where the agent stops for the owner. The rules live in one place, `CONTRIBUTING.md`, section "Releasing". Read that section at the start of every run, because this file names its subsections and does not copy them. When the two disagree, `CONTRIBUTING.md` is right, and this file needs a fix.
 
-**Ground truth:** `CONTRIBUTING.md` "Releasing", [ADR 0062](../../../docs/adr/0062-adr-the-default-registry-reads-the-release-tag-of-the-cli-2026-11-17.md) (the CLI reads the registry at its own tag), [ADR 0064](../../../docs/adr/0064-adr-the-cli-publishes-from-a-tag-started-approved-oidc-workflow-2026-11-19.md) (the tag starts `publish.yml`, the owner approves, npm trusted publishing), `packages/cli/.release-it.js`, `scripts/release-preflight.ts`, `.github/workflows/publish.yml`.
+**Ground truth:** `CONTRIBUTING.md` "Releasing", [ADR 0073](../../../docs/adr/0073-adr-the-cli-release-runs-in-a-dispatched-approved-workflow-2026-12-07.md) (the release runs in `release.yml`), [ADR 0062](../../../docs/adr/0062-adr-the-default-registry-reads-the-release-tag-of-the-cli-2026-11-17.md) (the CLI reads the registry at its own tag), [ADR 0064](../../../docs/adr/0064-adr-the-cli-publishes-from-a-tag-started-approved-oidc-workflow-2026-11-19.md) (the tag starts `publish.yml`, the owner approves, npm trusted publishing), `packages/cli/.release-it.js`, `scripts/release-preflight.ts`, `.github/workflows/release.yml`, `.github/workflows/publish.yml`.
 
 ## What the release does
 
-One command, `pnpm release`, runs release-it in `packages/cli`:
+The agent starts `.github/workflows/release.yml` on GitHub. It never runs `pnpm release` on this box, because the smoke needs more memory than a small dev box has.
 
-1. The `before:init` hook runs `pnpm release:preflight`. It checks the token, the sync with origin, the update notes, the stale docs pages (a warning only), the npm state of the last tag, the benchmark suggestion (a warning only) and `llms.txt`. Then it runs the full gate and the tarball smoke. This takes about five minutes.
-2. release-it sets the version in `packages/cli/package.json`, writes `packages/cli/CHANGELOG.md`, commits `chore(release): vX.Y.Z`, tags `vX.Y.Z`, pushes, and creates the GitHub Release.
+1. The `preflight` job runs `pnpm release:preflight`: the token, the sync with origin, the update notes, the stale docs pages (a warning only), the npm state of the last tag, the benchmark suggestion (a warning only), `llms.txt`, the full gate and the tarball smoke.
+2. The `release` job waits for the owner's approval in the GitHub environment `release`. Then release-it sets the version in `packages/cli/package.json`, writes `packages/cli/CHANGELOG.md`, commits `chore(release): vX.Y.Z`, tags `vX.Y.Z`, pushes, and creates the GitHub Release.
 3. The `after:release` hook deploys saasaloy.com at the tag, through `wrangler deploy --tag vX.Y.Z`.
-4. The tag push starts `.github/workflows/publish.yml`. Its `publish` job waits in the GitHub environment `npm` for the owner's approval, then publishes with provenance.
+4. The job starts `.github/workflows/publish.yml` at the tag. Its `publish` job waits in the GitHub environment `npm` for the owner's approval, then publishes with provenance.
 
 Steps 2 to 4 cannot be undone. After the push, the version is spent.
 
@@ -24,10 +24,13 @@ Steps 2 to 4 cannot be undone. After the push, the version is spent.
 
 The agent stops and waits for the owner at these points, and at no other:
 
-- **The plan.** Before `pnpm release`, the owner confirms the version and the command (step 4 below).
+- **The plan.** Before it starts the workflow, the agent reports the version and the command (step 4 below). Starting the workflow changes nothing, so a clear request to release that version is enough.
 - **A login, a token or a secret.** The agent asks for it and never starts a browser login (step 3).
-- **The npm approval.** The owner approves the `publish` job on GitHub. The agent never approves it, also when its token could (step 6).
-- **A decision after the push.** A failure after the tag goes to the owner with the recovery steps from `CONTRIBUTING.md` (step 8).
+- **The release approval.** The owner approves the `release` job on GitHub (step 6).
+- **The npm approval.** The owner approves the `publish` job on GitHub (step 7).
+- **A decision after the push.** A failure after the tag goes to the owner with the recovery steps from `CONTRIBUTING.md` (step 9).
+
+The agent never approves a deployment, also when its token could.
 
 ## Procedure
 
@@ -50,51 +53,63 @@ Read the version in `packages/cli/package.json` on `origin/main`, and compare it
 
 Always pass the version on the command line. Without it, `--ci` makes release-it pick a bump on its own.
 
-### 3. Check that this box can release
+### 3. Check that a release can start
 
-Run these read-only checks, and collect every result before you report. Use the repo checkout on `main`, never a worktree, because the release commit and tag belong on `main`.
+Run these read-only checks, and collect every result before you report. They read `origin/main`, so any checkout works, a worktree included.
 
 | Check | Command | Pass |
 |---|---|---|
-| Branch | `git branch --show-current` | `main` |
-| Clean tree | `git status --short` | no output |
-| In sync | `git rev-parse HEAD origin/main` | both lines equal; if behind, run `git pull --ff-only` |
 | GitHub | `gh auth status` | logged in to `mimukit`, scopes include `repo` and `workflow` |
-| Cloudflare | `pnpm --filter @saasaloy/web exec wrangler whoami` | lists the `account_id` in `apps/web/wrangler.jsonc` |
-| Docker | `docker info --format '{{.ServerVersion}}'` | a version; the smoke starts Postgres with `docker compose` |
-| Last tag on npm | `npm view saasaloy@<last tag version> version` | prints the version; E404 means the last publish never finished, see step 8 |
+| No release running | `gh run list --workflow release.yml --limit 3 --json status,displayTitle` | no run with status `queued`, `waiting` or `in_progress` |
+| Last tag on npm | `npm view saasaloy@<last tag version> version` | prints the version; E404 means the last publish never finished, see step 9 |
 | Update notes | `node --input-type=module -e 'import("./scripts/release-preflight.ts").then((m) => m.runUpdateNoteCheck())'` | ends with "every breaking commit since vX has an update note" |
 | Stale docs | `pnpm docs:stale` | "every hand-written page is current" |
 
-npm needs no login on this box. `publish.yml` publishes through trusted publishing.
+Run the last two in a clean checkout at `origin/main`, because they read `HEAD`.
 
-When a login is missing, ask the owner for it. On a headless box a browser login hangs, so ask for a token: a GitHub token with the `repo` and `workflow` scopes for `GITHUB_TOKEN`, or a Cloudflare API token for `CLOUDFLARE_API_TOKEN`. Never write a token into a file in the repo.
+This box needs no npm login, no wrangler login and no Docker for a release. The `release` environment holds the Cloudflare token, and `publish.yml` publishes through trusted publishing. When `gh` has no login, ask the owner for a GitHub token with the `repo` and `workflow` scopes, set it as `GH_TOKEN` for the commands, and never write it into a file in the repo.
 
 Two checks need a decision rather than a fix:
 
 - **Stale docs.** For each listed page, read it against the commits that `docs:stale` names, fix the text that is now wrong, and move its stamp line to the current `main` commit and date. A page whose text is still right gets only the new stamp. These edits go to `main` in their own `docs(wiki)` commit before the release, because the site deploys the pages at the tag. The preflight only warns, so the owner may also release first and fix the pages later.
-- **The benchmark.** The benchmark is on demand and never blocks a release. Run the check from "The agent benchmark" in `CONTRIBUTING.md` early: compare `git diff --name-only <last tag>..HEAD` with the gated paths, and read the newest score report in `docs/research/`. When the release touches a gated path and no report covers it, suggest a run to the owner in step 4, with the reason and the cost (about an hour and agent usage). Start a run only when the owner asks for one. Without that request, the release goes on.
+- **The benchmark.** The benchmark is on demand and never blocks a release. Run the check from "The agent benchmark" in `CONTRIBUTING.md` early: compare `git diff --name-only <last tag>..origin/main` with the gated paths, and read the newest score report in `docs/research/`. When the release touches a gated path and no report covers it, suggest a run to the owner in step 4, with the reason and the cost (about an hour and agent usage). Start a run only when the owner asks for one. Without that request, the release goes on.
 
-### 4. Confirm the plan with the owner
+### 4. Report the plan
 
-Report the readiness table, the commits since the last tag, the version, and the exact command. When step 3 found that a benchmark run is suggested, say so and name the gated paths, but do not wait for a run. Then ask the owner to confirm. Name what the release does that cannot be undone: the tag, the push to `main`, the GitHub Release and the site deploy.
+Report the readiness table, the commits since the last tag, the version, and the exact command. When step 3 found that a benchmark run is suggested, say so and name the gated paths, but do not wait for a run. Name what the approved `release` job does that cannot be undone: the tag, the push to `main`, the GitHub Release and the site deploy.
 
 The command is one of these:
 
 ```sh
-pnpm release X.Y.Z --ci                  # release-it sets X.Y.Z in the release commit
-pnpm release X.Y.Z --only-version --ci   # packages/cli/package.json already holds X.Y.Z
+gh workflow run release.yml --ref main -f version=X.Y.Z                      # release-it sets X.Y.Z in the release commit
+gh workflow run release.yml --ref main -f version=X.Y.Z -f only_version=true # packages/cli/package.json already holds X.Y.Z
 ```
 
-The agent adds `--ci` because it has no TTY, and release-it's yes/no prompts would wait for ever. The owner's confirmation in this step takes the place of those prompts. A maintainer at a terminal runs the same command without `--ci` and answers the prompts.
+When the owner asked to release this version, go on to step 5. When the owner asked only whether `main` is ready, stop here.
 
-Do not continue without an explicit yes.
+### 5. Start the workflow and wait for the preflight
 
-### 5. Run the release
+Run the command. Then find the run:
 
-Run the command from the repo root, in the background, with the output in a log file in your scratch directory. Wait for it to exit, and do not poll it in a loop.
+```sh
+gh run list --workflow release.yml --limit 1 --json databaseId,status,url,displayTitle
+```
 
-When it exits 0, read the end of the log. It should show these lines, then `🏁 Done`:
+Read the job states:
+
+```sh
+gh run view <run id> --json jobs -q '.jobs[] | .name + " " + .status + " " + (.conclusion // "")'
+```
+
+Read them again every five minutes until `preflight` is `completed`. Do not use `gh run watch` here, because it waits until the whole run completes, and the run does not complete while `release` waits for the approval.
+
+When `preflight` failed, read `gh run view <run id> --log-failed` and go to step 9.
+
+### 6. Hand the release approval to the owner
+
+When `preflight` passed and `release` waits, give the owner the run URL and these steps: select **Review deployments**, tick `release`, select **Approve and deploy**. Stop until the owner says it is approved.
+
+Then wait for the `release` job to finish: run `gh run watch <run id> --exit-status` in the background, with its output in a log file in your scratch directory. When it passed, its log ends with these lines, then `🏁 Done`, and then the start of `publish.yml`:
 
 ```
 ✔ Git commit
@@ -104,21 +119,21 @@ When it exits 0, read the end of the log. It should show these lines, then `🏁
 ✔ pnpm -w run release:deploy vX.Y.Z
 ```
 
-When it exits non-zero, find the first failed step in the log, and go to step 8.
+When it failed, read `gh run view <run id> --log-failed` and go to step 9. If the `release` job ran with no approval, the environment `release` has lost its required reviewer. Tell the owner, and name the settings in "GitHub setup" in `CONTRIBUTING.md`.
 
-### 6. Hand the npm approval to the owner
+### 7. Hand the npm approval to the owner
 
 Find the `publish` run for the tag:
 
 ```sh
-gh run list --workflow publish.yml --limit 1 --json databaseId,headBranch,status,url
+gh run list --workflow publish.yml --limit 1 --json databaseId,headBranch,event,status,url
 ```
 
-Wait until its `build` job has passed: `gh run view <run id> --json jobs -q '.jobs[] | .name + " " + .status + " " + (.conclusion // "")'`. Then give the owner the run URL and these steps: select **Review deployments**, tick `npm`, select **Approve and deploy**. Stop until the owner says it is approved.
+Its `headBranch` is `vX.Y.Z` and its `event` is `workflow_dispatch`. Wait until its `build` job has passed. Then give the owner the run URL and these steps: select **Review deployments**, tick `npm`, select **Approve and deploy**. Stop until the owner says it is approved.
 
 If the `publish` job ran with no approval, the environment `npm` has lost its required reviewer. Tell the owner, and name the fix in "Approving the publish".
 
-### 7. Check what users get
+### 8. Check what users get
 
 After the `publish` job passes, npm needs one or two minutes before it serves the version. Ask the registry directly, because the local npm cache can hold the old answer:
 
@@ -134,25 +149,31 @@ Check again every 15 seconds for up to five minutes, until it prints `X.Y.Z`. Th
 | Provenance | `npm view saasaloy@X.Y.Z dist.attestations.provenance --json` | holds `predicateType` |
 | Site | `curl -s https://saasaloy.com/docs \| grep -o 'vX.Y.Z' \| head -1` | `vX.Y.Z` |
 | GitHub Release | `gh release view vX.Y.Z --json url -q .url` | a URL |
-| Local main | `git status -sb` | `## main...origin/main` |
+| Release commit | `git fetch origin main --tags && git log -1 --format='%h %s' origin/main` | `chore(release): vX.Y.Z` |
 
-Report each result, the release URL and the publish run URL.
+Report each result, the release URL, the release run URL and the publish run URL.
 
-### 8. When something fails
+### 9. When something fails
 
-Read the matching section of `CONTRIBUTING.md` before you act. Never rerun `pnpm release` for a version that has a tag, never move or delete a tag, and never rewrite `main`.
+Read the matching section of `CONTRIBUTING.md` before you act. Never rerun the `release` workflow or `pnpm release` for a version that has a tag, never move or delete a tag, and never rewrite `main`.
 
 | Symptom | Cause | Action |
 |---|---|---|
-| Preflight: `GITHUB_TOKEN is empty` | no GitHub login | ask the owner for a token, then rerun step 5 |
-| Preflight: `main is not in sync with origin` | local `main` is behind | `git pull --ff-only`, then rerun step 5 |
-| Preflight: breaking change without an update note | a breaking commit has no note | "Breaking changes need an update note"; the fix is a new commit with `Update-Note-For: <full sha>` |
-| Preflight: `vX is not published on npm` | the last publish never finished | finish that publish first, with the rows below |
-| Preflight: a gate script or the smoke failed | a real failure on `main` | fix it on `main` with a normal commit, then rerun step 5; `SAASALOY_RELEASE_SKIP_GATE=1` only when the gate just passed on this exact tree |
-| `release:deploy` failed after the push | Cloudflare login or build | run the rerun command the hook printed, then `git checkout main` |
+| `preflight`: `A release runs on main only` | the run started on another branch | start it again with `--ref main` |
+| `preflight`: `The version ... is not X.Y.Z` | a `v` or a typo in the input | start it again with the bare version |
+| `preflight`: breaking change without an update note | a breaking commit has no note | "Breaking changes need an update note"; the fix is a new commit with `Update-Note-For: <full sha>` |
+| `preflight`: `vX is not published on npm` | the last publish never finished | finish that publish first, with the rows below |
+| `preflight`: a gate script or the smoke failed | a real failure on `main`, or a network failure in the smoke | fix it on `main` with a normal commit, or rerun the failed job on GitHub for a network failure, then start again |
+| `release`: `origin/main moved` | a commit landed during the approval wait | start the workflow again; the new run checks the new commit |
+| `release`: `The tag vX.Y.Z already exists` | the version is spent | pick the next version |
+| `release`: release-it failed before `Git push` | see the log | fix the cause, then start the workflow again for the same version |
+| `release:deploy` failed after the push | the Cloudflare token or the build | the job still starts `publish.yml`; the owner runs the rerun command the hook printed from a checkout with a wrangler login, or fixes `CLOUDFLARE_API_TOKEN` in the environment `release` |
+| `start the npm publish` failed with the tag on GitHub | the dispatch failed | `gh workflow run publish.yml --ref vX.Y.Z` |
 | `publish` job: `npm error 404 Not Found - PUT https://registry.npmjs.org/saasaloy` | the trusted publisher on npmjs.com is missing or does not match | the owner opens the package's Access settings on npmjs.com and sets GitHub Actions, `mimukit`, `saasaloy`, `publish.yml`, environment `npm`; then `gh run rerun <run id> --failed` and a new approval |
 | `publish` job: any other failure | see the log | `gh run view <run id> --log-failed`, then "If the publish fails" |
 | GitHub Release missing after the push | release-it stopped after the push | `gh release create vX.Y.Z --notes-from-tag` |
+
+When GitHub Actions cannot run the `release` workflow, the fallback is "Releasing from a local checkout" in `CONTRIBUTING.md`. Only the owner chooses it, on a machine with more than 8 GB of memory.
 
 The token publish in "If the publish fails" is for a GitHub Actions outage only. It has no provenance and needs the owner's npm login with 2FA, so only the owner starts it.
 

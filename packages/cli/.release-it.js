@@ -4,9 +4,11 @@
 // `scripts/changelog-update-notes.ts`.
 //
 // release-it never publishes to npm (ADR 0064). It bumps the version, writes the changelog,
-// commits, tags, pushes and creates the GitHub Release. The tag push starts
-// `.github/workflows/publish.yml`, which waits for the owner's approval in the GitHub
-// environment `npm` and then publishes with npm trusted publishing (OIDC) and provenance.
+// commits, tags, pushes and creates the GitHub Release, normally inside
+// `.github/workflows/release.yml` (ADR 0073). That workflow then dispatches
+// `.github/workflows/publish.yml` at the tag; a tag pushed from a local fallback release
+// starts it with the push. It waits for the owner's approval in the GitHub environment
+// `npm` and then publishes with npm trusted publishing (OIDC) and provenance.
 // So the tag reaches GitHub before npm offers the version, by construction (ADR 0062).
 // `npm.publish: false` keeps the built-in npm plugin for the version bump only, and
 // `allowSameVersion` lets `pnpm release <version> --only-version` keep a version that a

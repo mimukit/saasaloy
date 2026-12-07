@@ -530,9 +530,9 @@ It is **deliberately not part of `deps:verify`**: it downloads a browser and tak
 
 ## Releasing
 
-Only the maintainer releases. The maintainer cuts each release by hand from a `main` checkout with `pnpm release`, which tags and pushes but never publishes. The tag push starts `.github/workflows/publish.yml`, and that workflow publishes to npm after the maintainer approves it on GitHub ([ADR 0064](docs/adr/0064-adr-the-cli-publishes-from-a-tag-started-approved-oidc-workflow-2026-11-19.md)). The `ci` workflow is a gate and never touches npm.
+Only the maintainer releases. The maintainer starts each release with the `release` workflow, `.github/workflows/release.yml`, on a GitHub-hosted runner ([ADR 0073](docs/adr/0073-adr-the-cli-release-runs-in-a-dispatched-approved-workflow-2026-12-07.md)). The workflow runs the preflight, waits for the maintainer's approval, then tags, pushes and deploys the site, but never publishes. It then starts `.github/workflows/publish.yml` at the tag, and that workflow publishes to npm after a second approval on GitHub ([ADR 0064](docs/adr/0064-adr-the-cli-publishes-from-a-tag-started-approved-oidc-workflow-2026-11-19.md)). The `ci` workflow is a gate and never touches npm. `pnpm release` from a `main` checkout stays as the fallback for a GitHub Actions outage, in [Releasing from a local checkout](#releasing-from-a-local-checkout).
 
-An agent can do the release with the maintainer. The repo skill [`release`](.agents/skills/release/SKILL.md) runs the checks below in order, asks the maintainer to confirm the version and the command, runs the release, and stops for the npm approval. It follows this section and does not copy it, so a rule changes here and nowhere else.
+An agent can do the release with the maintainer. The repo skill [`release`](.agents/skills/release/SKILL.md) runs the checks below in order, starts the workflow, and stops for each approval. It follows this section and does not copy it, so a rule changes here and nowhere else.
 
 One package is published — `packages/cli`, as [`saasaloy`](https://www.npmjs.com/package/saasaloy). The root package is private and stays at `0.0.0` forever. Modules are not published; the repo is the registry (ADR 0012).
 
@@ -547,7 +547,7 @@ Nothing enforces this. Read the diff and decide.
 
 ### Picking the bump
 
-release-it always asks. It never picks for you, because on `0.x` the conventional-commit recommendation is wrong more often than it is right.
+You always name the version. The workflow requires it as an input, and a local release-it run asks for it. Neither picks for you, because on `0.x` the conventional-commit recommendation is wrong more often than it is right.
 
 Before `1.0.0`:
 
@@ -585,31 +585,35 @@ Two bar lines check that the built product is usable by agents (plan 0110). With
 
 ### Running it
 
-From a clean `main` checkout — not a worktree, because the release commit and tag belong on `main`:
+Start the workflow from the Actions tab (**release**, **Run workflow**, branch `main`) or from a shell:
 
 ```sh
-pnpm release
+gh workflow run release.yml --ref main -f version=X.Y.Z
+gh workflow run release.yml --ref main -f version=X.Y.Z -f only_version=true   # packages/cli/package.json already holds X.Y.Z
 ```
 
-Both release scripts read `GITHUB_TOKEN` from your shell and fall back to `gh auth token`, so you do not pass it by hand. Without a token release-it does not stop; it falls back to a web release and puts the whole changelog in a `releases/new` query string, and GitHub answers 414. The preflight fails on an empty token for that reason.
+The workflow has two jobs:
 
-That bumps `packages/cli/package.json`, prepends a section to `packages/cli/CHANGELOG.md` written from the commits, commits it as `chore(release): vX.Y.Z`, tags `vX.Y.Z`, pushes, and creates the GitHub Release. It prompts before each step. It does not publish to npm: `packages/cli/.release-it.js` sets `npm: { publish: false }`, so release-it's npm plugin only bumps the version.
+1. `preflight` runs `pnpm release:preflight` on the `main` commit the run started from, with a read-only token and no secrets. It fails when the run is not on `main` or the version is not `X.Y.Z`. The smoke in step 9 of [The preflight](#the-preflight) needs more memory than a small dev box has, which is why the release runs here.
+2. `release` needs `preflight` and runs in the GitHub environment `release`, so it waits until you approve it: select **Review deployments**, tick `release`, and select **Approve and deploy**. It fails when `origin/main` moved after the preflight or the tag `vX.Y.Z` already exists. Then it runs `pnpm release X.Y.Z --ci`, with `--only-version` when you set `only_version`, as `github-actions[bot]`.
 
-The tag push starts the `publish` workflow. A published CLI reads the modules at its own tag, so the tag must be on GitHub before npm offers the version to anyone, and a publish that starts from the tag push has that order by construction. `scripts/release-order.test.ts` fails the gate when a release-it dry run shows an `npm publish` step, or when `publish.yml` starts on anything but a `v*` tag push, gives an OIDC token to a job outside the `npm` environment, or names an action by tag instead of a commit SHA. See [ADR 0062](docs/adr/0062-adr-the-default-registry-reads-the-release-tag-of-the-cli-2026-11-17.md) and [ADR 0064](docs/adr/0064-adr-the-cli-publishes-from-a-tag-started-approved-oidc-workflow-2026-11-19.md).
+release-it bumps `packages/cli/package.json`, prepends a section to `packages/cli/CHANGELOG.md` written from the commits, commits it as `chore(release): vX.Y.Z`, tags `vX.Y.Z`, pushes with the job's `GITHUB_TOKEN`, and creates the GitHub Release. Its `before:init` hook runs the preflight again with `SAASALOY_RELEASE_VERIFIED_SHA` set to the commit the `preflight` job checked, so only the fast checks run again. It does not publish to npm: `packages/cli/.release-it.js` sets `npm: { publish: false }`, so release-it's npm plugin only bumps the version.
+
+A push with `GITHUB_TOKEN` starts no other workflow. So the last step of the `release` job runs `gh workflow run publish.yml --ref vX.Y.Z`, which GitHub does start, and that step runs also when the site deploy failed. A published CLI reads the modules at its own tag, so the tag must be on GitHub before npm offers the version to anyone, and a publish that starts at the tag has that order by construction. `scripts/release-order.test.ts` fails the gate when a release-it dry run shows an `npm publish` step, when `publish.yml` starts on anything but a `v*` tag push or a dispatch it refuses at any ref but a `v*` tag, gives an OIDC token to a job outside the `npm` environment, or names an action by tag instead of a commit SHA, and when `release.yml` gives write access or a secret to a job outside the `release` environment or stops starting `publish.yml`. See [ADR 0062](docs/adr/0062-adr-the-default-registry-reads-the-release-tag-of-the-cli-2026-11-17.md), [ADR 0064](docs/adr/0064-adr-the-cli-publishes-from-a-tag-started-approved-oidc-workflow-2026-11-19.md) and [ADR 0073](docs/adr/0073-adr-the-cli-release-runs-in-a-dispatched-approved-workflow-2026-12-07.md).
 
 ### Deploying the docs site
 
 The same release deploys the docs site at saasaloy.com. After the tag, the push and the GitHub Release, release-it runs the `after:release` hook in `packages/cli/.release-it.js`. The hook runs `pnpm -w run release:deploy vX.Y.Z`, which runs `pnpm --filter @saasaloy/web run deploy:release -- vX.Y.Z`. That script builds `apps/web` and runs `wrangler deploy --tag vX.Y.Z --message "saasaloy vX.Y.Z"`, so the Worker version in Cloudflare carries the release tag. The build runs at the release commit, so the docs header shows `saasaloy vX.Y.Z`, and the footer of every page shows `vX.Y.Z` and the short commit, each linked to GitHub. `deploy:release` refuses to deploy when HEAD is not at the tag. A site-only change has a second deploy path, described in [Deploying a site-only change](#deploying-a-site-only-change).
 
-The hook needs `wrangler` logged in to the Brainaloy Labs account on the machine that runs `pnpm release`. Check it with `pnpm --filter @saasaloy/web exec wrangler whoami` before you release. The site can go live before the `publish` job finishes, because the hook does not wait for it.
+In the workflow, wrangler reads the secret `CLOUDFLARE_API_TOKEN` from the environment `release` (see [GitHub setup](#github-setup)). The site can go live before the `publish` job finishes, because the hook does not wait for it.
 
-If the deploy fails, the tag and the GitHub Release already exist and release-it cannot undo them. The hook prints the rerun command and exits non-zero. Run it from the same checkout:
+If the deploy fails, the tag and the GitHub Release already exist and release-it cannot undo them. The hook prints the rerun command and exits non-zero, and the `release` job still starts `publish.yml`. Rerun the deploy from a checkout with a wrangler login to the Brainaloy Labs account:
 
 ```sh
 git checkout vX.Y.Z && pnpm --filter @saasaloy/web deploy:production
 ```
 
-Return to `main` afterwards with `git checkout main`. `scripts/release-deploy.test.ts` checks the hook and the failure text with a fake failing command, and no test deploys.
+Return to `main` afterwards with `git checkout main`. Never rerun the `release` workflow for the version, because its tag exists. `scripts/release-deploy.test.ts` checks the hook and the failure text with a fake failing command, and no test deploys.
 
 ### Deploying a site-only change
 
@@ -633,21 +637,21 @@ The `site-<sha7>` and `vX.Y.Z` tags in the Cloudflare version list name each ver
 
 ### Approving the publish
 
-The workflow has two jobs. `build` runs at once, with no approval and no OIDC token. `publish` needs `build`, and it runs in the GitHub environment `npm`, which has the maintainer as required reviewer, so it waits until you approve it:
+The `release` job starts the `publish` workflow at the tag. A tag pushed from a local checkout starts it with the push. The workflow has two jobs. `build` runs at once, with no approval and no OIDC token. `publish` needs `build`, and it runs in the GitHub environment `npm`, which has the maintainer as required reviewer, so it waits until you approve it:
 
 1. Open the `publish` run for the tag: `gh run list --workflow publish.yml --limit 1`, or the repository's Actions tab.
 2. Select **Review deployments**, tick `npm`, and select **Approve and deploy**.
 3. Wait for the job to finish: `gh run watch <run id>`.
 4. Check the result: `npm view saasaloy@X.Y.Z dist.attestations` prints the provenance attestation.
 
-The `build` job checks that the tagged commit is on `main` and that the tag equals `v` plus the `packages/cli` version. Then it builds the CLI with no dependency cache, packs the tarball with `pnpm pack`, installs the tarball, checks that `saasaloy --version` prints the version, and uploads the tarball as an artifact. The `publish` job downloads that tarball and runs `npm publish <tarball> --access public --provenance`, and nothing else. So no install script and no build step runs in the job that can get a publish token. Neither job runs the gate again, because the preflight ran it on the same commit. `publish` fails by name when `npm --version` is below 11.5.1, the first npm with trusted publishing. Every `uses:` in `publish.yml` is pinned to a commit SHA.
+The `build` job first refuses a run whose ref is not a `v*` tag, because a dispatch can name a branch. Then it checks that the tagged commit is on `main` and that the tag equals `v` plus the `packages/cli` version. Then it builds the CLI with no dependency cache, packs the tarball with `pnpm pack`, installs the tarball, checks that `saasaloy --version` prints the version, and uploads the tarball as an artifact. The `publish` job downloads that tarball and runs `npm publish <tarball> --access public --provenance`, and nothing else. So no install script and no build step runs in the job that can get a publish token. Neither job runs the gate again, because the `release` workflow's preflight ran it on the same commit. `publish` fails by name when `npm --version` is below 11.5.1, the first npm with trusted publishing. Every `uses:` in `publish.yml` is pinned to a commit SHA.
 
 npm authenticates the `publish` job with trusted publishing (OIDC). Only that job has `id-token: write`, and the repository holds no `NPM_TOKEN` secret. The trusted publisher in the `saasaloy` package settings on npmjs.com names `mimukit/saasaloy`, `publish.yml` and the environment `npm`. If you rename the workflow file or the environment, change the trusted publisher too, or the publish fails with a 404. The same 404 comes when the trusted publisher is missing: the `npm publish` step prints `npm error 404 Not Found - PUT https://registry.npmjs.org/saasaloy` after it has signed the provenance statement. The 0.9.0 publish, the first through `publish.yml`, failed this way until the trusted publisher was added.
 
-To lint the workflow after you change it, run actionlint from its Docker image, pinned by digest. Nothing is installed on the box:
+To lint the workflows after you change them, run actionlint from its Docker image, pinned by digest. Nothing is installed on the box:
 
 ```sh
-docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 .github/workflows/publish.yml
+docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 .github/workflows/publish.yml .github/workflows/release.yml
 ```
 
 To see the whole plan without doing any of it:
@@ -664,18 +668,38 @@ The dry run skips the preflight hook and the deploy hook, and it shows no `npm p
 
 Edit the root `README.md`. Never edit the copy. `release:smoke` asserts `README.md` is in the tarball, which is the check that would have caught the blank npm page on 0.1.0.
 
-### Machine setup
+### GitHub setup
 
-One piece of state, and one tool. A second machine needs both:
+The workflows need two GitHub environments. Create them in the repository settings, under **Environments**:
 
-- `gh auth login` — the release scripts read `GITHUB_TOKEN` from the shell, or call `gh auth token` when it is unset, and release-it uses it to create the GitHub Release.
-- Docker, for the actionlint command above. It is needed only when you change a workflow.
+- `release`. Required reviewers: the maintainer. "Prevent self-review" stays off, because the maintainer starts the run and approves it. Deployment branches and tags: **Selected branches and tags**, with the one rule `main`. The secret `CLOUDFLARE_API_TOKEN` holds a Cloudflare API token from the "Edit Cloudflare Workers" template, limited to the Brainaloy Labs account and the `saasaloy.com` zone. Leave the variable `PUBLIC_CF_ANALYTICS_TOKEN` unset: Cloudflare Web Analytics for saasaloy.com uses automatic setup, which adds the beacon at the edge, and a build token would add a second beacon that counts each page view twice. The workflow passes the variable to the build so that a switch to the build's beacon needs only the variable and automatic setup turned off.
+- `npm`. Required reviewers: the maintainer. It holds no secret, because the `publish` job authenticates with trusted publishing.
 
-The normal release needs no npm login on the machine, because the `publish` workflow publishes. An npm login on an account with 2FA (`npm login`, then `npm whoami`) is needed only for the emergency token publish in [If the publish fails](#if-the-publish-fails).
+The push needs no secret. The `release` job gets `contents: write` and `actions: write` on its own `GITHUB_TOKEN`. A branch rule or ruleset on `main` must let that job push, or the release stops after the approval.
+
+For the agent's side, a box needs `gh auth login` with the `repo` and `workflow` scopes to start the workflow and read its runs, and Docker for the actionlint command above when you change a workflow. The normal release needs no npm login and no wrangler login on the box.
+
+### Releasing from a local checkout
+
+Use this path only when GitHub Actions cannot run the `release` workflow. The smoke builds several full projects at once, and on a box with 6 GB of memory the OOM killer stops it. Use a machine with more than 8 GB.
+
+From a clean `main` checkout, not a worktree, because the release commit and tag belong on `main`:
+
+```sh
+pnpm release
+```
+
+The machine needs:
+
+- `gh auth login`. The release scripts read `GITHUB_TOKEN` from the shell, or call `gh auth token` when it is unset, and release-it uses it to create the GitHub Release. Without a token release-it does not stop; it falls back to a web release and puts the whole changelog in a `releases/new` query string, and GitHub answers 414. The preflight fails on an empty token for that reason.
+- `wrangler` logged in to the Brainaloy Labs account, for the `after:release` deploy. Check it with `pnpm --filter @saasaloy/web exec wrangler whoami`. Leave `PUBLIC_CF_ANALYTICS_TOKEN` unset, for the reason in [GitHub setup](#github-setup).
+- Docker with the compose plugin, for the smoke.
+
+release-it prompts before each step. The tag push starts `publish.yml`, as in [Approving the publish](#approving-the-publish). An npm login on an account with 2FA (`npm login`, then `npm whoami`) is needed only for the emergency token publish in [If the publish fails](#if-the-publish-fails).
 
 ### The preflight
 
-Before release-it writes anything it runs `pnpm release:preflight`, which:
+The `preflight` job of the `release` workflow runs `pnpm release:preflight`, and release-it runs it again in its `before:init` hook before it writes anything. It:
 
 1. Fails if `GITHUB_TOKEN` is empty. Without it release-it silently degrades to a web release that GitHub rejects.
 2. Fails if local `main` is not `origin/main`. A release cut from a stale checkout tags code that origin does not hold.
@@ -687,7 +711,9 @@ Before release-it writes anything it runs `pnpm release:preflight`, which:
 8. Runs `lint`, `typecheck`, `test`, `verify:content`, `verify:pins`, `docs:check` and `badges:check` — the same seven scripts, in the same order, as `pnpm gate` and the `gate` job in `.github/workflows/ci.yml`. It re-runs them rather than asking GitHub, so a release never depends on GitHub's view of a run against a different tree. The `scaffold` job there (`pnpm scaffold:check`) is left to step 9, whose projects hold its modules and more.
 9. Runs `pnpm release:smoke` to check the packed artifact. The script installs the tarball with npm in `.dev/release-smoke/`, outside the workspace. It checks `saasaloy --version`, `saasaloy init`, and `saasaloy add api` through the installed command. The script uses local modules for `add` and installs project dependencies from npm. It runs `pnpm env:setup` and checks the web app's development server. Then it runs `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` in each compatible combination of module choices, with testing on so the module tests run. Each database driver runs with each API key owner, and each project adds its driver first. A module that depends on a module the project's choice excludes stays out: `ecommerce` runs in the Postgres projects only. Before the checks each project runs `db:generate`, `db:setup` and `env:setup`, and fills each key with no default with a local value. The Postgres projects need Docker with the compose plugin, because `db:setup` starts their server with `docker compose`; the script stops it at the end. The projects and the development server check run at the same time.
 
-On a rerun after a transient failure you can skip step 8:
+When `SAASALOY_RELEASE_VERIFIED_SHA` holds the full SHA of HEAD, the preflight skips steps 8 and 9 and prints the SHA. The `release` job sets it to the commit the `preflight` job checked, because that job ran both on the same commit. A value that is not HEAD fails the preflight.
+
+On a local rerun after a transient failure you can skip step 8:
 
 ```sh
 SAASALOY_RELEASE_SKIP_GATE=1 pnpm release
@@ -708,16 +734,17 @@ A module change and a CLI change both reach a plain `saasaloy add` at the next r
 The version is then already bumped when you release. Release it as it stands, so release-it tags that version rather than asking for a new one:
 
 ```sh
-pnpm release 0.6.0 --only-version
+gh workflow run release.yml --ref main -f version=0.6.0 -f only_version=true
+pnpm release 0.6.0 --only-version   # the local fallback
 ```
 
-Replace `0.6.0` with the version in `packages/cli/package.json`. The explicit version preserves the planned version and selects the changelog range from the latest tag to the new tag. The npm configuration enables `allowSameVersion`, so `npm version` accepts the unchanged version. Do not use `--no-increment` here because the changelog plugin selects the previous release range. At a terminal, do not use `--ci`, because it skips the prompt before each step. An agent has no TTY, and the prompts would wait for ever, so the `release` skill adds `--ci` only after the maintainer confirms the version and the command.
+Replace `0.6.0` with the version in `packages/cli/package.json`. The explicit version preserves the planned version and selects the changelog range from the latest tag to the new tag. The npm configuration enables `allowSameVersion`, so `npm version` accepts the unchanged version. Do not use `--no-increment` here because the changelog plugin selects the previous release range. At a terminal, do not use `--ci`, because it skips the prompt before each step. The workflow adds `--ci`, because it has no TTY, and the `release` approval takes the place of the prompts.
 
 ### If it fails after the push
 
 release-it has no rollback. Once the commit, tag, and push exist, the version is spent.
 
-1. **Never rerun `pnpm release` for the same version**, and never rewrite pushed `main` history.
+1. **Never rerun the `release` workflow or `pnpm release` for the same version**, and never rewrite pushed `main` history. The workflow refuses a version whose tag exists.
 2. Fix whatever failed.
 3. If the GitHub Release is missing, create it by hand with `gh release create vX.Y.Z --notes-from-tag`.
 4. If the failure is in the published package itself, fix it and release the next patch. Do not unpublish.

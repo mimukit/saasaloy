@@ -1,0 +1,181 @@
+# Releases the CLI from a GitHub-hosted runner (ADR 0073). The owner starts it from the
+# Actions tab or with `gh workflow run release.yml -f version=X.Y.Z`.
+#
+# `preflight` runs the whole `pnpm release:preflight`, the gate and the tarball smoke
+# included, with a read-only token and no secrets. The smoke builds several full projects
+# at once and needs more memory than a small dev box has, which is why the release left the
+# maintainer's machine.
+#
+# `release` waits in the GitHub environment `release` until the owner approves it. That
+# environment allows the `main` branch only and holds the Cloudflare token. After the
+# approval the job runs release-it, which bumps the version, writes the changelog, commits,
+# tags, pushes, creates the GitHub Release and deploys saasaloy.com at the tag through its
+# `after:release` hook. Its `before:init` hook runs the preflight again with
+# SAASALOY_RELEASE_VERIFIED_SHA, so only the fast checks repeat, and a `main` that moved
+# during the approval wait stops the release before any write.
+#
+# A push with the job's GITHUB_TOKEN starts no other workflow, so the job then dispatches
+# `publish.yml` at the tag. GitHub starts a `workflow_dispatch` run from GITHUB_TOKEN. The
+# `publish` job there waits for its own approval in the environment `npm`, as in ADR 0064.
+#
+# Every `uses:` is pinned to a commit SHA, and no job uses a dependency cache, because the
+# `release` job can push to main and deploy production. `scripts/release-order.test.ts`
+# checks the triggers, the permissions, the environment and the pins.
+name: release
+run-name: release v${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, X.Y.Z without the v"
+        required: true
+        type: string
+      only_version:
+        description: "packages/cli/package.json already holds this version (--only-version)"
+        required: false
+        type: boolean
+        default: false
+
+# One release at a time, never cancelled halfway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    env:
+      HUSKY: "0"
+    steps:
+      - name: the run is on main
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "A release runs on main only. This run is on $REF." >&2
+            exit 1
+          fi
+
+      - name: the version is X.Y.Z
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "The version '$VERSION' is not X.Y.Z. Leave out the v." >&2
+            exit 1
+          fi
+
+      # Full history and tags. The preflight reads each `v*` tag and compares HEAD with
+      # origin/main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # No `version` key: the action reads `packageManager` from package.json, as in ci.yml.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - run: pnpm install --frozen-lockfile
+
+      # The preflight fails on an empty GITHUB_TOKEN; this read-only token satisfies it.
+      - run: pnpm release:preflight
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  release:
+    name: release
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: write
+      actions: write
+    env:
+      HUSKY: "0"
+      VERSION: ${{ inputs.version }}
+    steps:
+      # The default persist-credentials, because release-it pushes with this token.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: main is the commit the preflight checked
+        env:
+          CHECKED: ${{ needs.preflight.outputs.sha }}
+        run: |
+          head="$(git rev-parse origin/main)"
+          if [ "$head" != "$CHECKED" ]; then
+            echo "origin/main moved from $CHECKED to $head after the preflight. Start the release again." >&2
+            exit 1
+          fi
+          git branch --set-upstream-to=origin/main main
+
+      # A version that has a tag is spent (CONTRIBUTING.md, "If it fails after the push").
+      - name: the tag does not exist yet
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" > /dev/null; then
+            echo "The tag v$VERSION already exists. Never release a version twice." >&2
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898273+github-actions[bot]@users.noreply.github.com"
+
+      # `--ci` because the job has no TTY. The `release` approval takes the place of
+      # release-it's prompts.
+      - name: release-it
+        env:
+          ONLY_VERSION: ${{ inputs.only_version }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PUBLIC_CF_ANALYTICS_TOKEN: ${{ vars.PUBLIC_CF_ANALYTICS_TOKEN }}
+          SAASALOY_RELEASE_VERIFIED_SHA: ${{ needs.preflight.outputs.sha }}
+        run: |
+          if [ "$ONLY_VERSION" = "true" ]; then
+            pnpm release "$VERSION" --only-version --ci
+          else
+            pnpm release "$VERSION" --ci
+          fi
+
+      # Also after a failed site deploy: the tag is on GitHub by then, and npm must not wait
+      # for the site. The step before the release proved the tag is new to this run.
+      - name: start the npm publish
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" > /dev/null; then
+            echo "The tag v$VERSION is not on GitHub, so there is nothing to publish." >&2
+            exit 1
+          fi
+          gh workflow run publish.yml --ref "v$VERSION"
+          echo "Started publish.yml at v$VERSION. Approve its npm deployment on the Actions tab."

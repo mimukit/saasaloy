@@ -15,6 +15,12 @@
 // there is nowhere to pass a flag. The staleness check, the update-note check and the smoke
 // always run.
 //
+// SAASALOY_RELEASE_VERIFIED_SHA=<sha> skips the gate and the smoke too, and only when the
+// value is the full HEAD SHA. `.github/workflows/release.yml` sets it in the approved job,
+// because its `preflight` job ran both on that commit and the smoke needs a runner of its
+// own (ADR 0073). A value that differs from HEAD fails, because the commit changed after
+// those checks ran.
+//
 // The update-note check reads the commits since the last tag. A breaking commit must add a
 // file under an `update-notes/` folder, or opt out with `Update-Note: none (<reason>)`, or
 // get its note from a later commit that carries `Update-Note-For: <full sha>`. It
@@ -113,6 +119,31 @@ const SKIP_GATE_ENV = "SAASALOY_RELEASE_SKIP_GATE";
  */
 export function shouldSkipGate(env: NodeJS.ProcessEnv): boolean {
   return env[SKIP_GATE_ENV] === "1";
+}
+
+const VERIFIED_SHA_ENV = "SAASALOY_RELEASE_VERIFIED_SHA";
+
+/**
+ * Whether an earlier job ran the gate and the smoke on `head`: `"unset"` when no SHA is
+ * given, `"match"` when it is `head`, `"mismatch"` otherwise. Only a full SHA matches.
+ */
+export function verifiedSha(
+  env: NodeJS.ProcessEnv,
+  head: string
+): "unset" | "match" | "mismatch" {
+  const sha = (env[VERIFIED_SHA_ENV] ?? "").trim();
+  if (sha === "") {
+    return "unset";
+  }
+  return /^[0-9a-f]{40}$/.test(sha) && sha === head ? "match" : "mismatch";
+}
+
+/** What to print when the verified SHA is not HEAD. */
+export function verifiedShaMessage(verified: string, head: string): string {
+  return (
+    `${VERIFIED_SHA_ENV} is ${verified}, HEAD is ${head}.\n` +
+    "  The gate and the smoke ran on a different commit. Start the release workflow again."
+  );
 }
 
 /**
@@ -504,6 +535,15 @@ async function main(): Promise<void> {
   }
   step(`main is in sync with origin at ${local}`);
 
+  const head = capture(["rev-parse", "HEAD"], "git rev-parse HEAD");
+  const verified = verifiedSha(process.env, head);
+  if (verified === "mismatch") {
+    fail(
+      "the verified commit is not HEAD",
+      verifiedShaMessage(process.env[VERIFIED_SHA_ENV] ?? "", head)
+    );
+  }
+
   // --- Does every breaking commit carry an update note? -----------------------------
 
   const tag = runUpdateNoteCheck();
@@ -625,6 +665,14 @@ async function main(): Promise<void> {
   step("llms.txt names only skills, commands and flags the release holds");
 
   // --- The gate ----------------------------------------------------------------------
+
+  if (verified === "match") {
+    step(
+      `${VERIFIED_SHA_ENV}=${head} — the gate and the smoke ran on this commit in an earlier job`
+    );
+    console.log("release-preflight: clear to release.");
+    return;
+  }
 
   if (shouldSkipGate(process.env)) {
     step(
