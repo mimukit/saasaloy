@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.14.0](https://github.com/mimukit/saasaloy/compare/v0.13.0...v0.14.0) (2026-12-07)
+
+### Features
+
+* **command:** search records from the palette ([ee9ae47](https://github.com/mimukit/saasaloy/commit/ee9ae47bf5e105bc4eec9d0fbd012d7dd3636222)), references [#416](https://github.com/mimukit/saasaloy/issues/416)
+* **release:** skip the gate for a verified commit ([87d0bab](https://github.com/mimukit/saasaloy/commit/87d0bab303e8ff7c8686397e5be586f10aa22a98))
+* **shell:** add a dashboard with count chips and quick actions ([1185867](https://github.com/mimukit/saasaloy/commit/118586784dc30001ab764bc01a6cafe93ec94666)), references [#416](https://github.com/mimukit/saasaloy/issues/416)
+* **shell:** add the settings frame and settings tables to app and admin ([5cec3aa](https://github.com/mimukit/saasaloy/commit/5cec3aaaa77be70dcffad141f2c518e4721b6328)), references [#416](https://github.com/mimukit/saasaloy/issues/416)
+* **shell:** group the app and admin sidebars by activity ([a1f19eb](https://github.com/mimukit/saasaloy/commit/a1f19ebe02994bd1a5532d977173554bb4489b32))
+* **sms-bulksmsdhaka:** add the bulk sms dhaka sms provider module ([fabba1d](https://github.com/mimukit/saasaloy/commit/fabba1d75faea575038ec8d497f6fcbad62bc7a4)), references [#428](https://github.com/mimukit/saasaloy/issues/428)
+* **sms-whiteinfobd:** add the white info bd sms provider module ([37698bb](https://github.com/mimukit/saasaloy/commit/37698bb084c0cee316fbe76572f9b07c6c0e1b66)), references [#426](https://github.com/mimukit/saasaloy/issues/426)
+
+### Bug Fixes
+
+* **admin:** keep the page action row type when no module adds an action ([b3f0158](https://github.com/mimukit/saasaloy/commit/b3f0158ee9f1e90d85e0d472bbaaf3ec8765b0b6))
+* **admin:** open any searched user and fit the palette trigger label ([27509a6](https://github.com/mimukit/saasaloy/commit/27509a6af8962b7f6f620c2d39c9c85bd454bb30)), closes [#416](https://github.com/mimukit/saasaloy/issues/416)
+* **bench:** let the cli deploy fetch metadata the cache lacks ([e92c16e](https://github.com/mimukit/saasaloy/commit/e92c16e79c6d8ecbf47f4a33a87880c25f5714d6))
+
 ## [0.13.0](https://github.com/mimukit/saasaloy/compare/v0.12.0...v0.13.0) (2026-12-01)
 
 ### Features
