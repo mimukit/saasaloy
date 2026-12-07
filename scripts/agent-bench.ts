@@ -210,7 +210,7 @@ function installTools(toolsDir: string): { bin: string; registry: string } {
   const cliDir = join(toolsDir, "cli");
   const deploy = spawnSync(
     "pnpm",
-    ["--filter", "saasaloy", "deploy", "--prod", "--offline", cliDir],
+    ["--filter", "saasaloy", "deploy", "--prod", "--prefer-offline", cliDir],
     { cwd: root, encoding: "utf-8" }
   );
   if (deploy.status !== 0) {
