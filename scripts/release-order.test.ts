@@ -10,8 +10,12 @@
 // turns the npm publish back on, or adds a plugin that publishes, fails here.
 //
 // The second half parses `.github/workflows/publish.yml` and checks that it starts only on
-// a `v*` tag push and that its publish job runs only in the `npm` environment, the one with
-// the owner as required reviewer. Run it with `pnpm test:scripts`.
+// a `v*` tag push or a dispatch that it refuses at any other ref, and that its publish job
+// runs only in the `npm` environment, the one with the owner as required reviewer. The
+// third half parses `.github/workflows/release.yml` (ADR 0073) and checks that only its
+// approved job in the `release` environment can push or read the Cloudflare token, that it
+// never mints an OIDC token, and that it hands the publish to `publish.yml`. Run it with
+// `pnpm test:scripts`.
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -32,6 +36,7 @@ const RELEASE_IT = join(
   "release-it.js"
 );
 const PUBLISH_WORKFLOW = join(ROOT, ".github", "workflows", "publish.yml");
+const RELEASE_WORKFLOW = join(ROOT, ".github", "workflows", "release.yml");
 
 /** The lines of a dry run that bump, commit, tag, push or publish, in the order they ran. */
 function releaseSteps(output: string): string[] {
@@ -138,24 +143,58 @@ describe("the release-it dry run", () => {
   });
 });
 
+interface Step {
+  name?: string;
+  uses?: string;
+  run?: string;
+  env?: Record<string, unknown>;
+}
+
+interface Job {
+  environment?: unknown;
+  permissions?: unknown;
+  needs?: unknown;
+  steps?: Step[];
+}
+
 interface Workflow {
   on?: unknown;
-  jobs?: Record<string, { environment?: unknown; permissions?: unknown }>;
+  jobs?: Record<string, Job>;
+}
+
+function environmentOf(job: { environment?: unknown }): unknown {
+  return typeof job.environment === "object" && job.environment !== null
+    ? (job.environment as { name?: unknown }).name
+    : job.environment;
+}
+
+function actionPins(text: string): string[] {
+  return [...text.matchAll(/^\s*-?\s*uses:\s*(\S+)/gm)].map(
+    (match) => match[1] ?? ""
+  );
 }
 
 describe("publish.yml", () => {
   const text = readFileSync(PUBLISH_WORKFLOW, "utf-8");
   const workflow = parse(text) as Workflow;
 
-  it("starts only on a push of a v* tag", () => {
-    assert.deepEqual(workflow.on, { push: { tags: ["v*"] } });
+  it("starts only on a push of a v* tag or a dispatch", () => {
+    assert.deepEqual(workflow.on, {
+      push: { tags: ["v*"] },
+      workflow_dispatch: null,
+    });
   });
 
-  function environmentOf(job: { environment?: unknown }): unknown {
-    return typeof job.environment === "object" && job.environment !== null
-      ? (job.environment as { name?: unknown }).name
-      : job.environment;
-  }
+  // A dispatch can name any branch, so the build must stop before it checks out or packs.
+  it("refuses a ref that is not a v* tag in the first build step", () => {
+    const first = workflow.jobs?.build?.steps?.[0];
+    assert.ok(first, "publish.yml has no build step");
+    // A GitHub Actions expression, not a JS template.
+    // oxlint-disable-next-line no-template-curly-in-string
+    assert.equal(first.env?.REF, "${{ github.ref }}");
+    assert.match(first.run ?? "", /refs\/tags\/v\*\)/);
+    assert.match(first.run ?? "", /exit 1/);
+  });
 
   it("gives an OIDC token only to a job in the npm environment", () => {
     const jobs = Object.entries(workflow.jobs ?? {});
@@ -189,9 +228,7 @@ describe("publish.yml", () => {
   });
 
   it("pins every action to a 40-character commit SHA", () => {
-    const uses = [...text.matchAll(/^\s*-?\s*uses:\s*(\S+)/gm)].map(
-      (match) => match[1] ?? ""
-    );
+    const uses = actionPins(text);
     assert.ok(uses.length > 0, "publish.yml has no uses: line");
     for (const action of uses) {
       assert.match(action, /@[0-9a-f]{40}$/, action);
@@ -201,5 +238,86 @@ describe("publish.yml", () => {
   it("publishes with no NPM_TOKEN secret", () => {
     // The parsed workflow, so the header comment may name the secret it does not use.
     assert.doesNotMatch(JSON.stringify(workflow), /NPM_TOKEN|NODE_AUTH_TOKEN/);
+  });
+});
+
+describe("release.yml", () => {
+  const text = readFileSync(RELEASE_WORKFLOW, "utf-8");
+  const workflow = parse(text) as Workflow;
+  const jobs = Object.entries(workflow.jobs ?? {});
+
+  it("starts only on a dispatch", () => {
+    assert.deepEqual(Object.keys(workflow.on as object), ["workflow_dispatch"]);
+  });
+
+  it("gives write access only to one job in the release environment", () => {
+    const writing = jobs.filter(([, job]) =>
+      JSON.stringify(job.permissions ?? {}).includes("write")
+    );
+    assert.deepEqual(
+      writing.map(([name]) => name),
+      ["release"]
+    );
+    const [, release] = writing[0] ?? [];
+    assert.equal(environmentOf(release ?? {}), "release");
+    assert.deepEqual(release?.permissions, {
+      contents: "write",
+      actions: "write",
+    });
+    assert.deepEqual(release?.needs, "preflight");
+  });
+
+  it("runs the whole preflight in a read-only job with no environment", () => {
+    const preflight = workflow.jobs?.preflight;
+    assert.ok(preflight, "release.yml has no preflight job");
+    assert.deepEqual(preflight.permissions, { contents: "read" });
+    assert.equal(preflight.environment, undefined);
+    assert.ok(
+      preflight.steps?.some((step) => step.run === "pnpm release:preflight"),
+      "the preflight job does not run pnpm release:preflight"
+    );
+    assert.doesNotMatch(JSON.stringify(preflight), /secrets\./);
+  });
+
+  it("reads secrets only in the release environment", () => {
+    for (const [name, job] of jobs) {
+      if (environmentOf(job) !== "release") {
+        assert.doesNotMatch(JSON.stringify(job), /secrets\./, name);
+      }
+    }
+  });
+
+  it("never mints an OIDC token", () => {
+    assert.doesNotMatch(JSON.stringify(workflow), /id-token/);
+  });
+
+  it("skips the gate only for the commit the preflight checked", () => {
+    const steps = workflow.jobs?.release?.steps ?? [];
+    const releaseIt = steps.find((step) => step.name === "release-it");
+    assert.equal(
+      releaseIt?.env?.SAASALOY_RELEASE_VERIFIED_SHA,
+      // A GitHub Actions expression, not a JS template.
+      // oxlint-disable-next-line no-template-curly-in-string
+      "${{ needs.preflight.outputs.sha }}"
+    );
+    assert.doesNotMatch(JSON.stringify(workflow), /SAASALOY_RELEASE_SKIP_GATE/);
+  });
+
+  it("dispatches publish.yml at the tag after the release", () => {
+    const steps = workflow.jobs?.release?.steps ?? [];
+    const releaseAt = steps.findIndex((step) => step.name === "release-it");
+    const publishAt = steps.findIndex((step) =>
+      (step.run ?? "").includes('gh workflow run publish.yml --ref "v$VERSION"')
+    );
+    assert.ok(releaseAt !== -1, "release.yml has no release-it step");
+    assert.ok(publishAt > releaseAt, "release.yml does not start publish.yml");
+  });
+
+  it("pins every action to a 40-character commit SHA", () => {
+    const uses = actionPins(text);
+    assert.ok(uses.length > 0, "release.yml has no uses: line");
+    for (const action of uses) {
+      assert.match(action, /@[0-9a-f]{40}$/, action);
+    }
   });
 });

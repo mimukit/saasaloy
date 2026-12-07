@@ -1,16 +1,18 @@
-# Publishes the CLI to npm when a release tag reaches GitHub (ADR 0064).
+# Publishes the CLI to npm when a release tag reaches GitHub (ADR 0064, ADR 0073).
 #
-# `pnpm release` bumps the version, writes the changelog, commits, tags, pushes and creates
-# the GitHub Release. It never publishes. The `v*` tag push starts this workflow, and the
-# job waits in the GitHub environment `npm` until the owner approves it. So the tag is on
-# GitHub before npm offers the version, by construction (ADR 0062).
+# release-it bumps the version, writes the changelog, commits, tags, pushes and creates the
+# GitHub Release. It never publishes. Two starts reach this workflow, both at a `v*` tag:
+# `release.yml` dispatches it at the tag, because its GITHUB_TOKEN push starts no workflow,
+# and a tag pushed from a local `pnpm release` starts it with the push. The job waits in the
+# GitHub environment `npm` until the owner approves it. So the tag is on GitHub before npm
+# offers the version, by construction (ADR 0062).
 #
 # Auth is npm trusted publishing (OIDC). The trusted publisher on npmjs.com names
 # `mimukit/saasaloy`, this file and the environment `npm`. There is no NPM_TOKEN secret:
 # `id-token: write` lets npm swap the job's OIDC token for a short-lived publish token,
 # and npm records a provenance attestation because the repository is public.
 #
-# The local preflight already ran the full gate and the tarball smoke on this commit, so
+# The release preflight already ran the full gate and the tarball smoke on this commit, so
 # the checks here are only the ones that prove this tarball is the one the tag names:
 # the tagged commit is on main, the tag matches the version, the CLI builds, the tarball
 # installs, and the installed `saasaloy --version` prints that version.
@@ -20,7 +22,8 @@
 # approval, then runs only `npm publish` on that tarball. So no dependency install script
 # and no build step runs in the job that can mint a publish token. Every `uses:` is pinned
 # to a commit SHA for the same reason (ADR 0064). `scripts/release-order.test.ts` checks
-# that this workflow starts only on a `v*` tag push and that only the `npm` job can publish.
+# that this workflow starts only on a `v*` tag push or a dispatch, that a dispatch at any
+# other ref fails first, and that only the `npm` job can publish.
 #
 # A failed run: fix the cause if it is outside the tag, then rerun the job on GitHub.
 # CONTRIBUTING.md, "Releasing", has the steps and the emergency token publish.
@@ -30,6 +33,8 @@ on:
   push:
     tags:
       - "v*"
+  # Only at a `v*` tag. The first `build` step refuses any other ref.
+  workflow_dispatch:
 
 # One publish per tag, never cancelled halfway.
 concurrency:
@@ -49,6 +54,19 @@ jobs:
     env:
       HUSKY: "0"
     steps:
+      # A dispatch can name a branch. Only a `v*` tag is a release.
+      - name: the ref is a v* tag
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          case "$REF" in
+            refs/tags/v*) echo "$REF" ;;
+            *)
+              echo "publish.yml runs at a v* tag only. This run is at $REF." >&2
+              exit 1
+              ;;
+          esac
+
       # Full history, so the next step can see `origin/main`.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
