@@ -44,6 +44,8 @@ import {
   UNATTENDED_CLI_CONTRACT,
   unpublishedTagMessage,
   updateNoteOptOut,
+  verifiedSha,
+  verifiedShaMessage,
 } from "./release-preflight.ts";
 import { MVP_MODULES } from "./scaffold-check.ts";
 import type { Git, NpmView, NpmViewResult } from "./release-preflight.ts";
@@ -67,6 +69,46 @@ describe("shouldSkipGate", () => {
   it("is off for any other value", () => {
     assert.equal(shouldSkipGate({ SAASALOY_RELEASE_SKIP_GATE: "yes" }), false);
     assert.equal(shouldSkipGate({ SAASALOY_RELEASE_SKIP_GATE: "true" }), false);
+  });
+});
+
+describe("verifiedSha", () => {
+  const head = "0123456789abcdef0123456789abcdef01234567";
+
+  it("is unset when the variable is unset or empty", () => {
+    assert.equal(verifiedSha({}, head), "unset");
+    assert.equal(
+      verifiedSha({ SAASALOY_RELEASE_VERIFIED_SHA: " " }, head),
+      "unset"
+    );
+  });
+
+  it("matches the full HEAD SHA", () => {
+    assert.equal(
+      verifiedSha({ SAASALOY_RELEASE_VERIFIED_SHA: head }, head),
+      "match"
+    );
+  });
+
+  // A short SHA could name another commit later, so only the full one skips the checks.
+  it("refuses a short SHA, another commit and a value that is not a SHA", () => {
+    for (const value of [
+      head.slice(0, 7),
+      "fedcba9876543210fedcba9876543210fedcba98",
+      "1",
+    ]) {
+      assert.equal(
+        verifiedSha({ SAASALOY_RELEASE_VERIFIED_SHA: value }, head),
+        "mismatch",
+        value
+      );
+    }
+  });
+
+  it("names both commits in the failure", () => {
+    const message = verifiedShaMessage("abc", head);
+    assert.match(message, /abc/);
+    assert.match(message, new RegExp(head));
   });
 });
 
