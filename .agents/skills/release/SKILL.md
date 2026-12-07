@@ -14,7 +14,7 @@ This skill releases `packages/cli` as [`saasaloy`](https://www.npmjs.com/package
 The agent starts `.github/workflows/release.yml` on GitHub. It never runs `pnpm release` on this box, because the smoke needs more memory than a small dev box has.
 
 1. The `preflight` job runs `pnpm release:preflight`: the token, the sync with origin, the update notes, the stale docs pages (a warning only), the npm state of the last tag, the benchmark suggestion (a warning only), `llms.txt`, the full gate and the tarball smoke.
-2. The `release` job waits for the owner's approval in the GitHub environment `release`. Then release-it sets the version in `packages/cli/package.json`, writes `packages/cli/CHANGELOG.md`, commits `chore(release): vX.Y.Z`, tags `vX.Y.Z`, pushes, and creates the GitHub Release.
+2. The `release` job waits for the owner's approval in the GitHub environment `release`. Then release-it sets the version in `packages/cli/package.json`, writes `packages/cli/CHANGELOG.md`, commits `chore(repo): release vX.Y.Z`, tags `vX.Y.Z`, pushes, and creates the GitHub Release.
 3. The `after:release` hook deploys saasaloy.com at the tag, through `wrangler deploy --tag vX.Y.Z`.
 4. The job starts `.github/workflows/publish.yml` at the tag. Its `publish` job waits in the GitHub environment `npm` for the owner's approval, then publishes with provenance.
 
@@ -149,7 +149,7 @@ Check again every 15 seconds for up to five minutes, until it prints `X.Y.Z`. Th
 | Provenance | `npm view saasaloy@X.Y.Z dist.attestations.provenance --json` | holds `predicateType` |
 | Site | `curl -s https://saasaloy.com/docs \| grep -o 'vX.Y.Z' \| head -1` | `vX.Y.Z` |
 | GitHub Release | `gh release view vX.Y.Z --json url -q .url` | a URL |
-| Release commit | `git fetch origin main --tags && git log -1 --format='%h %s' origin/main` | `chore(release): vX.Y.Z` |
+| Release commit | `git fetch origin main --tags && git log -1 --format='%h %s' origin/main` | `chore(repo): release vX.Y.Z` |
 
 Report each result, the release URL, the release run URL and the publish run URL.
 

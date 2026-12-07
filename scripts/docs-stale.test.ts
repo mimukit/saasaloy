@@ -82,6 +82,8 @@ describe("findStale", () => {
     commit("feat(email): add the module");
     write("src/commands/add.ts", "3");
     commit("chore(release): v1.2.3");
+    write("src/commands/add.ts", "4");
+    commit("chore(repo): release v1.2.4");
     write("src/commands/remove.ts", "2");
     write("docs/wiki/how-to/remove.md", "page");
     commit("fix(cli): change remove and its page");
@@ -101,11 +103,11 @@ describe("findStale", () => {
     assert.equal(add?.stamp, stamp);
   });
 
-  it("skips a release commit, which only bumps versions", () => {
+  it("skips a release commit in either form, which only bumps versions", () => {
     const report = findStale({ pages, read, git: repoGit(dir) });
     const add = report.pages.find((page) => page.path === "how-to/add.md");
     assert.ok(
-      add?.commits.every((entry) => !entry.subject.startsWith("chore(release)"))
+      add?.commits.every((entry) => !/release:? v1\.2\.\d/.test(entry.subject))
     );
   });
 

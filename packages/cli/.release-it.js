@@ -27,7 +27,7 @@ export default {
     requireCleanWorkingDir: true,
     requireUpstream: true,
     requireCommits: true,
-    commitMessage: `chore(release): ${TAG}`,
+    commitMessage: `chore(repo): release ${TAG}`,
     tagName: TAG,
     tagAnnotation: `Release ${TAG}`,
   },

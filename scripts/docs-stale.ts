@@ -73,15 +73,16 @@ export function stampOf(markdown: string): string | undefined {
 }
 
 /**
- * A release commit (`chore(release): v0.9.0`, from packages/cli/.release-it.js) bumps the
- * version in package.json files and writes the changelog. It changes no behavior a page
+ * A release commit (`chore(repo): release v0.9.0` from packages/cli/.release-it.js, or the
+ * `chore(release): v0.9.0` form that older tags carry) bumps the version in package.json
+ * files and writes the changelog. It changes no behavior a page
  * describes, and it lands on `main` with no pull request, so it would mark the pages that
  * cover those files stale after every release with no comment to say why.
  */
-const RELEASE = "chore(release): ";
+const RELEASE = /^chore\((?:release\): |repo\): release )v\d/;
 
 function behavioral(commits: Commit[]): Commit[] {
-  return commits.filter((commit) => !commit.subject.startsWith(RELEASE));
+  return commits.filter((commit) => !RELEASE.test(commit.subject));
 }
 
 function listed(
