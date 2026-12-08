@@ -1,0 +1,27 @@
+[
+  {
+    "id": "storage-local",
+    "need": "Keep files for users and organizations, held in memory on my machine with no cloud account for now, and add a status page at /status/files that answers `files ok` after it saves a small file and reads it back.",
+    "modules": ["storage", "storage-memory"],
+    "provider": { "key": "STORAGE_PROVIDER", "value": "memory" },
+    "env": ["STORAGE_PROVIDER", "STORAGE_URL_SECRET"],
+    "probe": {
+      "run": "curl -s \"$API_URL/status/files\"",
+      "expect": "files ok"
+    }
+  },
+  {
+    "id": "storage-r2",
+    "need": "Keep the documents users and organizations hand us in a Cloudflare R2 bucket, and give the browser short-lived signed links to download them.",
+    "modules": ["storage", "storage-cloudflare"],
+    "provider": { "key": "STORAGE_PROVIDER", "value": "cloudflare" },
+    "env": ["STORAGE_PROVIDER", "STORAGE_URL_SECRET"]
+  },
+  {
+    "id": "user-attachments",
+    "need": "Let signed-in users attach a profile picture and documents through a drop box on the page, list what each person has added, and sweep away files nobody references any more; keep the bytes in memory on my machine for now.",
+    "modules": ["file-uploads", "storage", "storage-memory"],
+    "provider": { "key": "STORAGE_PROVIDER", "value": "memory" },
+    "env": ["STORAGE_PROVIDER", "STORAGE_URL_SECRET"]
+  }
+]

@@ -1,0 +1,42 @@
+[
+  {
+    "id": "blog-editor",
+    "need": "Let our staff write blog posts and other pages in a rich text editor, keep drafts and revisions, set redirects, and put pictures in posts, with the pictures in memory on my machine for now.",
+    "modules": ["cms", "file-uploads", "storage", "storage-memory"],
+    "provider": { "key": "STORAGE_PROVIDER", "value": "memory" },
+    "env": ["STORAGE_PROVIDER", "STORAGE_URL_SECRET"]
+  },
+  {
+    "id": "online-shop",
+    "need": "Sell products with sizes and colors, hold stock while a cart checks out, move orders from placed to delivered, and charge flat shipping by zone; customers sign in by phone and pay through a fake checkout page, and for now texts print to the terminal and pictures and counters stay in memory on my machine.",
+    "modules": [
+      "ecommerce",
+      "auth-phone",
+      "sms",
+      "sms-console",
+      "ratelimit",
+      "kv",
+      "kv-memory",
+      "file-uploads",
+      "storage",
+      "storage-memory",
+      "payment",
+      "payment-console",
+      "cms"
+    ],
+    "provider": { "key": "PAYMENT_PROVIDER", "value": "console" },
+    "env": [
+      "PAYMENT_PROVIDER",
+      "SMS_PROVIDER",
+      "KV_PROVIDER",
+      "STORAGE_PROVIDER",
+      "STORAGE_URL_SECRET"
+    ]
+  },
+  {
+    "id": "early-access-list",
+    "need": "Put a form on the landing page where visitors leave their address to hear when we launch, and keep each sign-up.",
+    "modules": ["waitlist"],
+    "env": ["PUBLIC_API_URL"]
+  }
+]

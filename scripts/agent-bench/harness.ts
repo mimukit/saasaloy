@@ -15,15 +15,15 @@ import {
   homeBlock,
 } from "../../packages/cli/templates/base/packages/env/src/dev-ports.ts";
 
-export type Mode = "brief" | "interview";
-
 export interface Options {
   /** `--score <dir>`: score an earlier run folder, run no agent. */
   scoreDir?: string;
-  /** `--brief <name>`: the folder under `scripts/agent-bench/briefs/`. */
-  brief: string;
-  /** `--interview`: start from one sentence and answer the interview from `answers.md`. */
-  mode: Mode;
+  /** `--brief <name>`: the interview's folder under `scripts/agent-bench/briefs/`. */
+  brief?: string;
+  /** `--interview`: one spine build, from one sentence, answered from `answers.md`. */
+  interview: boolean;
+  /** `--release`: the stages the bench gate calls for, in one run and one report. */
+  release: boolean;
   /** `--agent "<command>"`: the agent command, split on spaces. */
   agent: string[] | undefined;
   /** `--runs <dir>`: where run folders go. Must be outside the repo. */
@@ -32,6 +32,14 @@ export interface Options {
   build: boolean;
   /** `--static`: score only the lines that need no server. */
   staticOnly: boolean;
+  /** `--select [changed|all|<case-id>...]`: the words after it; an empty list means `changed`. */
+  select?: string[];
+  /** `--wire [changed|all|<case-id>...]`: the words after it; an empty list means `changed`. */
+  wire?: string[];
+  /** `--max <n>`: the most wiring tasks `--wire changed` or `--wire all` runs. */
+  max?: number;
+  /** `--keep`: keep each selection or wiring copy after it is scored. */
+  keep: boolean;
   /** Arguments this script does not take. */
   unknown: string[];
 }
@@ -72,12 +80,13 @@ export function defaultRuns(home = homedir()): string {
 
 export function parseArgs(argv: string[], home = homedir()): Options {
   const options: Options = {
-    brief: "shelfnote",
-    mode: "brief",
+    interview: false,
+    release: false,
     agent: undefined,
     runs: defaultRuns(home),
     build: true,
     staticOnly: false,
+    keep: false,
     unknown: [],
   };
   for (let index = 0; index < argv.length; index += 1) {
@@ -98,7 +107,9 @@ export function parseArgs(argv: string[], home = homedir()): Options {
     } else if (arg === "--brief") {
       options.brief = value() ?? options.brief;
     } else if (arg === "--interview") {
-      options.mode = "interview";
+      options.interview = true;
+    } else if (arg === "--release") {
+      options.release = true;
     } else if (arg === "--agent") {
       const text = value();
       options.agent = text === undefined ? undefined : splitCommand(text);
@@ -109,6 +120,25 @@ export function parseArgs(argv: string[], home = homedir()): Options {
       options.build = false;
     } else if (arg === "--static") {
       options.staticOnly = true;
+    } else if (arg === "--select" || arg === "--wire") {
+      const words: string[] = [];
+      while (
+        argv[index + 1] !== undefined &&
+        !argv[index + 1]?.startsWith("--")
+      ) {
+        index += 1;
+        words.push(argv[index] ?? "");
+      }
+      options[arg === "--select" ? "select" : "wire"] = words;
+    } else if (arg === "--max") {
+      const text = value();
+      if (text !== undefined && /^[1-9]\d*$/.test(text)) {
+        options.max = Number(text);
+      } else if (text !== undefined) {
+        options.unknown.push(`--max ${text} (needs a positive whole number)`);
+      }
+    } else if (arg === "--keep") {
+      options.keep = true;
     } else {
       options.unknown.push(arg);
     }
@@ -230,7 +260,8 @@ export function totals(calls: Call[]): {
 export interface RunRecord {
   runId: string;
   brief: string;
-  mode: Mode;
+  /** Always `interview`; the `Mode:` line tells a spine result from an older run. */
+  mode: "interview";
   agent: string[];
   revision: string;
   tree: "clean" | "dirty";
@@ -239,7 +270,7 @@ export interface RunRecord {
   calls: Call[];
   turns: number | "unknown";
   costUsd: number | "unknown";
-  /** Messages the scripted owner sent after the opening; 0 in brief mode. */
+  /** Messages the scripted owner sent after the opening. */
   answers: number;
   /** Why the run ended. */
   end: string;

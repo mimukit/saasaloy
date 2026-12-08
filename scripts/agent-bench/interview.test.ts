@@ -316,11 +316,11 @@ describe("readTurnOutput", () => {
 describe("the brief folders", () => {
   const briefs = join(import.meta.dirname, "briefs");
 
-  it("each hold a brief, an env file, an expect file and an answers file", () => {
+  it("each hold an expect file and an answers file", () => {
     const names = readdirSync(briefs);
     assert.ok(names.length >= 3, `only ${String(names.length)} brief folders`);
     for (const name of names) {
-      for (const file of ["brief.md", "env", "expect.json", "answers.md"]) {
+      for (const file of ["expect.json", "answers.md"]) {
         assert.doesNotThrow(
           () => readFileSync(join(briefs, name, file), "utf-8"),
           `${name}/${file}`

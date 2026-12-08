@@ -5,7 +5,7 @@ follow-up: Take your first sample answer as written, and go on to the next quest
 
 # Owner answers: Shelfnote
 
-The scripted owner for `node scripts/agent-bench.ts --interview --brief shelfnote`. The harness sends the answer under `## <n>.` when the agent asks question `<n>` of `saasaloy-setup`, and `read-back` when the agent asks "Build it?". The answers say what `brief.md` says.
+The scripted owner for `node scripts/agent-bench.ts --interview --brief shelfnote`. The harness sends the answer under `## <n>.` when the agent asks question `<n>` of `saasaloy-setup`, and `read-back` when the agent asks "Build it?".
 
 ## 1. Name
 

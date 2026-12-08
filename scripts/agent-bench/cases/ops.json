@@ -1,0 +1,26 @@
+[
+  {
+    "id": "pull-request-checks",
+    "need": "Run install, lint, type checks, tests and the build on GitHub Actions for every push to main and every pull request.",
+    "modules": ["ci"],
+    "env": []
+  },
+  {
+    "id": "deploy-on-push",
+    "need": "Deploy to production from GitHub Actions on every push to main, with the Cloudflare credentials taken from repository secrets.",
+    "modules": ["infra-ci-deploy"],
+    "env": []
+  },
+  {
+    "id": "secrets-from-infisical",
+    "need": "Pull our secrets and settings from Infisical when I set up a machine and when I deploy to production.",
+    "modules": ["env-infisical"],
+    "env": []
+  },
+  {
+    "id": "browser-flows",
+    "need": "Run Playwright browser tests that sign in as the seeded staff account and click through the main flows.",
+    "modules": ["e2e"],
+    "env": []
+  }
+]

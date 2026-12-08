@@ -97,8 +97,11 @@ export function dbSetupArgs(server?: string): string[] {
  * it from. `db:setup` then creates the project's database there and writes its URL over
  * this line, and `pnpm env:setup` keeps it, because the key is checkout-owned.
  */
-async function pointAtServer(server: string): Promise<void> {
-  const file = join(projectDir, "apps/api/.env");
+export async function pointAtServer(
+  dir: string,
+  server: string
+): Promise<void> {
+  const file = join(dir, "apps/api/.env");
   const source = existsSync(file) ? await readFile(file, "utf-8") : "";
   await writeFile(file, withDatabaseUrl(source, server));
 }
@@ -115,6 +118,17 @@ function step(message: string): void {
   console.log(`scaffold-check: ${message}`);
 }
 
+/** A step that failed: what failed, and the lines that say why. */
+export class StepError extends Error {
+  readonly detail: string[];
+
+  constructor(message: string, ...detail: string[]) {
+    super(message);
+    this.name = "StepError";
+    this.detail = detail;
+  }
+}
+
 function fail(message: string, ...detail: string[]): never {
   console.error(`scaffold-check: ${message}`);
   for (const line of detail) {
@@ -128,8 +142,11 @@ function fail(message: string, ...detail: string[]): never {
   process.exit(1);
 }
 
-/** Run a command with its output shown, and stop the script when it fails. */
-function run(
+/**
+ * Run a command with its output shown, and throw a `StepError` when it fails. `node` runs
+ * the locally built CLI.
+ */
+export function run(
   command: string,
   args: readonly string[],
   cwd: string,
@@ -142,10 +159,10 @@ function run(
     { cwd, env, stdio: "inherit" }
   );
   if (result.error) {
-    fail(`${command} could not start`, String(result.error));
+    throw new StepError(`${command} could not start`, String(result.error));
   }
   if (result.status !== 0) {
-    fail(
+    throw new StepError(
       `${command} ${args.join(" ")} failed`,
       `exit code ${String(result.status)}`
     );
@@ -157,11 +174,15 @@ function run(
  * with no default, so the first run names them; each named key gets the local value the
  * build skill's "Fill a key with no default" rule gives, through `saasaloy env --set`.
  */
-async function setupEnv(env: NodeJS.ProcessEnv): Promise<void> {
+export async function setupEnv(
+  dir: string,
+  env: NodeJS.ProcessEnv
+): Promise<void> {
   step("pnpm env:setup");
   const first = spawnSync("pnpm", ["env:setup"], {
-    cwd: projectDir,
+    cwd: dir,
     encoding: "utf-8",
+    env,
   });
   const output = `${first.stdout}\n${first.stderr}`;
   if (first.status === 0) {
@@ -169,7 +190,10 @@ async function setupEnv(env: NodeJS.ProcessEnv): Promise<void> {
   }
   const keys = missingEnvKeys(output);
   if (keys.length === 0) {
-    fail("pnpm env:setup failed", ...output.trim().split("\n").slice(-30));
+    throw new StepError(
+      "pnpm env:setup failed",
+      ...output.trim().split("\n").slice(-30)
+    );
   }
   const registry = (await readdir(registryDir, { withFileTypes: true }))
     .filter((dirent) => dirent.isDirectory())
@@ -178,46 +202,62 @@ async function setupEnv(env: NodeJS.ProcessEnv): Promise<void> {
   for (const key of keys) {
     const value = localEnvValue(key, registry);
     if (value === undefined) {
-      fail(`pnpm env:setup names ${key}, which has no local value`);
+      throw new StepError(
+        `pnpm env:setup names ${key}, which has no local value`
+      );
     }
     sets.push("--set", `${key}=${value}`);
   }
-  run("node", ["env", ...sets], projectDir, env);
-  run("pnpm", ["env:setup"], projectDir);
+  run("node", ["env", ...sets], dir, env);
+  run("pnpm", ["env:setup"], dir, env);
 }
 
-async function main(): Promise<void> {
-  const options = parseArgs(process.argv.slice(2));
-  if (options.unknown.length > 0) {
-    fail(
-      `unknown argument(s): ${options.unknown.join(", ")}`,
-      "usage: pnpm scaffold:check [--keep]"
-    );
-  }
-  const started = Date.now();
-  const registryEnv = { ...process.env, SAASALOY_REGISTRY_DIR: registryDir };
-
+/** Build the CLI that `run("node", ...)` starts. */
+export function buildCli(): void {
   run("pnpm", ["--filter", "saasaloy", "build"], root);
+}
+
+/**
+ * Steps 2 to 4 short of the database: `saasaloy init <name>` in `parent`, `add` of
+ * `MVP_MODULES`, install and `db:generate`. Returns the project's folder.
+ */
+export function scaffoldProject(
+  parent: string,
+  name: string,
+  env: NodeJS.ProcessEnv
+): string {
+  const dir = join(parent, name);
+  run("node", ["init", name, "--yes", TESTING_FLAG], parent, env);
+  run("node", ["add", ...MVP_MODULES, "--yes"], dir, env);
+  run("pnpm", INSTALL, dir, env);
+  run("pnpm", ["--filter", "@repo/db", "db:generate"], dir, env);
+  return dir;
+}
+
+/** The env every step runs with: the repo's `modules/` as the registry. */
+export function registryEnv(
+  env: NodeJS.ProcessEnv = process.env
+): NodeJS.ProcessEnv {
+  return { ...env, SAASALOY_REGISTRY_DIR: registryDir };
+}
+
+async function check(options: CheckOptions): Promise<void> {
+  const started = Date.now();
+  const env = registryEnv();
+
+  buildCli();
 
   await rm(scratch, { force: true, recursive: true });
   await mkdir(scratch, { recursive: true });
-  run(
-    "node",
-    ["init", projectName, "--yes", TESTING_FLAG],
-    scratch,
-    registryEnv
-  );
-  run("node", ["add", ...MVP_MODULES, "--yes"], projectDir, registryEnv);
-  run("pnpm", INSTALL, projectDir);
-  run("pnpm", ["--filter", "@repo/db", "db:generate"], projectDir);
+  scaffoldProject(scratch, projectName, env);
   const server = process.env.SCAFFOLD_DATABASE_SERVER;
   const setupArgs = dbSetupArgs(server);
   if (server !== undefined && setupArgs.length > 0) {
     step("pointing DATABASE_URL in apps/api/.env at SCAFFOLD_DATABASE_SERVER");
-    await pointAtServer(server);
+    await pointAtServer(projectDir, server);
   }
   run("pnpm", ["db:setup", ...setupArgs], projectDir);
-  await setupEnv(registryEnv);
+  await setupEnv(projectDir, env);
   run("pnpm", ["check"], projectDir);
 
   if (!options.keep) {
@@ -236,7 +276,25 @@ async function main(): Promise<void> {
   );
 }
 
-// Only when run directly, so the test can import `MVP_MODULES`, `dbSetupArgs` and `parseArgs`.
+async function main(): Promise<void> {
+  const options = parseArgs(process.argv.slice(2));
+  if (options.unknown.length > 0) {
+    fail(
+      `unknown argument(s): ${options.unknown.join(", ")}`,
+      "usage: pnpm scaffold:check [--keep]"
+    );
+  }
+  try {
+    await check(options);
+  } catch (error) {
+    if (error instanceof StepError) {
+      fail(error.message, ...error.detail);
+    }
+    throw error;
+  }
+}
+
+// Only when run directly, so the tests and other scripts can import the steps.
 if (
   process.argv[1] !== undefined &&
   import.meta.filename === resolve(process.argv[1])

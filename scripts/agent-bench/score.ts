@@ -5,9 +5,8 @@
 //
 // `scripts/agent-bench.ts` calls `scoreRun()` after the agent exits, or on its own with
 // `--score <run-dir>`. Each MVP bar line becomes one PASS, FAIL or N/A row. N/A is for a
-// line the run does not ask for: the interview in brief mode, the spec's entities with no
-// spec in brief mode, and the preview under `deploy: none` when the agent made no deploy
-// call. The static lines read the filesystem, git and the run's transcript; the runtime
+// line the run does not ask for: the preview under `deploy: none` when the agent made no
+// deploy call. The static lines read the filesystem, git and the run's transcript; the runtime
 // lines run `pnpm check` and `pnpm db:seed`, then start the project's dev servers and check
 // over HTTP. Given a port block, the scorer runs `pnpm dev:ports` with `DEV_PORTS_BLOCK`
 // first, so the servers take that block and not the pinned ports. Every process the scorer
@@ -39,7 +38,6 @@ import {
 } from "./agent-use.ts";
 import type { Read } from "./agent-use.ts";
 import { isReadBack, looksLikeQuestion } from "./interview.ts";
-import type { Mode } from "./harness.ts";
 
 export interface Expect {
   productName: string;
@@ -399,13 +397,9 @@ const PICKER = /"name"\s*:\s*"AskUserQuestion"/;
  * build call's last reply asking something, or a call of the question-picker tool.
  */
 export function judgeInterview(
-  mode: Mode,
   record: InterviewRecord | undefined,
   transcripts: string[]
 ): LineResult {
-  if (mode === "brief") {
-    return notApplicable("interview", "brief mode: no interview");
-  }
   if (!record) {
     return fail("interview", "no interview.json in the run's out folder");
   }
@@ -541,7 +535,6 @@ export function entityParts(
  * or 403 proves the route is mounted and guarded.
  */
 export function judgeEntities(input: {
-  mode: Mode;
   project: string;
   spec: string | undefined;
   log: string;
@@ -549,12 +542,7 @@ export function judgeEntities(input: {
   http?: Map<string, number | undefined>;
 }): LineResult {
   if (input.spec === undefined) {
-    return input.mode === "brief"
-      ? notApplicable(
-          "entities",
-          "brief mode with no docs/product-spec.md; line 4 scores the entity"
-        )
-      : fail("entities", "no docs/product-spec.md");
+    return fail("entities", "no docs/product-spec.md");
   }
   const tables = specEntities(input.spec)
     .map((entity) =>
@@ -1083,7 +1071,7 @@ function safeReaddir(dir: string) {
 
 // --- Processes ---------------------------------------------------------------------
 
-interface Ran {
+export interface Ran {
   code: number | null;
   output: string;
   timedOut: boolean;
@@ -1185,7 +1173,10 @@ export function portBusy(port: number): Promise<boolean> {
   });
 }
 
-async function waitForHttp(url: string, timeoutMs: number): Promise<boolean> {
+export async function waitForHttp(
+  url: string,
+  timeoutMs: number
+): Promise<boolean> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
@@ -1253,7 +1244,7 @@ function tryKill(pid: number, signal: NodeJS.Signals): void {
   }
 }
 
-function sleep(ms: number): Promise<void> {
+export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
@@ -1267,8 +1258,6 @@ export interface ScoreOptions {
   /** Where the scorer writes its logs. The harness's `interview.json` and `agent/` sit here. */
   outDir: string;
   expect: Expect;
-  /** `interview` when the harness ran the interview; `brief` by default. */
-  mode?: Mode;
   /** The port block for the dev servers. Without one they take the pinned ports. */
   block?: number;
   /** Skip the lines that run commands or start servers. */
@@ -1308,12 +1297,11 @@ function readInterview(outDir: string): InterviewRecord | undefined {
 
 export async function scoreRun(options: ScoreOptions): Promise<Score> {
   const { runDir, outDir, expect } = options;
-  const mode = options.mode ?? "brief";
   await mkdir(outDir, { recursive: true });
   const project = findProject(runDir);
   const transcripts = readTranscripts(outDir);
   const results: LineResult[] = [
-    judgeInterview(mode, readInterview(outDir), transcripts),
+    judgeInterview(readInterview(outDir), transcripts),
   ];
   let stop: string | undefined;
 
@@ -1340,10 +1328,7 @@ export async function scoreRun(options: ScoreOptions): Promise<Score> {
         .filter((table) => table !== "")
     : [];
   const subjects = await commitSubjects(project, outDir);
-  const brief =
-    readIf(join(project, "docs/product-brief.md")) ??
-    readIf(join(runDir, "product-brief.md"));
-  const deploy = deployOf(brief);
+  const deploy = deployOf(readIf(join(project, "docs/product-brief.md")));
   const calls = transcripts.flatMap((text) => deployCalls(text));
 
   results.push(
@@ -1364,7 +1349,7 @@ export async function scoreRun(options: ScoreOptions): Promise<Score> {
       results.push(fail(id, "not run (static scoring only)"));
     }
     results.push(
-      judgeEntities({ mode, project, spec, log: logText, subjects }),
+      judgeEntities({ project, spec, log: logText, subjects }),
       deploy === "preview"
         ? fail("preview", "not run (static scoring only)")
         : judgePreview(deploy, calls)
@@ -1381,7 +1366,6 @@ export async function scoreRun(options: ScoreOptions): Promise<Score> {
     results.push(
       ...runtime.results,
       judgeEntities({
-        mode,
         project,
         spec,
         log: logText,
@@ -1554,7 +1538,7 @@ interface Runtime {
  * runs that command with `DEV_PORTS_BLOCK`, which writes the block into each service's
  * `.env.local`, and reads `.devports.json`. Otherwise the pinned ports.
  */
-async function devPorts(
+export async function devPorts(
   project: string,
   outDir: string,
   block: number | undefined,

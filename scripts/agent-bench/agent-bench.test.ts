@@ -89,11 +89,15 @@ describe(
         .map((line) => JSON.parse(line) as Seen);
 
     it("requires an agent before a new non-interactive build starts", () => {
-      const missing = spawnSync(process.execPath, [harness, "--runs", runs], {
-        cwd: root,
-        encoding: "utf-8",
-        timeout: 10_000,
-      });
+      const missing = spawnSync(
+        process.execPath,
+        [harness, "--interview", "--runs", runs],
+        {
+          cwd: root,
+          encoding: "utf-8",
+          timeout: 10_000,
+        }
+      );
       assert.equal(missing.status, 2, missing.stderr);
       assert.match(missing.stderr, /--agent claude.*--agent codex/);
       assert.doesNotMatch(missing.stdout, /building the local CLI/);
@@ -239,11 +243,44 @@ describe(
   }
 );
 
+describe("agent-bench options", () => {
+  const run = (args: string[]) =>
+    spawnSync(process.execPath, [harness, ...args], {
+      cwd: root,
+      encoding: "utf-8",
+      timeout: 10_000,
+    });
+
+  it("asks what to run when no stage is named", () => {
+    const result = run(["--agent", "claude"]);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /choose what to run: --release/);
+  });
+
+  it("refuses --brief without --interview, which brief mode used to take", () => {
+    const result = run(["--brief", "shelfnote", "--agent", "claude"]);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /add --interview/);
+  });
+
+  it("refuses two runs at once", () => {
+    const result = run(["--release", "--select", "--agent", "claude"]);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /--release and --select are separate runs/);
+  });
+});
+
 describe("agent-bench refuses a runs folder inside the repo", () => {
   it("exits 2 and names the folder", () => {
     const result = spawnSync(
       process.execPath,
-      [harness, "--runs", join(root, ".dev", "bench"), "--no-build"],
+      [
+        harness,
+        "--interview",
+        "--runs",
+        join(root, ".dev", "bench"),
+        "--no-build",
+      ],
       { cwd: root, encoding: "utf-8" }
     );
     assert.equal(result.status, 2);

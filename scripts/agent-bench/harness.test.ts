@@ -27,8 +27,9 @@ import type { RunRecord } from "./harness.ts";
 describe("parseArgs", () => {
   it("leaves the agent unset until the user selects one", () => {
     const options = parseArgs([], "/home/u");
-    assert.equal(options.brief, "shelfnote");
-    assert.equal(options.mode, "brief");
+    assert.equal(options.brief, undefined);
+    assert.equal(options.interview, false);
+    assert.equal(options.release, false);
     assert.equal(options.agent, undefined);
     assert.equal(options.runs, "/home/u/.cache/saasaloy-bench");
     assert.equal(options.build, true);
@@ -50,7 +51,7 @@ describe("parseArgs", () => {
       ],
       "/home/u"
     );
-    assert.equal(options.mode, "interview");
+    assert.equal(options.interview, true);
     assert.equal(options.brief, "prepline");
     assert.deepEqual(options.agent, [
       "node",
@@ -61,6 +62,46 @@ describe("parseArgs", () => {
     assert.equal(options.runs, "/tmp/runs");
     assert.equal(options.build, false);
     assert.equal(options.staticOnly, true);
+  });
+
+  it("reads --release", () => {
+    const options = parseArgs(["--release", "--agent", "claude"], "/home/u");
+    assert.equal(options.release, true);
+    assert.equal(options.interview, false);
+    assert.deepEqual(options.agent, ["claude"]);
+  });
+
+  it("reads --select with its words, an empty --select, and --keep", () => {
+    const named = parseArgs(
+      ["--select", "storage-local", "sms-local", "--keep", "--no-build"],
+      "/home/u"
+    );
+    assert.deepEqual(named.select, ["storage-local", "sms-local"]);
+    assert.equal(named.keep, true);
+    assert.equal(named.build, false);
+    const bare = parseArgs(["--select", "--agent", "claude"], "/home/u");
+    assert.deepEqual(bare.select, []);
+    assert.deepEqual(bare.agent, ["claude"]);
+    assert.equal(parseArgs([], "/home/u").select, undefined);
+  });
+
+  it("reads --wire with its words and --max, and refuses a --max that is not a count", () => {
+    const options = parseArgs(
+      ["--wire", "changed", "--max", "3", "--keep"],
+      "/home/u"
+    );
+    assert.deepEqual(options.wire, ["changed"]);
+    assert.equal(options.max, 3);
+    assert.equal(options.keep, true);
+    assert.equal(options.select, undefined);
+    assert.deepEqual(parseArgs(["--wire"], "/home/u").wire, []);
+    assert.equal(parseArgs([], "/home/u").max, undefined);
+    assert.deepEqual(parseArgs(["--max", "0"], "/home/u").unknown, [
+      "--max 0 (needs a positive whole number)",
+    ]);
+    assert.deepEqual(parseArgs(["--max", "--keep"], "/home/u").unknown, [
+      "--max (needs a value)",
+    ]);
   });
 
   it("keeps --score and names what it does not take", () => {

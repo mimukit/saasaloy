@@ -1,0 +1,20 @@
+[
+  {
+    "id": "ai-local",
+    "need": "Let signed-in users ask a language model questions and see the replies stream in, with a stand-in model on my machine and no vendor account for now, and add a status page at /status/model that answers `model ok` after the model replies to a test prompt.",
+    "modules": ["ai", "ai-mock", "ai-sdk"],
+    "provider": { "key": "AI_PROVIDER", "value": "mock" },
+    "env": ["AI_PROVIDER"],
+    "probe": {
+      "run": "curl -s \"$API_URL/status/model\"",
+      "expect": "model ok"
+    }
+  },
+  {
+    "id": "ai-openrouter",
+    "need": "Answer users' questions with a language model reached through OpenRouter, using our OpenRouter key and its vendor/model ids such as anthropic/claude-sonnet-4.",
+    "modules": ["ai", "ai-gateway"],
+    "provider": { "key": "AI_PROVIDER", "value": "gateway" },
+    "env": ["AI_PROVIDER", "AI_GATEWAY_URL", "AI_GATEWAY_API_KEY"]
+  }
+]

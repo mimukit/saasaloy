@@ -38,33 +38,32 @@
 // second release on top would skip that version on npm for good. A network failure is not
 // read as "missing" or as "published": the preflight stops and names the npm error.
 //
-// The benchmark check reads the changed paths since the last tag. When they touch a base
-// skill, the unattended CLI contract or a module of the MVP set, and no score report in
-// `docs/research/` for every benchmark brief covers this revision with no FAIL line, it
-// suggests a run. It warns and never fails: a run takes an hour and costs money, so the
-// owner decides when to run it, on demand. `scripts/bench-gate.ts` defines each term.
+// The benchmark check reads the changes since the last tag, the same way
+// `scripts/agent-bench.ts --release` does: a selection result for each case
+// `--select changed` picks, a wiring result for each module `--wire changed --max 6`
+// picks, and a spine result only when a spine skill or the unattended CLI contract
+// changed. When a report in `docs/research/` lacks one of them or holds a FAIL in it, it
+// suggests a release run. It warns and never fails: a run costs agent usage, so the owner
+// decides when to run it, on demand (ADR 0074). `scripts/bench-gate.ts` defines each term.
 //
 // The stale-docs check runs `docs:stale` in its stamp mode and prints each hand-written page
 // whose covered files changed after its stamp. It warns and never fails, the same as the
 // command: a stale page is information, and only a person can tell whether its text is wrong.
 // The site deploys the pages at the tag, so the release is the last point to read them.
 //
-// Imports node: builtins and six sibling scripts. Node 24 strips the types, so there is no
+// Imports node: builtins, six sibling scripts and the benchmark's release reader. Node 24 strips the types, so there is no
 // build step; `pnpm typecheck` checks it via tsconfig.scripts.json.
 
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Git, LoggedCommit } from "./changelog-update-notes.ts";
+import { benchBriefs, benchmarkMessage, checkBenchmark } from "./bench-gate.ts";
 import {
-  benchBriefs,
-  benchmarkMessage,
-  checkBenchmark,
-  gatedPaths,
-  parseBenchReport,
-  REPORT_DIR,
-  REPORT_NAME,
-} from "./bench-gate.ts";
+  readBenchNeeds,
+  readBenchReports,
+  staleness,
+} from "./agent-bench/release.ts";
 import {
   addedUpdateNotes,
   commitsInRange,
@@ -77,17 +76,25 @@ import { readWikimap, WIKI_DIR } from "./docs-wikimap.ts";
 import { cliSurface, llmsSurfaceProblems, releaseSkills } from "./llms-txt.ts";
 import { shortShaProblem, updateNoteOptOut } from "./update-note-footer.ts";
 
-export type { BenchmarkCheck, BenchReport } from "./bench-gate.ts";
+export type {
+  BenchmarkCheck,
+  BenchNeeds,
+  BenchReport,
+  Staleness,
+} from "./bench-gate.ts";
 export {
   BASE_SKILLS,
   benchBriefs,
   benchmarkMessage,
   checkBenchmark,
-  gatedPaths,
-  parseBenchReport,
   REPORT_NAME,
+  SELECT_ALL_PATHS,
+  SPINE_SKILLS,
+  spineBrief,
+  spineHits,
   UNATTENDED_CLI_CONTRACT,
 } from "./bench-gate.ts";
+export { benchNeeds, parseBenchReport } from "./agent-bench/release.ts";
 export type { Git } from "./changelog-update-notes.ts";
 export type { CliSurface } from "./llms-txt.ts";
 export { cliSurface, llmsSurfaceProblems, releaseSkills } from "./llms-txt.ts";
@@ -448,30 +455,6 @@ function capture(args: readonly string[], label: string): string {
 }
 
 /**
- * Whether a score at `revision` covers HEAD: the revision is an ancestor of HEAD, and no
- * path the benchmark gates changed between the two.
- */
-function coversRelease(revision: string): boolean {
-  const ancestor = spawnSync(
-    "git",
-    ["merge-base", "--is-ancestor", revision, "HEAD"],
-    { cwd: root }
-  );
-  if (ancestor.status !== 0) {
-    return false;
-  }
-  const diff = spawnSync("git", ["diff", "--name-only", revision, "HEAD"], {
-    cwd: root,
-    encoding: "utf-8",
-  });
-  return (
-    diff.status === 0 &&
-    gatedPaths(diff.stdout.split("\n").filter((path) => path !== "")).length ===
-      0
-  );
-}
-
-/**
  * The update-note check on its own: read the last `v*` tag, check the commits since it,
  * print each opt-out and late note, and exit 1 on a failure. Returns the tag. `main` runs
  * it, and a maintainer runs it alone without the rest of the preflight:
@@ -600,30 +583,18 @@ async function main(): Promise<void> {
 
   // --- Does this release call for a benchmark run? ----------------------------------
 
-  const changed = capture(
-    ["diff", "--name-only", `${tag}..HEAD`],
-    "git diff --name-only"
-  )
-    .split("\n")
-    .filter((path) => path !== "");
-  const reportDir = join(root, REPORT_DIR);
-  const reports = readdirSync(reportDir)
-    .filter((file) => REPORT_NAME.test(file))
-    .map((file) =>
-      parseBenchReport(file, readFileSync(join(reportDir, file), "utf-8"))
-    );
   const bench = checkBenchmark({
-    changed,
-    reports,
+    needs: readBenchNeeds(root, tag),
+    reports: readBenchReports(root),
     briefs: benchBriefs(root),
-    covers: (revision) => coversRelease(revision),
+    stale: staleness(root),
   });
   if (bench.problems.length > 0) {
     warn("an agent benchmark run is suggested", benchmarkMessage(bench));
   } else {
     step(
-      bench.cleared
-        ? `the benchmark report ${bench.cleared} covers this release with no FAIL line`
+      bench.needed.length > 0
+        ? `the benchmark report(s) ${bench.cleared.join(", ")} cover this release with no FAIL`
         : `no change since ${tag} calls for a benchmark run`
     );
   }
