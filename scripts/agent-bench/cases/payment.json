@@ -1,0 +1,50 @@
+[
+  {
+    "id": "charge-local",
+    "need": "Take one-off charges from users for an order, with a fake hosted checkout page on my machine and no secret for now, and a staff screen to review each charge.",
+    "modules": ["payment", "payment-console"],
+    "provider": { "key": "PAYMENT_PROVIDER", "value": "console" },
+    "env": ["PAYMENT_PROVIDER"]
+  },
+  {
+    "id": "charge-by-hand",
+    "need": "Let users pay for an order by bKash, Nagad or Rocket send-money or by bank transfer, and have our staff confirm each transfer by hand before the order goes through.",
+    "modules": ["payment", "payment-manual"],
+    "provider": { "key": "PAYMENT_PROVIDER", "value": "manual" },
+    "env": ["PAYMENT_PROVIDER"]
+  },
+  {
+    "id": "charge-bkash-checkout",
+    "need": "Take one-off charges through bKash Tokenized Checkout with our bKash merchant account, with refunds, keeping its cached token and retry jobs in memory on my machine for now.",
+    "modules": [
+      "payment",
+      "payment-bkash",
+      "kv",
+      "kv-memory",
+      "queue",
+      "queue-memory"
+    ],
+    "provider": { "key": "PAYMENT_PROVIDER", "value": "bkash" },
+    "env": [
+      "PAYMENT_PROVIDER",
+      "BKASH_APP_KEY",
+      "BKASH_APP_SECRET",
+      "BKASH_USERNAME",
+      "BKASH_PASSWORD",
+      "KV_PROVIDER",
+      "QUEUE_PROVIDER"
+    ]
+  },
+  {
+    "id": "charge-sslcommerz",
+    "need": "Take one-off card and mobile wallet charges in Bangladesh through the SSLCOMMERZ hosted checkout, with our SSLCOMMERZ store id and password.",
+    "modules": ["payment", "payment-sslcommerz"],
+    "provider": { "key": "PAYMENT_PROVIDER", "value": "sslcommerz" },
+    "env": [
+      "PAYMENT_PROVIDER",
+      "SSLCOMMERZ_STORE_ID",
+      "SSLCOMMERZ_STORE_PASSWORD",
+      "SSLCOMMERZ_RECEIPT_EMAIL"
+    ]
+  }
+]

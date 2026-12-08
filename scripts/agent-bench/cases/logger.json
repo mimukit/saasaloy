@@ -1,0 +1,8 @@
+[
+  {
+    "id": "structured-logs",
+    "need": "Write one structured JSON line for each thing worth knowing on the backend, with a level threshold, and hide passwords and tokens in that output.",
+    "modules": ["logger", "logger-console"],
+    "env": []
+  }
+]

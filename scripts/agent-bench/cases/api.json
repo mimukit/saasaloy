@@ -1,0 +1,20 @@
+[
+  {
+    "id": "backend",
+    "need": "Run a backend on Cloudflare Workers that answers JSON requests from our web front end on another origin, with structured request logs.",
+    "modules": ["api"],
+    "env": ["CORS_ORIGINS"]
+  },
+  {
+    "id": "request-schemas",
+    "need": "Check every request body against a shared zod schema and answer bad input with one error shape across the whole backend.",
+    "modules": ["validators"],
+    "env": []
+  },
+  {
+    "id": "machine-readable-product",
+    "need": "Make our product usable by other people's AI assistants: publish an OpenAPI document, an MCP server they connect to with a key, a server card and an llms.txt.",
+    "modules": ["agent"],
+    "env": []
+  }
+]

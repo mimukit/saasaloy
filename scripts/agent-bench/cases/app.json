@@ -1,0 +1,32 @@
+[
+  {
+    "id": "signed-in-area",
+    "need": "Give every user a signed-in area on its own port with sign-in and sign-up pages and a home screen.",
+    "modules": ["app"],
+    "env": ["PUBLIC_API_URL"]
+  },
+  {
+    "id": "staff-back-office",
+    "need": "Give our staff a separate back office behind sign-in where they look up users and read the audit trail.",
+    "modules": ["admin"],
+    "env": ["PUBLIC_API_URL"]
+  },
+  {
+    "id": "screen-frame",
+    "need": "Give every signed-in screen the same frame: side navigation, a user menu, a light and dark switch and a sortable data table.",
+    "modules": ["shell"],
+    "env": []
+  },
+  {
+    "id": "keyboard-palette",
+    "need": "Let users open a search box with Cmd+K to jump anywhere, press G then a letter to go to a section, and press ? to see every keyboard shortcut.",
+    "modules": ["command"],
+    "env": []
+  },
+  {
+    "id": "in-product-alerts",
+    "need": "Show signed-in users a bell with unread alerts when something happens to them, let them mute whole categories, and clear old alerts every day.",
+    "modules": ["notification"],
+    "env": []
+  }
+]

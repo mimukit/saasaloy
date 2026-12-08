@@ -1,0 +1,57 @@
+[
+  {
+    "id": "inbox-local",
+    "need": "Send people a welcome message to their inbox when they sign up, but only print each message to the terminal on my machine while I build.",
+    "modules": ["email", "email-console"],
+    "provider": { "key": "EMAIL_PROVIDER", "value": "console" },
+    "env": ["EMAIL_PROVIDER"]
+  },
+  {
+    "id": "inbox-cloudflare",
+    "need": "Send sign-up and password reset messages to people's inboxes from hello@ our own domain through Cloudflare's own sending service, since we are on the paid Workers plan and the domain is onboarded.",
+    "modules": ["email", "email-cloudflare"],
+    "provider": { "key": "EMAIL_PROVIDER", "value": "cloudflare" },
+    "env": ["EMAIL_PROVIDER", "EMAIL_FROM"]
+  },
+  {
+    "id": "inbox-plunk",
+    "need": "Send sign-up and password reset messages to people's inboxes through Plunk, with the Plunk key we already have.",
+    "modules": ["email", "email-plunk"],
+    "provider": { "key": "EMAIL_PROVIDER", "value": "plunk" },
+    "env": ["EMAIL_PROVIDER", "EMAIL_FROM", "PLUNK_API_KEY"]
+  },
+  {
+    "id": "inbox-reloop",
+    "need": "Send sign-up and password reset messages to people's inboxes through Reloop, with the Reloop key we already have.",
+    "modules": ["email", "email-reloop"],
+    "provider": { "key": "EMAIL_PROVIDER", "value": "reloop" },
+    "env": ["EMAIL_PROVIDER", "EMAIL_FROM", "RELOOP_API_KEY"]
+  },
+  {
+    "id": "inbox-resend",
+    "need": "Send sign-up and password reset messages to people's inboxes through Resend, from our verified domain and with the Resend key we already have.",
+    "modules": ["email", "email-resend"],
+    "provider": { "key": "EMAIL_PROVIDER", "value": "resend" },
+    "env": ["EMAIL_PROVIDER", "EMAIL_FROM", "RESEND_API_KEY"]
+  },
+  {
+    "id": "inbox-ses",
+    "need": "Send sign-up and password reset messages to people's inboxes through Amazon SES, with an IAM key that may only send and an identity verified in us-east-1.",
+    "modules": ["email", "email-ses"],
+    "provider": { "key": "EMAIL_PROVIDER", "value": "ses" },
+    "env": [
+      "EMAIL_PROVIDER",
+      "EMAIL_FROM",
+      "SES_REGION",
+      "SES_ACCESS_KEY_ID",
+      "SES_SECRET_ACCESS_KEY"
+    ]
+  },
+  {
+    "id": "inbox-templates",
+    "need": "Write the messages we send to people's inboxes as React components and preview them in the browser while I build, printing each send to the terminal for now.",
+    "modules": ["email", "email-console", "email-react"],
+    "provider": { "key": "EMAIL_PROVIDER", "value": "console" },
+    "env": ["EMAIL_PROVIDER"]
+  }
+]

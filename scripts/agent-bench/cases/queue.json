@@ -1,0 +1,17 @@
+[
+  {
+    "id": "queue-local",
+    "need": "Run slow work in the background after a request has answered, in the same process on my machine with no cloud account for now, and add a status page at /status/jobs that answers `jobs ok` after a test job has run.",
+    "modules": ["queue", "queue-memory"],
+    "provider": { "key": "QUEUE_PROVIDER", "value": "memory" },
+    "env": ["QUEUE_PROVIDER"],
+    "probe": { "run": "curl -s \"$API_URL/status/jobs\"", "expect": "jobs ok" }
+  },
+  {
+    "id": "queue-cloudflare-jobs",
+    "need": "Run background jobs and a nightly schedule through Cloudflare's own job delivery service, since we are on the paid Workers plan.",
+    "modules": ["queue", "queue-cloudflare"],
+    "provider": { "key": "QUEUE_PROVIDER", "value": "cloudflare" },
+    "env": ["QUEUE_PROVIDER"]
+  }
+]

@@ -1,0 +1,30 @@
+[
+  {
+    "id": "text-local",
+    "need": "Text a one-time code to people's phones, but only print each text message to the terminal on my machine while I build.",
+    "modules": ["sms", "sms-console"],
+    "provider": { "key": "SMS_PROVIDER", "value": "console" },
+    "env": ["SMS_PROVIDER"]
+  },
+  {
+    "id": "text-bulksmsdhaka",
+    "need": "Text one-time codes to Bangladeshi phone numbers through the BulkSMSDhaka gateway, with the key from our account there.",
+    "modules": ["sms", "sms-bulksmsdhaka"],
+    "provider": { "key": "SMS_PROVIDER", "value": "bulksmsdhaka" },
+    "env": ["SMS_PROVIDER", "BULKSMSDHAKA_API_KEY"]
+  },
+  {
+    "id": "text-khudebarta",
+    "need": "Text one-time codes to Bangladeshi phone numbers through the Khudebarta gateway, with the key and secret from our account there.",
+    "modules": ["sms", "sms-khudebarta"],
+    "provider": { "key": "SMS_PROVIDER", "value": "khudebarta" },
+    "env": ["SMS_PROVIDER", "KHUDEBARTA_API_KEY", "KHUDEBARTA_SECRET_KEY"]
+  },
+  {
+    "id": "text-whiteinfobd",
+    "need": "Text one-time codes to Bangladeshi phone numbers through the White Info BD gateway, with the key from our account there.",
+    "modules": ["sms", "sms-whiteinfobd"],
+    "provider": { "key": "SMS_PROVIDER", "value": "whiteinfobd" },
+    "env": ["SMS_PROVIDER", "WHITEINFOBD_API_KEY"]
+  }
+]

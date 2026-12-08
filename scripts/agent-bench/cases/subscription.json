@@ -1,0 +1,26 @@
+[
+  {
+    "id": "plans-local",
+    "need": "Sell monthly plans to organizations, with what each plan allows and a whole checkout flow I can click through on my machine with no network and no secret, running its background work in memory for now.",
+    "modules": [
+      "subscription",
+      "subscription-console",
+      "queue",
+      "queue-memory"
+    ],
+    "provider": { "key": "SUBSCRIPTION_PROVIDER", "value": "console" },
+    "env": ["SUBSCRIPTION_PROVIDER", "QUEUE_PROVIDER"]
+  },
+  {
+    "id": "plans-stripe",
+    "need": "Sell monthly plans to organizations through Stripe Checkout with our Stripe account and its webhook secret, running the background work in memory for now.",
+    "modules": ["subscription", "subscription-stripe", "queue", "queue-memory"],
+    "provider": { "key": "SUBSCRIPTION_PROVIDER", "value": "stripe" },
+    "env": [
+      "SUBSCRIPTION_PROVIDER",
+      "STRIPE_SECRET_KEY",
+      "STRIPE_WEBHOOK_SECRET",
+      "QUEUE_PROVIDER"
+    ]
+  }
+]

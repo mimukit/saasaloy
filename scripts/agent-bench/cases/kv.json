@@ -1,0 +1,46 @@
+[
+  {
+    "id": "kv-local",
+    "need": "Keep short-lived values such as cached lookups under a key, in memory on my machine for now, and add a status page at /status/cache that answers `cache ok` after it stores a value and reads it back.",
+    "modules": ["kv", "kv-memory"],
+    "provider": { "key": "KV_PROVIDER", "value": "memory" },
+    "env": ["KV_PROVIDER"],
+    "probe": {
+      "run": "curl -s \"$API_URL/status/cache\"",
+      "expect": "cache ok"
+    }
+  },
+  {
+    "id": "kv-workers-namespace",
+    "need": "Keep cached lookups under a key in a Cloudflare Workers key-value namespace, close to where our backend runs.",
+    "modules": ["kv", "kv-cloudflare"],
+    "provider": { "key": "KV_PROVIDER", "value": "cloudflare" },
+    "env": ["KV_PROVIDER"]
+  },
+  {
+    "id": "kv-upstash-redis",
+    "need": "Keep cached lookups under a key in our Upstash Redis database, which other projects share, so every key needs a prefix of its own.",
+    "modules": ["kv", "kv-upstash"],
+    "provider": { "key": "KV_PROVIDER", "value": "upstash" },
+    "env": [
+      "KV_PROVIDER",
+      "UPSTASH_REDIS_REST_URL",
+      "UPSTASH_REDIS_REST_TOKEN",
+      "KV_KEY_PREFIX"
+    ]
+  },
+  {
+    "id": "too-many-tries",
+    "need": "Stop one person from hammering the sign-in and contact routes: after too many tries in a minute, answer 429 with how long to wait, and keep the counters in memory on my machine for now.",
+    "modules": ["ratelimit", "kv", "kv-memory"],
+    "provider": { "key": "KV_PROVIDER", "value": "memory" },
+    "env": ["KV_PROVIDER"]
+  },
+  {
+    "id": "gradual-rollout",
+    "need": "Turn a new feature on for chosen organizations or a percentage of users first, with an off switch and a staff screen to manage it, and keep the cached settings in memory on my machine for now.",
+    "modules": ["feature-flags", "kv", "kv-memory"],
+    "provider": { "key": "KV_PROVIDER", "value": "memory" },
+    "env": ["KV_PROVIDER"]
+  }
+]

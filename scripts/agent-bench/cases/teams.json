@@ -1,0 +1,20 @@
+[
+  {
+    "id": "organizations",
+    "need": "Let users create organizations, invite colleagues by a copied invitation code, and give each member a role, with a staff screen that lists every organization.",
+    "modules": ["teams"],
+    "env": []
+  },
+  {
+    "id": "tenant-isolation",
+    "need": "Keep each organization's records apart so one organization can never read another's, and let organization owners define custom roles on a roles screen.",
+    "modules": ["multitenant", "teams"],
+    "env": []
+  },
+  {
+    "id": "organization-keys",
+    "need": "Let organizations create access keys that belong to the organization rather than to one person, limited by the member's permissions, with a screen to manage them.",
+    "modules": ["api-keys-organization", "multitenant", "teams"],
+    "env": []
+  }
+]
