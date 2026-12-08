@@ -1083,7 +1083,7 @@ function safeReaddir(dir: string) {
 
 // --- Processes ---------------------------------------------------------------------
 
-interface Ran {
+export interface Ran {
   code: number | null;
   output: string;
   timedOut: boolean;
@@ -1185,7 +1185,10 @@ export function portBusy(port: number): Promise<boolean> {
   });
 }
 
-async function waitForHttp(url: string, timeoutMs: number): Promise<boolean> {
+export async function waitForHttp(
+  url: string,
+  timeoutMs: number
+): Promise<boolean> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
@@ -1253,7 +1256,7 @@ function tryKill(pid: number, signal: NodeJS.Signals): void {
   }
 }
 
-function sleep(ms: number): Promise<void> {
+export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
@@ -1554,7 +1557,7 @@ interface Runtime {
  * runs that command with `DEV_PORTS_BLOCK`, which writes the block into each service's
  * `.env.local`, and reads `.devports.json`. Otherwise the pinned ports.
  */
-async function devPorts(
+export async function devPorts(
   project: string,
   outDir: string,
   block: number | undefined,

@@ -75,7 +75,7 @@ const DEAD_PROXY = "http://127.0.0.1:9";
  * probes for a free inspector port from 9229 and binds it later, so two builds in lockstep
  * can both pick 9229 and one fails with EADDRINUSE.
  */
-const CHECK_STAGGER_MS = 20_000;
+export const CHECK_STAGGER_MS = 20_000;
 
 export interface Server {
   container: string;

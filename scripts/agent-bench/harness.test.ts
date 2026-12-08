@@ -77,6 +77,25 @@ describe("parseArgs", () => {
     assert.equal(parseArgs([], "/home/u").select, undefined);
   });
 
+  it("reads --wire with its words and --max, and refuses a --max that is not a count", () => {
+    const options = parseArgs(
+      ["--wire", "changed", "--max", "3", "--keep"],
+      "/home/u"
+    );
+    assert.deepEqual(options.wire, ["changed"]);
+    assert.equal(options.max, 3);
+    assert.equal(options.keep, true);
+    assert.equal(options.select, undefined);
+    assert.deepEqual(parseArgs(["--wire"], "/home/u").wire, []);
+    assert.equal(parseArgs([], "/home/u").max, undefined);
+    assert.deepEqual(parseArgs(["--max", "0"], "/home/u").unknown, [
+      "--max 0 (needs a positive whole number)",
+    ]);
+    assert.deepEqual(parseArgs(["--max", "--keep"], "/home/u").unknown, [
+      "--max (needs a value)",
+    ]);
+  });
+
   it("keeps --score and names what it does not take", () => {
     const options = parseArgs(["--score", "/r/1", "--agent", "--x"], "/home/u");
     assert.equal(options.scoreDir, "/r/1");

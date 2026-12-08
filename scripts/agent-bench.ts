@@ -11,6 +11,9 @@
 //   node scripts/agent-bench.ts --select [changed|all|<case-id>...] [--keep]
 //                                                         selection stage: one call for each
 //                                                         case; see ./agent-bench/select.ts
+//   node scripts/agent-bench.ts --wire [changed|all|<case-id>...] [--max <n>] [--keep]
+//                                                         wiring stage: one task for each
+//                                                         module; see ./agent-bench/wire.ts
 //
 // More options: `--agent claude|codex|"<command>"` (no default; asks in a terminal),
 // `--runs <dir>` (default `~/.cache/saasaloy-bench`, never inside this repo), `--no-build`
@@ -105,6 +108,7 @@ import {
 import type { Exchange, Expect, InterviewRecord } from "./agent-bench/score.ts";
 import { secondAgent } from "./agent-bench/second-agent.ts";
 import { runSelectStage } from "./agent-bench/select.ts";
+import { runWireStage } from "./agent-bench/wire.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const benchDir = join(root, "scripts/agent-bench");
@@ -324,6 +328,20 @@ async function runSelect(options: Options): Promise<number> {
   });
 }
 
+/** The wiring stage: one agent task for each chosen module, in its own golden copy. */
+async function runWire(options: Options): Promise<number> {
+  refuseRunsInRepo(options.runs);
+  const command = await agentCommand(options);
+  ensureCli(options);
+  return runWireStage({
+    command,
+    runs: options.runs,
+    words: options.wire ?? [],
+    ...(options.max === undefined ? {} : { max: options.max }),
+    keep: options.keep,
+  });
+}
+
 async function runAgent(options: Options): Promise<number> {
   refuseRunsInRepo(options.runs);
   const dir = briefDir(options.brief);
@@ -449,9 +467,17 @@ if (options.unknown.length > 0) {
     `unknown option ${options.unknown.join(", ")}; see the comment at the top of scripts/agent-bench.ts`
   );
 }
+if (options.select !== undefined && options.wire !== undefined) {
+  fatal("--select and --wire are two stages; run one at a time");
+}
+if (options.max !== undefined && options.wire === undefined) {
+  fatal("--max limits --wire; it takes no effect alone");
+}
 try {
   let code: number;
-  if (options.select !== undefined) {
+  if (options.wire !== undefined) {
+    code = await runWire(options);
+  } else if (options.select !== undefined) {
     code = await runSelect(options);
   } else if (options.scoreDir === undefined) {
     code = await runAgent(options);

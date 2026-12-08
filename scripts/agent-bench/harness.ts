@@ -34,7 +34,11 @@ export interface Options {
   staticOnly: boolean;
   /** `--select [changed|all|<case-id>...]`: the words after it; an empty list means `changed`. */
   select?: string[];
-  /** `--keep`: keep each selection copy after it is scored. */
+  /** `--wire [changed|all|<case-id>...]`: the words after it; an empty list means `changed`. */
+  wire?: string[];
+  /** `--max <n>`: the most wiring tasks `--wire changed` or `--wire all` runs. */
+  max?: number;
+  /** `--keep`: keep each selection or wiring copy after it is scored. */
   keep: boolean;
   /** Arguments this script does not take. */
   unknown: string[];
@@ -114,7 +118,7 @@ export function parseArgs(argv: string[], home = homedir()): Options {
       options.build = false;
     } else if (arg === "--static") {
       options.staticOnly = true;
-    } else if (arg === "--select") {
+    } else if (arg === "--select" || arg === "--wire") {
       const words: string[] = [];
       while (
         argv[index + 1] !== undefined &&
@@ -123,7 +127,14 @@ export function parseArgs(argv: string[], home = homedir()): Options {
         index += 1;
         words.push(argv[index] ?? "");
       }
-      options.select = words;
+      options[arg === "--select" ? "select" : "wire"] = words;
+    } else if (arg === "--max") {
+      const text = value();
+      if (text !== undefined && /^[1-9]\d*$/.test(text)) {
+        options.max = Number(text);
+      } else if (text !== undefined) {
+        options.unknown.push(`--max ${text} (needs a positive whole number)`);
+      }
     } else if (arg === "--keep") {
       options.keep = true;
     } else {
