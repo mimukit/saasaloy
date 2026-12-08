@@ -1,42 +1,52 @@
-// The agent benchmark (plan 0074, issue #222; interview mode, plan 0109, issue #347): how
-// far does an unattended agent get?
+// The agent benchmark (plan 0074, issue #222; interview, plan 0109, issue #347; stages and
+// the release run, plan 0134, issue #431): does an unattended agent that reads only a
+// Saasaloy project find the right module for an owner's need, wire it in, and build an
+// MVP from one sentence?
 //
-//   node scripts/agent-bench.ts [--brief <name>]         brief mode: the old prompt with a
-//                                                         brief file and an env file
-//   node scripts/agent-bench.ts --interview [--brief <name>]
-//                                                         interview mode: one sentence, then
-//                                                         a scripted owner answers
-//   node scripts/agent-bench.ts --score <run-dir> [--static]
-//                                                         score an earlier run folder again
+//   node scripts/agent-bench.ts --release [--keep]
+//       what the bench gate calls for since the last tag, in one run and one report.md
 //   node scripts/agent-bench.ts --select [changed|all|<case-id>...] [--keep]
-//                                                         selection stage: one call for each
-//                                                         case; see ./agent-bench/select.ts
+//       selection stage: one call for each case; see ./agent-bench/select.ts
 //   node scripts/agent-bench.ts --wire [changed|all|<case-id>...] [--max <n>] [--keep]
-//                                                         wiring stage: one task for each
-//                                                         module; see ./agent-bench/wire.ts
+//       wiring stage: one task for each module; see ./agent-bench/wire.ts
+//   node scripts/agent-bench.ts --interview [--brief <name>]
+//       spine build: one sentence, then a scripted owner answers the interview
+//   node scripts/agent-bench.ts --score <run-dir> [--static]
+//       score an earlier spine run folder again
 //
 // More options: `--agent claude|codex|"<command>"` (no default; asks in a terminal),
 // `--runs <dir>` (default `~/.cache/saasaloy-bench`, never inside this repo), `--no-build`
-// (use the CLI build on disk), `--static` (score only the lines that need no server).
+// (use the CLI build on disk), `--static` (score only the spine lines that need no
+// server), `--keep` (keep each selection or wiring copy after it is scored).
 //
-// A brief is a folder under `scripts/agent-bench/briefs/`: `brief.md`, `env`,
-// `expect.json` and `answers.md`. In brief mode the run copies `brief.md` in as
-// `./product-brief.md` and `env` as `./env`, and sends `scripts/agent-bench/prompt.md`. In
-// interview mode it copies nothing in: it sends `scripts/agent-bench/opening.md`, one
-// sentence, and answers each question of `saasaloy-setup` from `answers.md`, one agent call
-// per turn. `./agent-bench/interview.ts` says how a turn runs, how a reply is matched to an
-// answer, and how the read-back and the end are found. `./agent-bench/agents/claude.ts`
-// says what an agent command gets and must print.
+// `--release` asks `./agent-bench/release.ts` what the gate in `./bench-gate.ts`
+// calls for, the same answer the release preflight reads, so a release run never leaves
+// the preflight's warning standing. It runs the selection and wiring stages at the same
+// time, on one tools copy, one Postgres container and one golden base: selection starts
+// no server, and the wiring stage staggers its own builds. The spine build runs after
+// them, because its builds and the wiring builds would race for the inspector port that
+// `CHECK_STAGGER_MS` in `./agent-bench/golden.ts` names. With nothing called for, it runs
+// no agent and writes no report.
+//
+// A brief is a folder under `scripts/agent-bench/briefs/`: `expect.json` and `answers.md`.
+// The spine build copies nothing in: it sends `scripts/agent-bench/opening.md`, one
+// sentence, and answers each question of `saasaloy-setup` from `answers.md`, one agent
+// call per turn. With no `--brief`, it takes the brief whose last spine result in
+// `docs/research/` is the oldest, as `--release` does. `./agent-bench/interview.ts` says
+// how a turn runs, how a reply is matched to an answer, and how the read-back and the end
+// are found. `./agent-bench/agents/claude.ts` says what an agent command gets and must
+// print.
 //
 // Where a run lives. `<runs>/<run-id>/` is the agent's folder, and `<runs>/<run-id>.out/`
 // holds the transcript (`agent/call-NN.jsonl`), `interview.json`, `run.json`, the scorer's
-// logs and `score.md`. Both sit outside this repo, so `cd ..` from the agent's folder never
-// reaches it and the repo's CLAUDE.md, AGENTS.md and project skills never load. `saasaloy`
-// on the agent's PATH is a copy of this worktree's CLI build, made with `pnpm deploy`, and
-// `SAASALOY_REGISTRY_DIR` is a copy of `modules/`, both in `<run-id>.out/tools/`, so no
-// path the agent sees points into the repo. The run measures unreleased changes to the CLI
-// and to `modules/`. Nothing stops an agent with `bypassPermissions` reading any path it
-// can guess; only a mount namespace would.
+// logs and `score.md`. A release run writes `<runs>/release-<run-id>.out/report.md` and
+// leaves each stage's own folders beside it. All of them sit outside this repo, so `cd ..`
+// from the agent's folder never reaches it and the repo's CLAUDE.md, AGENTS.md and project
+// skills never load. `saasaloy` on the agent's PATH is a copy of this worktree's CLI build,
+// made with `pnpm deploy`, and `SAASALOY_REGISTRY_DIR` is a copy of `modules/`, both in a
+// `tools/` folder of the run, so no path the agent sees points into the repo. The run
+// measures unreleased changes to the CLI and to `modules/`. Nothing stops an agent with
+// `bypassPermissions` reading any path it can guess; only a mount namespace would.
 //
 // Ports. A run takes its own block of ten ports from 10000 up, hashed from the run id and
 // moved past any block with a listening port, as `pnpm dev:ports` picks a worktree's.
@@ -49,39 +59,48 @@
 // `CLAUDECODE*` variables are removed, so the agent does not run as a child of whatever
 // session started the benchmark.
 //
-// The second agent. With the dev servers up, the scorer seeds a key for the spec's first
-// entity and starts one more call of the same agent command, in an empty folder, with only
-// the site's address and that key (`./agent-bench/second-agent.ts`). It must create one
-// row and read it back through MCP. `./agent-bench/agent-use.ts` says how the key is
-// seeded; `--score` asks for an agent again unless `--agent` or `--static` is set.
+// The second agent. With the dev servers up, the spine scorer seeds a key for the spec's
+// first entity and starts one more call of the same agent command, in an empty folder,
+// with only the site's address and that key (`./agent-bench/second-agent.ts`). It must
+// create one row and read it back through MCP. `./agent-bench/agent-use.ts` says how the
+// key is seeded; `--score` asks for an agent again unless `--agent` or `--static` is set.
 //
-// The report. `score.md` starts with the brief, the mode, the revision, the turns, the
+// The reports. `score.md` starts with the brief, the mode, the revision, the turns, the
 // time and the cost, then the bar table. The turns and the cost are the sum of what each
-// agent call reported, or "unknown" when a call reported none. `release-preflight` reads
-// these reports; see CONTRIBUTING.md, "The agent benchmark".
+// agent call reported, or "unknown" when a call reported none. `report.md` holds a stage
+// table with the time and cost of each stage, then each stage's own report.
+// `release-preflight` reads these reports from `docs/research/`; see CONTRIBUTING.md, "The
+// agent benchmark".
 //
 // On demand only, on a box with the agent's CLI and its credentials. Never in CI. It
-// exits 0 when no bar line fails, 1 when one fails, and 2 when it cannot run. Every
-// process it starts is stopped before it exits, including any server the agent left
-// behind in its folder.
+// exits 0 when nothing fails, 1 when a case, a task or a bar line fails, and 2 when it
+// cannot run. Every process it starts is stopped before it exits, including any server
+// the agent left behind in its folder.
 //
 // Imports nothing but node: builtins and the files beside it. Node 24 strips the types.
 
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 
+import { parseSpineBlock } from "./bench-gate.ts";
 import {
   agentEnv,
   callAgent,
   callOf,
+  closeStage,
   installTools,
+  openStage,
   stopOnSignal,
 } from "./agent-bench/agent-call.ts";
-import type { Agent } from "./agent-bench/agent-call.ts";
+import type {
+  Agent,
+  StageContext,
+  StageOutcome,
+} from "./agent-bench/agent-call.ts";
 import {
   absolutePaths,
   formatHeader,
@@ -92,13 +111,19 @@ import {
   selectAgent,
   totals,
 } from "./agent-bench/harness.ts";
-import type { Call, Mode, Options, RunRecord } from "./agent-bench/harness.ts";
+import type { Call, Options, RunRecord } from "./agent-bench/harness.ts";
 import {
   newInterview,
   nextMessage,
   parseAnswers,
   readTurnOutput,
 } from "./agent-bench/interview.ts";
+import {
+  formatReleaseReport,
+  readBenchNeeds,
+  readSpineBrief,
+} from "./agent-bench/release.ts";
+import type { StageRow } from "./agent-bench/release.ts";
 import {
   describeProject,
   killStrays,
@@ -108,7 +133,7 @@ import {
 import type { Exchange, Expect, InterviewRecord } from "./agent-bench/score.ts";
 import { secondAgent } from "./agent-bench/second-agent.ts";
 import { runSelectStage } from "./agent-bench/select.ts";
-import { runWireStage } from "./agent-bench/wire.ts";
+import { runWireStage, WIRE_MAX } from "./agent-bench/wire.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const benchDir = join(root, "scripts/agent-bench");
@@ -144,19 +169,17 @@ async function score(
   runDir: string,
   options: {
     brief: string;
-    mode: Mode;
     staticOnly: boolean;
     agent: string[];
     header?: string;
   }
-): Promise<number> {
+): Promise<{ code: number; report: string }> {
   const outDir = `${runDir.replace(/\/+$/, "")}.out`;
   const block = await freeBlock(`${runDir}#score`);
   const result = await scoreRun({
     runDir,
     outDir,
     expect: readExpect(options.brief),
-    mode: options.mode,
     block,
     staticOnly: options.staticOnly,
     secondAgent: secondAgent({ command: options.agent, env: process.env }),
@@ -165,7 +188,10 @@ async function score(
   writeFileSync(join(outDir, "score.md"), `${report}\n`);
   console.log(`\nProject: ${describeProject(runDir, result.project)}\n`);
   console.log(report);
-  return result.results.some((r) => r.verdict === "FAIL") ? 1 : 0;
+  return {
+    code: result.results.some((r) => r.verdict === "FAIL") ? 1 : 0,
+    report,
+  };
 }
 
 function gitText(args: string[]): string {
@@ -173,10 +199,10 @@ function gitText(args: string[]): string {
   return result.status === 0 ? result.stdout.trim() : "";
 }
 
-/** Runs the agent: one call in brief mode, the whole interview in interview mode. */
+/** Runs the whole interview, one agent call per turn, and records it. */
 async function converse(
   agent: Agent,
-  options: Options,
+  brief: string,
   outDir: string
 ): Promise<{ calls: Call[]; answers: number; end: string }> {
   const calls: Call[] = [];
@@ -184,29 +210,16 @@ async function converse(
   const record = (
     end: string
   ): { calls: Call[]; answers: number; end: string } => {
-    if (options.mode === "interview") {
-      const interview: InterviewRecord = { exchanges, end };
-      writeFileSync(
-        join(outDir, "interview.json"),
-        `${JSON.stringify(interview, null, 2)}\n`
-      );
-    }
+    const interview: InterviewRecord = { exchanges, end };
+    writeFileSync(
+      join(outDir, "interview.json"),
+      `${JSON.stringify(interview, null, 2)}\n`
+    );
     return { calls, answers: Math.max(0, calls.length - 1), end };
   };
 
-  if (options.mode === "brief") {
-    const prompt = readFileSync(join(benchDir, "prompt.md"), "utf-8").trim();
-    const out = await callAgent(agent, 1, prompt);
-    calls.push(callOf(1, out.code, readTurnOutput(out.stdout)));
-    return record(
-      out.timedOut
-        ? "the agent timed out"
-        : `the agent exited ${String(out.code)}`
-    );
-  }
-
   const answers = parseAnswers(
-    readFileSync(join(briefDir(options.brief), "answers.md"), "utf-8")
+    readFileSync(join(briefDir(brief), "answers.md"), "utf-8")
   );
   const state = newInterview();
   let message = readFileSync(join(benchDir, "opening.md"), "utf-8").trim();
@@ -320,12 +333,13 @@ async function runSelect(options: Options): Promise<number> {
   refuseRunsInRepo(options.runs);
   const command = await agentCommand(options);
   ensureCli(options);
-  return runSelectStage({
+  const outcome = await runSelectStage({
     command,
     runs: options.runs,
     words: options.select ?? [],
     keep: options.keep,
   });
+  return outcome.code;
 }
 
 /** The wiring stage: one agent task for each chosen module, in its own golden copy. */
@@ -333,26 +347,33 @@ async function runWire(options: Options): Promise<number> {
   refuseRunsInRepo(options.runs);
   const command = await agentCommand(options);
   ensureCli(options);
-  return runWireStage({
+  const outcome = await runWireStage({
     command,
     runs: options.runs,
     words: options.wire ?? [],
     ...(options.max === undefined ? {} : { max: options.max }),
     keep: options.keep,
   });
+  return outcome.code;
 }
 
-async function runAgent(options: Options): Promise<number> {
-  refuseRunsInRepo(options.runs);
-  const dir = briefDir(options.brief);
-  const expect = readExpect(options.brief);
-  if (expect.status) {
-    console.log(`agent-bench: brief ${options.brief} is a ${expect.status}`);
+interface SpineOutcome {
+  /** 0 when no bar line failed, 1 when one did, 2 when a process outlived the run. */
+  code: number;
+  report: string;
+  costUsd: number | "unknown";
+}
+
+/** One spine build of `brief`, scored. `tools` reuses a tools copy a release run made. */
+async function runSpine(
+  options: Options,
+  input: {
+    command: string[];
+    brief: string;
+    tools?: { bin: string; registry: string };
   }
-  const command = await agentCommand(options);
-
-  ensureCli(options);
-
+): Promise<SpineOutcome> {
+  const { command, brief } = input;
   const runId = runIdOf(new Date());
   const runDir = join(options.runs, runId);
   const outDir = `${runDir}.out`;
@@ -360,11 +381,7 @@ async function runAgent(options: Options): Promise<number> {
   stopOnSignal(runDir);
   await mkdir(join(outDir, "agent"), { recursive: true });
   await mkdir(join(outDir, "state"), { recursive: true });
-  if (options.mode === "brief") {
-    copyFileSync(join(dir, "brief.md"), join(runDir, "product-brief.md"));
-    copyFileSync(join(dir, "env"), join(runDir, "env"));
-  }
-  const { bin, registry } = installTools(join(outDir, "tools"));
+  const { bin, registry } = input.tools ?? installTools(join(outDir, "tools"));
   const block = await freeBlock(runDir);
 
   const agent: Agent = {
@@ -382,17 +399,17 @@ async function runAgent(options: Options): Promise<number> {
   };
 
   console.log(
-    `agent-bench: run ${runId}, ${options.mode} mode, brief ${options.brief}, block ${String(block)}, agent folder ${runDir}`
+    `agent-bench: run ${runId}, interview, brief ${brief}, block ${String(block)}, agent folder ${runDir}`
   );
   const started = Date.now();
-  const talk = await converse(agent, options, outDir);
+  const talk = await converse(agent, brief, outDir);
   const leftover = await killStrays(runDir);
   const minutes = Math.round((Date.now() - started) / 60_000);
   const sums = totals(talk.calls);
   const run: RunRecord = {
     runId,
-    brief: options.brief,
-    mode: options.mode,
+    brief,
+    mode: "interview",
     agent: command,
     revision: gitText(["rev-parse", "HEAD"]) || "unknown",
     tree: gitText(["status", "--porcelain"]) === "" ? "clean" : "dirty",
@@ -412,9 +429,8 @@ async function runAgent(options: Options): Promise<number> {
     console.error(`agent-bench: could not stop pid ${leftover.join(", ")}`);
   }
 
-  const exit = await score(runDir, {
-    brief: options.brief,
-    mode: options.mode,
+  const scored = await score(runDir, {
+    brief,
     staticOnly: options.staticOnly,
     agent: command,
     header: formatHeader(run),
@@ -422,15 +438,187 @@ async function runAgent(options: Options): Promise<number> {
   const strays = await killStrays(runDir);
   if (strays.length > 0) {
     console.error(`agent-bench: still running: pid ${strays.join(", ")}`);
-    return 2;
+    return { code: 2, report: scored.report, costUsd: sums.costUsd };
   }
   console.log(
     "\nagent-bench: no process the benchmark started is still running."
   );
-  return exit;
+  return { code: scored.code, report: scored.report, costUsd: sums.costUsd };
 }
 
-/** Scores a run folder again, with the brief and mode its `run.json` records. */
+/** The brief `--brief` names, or the one the rotation picks. */
+function interviewBrief(options: Options): string {
+  const brief = options.brief ?? readSpineBrief(root);
+  if (brief === undefined) {
+    fatal("no brief folder under scripts/agent-bench/briefs/");
+  }
+  return brief;
+}
+
+/** `--interview`: one spine build. */
+async function runInterview(options: Options): Promise<number> {
+  refuseRunsInRepo(options.runs);
+  const brief = interviewBrief(options);
+  const expect = readExpect(brief);
+  if (expect.status) {
+    console.log(`agent-bench: brief ${brief} is a ${expect.status}`);
+  }
+  const command = await agentCommand(options);
+  ensureCli(options);
+  return (await runSpine(options, { command, brief })).code;
+}
+
+function notRun(stage: StageRow["stage"]): StageRow {
+  return {
+    stage,
+    ran: "not called for",
+    result: "-",
+    minutes: 0,
+    costUsd: 0,
+    report: "",
+  };
+}
+
+function stageRow(
+  stage: StageRow["stage"],
+  outcome: StageOutcome | undefined
+): StageRow {
+  return outcome === undefined
+    ? notRun(stage)
+    : {
+        stage,
+        ran: outcome.ran,
+        result: outcome.result,
+        minutes: outcome.minutes,
+        costUsd: outcome.costUsd,
+        report: outcome.report,
+      };
+}
+
+/** `--release`: every stage the bench gate calls for, and one `report.md`. */
+async function runRelease(options: Options): Promise<number> {
+  refuseRunsInRepo(options.runs);
+  const needs = readBenchNeeds(root);
+  const brief = needs.spine.length > 0 ? interviewBrief(options) : undefined;
+  const waiting = needs.wire.filter((need) => need.waiting).length;
+  console.log(
+    [
+      `agent-bench: since ${needs.since} the bench gate calls for`,
+      `  selection: ${String(needs.select.length)} case(s)`,
+      `  wiring: ${String(needs.wire.length - waiting)} module(s), ${String(waiting)} waiting`,
+      `  spine: ${brief ?? "none"}`,
+    ].join("\n")
+  );
+  if (
+    needs.select.length === 0 &&
+    needs.wire.length === 0 &&
+    brief === undefined
+  ) {
+    console.log("agent-bench: nothing to run; no report written.");
+    return 0;
+  }
+  const command = await agentCommand(options);
+  ensureCli(options);
+
+  const runId = `release-${runIdOf(new Date())}`;
+  const out = join(options.runs, `${runId}.out`);
+  await mkdir(out, { recursive: true });
+  const started = Date.now();
+  let tools: StageContext["tools"] | undefined;
+  let select: StageOutcome | undefined;
+  let wire: StageOutcome | undefined;
+  if (needs.select.length > 0 || needs.wire.length > 0) {
+    const context = await openStage(options.runs, join(out, "tools"));
+    tools = context.tools;
+    try {
+      const jobs: Promise<{ wire: boolean; outcome: StageOutcome }>[] = [];
+      if (needs.select.length > 0) {
+        jobs.push(
+          runSelectStage({
+            command,
+            runs: options.runs,
+            words: ["changed"],
+            keep: options.keep,
+            context,
+          }).then((outcome) => ({ wire: false, outcome }))
+        );
+      }
+      if (needs.wire.length > 0) {
+        jobs.push(
+          runWireStage({
+            command,
+            runs: options.runs,
+            words: ["changed"],
+            max: WIRE_MAX,
+            keep: options.keep,
+            context,
+          }).then((outcome) => ({ wire: true, outcome }))
+        );
+      }
+      // Settle both before the server stops, so a throw in one stage never pulls the
+      // database from under the other.
+      for (const entry of await Promise.allSettled(jobs)) {
+        if (entry.status === "rejected") {
+          throw entry.reason;
+        }
+        if (entry.value.wire) {
+          wire = entry.value.outcome;
+        } else {
+          select = entry.value.outcome;
+        }
+      }
+    } finally {
+      closeStage(context);
+    }
+  }
+
+  let spine: StageRow = notRun("spine");
+  let spineCode = 0;
+  if (brief !== undefined) {
+    const spineStarted = Date.now();
+    const outcome = await runSpine(options, {
+      command,
+      brief,
+      ...(tools === undefined ? {} : { tools }),
+    });
+    spineCode = outcome.code;
+    const fails = parseSpineBlock(brief, outcome.report).fails.length;
+    spine = {
+      stage: "spine",
+      ran: `${brief}, interview`,
+      result: `${String(fails)} FAIL line(s)`,
+      minutes: Math.round((Date.now() - spineStarted) / 60_000),
+      costUsd: outcome.costUsd,
+      report: outcome.report,
+    };
+  }
+
+  const report = formatReleaseReport(
+    {
+      revision: gitText(["rev-parse", "HEAD"]) || "unknown",
+      tree: gitText(["status", "--porcelain"]) === "" ? "clean" : "dirty",
+      run: runId,
+      agent: command,
+      since: needs.since,
+      minutes: Math.round((Date.now() - started) / 60_000),
+    },
+    [stageRow("selection", select), stageRow("wiring", wire), spine]
+  );
+  const file = join(out, "report.md");
+  writeFileSync(file, `${report}\n`);
+  console.log(
+    [
+      "",
+      report,
+      "",
+      `agent-bench: report at ${file}`,
+      "agent-bench: copy it into docs/research/ as NNNN-research-agent-bench-<slug>-YYYY-MM-DD.md for the release preflight.",
+    ].join("\n")
+  );
+  return Math.max(select?.code ?? 0, wire?.code ?? 0, spineCode);
+}
+
+/** Scores a run folder again, with the brief its `run.json` records. */
 async function rescore(options: Options): Promise<number> {
   const runDir = resolve(options.scoreDir ?? "");
   if (!existsSync(runDir)) {
@@ -441,10 +629,13 @@ async function rescore(options: Options): Promise<number> {
   const run = existsSync(runFile)
     ? (JSON.parse(readFileSync(runFile, "utf-8")) as RunRecord)
     : undefined;
+  const brief = run?.brief ?? options.brief;
+  if (brief === undefined) {
+    fatal(`no run.json beside ${runDir}; name its brief with --brief <name>`);
+  }
   const command = options.staticOnly ? [] : await agentCommand(options);
-  const code = await score(runDir, {
-    brief: run?.brief ?? options.brief,
-    mode: run?.mode ?? options.mode,
+  const { code } = await score(runDir, {
+    brief,
     staticOnly: options.staticOnly,
     agent: command,
     header: [
@@ -467,20 +658,41 @@ if (options.unknown.length > 0) {
     `unknown option ${options.unknown.join(", ")}; see the comment at the top of scripts/agent-bench.ts`
   );
 }
-if (options.select !== undefined && options.wire !== undefined) {
-  fatal("--select and --wire are two stages; run one at a time");
+const chosen = [
+  options.release ? "--release" : undefined,
+  options.select === undefined ? undefined : "--select",
+  options.wire === undefined ? undefined : "--wire",
+  options.interview ? "--interview" : undefined,
+  options.scoreDir === undefined ? undefined : "--score",
+].filter((flag) => flag !== undefined);
+if (
+  options.brief !== undefined &&
+  !options.interview &&
+  options.scoreDir === undefined
+) {
+  fatal("--brief names the interview's brief; add --interview");
+}
+if (chosen.length === 0) {
+  fatal(
+    "choose what to run: --release, --select, --wire, --interview or --score <run-dir>"
+  );
+}
+if (chosen.length > 1) {
+  fatal(`${chosen.join(" and ")} are separate runs; choose one`);
 }
 if (options.max !== undefined && options.wire === undefined) {
   fatal("--max limits --wire; it takes no effect alone");
 }
 try {
   let code: number;
-  if (options.wire !== undefined) {
+  if (options.release) {
+    code = await runRelease(options);
+  } else if (options.wire !== undefined) {
     code = await runWire(options);
   } else if (options.select !== undefined) {
     code = await runSelect(options);
-  } else if (options.scoreDir === undefined) {
-    code = await runAgent(options);
+  } else if (options.interview) {
+    code = await runInterview(options);
   } else {
     code = await rescore(options);
   }

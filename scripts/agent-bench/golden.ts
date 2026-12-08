@@ -391,11 +391,17 @@ export async function runLogged(
  * Make a task's copy of the base at `dest`: the files without `node_modules`, an offline
  * install from the shared store, its own branch and database on `server`, and its env
  * files. Every step's output goes to `<dest>.log`. Throws a `StepError` on a failed step.
+ * `branch` defaults to `copyBranch(dest)`; two copies of one case on one server need two.
  */
 export async function makeCopy(
   base: Base,
   dest: string,
-  options: { server: Server; runs: string; env?: Record<string, string> }
+  options: {
+    server: Server;
+    runs: string;
+    env?: Record<string, string>;
+    branch?: string;
+  }
 ): Promise<void> {
   const log = `${dest}.log`;
   const env = { ...offlineEnv(goldenEnv(options.runs)), ...options.env };
@@ -410,7 +416,7 @@ export async function makeCopy(
   await pointAtServer(dest, options.server.url);
   const steps: [string, string[]][] = [
     ["pnpm", ["install", "--offline", "--frozen-lockfile"]],
-    ["git", ["checkout", "--quiet", "-b", copyBranch(dest)]],
+    ["git", ["checkout", "--quiet", "-b", options.branch ?? copyBranch(dest)]],
     ["pnpm", ["db:setup", "--server"]],
     ["pnpm", ["env:setup"]],
   ];

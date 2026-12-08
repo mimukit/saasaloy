@@ -1,6 +1,7 @@
 // How every stage of the agent benchmark starts an agent: the tools copy outside the repo,
 // the agent's environment, one agent call, and the clean-up on a signal. The spine build
-// in `../agent-bench.ts` and the selection stage in `./select.ts` share them.
+// in `../agent-bench.ts` and the selection and wiring stages share them, and `--release`
+// shares one tools copy, one Postgres container and one golden base across its stages.
 //
 // Imports node: builtins and the files beside it. Node 24 strips the types.
 
@@ -15,6 +16,8 @@ import {
 import { open } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
+import { ensureBase, startServer, stopServer } from "./golden.ts";
+import type { Base, Server } from "./golden.ts";
 import { cleanEnv, runnerShim } from "./harness.ts";
 import type { Call } from "./harness.ts";
 import {
@@ -186,4 +189,62 @@ export function callOf(
     call.subtype = output.subtype;
   }
   return call;
+}
+
+/** What a selection or wiring stage needs before its first copy. */
+export interface StageContext {
+  tools: { bin: string; registry: string };
+  server: Server;
+  base: Base;
+}
+
+/**
+ * Installs the tools, starts one Postgres container and builds or reuses the golden base.
+ * The caller stops the server with `closeStage`, also when a later step throws.
+ */
+export async function openStage(
+  runs: string,
+  toolsDir: string
+): Promise<StageContext> {
+  const tools = installTools(toolsDir);
+  const server = await startServer();
+  try {
+    return { tools, server, base: await ensureBase(runs, server) };
+  } catch (error) {
+    stopServer(server);
+    throw error;
+  }
+}
+
+export function closeStage(context: StageContext): void {
+  stopServer(context.server);
+}
+
+/** What a stage hands back to `--release` for its report. */
+export interface StageOutcome {
+  /** 0 when nothing failed, 1 when something did. */
+  code: number;
+  /** The stage's own report, as written to its out folder. */
+  report: string;
+  reportFile: string;
+  minutes: number;
+  costUsd: number | "unknown";
+  /** What ran, such as `12 case(s)`. */
+  ran: string;
+  /** The verdict counts, such as `11 PASS, 1 FAIL`. */
+  result: string;
+}
+
+/** The sum of the costs, or "unknown" when one is unknown; 0 when nothing ran. */
+export function stageCost(
+  costs: readonly (number | "unknown")[]
+): number | "unknown" {
+  let sum = 0;
+  for (const cost of costs) {
+    if (cost === "unknown") {
+      return "unknown";
+    }
+    sum += cost;
+  }
+  return Math.round(sum * 100) / 100;
 }

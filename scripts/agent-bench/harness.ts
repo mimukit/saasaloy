@@ -15,15 +15,15 @@ import {
   homeBlock,
 } from "../../packages/cli/templates/base/packages/env/src/dev-ports.ts";
 
-export type Mode = "brief" | "interview";
-
 export interface Options {
   /** `--score <dir>`: score an earlier run folder, run no agent. */
   scoreDir?: string;
-  /** `--brief <name>`: the folder under `scripts/agent-bench/briefs/`. */
-  brief: string;
-  /** `--interview`: start from one sentence and answer the interview from `answers.md`. */
-  mode: Mode;
+  /** `--brief <name>`: the interview's folder under `scripts/agent-bench/briefs/`. */
+  brief?: string;
+  /** `--interview`: one spine build, from one sentence, answered from `answers.md`. */
+  interview: boolean;
+  /** `--release`: the stages the bench gate calls for, in one run and one report. */
+  release: boolean;
   /** `--agent "<command>"`: the agent command, split on spaces. */
   agent: string[] | undefined;
   /** `--runs <dir>`: where run folders go. Must be outside the repo. */
@@ -80,8 +80,8 @@ export function defaultRuns(home = homedir()): string {
 
 export function parseArgs(argv: string[], home = homedir()): Options {
   const options: Options = {
-    brief: "shelfnote",
-    mode: "brief",
+    interview: false,
+    release: false,
     agent: undefined,
     runs: defaultRuns(home),
     build: true,
@@ -107,7 +107,9 @@ export function parseArgs(argv: string[], home = homedir()): Options {
     } else if (arg === "--brief") {
       options.brief = value() ?? options.brief;
     } else if (arg === "--interview") {
-      options.mode = "interview";
+      options.interview = true;
+    } else if (arg === "--release") {
+      options.release = true;
     } else if (arg === "--agent") {
       const text = value();
       options.agent = text === undefined ? undefined : splitCommand(text);
@@ -258,7 +260,8 @@ export function totals(calls: Call[]): {
 export interface RunRecord {
   runId: string;
   brief: string;
-  mode: Mode;
+  /** Always `interview`; the `Mode:` line tells a spine result from an older run. */
+  mode: "interview";
   agent: string[];
   revision: string;
   tree: "clean" | "dirty";
@@ -267,7 +270,7 @@ export interface RunRecord {
   calls: Call[];
   turns: number | "unknown";
   costUsd: number | "unknown";
-  /** Messages the scripted owner sent after the opening; 0 in brief mode. */
+  /** Messages the scripted owner sent after the opening. */
   answers: number;
   /** Why the run ended. */
   end: string;

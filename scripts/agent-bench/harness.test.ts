@@ -27,8 +27,9 @@ import type { RunRecord } from "./harness.ts";
 describe("parseArgs", () => {
   it("leaves the agent unset until the user selects one", () => {
     const options = parseArgs([], "/home/u");
-    assert.equal(options.brief, "shelfnote");
-    assert.equal(options.mode, "brief");
+    assert.equal(options.brief, undefined);
+    assert.equal(options.interview, false);
+    assert.equal(options.release, false);
     assert.equal(options.agent, undefined);
     assert.equal(options.runs, "/home/u/.cache/saasaloy-bench");
     assert.equal(options.build, true);
@@ -50,7 +51,7 @@ describe("parseArgs", () => {
       ],
       "/home/u"
     );
-    assert.equal(options.mode, "interview");
+    assert.equal(options.interview, true);
     assert.equal(options.brief, "prepline");
     assert.deepEqual(options.agent, [
       "node",
@@ -61,6 +62,13 @@ describe("parseArgs", () => {
     assert.equal(options.runs, "/tmp/runs");
     assert.equal(options.build, false);
     assert.equal(options.staticOnly, true);
+  });
+
+  it("reads --release", () => {
+    const options = parseArgs(["--release", "--agent", "claude"], "/home/u");
+    assert.equal(options.release, true);
+    assert.equal(options.interview, false);
+    assert.deepEqual(options.agent, ["claude"]);
   });
 
   it("reads --select with its words, an empty --select, and --keep", () => {

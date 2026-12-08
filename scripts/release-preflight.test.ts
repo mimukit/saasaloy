@@ -17,9 +17,16 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { formatReleaseReport } from "./agent-bench/release.ts";
+import type { StageRow } from "./agent-bench/release.ts";
+import { loadCases } from "./agent-bench/cases.ts";
+import { formatSelectReport } from "./agent-bench/select.ts";
+import { formatWireReport } from "./agent-bench/wire.ts";
+import { selectAllHits } from "./bench-gate.ts";
 import {
   BASE_SKILLS,
   benchBriefs,
+  benchNeeds,
   checkTagPublished,
   badFootersMessage,
   benchmarkMessage,
@@ -27,7 +34,6 @@ import {
   checkUpdateNotes,
   cliSurface,
   GATE_SCRIPTS,
-  gatedPaths,
   hasGitHubToken,
   isBreakingCommit,
   lateNoteMessage,
@@ -38,7 +44,11 @@ import {
   parseBenchReport,
   releaseSkills,
   REPORT_NAME,
+  SELECT_ALL_PATHS,
   shouldSkipGate,
+  SPINE_SKILLS,
+  spineBrief,
+  spineHits,
   staleDocsMessage,
   staleMainMessage,
   UNATTENDED_CLI_CONTRACT,
@@ -48,7 +58,13 @@ import {
   verifiedShaMessage,
 } from "./release-preflight.ts";
 import { MVP_MODULES } from "./scaffold-check.ts";
-import type { Git, NpmView, NpmViewResult } from "./release-preflight.ts";
+import type {
+  BenchNeeds,
+  Git,
+  NpmView,
+  NpmViewResult,
+  Staleness,
+} from "./release-preflight.ts";
 
 describe("shouldSkipGate", () => {
   it("is off when the variable is unset", () => {
@@ -729,50 +745,50 @@ describe("llmsSurfaceProblems", () => {
   });
 });
 
-// Plan 0109, "Which releases need a run": a release that changes a base skill, the
-// unattended CLI contract or a module of the MVP set calls for a score report for the three
-// benchmark briefs with no FAIL line. Any other release calls for none. The preflight only
-// warns: the benchmark runs on demand and never blocks a release.
-describe("gatedPaths", () => {
-  it("names a base skill, a contract file and a module of the MVP set", () => {
+// Plan 0134, Phase 5 (ADR 0074): from the changes since the last tag, a release calls for a
+// selection result for each case `--select changed` picks, a wiring result for each module
+// `--wire changed --max 6` picks, and a spine result only when a spine path changed. The
+// preflight only warns: the benchmark runs on demand and never blocks a release.
+describe("spineHits", () => {
+  it("names a spine skill and a contract file", () => {
     assert.deepEqual(
-      gatedPaths([
+      spineHits([
         `${BASE_SKILLS}saasaloy-build/SKILL.md`,
+        `${BASE_SKILLS}saasaloy-landing-copy/SKILL.md`,
         "packages/cli/src/commands/env.ts",
-        "modules/auth/files/src/auth.ts",
-        "modules/database-postgres/registry-item.json",
       ]),
       [
         `${BASE_SKILLS}saasaloy-build/SKILL.md`,
+        `${BASE_SKILLS}saasaloy-landing-copy/SKILL.md`,
         "packages/cli/src/commands/env.ts",
-        "modules/auth/files/src/auth.ts",
-        "modules/database-postgres/registry-item.json",
       ]
     );
   });
 
-  it("passes over docs, other CLI files, other modules and a contract file's test", () => {
+  it("passes over another base skill, a module, AGENTS.md and a contract file's test", () => {
     assert.deepEqual(
-      gatedPaths([
-        "docs/wiki/getting-started.md",
-        "packages/cli/src/commands/add.ts",
-        "packages/cli/src/commands/env.test.ts",
-        "modules/teams/files/src/teams.ts",
-        "modules/cms/registry-item.json",
-        "modules/authx/README.md",
+      spineHits([
+        `${BASE_SKILLS}saasaloy-deploy/SKILL.md`,
+        `${BASE_SKILLS}saasaloy-env/SKILL.md`,
+        "modules/auth/files/src/auth.ts",
         "packages/cli/templates/base/AGENTS.md",
+        "packages/cli/src/commands/env.test.ts",
       ]),
       []
     );
   });
 
-  it("takes the MVP set from scaffold-check and the contract from ADR 0046's files", () => {
-    assert.ok(MVP_MODULES.length > 0);
-    for (const name of MVP_MODULES) {
-      assert.deepEqual(gatedPaths([`modules/${name}/x`]), [
-        `modules/${name}/x`,
-      ]);
-    }
+  it("holds the five spine skills and ADR 0046's contract files", () => {
+    assert.deepEqual(
+      [...SPINE_SKILLS],
+      [
+        "saasaloy-setup",
+        "saasaloy-build",
+        "saasaloy-feature",
+        "saasaloy-landing-copy",
+        "saasaloy-design",
+      ]
+    );
     assert.deepEqual(
       [...UNATTENDED_CLI_CONTRACT],
       [
@@ -784,6 +800,7 @@ describe("gatedPaths", () => {
         "packages/cli/src/commands/list.ts",
       ]
     );
+    assert.ok(SELECT_ALL_PATHS.includes("llms.txt"));
   });
 });
 
@@ -797,10 +814,115 @@ describe("benchBriefs", () => {
   });
 });
 
+describe("benchNeeds and checkBenchmark for a release", () => {
+  const root = join(import.meta.dirname, "..");
+  const cases = loadCases(root, MVP_MODULES);
+  const needsFor = (changed: string[], modules: string[]) =>
+    benchNeeds({
+      cases,
+      golden: MVP_MODULES,
+      wired: new Set(),
+      changes: {
+        since: "v0.14.0",
+        selectAll: selectAllHits(changed),
+        modules: modules.map((module) => ({
+          module,
+          lines: 10,
+          paths: [`modules/${module}/skills/x/SKILL.md`],
+          via: [],
+        })),
+      },
+      changed,
+    });
+  const check = (changed: string[], modules: string[]) =>
+    checkBenchmark({
+      needs: needsFor(changed, modules),
+      reports: [],
+      briefs: ["prepline", "receiptbox", "shelfnote"],
+      stale: (revision) => new Map<string, Staleness>().get(revision),
+    });
+
+  it("asks a module-only release for selection and wiring, and no spine build", () => {
+    const needs = needsFor(
+      ["modules/storage/skills/saasaloy-storage/SKILL.md"],
+      ["storage"]
+    );
+    assert.ok(needs.select.some((need) => need.id === "storage-local"));
+    assert.ok(needs.select.every((need) => need.modules.includes("storage")));
+    assert.deepEqual(
+      needs.wire.map((need) => [need.module, need.waiting]),
+      [["storage", false]]
+    );
+    assert.deepEqual(needs.spine, []);
+    const result = check(
+      ["modules/storage/skills/saasaloy-storage/SKILL.md"],
+      ["storage"]
+    );
+    assert.equal(result.needed.length, 2);
+    assert.match(result.needed[0] ?? "", /^selection: /);
+    assert.match(result.needed[1] ?? "", /^wiring: storage/);
+    assert.equal(result.spineBrief, undefined);
+    assert.match(result.problems.join("\n"), /no covering selection result/);
+    assert.match(result.problems.join("\n"), /no covering wiring result/);
+    assert.doesNotMatch(result.problems.join("\n"), /spine/);
+  });
+
+  it("asks a saasaloy-deploy-only release for nothing", () => {
+    const result = check([`${BASE_SKILLS}saasaloy-deploy/SKILL.md`], []);
+    assert.deepEqual(result.needed, []);
+    assert.deepEqual(result.problems, []);
+  });
+
+  it("asks a saasaloy-build change for one spine build and nothing else", () => {
+    const result = check([`${BASE_SKILLS}saasaloy-build/SKILL.md`], []);
+    assert.equal(result.needed.length, 1);
+    assert.match(result.needed[0] ?? "", /^spine: .*saasaloy-build/);
+    assert.equal(result.spineBrief, "prepline");
+    assert.deepEqual(result.problems, [
+      "no covering spine result (an interview build of a brief)",
+    ]);
+  });
+
+  it("asks a discovery file change for every selection case", () => {
+    const needs = needsFor(["llms.txt"], []);
+    assert.equal(needs.select.length, cases.length);
+    assert.deepEqual(needs.wire, []);
+    assert.deepEqual(needs.spine, []);
+  });
+
+  it("lists the modules past --max 6 as waiting", () => {
+    const modules = [
+      "storage",
+      "kv",
+      "queue",
+      "sms",
+      "logger",
+      "payment",
+      "subscription",
+      "teams",
+    ];
+    const needs = needsFor(
+      modules.map((module) => `modules/${module}/skills/x/SKILL.md`),
+      modules
+    );
+    const picked = needs.wire.filter((need) => !need.waiting);
+    assert.ok(picked.length >= 6);
+    assert.ok(needs.wire.some((need) => need.waiting));
+  });
+});
+
 const REV = "0123456789abcdef0123456789abcdef01234567";
-const score = (brief: string, rows: string, mode = "interview", rev = REV) =>
+const OLD = "abcdef1";
+const PASS_ROW = "| 1  | Landing      | PASS   | ok     |";
+const FAIL_ROW = "| 4  | Entity       | FAIL   | no app |";
+const spineText = (
+  brief: string,
+  rows: string,
+  mode = "interview",
+  rev = REV
+) =>
   [
-    `# Agent benchmark: ${brief}`,
+    `## Agent benchmark: ${brief}`,
     "",
     `Brief: ${brief}`,
     `Mode: ${mode}`,
@@ -811,8 +933,78 @@ const score = (brief: string, rows: string, mode = "interview", rev = REV) =>
     rows,
     "",
   ].join("\n");
-const PASS_ROW = "| 1  | Landing      | PASS   | ok     |";
-const FAIL_ROW = "| 4  | Entity       | FAIL   | no app |";
+const selectText = (rows: [string, "PASS" | "FAIL"][], rev = REV) =>
+  formatSelectReport(
+    {
+      revision: rev,
+      tree: "clean",
+      run: "select-x",
+      agent: ["claude"],
+      base: "h",
+      selection: "changed",
+      since: "v0.14.0",
+      minutes: 3,
+    },
+    rows.map(([id, verdict]) => ({
+      id,
+      why: "changed: storage",
+      verdict,
+      detail: verdict === "PASS" ? "named storage" : "named kv",
+      turns: 4,
+      costUsd: 0.1,
+    }))
+  );
+const wireText = (
+  rows: [string[], "PASS" | "FAIL"][],
+  waiting: string[] = [],
+  rev = REV
+) =>
+  formatWireReport(
+    {
+      revision: rev,
+      tree: "clean",
+      run: "wire-x",
+      agent: ["claude"],
+      base: "h",
+      selection: "changed --max 6",
+      since: "v0.14.0",
+      minutes: 12,
+    },
+    rows.map(([modules, verdict]) => ({
+      modules,
+      id: `${modules[0] ?? "x"}-local`,
+      why: "never wired, 10 lines",
+      verdict,
+      detail: verdict === "PASS" ? "static checks" : "pnpm check exited 1",
+      minutes: 9.5,
+      turns: 30,
+      costUsd: 0.8,
+    })),
+    waiting.map((module) => ({
+      module,
+      caseId: `${module}-local`,
+      why: "3 lines",
+    }))
+  );
+const release = (...stages: [StageRow["stage"], string][]) =>
+  formatReleaseReport(
+    {
+      revision: REV,
+      tree: "clean",
+      run: "release-x",
+      agent: ["claude"],
+      since: "v0.14.0",
+      minutes: 20,
+    },
+    stages.map(([stage, report]) => ({
+      stage,
+      ran: "1",
+      result: "1 PASS, 0 FAIL",
+      minutes: 5,
+      costUsd: 1,
+      report,
+    }))
+  );
 
 describe("REPORT_NAME and parseBenchReport", () => {
   it("matches a research report of the benchmark only", () => {
@@ -823,130 +1015,269 @@ describe("REPORT_NAME and parseBenchReport", () => {
     );
   });
 
-  it("reads each brief's mode and revision, and each FAIL line", () => {
+  it("reads the selection, wiring and spine blocks of a --release report", () => {
     const report = parseBenchReport(
-      "0012-research-agent-bench-x-2026-11-20.md",
-      `# Report\n\n${score("shelfnote", PASS_ROW)}\n${score("prepline", FAIL_ROW, "brief")}\nFAIL 4: stop point: x\n`
+      "0018-research-agent-bench-v0-15-0-2026-12-08.md",
+      release(
+        ["selection", selectText([["storage-local", "PASS"]])],
+        ["wiring", wireText([[["storage", "storage-memory"], "FAIL"]], ["kv"])],
+        ["spine", spineText("prepline", FAIL_ROW)]
+      )
     );
-    assert.deepEqual(report.briefs, [
-      { brief: "shelfnote", mode: "interview", revision: REV },
-      { brief: "prepline", mode: "brief", revision: REV },
+    assert.deepEqual(report.select, [
+      {
+        revision: REV,
+        rows: [
+          { id: "storage-local", verdict: "PASS", detail: "named storage" },
+        ],
+      },
     ]);
-    assert.deepEqual(report.fails, [FAIL_ROW, "FAIL 4: stop point: x"]);
+    assert.deepEqual(report.wire, [
+      {
+        revision: REV,
+        rows: [
+          {
+            modules: ["storage", "storage-memory"],
+            id: "storage-local",
+            verdict: "FAIL",
+            detail: "pnpm check exited 1",
+          },
+        ],
+        waiting: ["kv"],
+      },
+    ]);
+    assert.deepEqual(report.spine, [
+      {
+        brief: "prepline",
+        mode: "interview",
+        revision: REV,
+        fails: [FAIL_ROW],
+      },
+    ]);
+  });
+
+  it("still reads an older report of three score.md blocks", () => {
+    const report = parseBenchReport(
+      "0016-research-agent-bench-x-2026-11-21.md",
+      `# Report\n\n| Brief | PASS | FAIL |\n\n${spineText("shelfnote", PASS_ROW)}\n${spineText("prepline", FAIL_ROW, "brief")}\nFAIL 4: stop point: x\n`
+    );
+    assert.deepEqual(report.spine, [
+      { brief: "shelfnote", mode: "interview", revision: REV, fails: [] },
+      {
+        brief: "prepline",
+        mode: "brief",
+        revision: REV,
+        fails: [FAIL_ROW, "FAIL 4: stop point: x"],
+      },
+    ]);
+    assert.deepEqual(report.select, []);
+    assert.deepEqual(report.wire, []);
   });
 });
 
-describe("checkBenchmark", () => {
+describe("checkBenchmark coverage", () => {
   const briefs = ["prepline", "receiptbox", "shelfnote"];
-  const all = (rows: string) =>
-    briefs.map((brief) => score(brief, rows)).join("\n");
+  const fresh: Staleness = {
+    selectAll: false,
+    modules: new Set(),
+    spine: false,
+  };
+  const stale = (revision: string): Staleness | undefined => {
+    if (revision === REV) {
+      return fresh;
+    }
+    return revision === OLD
+      ? { selectAll: false, modules: new Set(["storage"]), spine: true }
+      : undefined;
+  };
+  const needs = (over: Partial<BenchNeeds> = {}): BenchNeeds => ({
+    since: "v0.14.0",
+    select: [
+      { id: "storage-local", modules: ["storage", "storage-memory"], why: "" },
+    ],
+    wire: [
+      { module: "storage", caseId: "storage-local", why: "", waiting: false },
+      { module: "kv", caseId: "kv-local", why: "", waiting: true },
+    ],
+    spine: [],
+    ...over,
+  });
   const report = (file: string, text: string) => parseBenchReport(file, text);
-  const covers = (revision: string) => revision === REV;
-  const SKILL = `${BASE_SKILLS}saasaloy-setup/SKILL.md`;
+  const A = "0018-research-agent-bench-a-2026-12-08.md";
+  const B = "0019-research-agent-bench-b-2026-12-09.md";
 
-  it("passes with no report when no gated path changed", () => {
+  it("clears a release report with PASS rows and a waiting module", () => {
     const result = checkBenchmark({
-      changed: ["docs/wiki/reference.md", "packages/cli/src/commands/add.ts"],
-      reports: [],
-      briefs,
-      covers,
-    });
-    assert.deepEqual(result.needed, []);
-    assert.deepEqual(result.problems, []);
-  });
-
-  it("suggests a run for a gated change with no report, and lets the release go on", () => {
-    const result = checkBenchmark({
-      changed: [SKILL],
-      reports: [],
-      briefs,
-      covers,
-    });
-    assert.deepEqual(result.needed, [SKILL]);
-    assert.match(result.problems.join("\n"), /no score report/);
-    assert.match(benchmarkMessage(result), /saasaloy-setup\/SKILL\.md/);
-    assert.match(benchmarkMessage(result), /The release may go on/);
-  });
-
-  it("suggests a run when the covering report holds a FAIL line", () => {
-    const result = checkBenchmark({
-      changed: [SKILL],
-      reports: [
-        report("0012-research-agent-bench-a-2026-11-20.md", all(FAIL_ROW)),
-      ],
-      briefs,
-      covers,
-    });
-    assert.match(result.problems.join("\n"), /FAIL/);
-  });
-
-  it("passes a report for the three briefs with no FAIL line", () => {
-    const result = checkBenchmark({
-      changed: [SKILL],
-      reports: [
-        report("0012-research-agent-bench-a-2026-11-20.md", all(PASS_ROW)),
-      ],
-      briefs,
-      covers,
-    });
-    assert.deepEqual(result.problems, []);
-    assert.equal(result.cleared, "0012-research-agent-bench-a-2026-11-20.md");
-  });
-
-  it("does not count a report that misses a brief, ran brief mode, or scored an older revision", () => {
-    const missing = checkBenchmark({
-      changed: [SKILL],
+      needs: needs(),
       reports: [
         report(
-          "0012-research-agent-bench-a-2026-11-20.md",
-          score("shelfnote", PASS_ROW)
+          A,
+          release(
+            ["selection", selectText([["storage-local", "PASS"]])],
+            [
+              "wiring",
+              wireText([[["storage", "storage-memory"], "PASS"]], ["kv"]),
+            ]
+          )
         ),
       ],
       briefs,
-      covers,
+      stale,
+    });
+    assert.deepEqual(result.problems, []);
+    assert.deepEqual(result.cleared, [A]);
+  });
+
+  it("warns on a FAIL row in a covering result, and lets the release go on", () => {
+    const result = checkBenchmark({
+      needs: needs(),
+      reports: [
+        report(
+          A,
+          release(
+            ["selection", selectText([["storage-local", "FAIL"]])],
+            ["wiring", wireText([[["storage"], "FAIL"]], ["kv"])]
+          )
+        ),
+      ],
+      briefs,
+      stale,
+    });
+    assert.match(result.problems.join("\n"), /selection storage-local FAIL/);
+    assert.match(
+      result.problems.join("\n"),
+      /wiring storage \(storage-local\) FAIL/
+    );
+    assert.match(benchmarkMessage(result), /The release may go on/);
+    assert.match(benchmarkMessage(result), /--release/);
+  });
+
+  it("does not count a result whose module changed after it, or that is not an ancestor", () => {
+    const result = checkBenchmark({
+      needs: needs(),
+      reports: [
+        report(
+          A,
+          release(
+            ["selection", selectText([["storage-local", "PASS"]], OLD)],
+            ["wiring", wireText([[["storage"], "PASS"]], ["kv"], "fedcba9")]
+          )
+        ),
+      ],
+      briefs,
+      stale,
     });
     assert.match(
-      missing.problems.join("\n"),
-      /no score for the brief prepline/
+      result.problems.join("\n"),
+      /no covering selection result for 1 case\(s\): storage-local/
     );
-    const briefMode = checkBenchmark({
-      changed: [SKILL],
-      reports: [
-        report(
-          "0012-research-agent-bench-a-2026-11-20.md",
-          briefs.map((b) => score(b, PASS_ROW, "brief")).join("\n")
-        ),
-      ],
-      briefs,
-      covers,
-    });
-    assert.match(briefMode.problems.join("\n"), /brief mode, not interview/);
-    const old = checkBenchmark({
-      changed: [SKILL],
-      reports: [
-        report(
-          "0012-research-agent-bench-a-2026-11-20.md",
-          briefs
-            .map((b) => score(b, PASS_ROW, "interview", "abcdef1"))
-            .join("\n")
-        ),
-      ],
-      briefs,
-      covers,
-    });
-    assert.match(old.problems.join("\n"), /abcdef1/);
+    assert.match(
+      result.problems.join("\n"),
+      /no covering wiring result for 2 module\(s\): storage, kv/
+    );
   });
 
-  it("takes the newest report that covers this release", () => {
+  it("takes the newest covering result", () => {
     const result = checkBenchmark({
-      changed: [SKILL],
+      needs: needs({ wire: [] }),
       reports: [
-        report("0012-research-agent-bench-a-2026-11-20.md", all(PASS_ROW)),
-        report("0013-research-agent-bench-b-2026-11-21.md", all(FAIL_ROW)),
+        report(A, selectText([["storage-local", "PASS"]])),
+        report(B, selectText([["storage-local", "FAIL"]])),
       ],
       briefs,
-      covers,
+      stale,
     });
-    assert.match(result.problems.join("\n"), /0013-research-agent-bench-b/);
+    assert.match(result.problems.join("\n"), new RegExp(B));
+  });
+
+  it("needs an interview spine result with no spine change after it", () => {
+    const spineNeeds = needs({
+      select: [],
+      wire: [],
+      spine: [`${BASE_SKILLS}saasaloy-setup/SKILL.md`],
+    });
+    const briefMode = checkBenchmark({
+      needs: spineNeeds,
+      reports: [report(A, spineText("shelfnote", PASS_ROW, "brief"))],
+      briefs,
+      stale,
+    });
+    assert.match(briefMode.problems.join("\n"), /no covering spine result/);
+    const old = checkBenchmark({
+      needs: spineNeeds,
+      reports: [report(A, spineText("shelfnote", PASS_ROW, "interview", OLD))],
+      briefs,
+      stale,
+    });
+    assert.match(old.problems.join("\n"), /no covering spine result/);
+    const failed = checkBenchmark({
+      needs: spineNeeds,
+      reports: [report(A, spineText("shelfnote", FAIL_ROW))],
+      briefs,
+      stale,
+    });
+    assert.match(failed.problems.join("\n"), /spine shelfnote: \| 4/);
+    const passed = checkBenchmark({
+      needs: spineNeeds,
+      reports: [report(A, spineText("shelfnote", PASS_ROW))],
+      briefs,
+      stale,
+    });
+    assert.deepEqual(passed.problems, []);
+    assert.deepEqual(passed.cleared, [A]);
+    assert.equal(passed.spineBrief, "prepline");
+  });
+});
+
+describe("spineBrief", () => {
+  const reportOf = (file: string, ...briefs: string[]) =>
+    parseBenchReport(
+      file,
+      briefs.map((brief) => spineText(brief, PASS_ROW)).join("\n")
+    );
+
+  it("takes a brief with no spine result first, by name", () => {
+    assert.equal(
+      spineBrief(
+        ["prepline", "receiptbox", "shelfnote"],
+        [reportOf("0014-research-agent-bench-a-2026-11-20.md", "prepline")]
+      ),
+      "receiptbox"
+    );
+  });
+
+  it("takes the brief whose newest spine result is the oldest", () => {
+    assert.equal(
+      spineBrief(
+        ["prepline", "receiptbox", "shelfnote"],
+        [
+          reportOf(
+            "0014-research-agent-bench-a-2026-11-20.md",
+            "prepline",
+            "receiptbox",
+            "shelfnote"
+          ),
+          reportOf("0018-research-agent-bench-b-2026-12-08.md", "prepline"),
+          reportOf("0019-research-agent-bench-c-2026-12-09.md", "shelfnote"),
+        ]
+      ),
+      "receiptbox"
+    );
+  });
+
+  it("ignores a brief-mode result", () => {
+    assert.equal(
+      spineBrief(
+        ["prepline", "shelfnote"],
+        [
+          parseBenchReport(
+            "0018-research-agent-bench-b-2026-12-08.md",
+            spineText("prepline", PASS_ROW, "brief") +
+              spineText("shelfnote", PASS_ROW)
+          ),
+        ]
+      ),
+      "prepline"
+    );
   });
 });

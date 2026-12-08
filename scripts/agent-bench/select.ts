@@ -38,15 +38,17 @@ import {
   agentEnv,
   callAgent,
   callOf,
-  installTools,
+  closeStage,
+  openStage,
+  stageCost,
   stopOnSignal,
 } from "./agent-call.ts";
-import type { AgentOutput } from "./agent-call.ts";
+import type { AgentOutput, StageContext, StageOutcome } from "./agent-call.ts";
 import { loadCases, loadModules } from "./cases.ts";
 import type { Case } from "./cases.ts";
 import { readChangeSet } from "./changes.ts";
 import type { ChangeSet } from "./changes.ts";
-import { ensureBase, makeCopy, startServer, stopServer } from "./golden.ts";
+import { makeCopy } from "./golden.ts";
 import { runIdOf, totals } from "./harness.ts";
 import { readTurnOutput } from "./interview.ts";
 import { killStrays } from "./score.ts";
@@ -473,15 +475,17 @@ function gitText(args: string[]): string {
 
 /**
  * The whole stage, as `scripts/agent-bench.ts --select` runs it: choose the cases, build
- * or reuse the golden base, run the cases, and write `select.md`. Returns 0 when no case
- * failed, 1 when one did. `command` is the agent command, already resolved.
+ * or reuse the golden base, run the cases, and write `select.md`. `command` is the agent
+ * command, already resolved. With a `context`, the stage uses its tools, server and base
+ * and leaves the server running for the caller to stop.
  */
 export async function runSelectStage(input: {
   command: string[];
   runs: string;
   words: readonly string[];
   keep: boolean;
-}): Promise<number> {
+  context?: StageContext;
+}): Promise<StageOutcome> {
   const cases = loadCases(root, MVP_MODULES);
   let since: string | undefined;
   const selected = selectCases(input.words, cases, () => {
@@ -503,12 +507,12 @@ export async function runSelectStage(input: {
   let results: CaseResult[] = [];
   if (selected.length > 0) {
     stopOnSignal(copies);
-    const { bin, registry } = installTools(join(out, "tools"));
+    const context =
+      input.context ?? (await openStage(input.runs, join(out, "tools")));
+    const { bin, registry } = context.tools;
     const template = readFileSync(PROMPT_FILE, "utf-8");
-    const server = await startServer();
     try {
-      const project = await ensureBase(input.runs, server);
-      base = project.hash;
+      base = context.base.hash;
       results = await runSelection({
         selected,
         copies,
@@ -521,7 +525,10 @@ export async function runSelectStage(input: {
         },
         deps: {
           makeCopy: (dest) =>
-            makeCopy(project, dest, { server, runs: input.runs }),
+            makeCopy(context.base, dest, {
+              server: context.server,
+              runs: input.runs,
+            }),
           call: async ({ cwd, outDir, message }) => {
             const state = join(outDir, "state");
             await mkdir(state, { recursive: true });
@@ -551,10 +558,13 @@ export async function runSelectStage(input: {
         },
       });
     } finally {
-      stopServer(server);
+      if (input.context === undefined) {
+        closeStage(context);
+      }
     }
   }
 
+  const minutes = Math.round((Date.now() - started) / 60_000);
   const report = formatSelectReport(
     {
       revision: gitText(["rev-parse", "HEAD"]) || "unknown",
@@ -564,21 +574,29 @@ export async function runSelectStage(input: {
       base,
       selection: input.words.length === 0 ? "changed" : input.words.join(" "),
       ...(since === undefined ? {} : { since }),
-      minutes: Math.round((Date.now() - started) / 60_000),
+      minutes,
     },
     results
   );
-  await writeFile(join(out, "select.md"), `${report}\n`);
+  const reportFile = join(out, "select.md");
+  await writeFile(reportFile, `${report}\n`);
   await writeFile(
     join(out, "select.json"),
     `${JSON.stringify(results, null, 2)}\n`
   );
-  console.log(
-    `\n${report}\n\nagent-bench: report at ${join(out, "select.md")}`
-  );
+  console.log(`\n${report}\n\nagent-bench: report at ${reportFile}`);
   const strays = await killStrays(copies);
   if (strays.length > 0) {
     throw new Error(`could not stop pid ${strays.join(", ")}`);
   }
-  return results.some((result) => result.verdict === "FAIL") ? 1 : 0;
+  const failed = results.filter((result) => result.verdict === "FAIL").length;
+  return {
+    code: failed > 0 ? 1 : 0,
+    report,
+    reportFile,
+    minutes,
+    costUsd: stageCost(results.map((result) => result.costUsd)),
+    ran: `${String(results.length)} case(s)`,
+    result: `${String(results.length - failed)} PASS, ${String(failed)} FAIL`,
+  };
 }

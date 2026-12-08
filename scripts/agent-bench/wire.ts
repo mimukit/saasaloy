@@ -39,28 +39,24 @@ import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, open, rm, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 import { MVP_MODULES } from "../scaffold-check.ts";
 import {
   agentEnv,
   callAgent,
   callOf,
-  installTools,
+  closeStage,
+  openStage,
+  stageCost,
   stopOnSignal,
 } from "./agent-call.ts";
-import type { AgentOutput } from "./agent-call.ts";
+import type { AgentOutput, StageContext, StageOutcome } from "./agent-call.ts";
 import { isSelectionOnly, loadCases, loadModules } from "./cases.ts";
 import type { Case } from "./cases.ts";
 import { readChangeSet } from "./changes.ts";
 import type { ChangeSet } from "./changes.ts";
-import {
-  CHECK_STAGGER_MS,
-  ensureBase,
-  makeCopy,
-  startServer,
-  stopServer,
-} from "./golden.ts";
+import { CHECK_STAGGER_MS, copyBranch, makeCopy } from "./golden.ts";
 import { cleanEnv, pickBlock, runIdOf, totals } from "./harness.ts";
 import { readTurnOutput } from "./interview.ts";
 import {
@@ -844,8 +840,9 @@ function gitText(args: string[]): string {
 
 /**
  * The whole stage, as `scripts/agent-bench.ts --wire` runs it: plan the tasks, build or
- * reuse the golden base, run the tasks, and write `wire.md`. Returns 0 when no task
- * failed, 1 when one did. `command` is the agent command, already resolved.
+ * reuse the golden base, run the tasks, and write `wire.md`. `command` is the agent
+ * command, already resolved. With a `context`, the stage uses its tools, server and base
+ * and leaves the server running for the caller to stop.
  */
 export async function runWireStage(input: {
   command: string[];
@@ -853,7 +850,8 @@ export async function runWireStage(input: {
   words: readonly string[];
   max?: number;
   keep: boolean;
-}): Promise<number> {
+  context?: StageContext;
+}): Promise<StageOutcome> {
   const cases = loadCases(root, MVP_MODULES);
   const plan = planWiring({
     words: input.words,
@@ -882,12 +880,12 @@ export async function runWireStage(input: {
   let results: TaskResult[] = [];
   if (plan.tasks.length > 0) {
     stopOnSignal(copies);
-    const { bin, registry } = installTools(join(out, "tools"));
+    const context =
+      input.context ?? (await openStage(input.runs, join(out, "tools")));
+    const { bin, registry } = context.tools;
     const template = readFileSync(WIRE_PROMPT_FILE, "utf-8");
-    const server = await startServer();
     try {
-      const project = await ensureBase(input.runs, server);
-      base = project.hash;
+      base = context.base.hash;
       results = await runWiring({
         tasks: plan.tasks,
         copies,
@@ -900,8 +898,14 @@ export async function runWireStage(input: {
           console.log(`agent-bench: ${line}`);
         },
         deps: {
+          // A selection copy of the same case may share the server, so the branch, and
+          // with it the database name, differs from the one `copyBranch` gives it.
           makeCopy: (dest) =>
-            makeCopy(project, dest, { server, runs: input.runs }),
+            makeCopy(context.base, dest, {
+              server: context.server,
+              runs: input.runs,
+              branch: copyBranch(`wire-${basename(dest)}`),
+            }),
           call: async ({ cwd, outDir, message, timeoutMs }) => {
             const state = join(outDir, "state");
             await mkdir(state, { recursive: true });
@@ -936,10 +940,13 @@ export async function runWireStage(input: {
         },
       });
     } finally {
-      stopServer(server);
+      if (input.context === undefined) {
+        closeStage(context);
+      }
     }
   }
 
+  const minutes = Math.round((Date.now() - started) / 60_000);
   const report = formatWireReport(
     {
       revision: gitText(["rev-parse", "HEAD"]) || "unknown",
@@ -949,20 +956,30 @@ export async function runWireStage(input: {
       base,
       selection: selectionLabel(input.words, input.max),
       ...(plan.since === undefined ? {} : { since: plan.since }),
-      minutes: Math.round((Date.now() - started) / 60_000),
+      minutes,
     },
     results,
     plan.waiting
   );
-  await writeFile(join(out, "wire.md"), `${report}\n`);
+  const reportFile = join(out, "wire.md");
+  await writeFile(reportFile, `${report}\n`);
   await writeFile(
     join(out, "wire.json"),
     `${JSON.stringify({ results, waiting: plan.waiting }, null, 2)}\n`
   );
-  console.log(`\n${report}\n\nagent-bench: report at ${join(out, "wire.md")}`);
+  console.log(`\n${report}\n\nagent-bench: report at ${reportFile}`);
   const strays = await killStrays(copies);
   if (strays.length > 0) {
     throw new Error(`could not stop pid ${strays.join(", ")}`);
   }
-  return results.some((result) => result.verdict === "FAIL") ? 1 : 0;
+  const failed = results.filter((result) => result.verdict === "FAIL").length;
+  return {
+    code: failed > 0 ? 1 : 0,
+    report,
+    reportFile,
+    minutes,
+    costUsd: stageCost(results.map((result) => result.costUsd)),
+    ran: `${String(results.length)} task(s), ${String(plan.waiting.length)} module(s) waiting`,
+    result: `${String(results.length - failed)} PASS, ${String(failed)} FAIL`,
+  };
 }

@@ -72,11 +72,11 @@ This box needs no npm login, no wrangler login and no Docker for a release. The 
 Two checks need a decision rather than a fix:
 
 - **Stale docs.** For each listed page, read it against the commits that `docs:stale` names, fix the text that is now wrong, and move its stamp line to the current `main` commit and date. A page whose text is still right gets only the new stamp. These edits go to `main` in their own `docs(wiki)` commit before the release, because the site deploys the pages at the tag. The preflight only warns, so the owner may also release first and fix the pages later.
-- **The benchmark.** The benchmark is on demand and never blocks a release. Run the check from "The agent benchmark" in `CONTRIBUTING.md` early: compare `git diff --name-only <last tag>..origin/main` with the gated paths, and read the newest score report in `docs/research/`. When the release touches a gated path and no report covers it, suggest a run to the owner in step 4, with the reason and the cost (about an hour and agent usage). Start a run only when the owner asks for one. Without that request, the release goes on.
+- **The benchmark.** The benchmark is on demand and never blocks a release. Run the check from "The agent benchmark" in `CONTRIBUTING.md` early: the preflight's benchmark step names the selection cases, the wiring modules and the spine build that the changes since the last tag call for, and whether a report in `docs/research/` covers each. When a result is missing or failed, suggest `node scripts/agent-bench.ts --release --agent claude` to the owner in step 4, with the reason and the cost (agent usage; the target is under 30 minutes and $10). Start a run only when the owner asks for one. Without that request, the release goes on.
 
 ### 4. Report the plan
 
-Report the readiness table, the commits since the last tag, the version, and the exact command. When step 3 found that a benchmark run is suggested, say so and name the gated paths, but do not wait for a run. Name what the approved `release` job does that cannot be undone: the tag, the push to `main`, the GitHub Release and the site deploy.
+Report the readiness table, the commits since the last tag, the version, and the exact command. When step 3 found that a benchmark run is suggested, say so and name the results it calls for, but do not wait for a run. Name what the approved `release` job does that cannot be undone: the tag, the push to `main`, the GitHub Release and the site deploy.
 
 The command is one of these:
 

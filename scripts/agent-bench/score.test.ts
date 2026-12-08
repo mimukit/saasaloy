@@ -385,13 +385,12 @@ describe("judgeInterview", () => {
     reply,
   });
 
-  it("is N/A in brief mode", () => {
-    assert.equal(judgeInterview("brief", undefined, []).verdict, "N/A");
+  it("fails with no interview.json", () => {
+    assert.equal(judgeInterview(undefined, []).verdict, "FAIL");
   });
 
   it("passes one read-back and a build that asks nothing after it", () => {
     const result = judgeInterview(
-      "interview",
       {
         exchanges: [
           exchange("opening", "**1. Name?**"),
@@ -407,7 +406,6 @@ describe("judgeInterview", () => {
 
   it("fails an interview that never reached the read-back", () => {
     const result = judgeInterview(
-      "interview",
       {
         exchanges: [exchange("opening", "**1. Name?**")],
         end: "the agent exited 1",
@@ -427,9 +425,7 @@ describe("judgeInterview", () => {
       end: "x",
     });
     assert.match(
-      judgeInterview("interview", record("Shall I start the Feature stage?"), [
-        "",
-      ]).detail,
+      judgeInterview(record("Shall I start the Feature stage?"), [""]).detail,
       /question after the read-back/
     );
     const picker = JSON.stringify({
@@ -438,15 +434,11 @@ describe("judgeInterview", () => {
         content: [{ type: "tool_use", name: "AskUserQuestion", input: {} }],
       },
     });
-    assert.equal(
-      judgeInterview("interview", record("Done."), ["", picker]).verdict,
-      "FAIL"
-    );
+    assert.equal(judgeInterview(record("Done."), ["", picker]).verdict, "FAIL");
   });
 
   it("fails a second read-back", () => {
     const result = judgeInterview(
-      "interview",
       {
         exchanges: [
           exchange("answers", "**Build it?**"),
@@ -566,7 +558,6 @@ describe("entities end to end", () => {
 
   it("joins every spec table, and fails a route that answers 404", () => {
     const passing = judgeEntities({
-      mode: "interview",
       project: dir,
       spec: SPEC,
       log: "## Feature: stations\n## Feature: prep_tasks\n",
@@ -582,7 +573,6 @@ describe("entities end to end", () => {
     assert.equal(passing.verdict, "PASS");
     assert.match(passing.detail, /2 entities/);
     const failing = judgeEntities({
-      mode: "interview",
       project: dir,
       spec: SPEC,
       log: "## Feature: stations\n## Feature: prep_tasks\n",
@@ -599,13 +589,9 @@ describe("entities end to end", () => {
     assert.match(failing.detail, /`prep_tasks` missing: http 404/);
   });
 
-  it("is N/A in brief mode with no spec, and FAIL in interview mode", () => {
+  it("fails with no spec", () => {
     const input = { project: dir, spec: undefined, log: "", subjects: [] };
-    assert.equal(judgeEntities({ ...input, mode: "brief" }).verdict, "N/A");
-    assert.equal(
-      judgeEntities({ ...input, mode: "interview" }).verdict,
-      "FAIL"
-    );
+    assert.equal(judgeEntities(input).verdict, "FAIL");
   });
 });
 
