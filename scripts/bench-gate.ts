@@ -45,6 +45,26 @@ export const UNATTENDED_CLI_CONTRACT = [
   "packages/cli/src/commands/list.ts",
 ] as const;
 
+/**
+ * The discovery files: a change to one changes how an agent finds every module, so it
+ * runs every selection case. An entry that ends in `/` covers its whole folder.
+ */
+export const SELECT_ALL_PATHS = [
+  "packages/cli/templates/base/AGENTS.md",
+  "packages/cli/templates/base/_agents/skills/saasaloy-setup/",
+  "llms.txt",
+  "packages/cli/src/commands/list.ts",
+] as const;
+
+/** The changed paths that are discovery files. */
+export function selectAllHits(changed: readonly string[]): string[] {
+  return changed.filter((path) =>
+    SELECT_ALL_PATHS.some((entry) =>
+      entry.endsWith("/") ? path.startsWith(entry) : path === entry
+    )
+  );
+}
+
 /** The changed paths that make a release call for a benchmark run. */
 export function gatedPaths(changed: readonly string[]): string[] {
   const contract = new Set<string>(UNATTENDED_CLI_CONTRACT);

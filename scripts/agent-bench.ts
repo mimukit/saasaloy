@@ -8,6 +8,9 @@
 //                                                         a scripted owner answers
 //   node scripts/agent-bench.ts --score <run-dir> [--static]
 //                                                         score an earlier run folder again
+//   node scripts/agent-bench.ts --select [changed|all|<case-id>...] [--keep]
+//                                                         selection stage: one call for each
+//                                                         case; see ./agent-bench/select.ts
 //
 // More options: `--agent claude|codex|"<command>"` (no default; asks in a terminal),
 // `--runs <dir>` (default `~/.cache/saasaloy-bench`, never inside this repo), `--no-build`
@@ -61,30 +64,28 @@
 //
 // Imports nothing but node: builtins and the files beside it. Node 24 strips the types.
 
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import {
-  chmodSync,
-  copyFileSync,
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
-import { mkdir, open } from "node:fs/promises";
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 
 import {
+  agentEnv,
+  callAgent,
+  callOf,
+  installTools,
+  stopOnSignal,
+} from "./agent-bench/agent-call.ts";
+import type { Agent } from "./agent-bench/agent-call.ts";
+import {
   absolutePaths,
-  cleanEnv,
   formatHeader,
   isInside,
   parseArgs,
   pickBlock,
   runIdOf,
-  runnerShim,
   selectAgent,
   totals,
 } from "./agent-bench/harness.ts";
@@ -97,37 +98,19 @@ import {
 } from "./agent-bench/interview.ts";
 import {
   describeProject,
-  killGroup,
   killStrays,
   portBusy,
   scoreRun,
-  stopAllGroups,
-  trackGroup,
-  untrackGroup,
 } from "./agent-bench/score.ts";
 import type { Exchange, Expect, InterviewRecord } from "./agent-bench/score.ts";
 import { secondAgent } from "./agent-bench/second-agent.ts";
+import { runSelectStage } from "./agent-bench/select.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const benchDir = join(root, "scripts/agent-bench");
 const MAX_TURNS = "400";
 const MAX_CALLS = 40;
 const AGENT_TIMEOUT_MS = 4 * 60 * 60_000;
-
-/**
- * Stops every process group the benchmark started, and every process left in the run
- * folder, when the benchmark is interrupted. Every child is detached, so a Ctrl-C or a
- * dropped SSH session (SIGHUP) reaches only this process, never the agent or a server.
- */
-function stopOnSignal(runDir: string): void {
-  const stop = () => {
-    stopAllGroups();
-    void killStrays(runDir).then(() => process.exit(130));
-  };
-  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
-    process.once(signal, stop);
-  }
-}
 
 function fatal(message: string): never {
   console.error(`agent-bench: ${message}`);
@@ -181,125 +164,9 @@ async function score(
   return result.results.some((r) => r.verdict === "FAIL") ? 1 : 0;
 }
 
-function agentEnv(
-  runs: string,
-  bin: string,
-  registry: string,
-  extra: Record<string, string>
-): NodeJS.ProcessEnv {
-  return {
-    ...cleanEnv(process.env),
-    PATH: `${bin}:${process.env.PATH ?? ""}`,
-    SAASALOY_REGISTRY_DIR: registry,
-    GIT_CEILING_DIRECTORIES: runs,
-    ...extra,
-  };
-}
-
 function gitText(args: string[]): string {
   const result = spawnSync("git", ["-C", root, ...args], { encoding: "utf-8" });
   return result.status === 0 ? result.stdout.trim() : "";
-}
-
-/**
- * The tools the agent sees, outside the repo: a deployed copy of the CLI with its own
- * `node_modules`, a copy of `modules/` as the registry, and a `saasaloy` shim on PATH,
- * with `npx`, `pnpx` and `pnpm` shims that send a `saasaloy@<version>` call to it.
- */
-function installTools(toolsDir: string): { bin: string; registry: string } {
-  const cliDir = join(toolsDir, "cli");
-  const deploy = spawnSync(
-    "pnpm",
-    ["--filter", "saasaloy", "deploy", "--prod", "--prefer-offline", cliDir],
-    { cwd: root, encoding: "utf-8" }
-  );
-  if (deploy.status !== 0) {
-    fatal(
-      `\`pnpm --filter saasaloy deploy\` failed:\n${deploy.stderr || deploy.stdout}`
-    );
-  }
-  const registry = join(toolsDir, "registry");
-  cpSync(join(root, "modules"), registry, {
-    recursive: true,
-    filter: (source) => !source.split("/").includes("node_modules"),
-  });
-  const bin = join(toolsDir, "bin");
-  mkdirSync(bin, { recursive: true });
-  const shim = join(bin, "saasaloy");
-  writeFileSync(
-    shim,
-    `#!/usr/bin/env sh\nexec env SAASALOY_REGISTRY_DIR="${registry}" node "${join(cliDir, "dist", "index.js")}" "$@"\n`
-  );
-  chmodSync(shim, 0o755);
-  // `llms.txt` says `npx saasaloy@latest init`, which would fetch the last release from
-  // npm. These shims send that call, and `pnpx`/`pnpm dlx`, to the shim above.
-  for (const runner of ["npx", "pnpx", "pnpm"] as const) {
-    const real = spawnSync("sh", ["-c", `command -v ${runner}`], {
-      encoding: "utf-8",
-    }).stdout.trim();
-    if (real === "") {
-      continue;
-    }
-    const path = join(bin, runner);
-    writeFileSync(path, runnerShim(runner, shim, real));
-    chmodSync(path, 0o755);
-  }
-  return { bin, registry };
-}
-
-interface Agent {
-  command: string[];
-  cwd: string;
-  env: NodeJS.ProcessEnv;
-  transcripts: string;
-  stderr: string;
-  deadline: number;
-}
-
-/** Runs one agent call with `message` on stdin, its stdout in the call's transcript. */
-async function callAgent(
-  agent: Agent,
-  turn: number,
-  message: string
-): Promise<{ code: number | null; stdout: string; timedOut: boolean }> {
-  const name = `call-${String(turn).padStart(2, "0")}.jsonl`;
-  const transcriptPath = join(agent.transcripts, name);
-  const transcript = await open(transcriptPath, "w");
-  const stderr = await open(agent.stderr, "a");
-  const [command = "", ...args] = agent.command;
-  const child = spawn(command, args, {
-    cwd: agent.cwd,
-    env: { ...agent.env, AGENT_BENCH_TURN: String(turn) },
-    detached: true,
-    stdio: ["pipe", transcript.fd, stderr.fd],
-  });
-  trackGroup(child.pid);
-  child.stdin?.on("error", () => {
-    // The agent exited before it read its message; the exit code says why.
-  });
-  child.stdin?.end(message);
-  let timedOut = false;
-  const timer = setTimeout(
-    () => {
-      timedOut = true;
-      killGroup(child.pid);
-    },
-    Math.max(1000, agent.deadline - Date.now())
-  );
-  const code = await new Promise<number | null>((done) => {
-    child.on("error", () => {
-      done(null);
-    });
-    child.on("exit", (exitCode) => {
-      done(exitCode);
-    });
-  });
-  clearTimeout(timer);
-  killGroup(child.pid, "SIGKILL");
-  untrackGroup(child.pid);
-  await transcript.close();
-  await stderr.close();
-  return { code, stdout: readFileSync(transcriptPath, "utf-8"), timedOut };
 }
 
 /** Runs the agent: one call in brief mode, the whole interview in interview mode. */
@@ -377,24 +244,6 @@ async function converse(
   return record(`${String(MAX_CALLS)} agent calls with no end`);
 }
 
-function callOf(
-  turn: number,
-  code: number | null,
-  output: { numTurns?: number; costUsd?: number; subtype?: string }
-): Call {
-  const call: Call = { turn, code };
-  if (output.numTurns !== undefined) {
-    call.numTurns = output.numTurns;
-  }
-  if (output.costUsd !== undefined) {
-    call.costUsd = output.costUsd;
-  }
-  if (output.subtype !== undefined) {
-    call.subtype = output.subtype;
-  }
-  return call;
-}
-
 /** The owner's agent choice, with built-in names expanded to adapter commands. */
 async function agentCommand(options: Options): Promise<string[]> {
   try {
@@ -437,19 +286,8 @@ async function agentCommand(options: Options): Promise<string[]> {
   }
 }
 
-async function runAgent(options: Options): Promise<number> {
-  if (isInside(root, options.runs)) {
-    fatal(
-      `--runs ${options.runs} is inside this repo; pick a folder outside it, so the agent cannot reach the repo with cd ..`
-    );
-  }
-  const dir = briefDir(options.brief);
-  const expect = readExpect(options.brief);
-  if (expect.status) {
-    console.log(`agent-bench: brief ${options.brief} is a ${expect.status}`);
-  }
-  const command = await agentCommand(options);
-
+/** Builds the local CLI unless `--no-build`, and stops when no build is on disk. */
+function ensureCli(options: Options): void {
   if (options.build) {
     console.log("agent-bench: building the local CLI");
     const build = spawnSync("pnpm", ["--filter", "saasaloy", "build"], {
@@ -463,6 +301,39 @@ async function runAgent(options: Options): Promise<number> {
   if (!existsSync(join(root, "packages/cli/dist/index.js"))) {
     fatal("no packages/cli/dist/index.js; run without --no-build");
   }
+}
+
+function refuseRunsInRepo(runs: string): void {
+  if (isInside(root, runs)) {
+    fatal(
+      `--runs ${runs} is inside this repo; pick a folder outside it, so the agent cannot reach the repo with cd ..`
+    );
+  }
+}
+
+/** The selection stage: one agent call for each chosen case, in its own golden copy. */
+async function runSelect(options: Options): Promise<number> {
+  refuseRunsInRepo(options.runs);
+  const command = await agentCommand(options);
+  ensureCli(options);
+  return runSelectStage({
+    command,
+    runs: options.runs,
+    words: options.select ?? [],
+    keep: options.keep,
+  });
+}
+
+async function runAgent(options: Options): Promise<number> {
+  refuseRunsInRepo(options.runs);
+  const dir = briefDir(options.brief);
+  const expect = readExpect(options.brief);
+  if (expect.status) {
+    console.log(`agent-bench: brief ${options.brief} is a ${expect.status}`);
+  }
+  const command = await agentCommand(options);
+
+  ensureCli(options);
 
   const runId = runIdOf(new Date());
   const runDir = join(options.runs, runId);
@@ -578,8 +449,16 @@ if (options.unknown.length > 0) {
     `unknown option ${options.unknown.join(", ")}; see the comment at the top of scripts/agent-bench.ts`
   );
 }
-process.exit(
-  options.scoreDir === undefined
-    ? await runAgent(options)
-    : await rescore(options)
-);
+try {
+  let code: number;
+  if (options.select !== undefined) {
+    code = await runSelect(options);
+  } else if (options.scoreDir === undefined) {
+    code = await runAgent(options);
+  } else {
+    code = await rescore(options);
+  }
+  process.exit(code);
+} catch (error) {
+  fatal(error instanceof Error ? error.message : String(error));
+}

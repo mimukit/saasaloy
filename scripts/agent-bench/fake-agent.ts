@@ -12,6 +12,10 @@
 // for a `READ BACK:` line gets one Bash call that sends an MCP `tools/call`, and the reply
 // `READ BACK: fake_1`. It contacts nothing. FAKE_AGENT_EXIT makes that call exit with
 // the given code.
+//
+// It also answers a selection prompt (issue #431), one that asks for a `MODULES:` line:
+// the reply is FAKE_AGENT_SELECT, or a `none` answer without it, and FAKE_AGENT_TOUCH=1
+// makes it write `fake-touch.txt` in its folder first, as an agent that edits would.
 
 import { appendFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -62,7 +66,16 @@ function result(reply: string): string {
   });
 }
 
-if (message.includes("READ BACK")) {
+if (message.includes("MODULES:")) {
+  if (process.env.FAKE_AGENT_TOUCH === "1") {
+    writeFileSync(join(process.cwd(), "fake-touch.txt"), "touched\n");
+  }
+  console.log(
+    result(
+      `I read the project.\n\n${process.env.FAKE_AGENT_SELECT ?? "MODULES: none\nENV: none"}`
+    )
+  );
+} else if (message.includes("READ BACK")) {
   console.log(
     JSON.stringify({
       type: "assistant",

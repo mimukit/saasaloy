@@ -63,6 +63,20 @@ describe("parseArgs", () => {
     assert.equal(options.staticOnly, true);
   });
 
+  it("reads --select with its words, an empty --select, and --keep", () => {
+    const named = parseArgs(
+      ["--select", "storage-local", "sms-local", "--keep", "--no-build"],
+      "/home/u"
+    );
+    assert.deepEqual(named.select, ["storage-local", "sms-local"]);
+    assert.equal(named.keep, true);
+    assert.equal(named.build, false);
+    const bare = parseArgs(["--select", "--agent", "claude"], "/home/u");
+    assert.deepEqual(bare.select, []);
+    assert.deepEqual(bare.agent, ["claude"]);
+    assert.equal(parseArgs([], "/home/u").select, undefined);
+  });
+
   it("keeps --score and names what it does not take", () => {
     const options = parseArgs(["--score", "/r/1", "--agent", "--x"], "/home/u");
     assert.equal(options.scoreDir, "/r/1");

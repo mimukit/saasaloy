@@ -32,6 +32,10 @@ export interface Options {
   build: boolean;
   /** `--static`: score only the lines that need no server. */
   staticOnly: boolean;
+  /** `--select [changed|all|<case-id>...]`: the words after it; an empty list means `changed`. */
+  select?: string[];
+  /** `--keep`: keep each selection copy after it is scored. */
+  keep: boolean;
   /** Arguments this script does not take. */
   unknown: string[];
 }
@@ -78,6 +82,7 @@ export function parseArgs(argv: string[], home = homedir()): Options {
     runs: defaultRuns(home),
     build: true,
     staticOnly: false,
+    keep: false,
     unknown: [],
   };
   for (let index = 0; index < argv.length; index += 1) {
@@ -109,6 +114,18 @@ export function parseArgs(argv: string[], home = homedir()): Options {
       options.build = false;
     } else if (arg === "--static") {
       options.staticOnly = true;
+    } else if (arg === "--select") {
+      const words: string[] = [];
+      while (
+        argv[index + 1] !== undefined &&
+        !argv[index + 1]?.startsWith("--")
+      ) {
+        index += 1;
+        words.push(argv[index] ?? "");
+      }
+      options.select = words;
+    } else if (arg === "--keep") {
+      options.keep = true;
     } else {
       options.unknown.push(arg);
     }
