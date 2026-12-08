@@ -3,6 +3,7 @@
     "id": "text-local",
     "need": "Text a one-time code to people's phones, but only print each text message to the terminal on my machine while I build.",
     "modules": ["sms", "sms-console"],
+    "allowed": ["auth-phone", "ratelimit", "kv", "kv-memory"],
     "provider": { "key": "SMS_PROVIDER", "value": "console" },
     "env": ["SMS_PROVIDER"]
   },
@@ -24,6 +25,14 @@
     "id": "text-whiteinfobd",
     "need": "Text one-time codes to Bangladeshi phone numbers through the White Info BD gateway, with the key from our account there.",
     "modules": ["sms", "sms-whiteinfobd"],
+    "allowed": [
+      "auth-phone",
+      "ratelimit",
+      "kv",
+      "kv-cloudflare",
+      "kv-memory",
+      "kv-upstash"
+    ],
     "provider": { "key": "SMS_PROVIDER", "value": "whiteinfobd" },
     "env": ["SMS_PROVIDER", "WHITEINFOBD_API_KEY"]
   }

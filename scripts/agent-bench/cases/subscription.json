@@ -8,6 +8,7 @@
       "queue",
       "queue-memory"
     ],
+    "allowed": ["teams"],
     "provider": { "key": "SUBSCRIPTION_PROVIDER", "value": "console" },
     "env": ["SUBSCRIPTION_PROVIDER", "QUEUE_PROVIDER"]
   },
@@ -15,6 +16,7 @@
     "id": "plans-stripe",
     "need": "Sell monthly plans to organizations through Stripe Checkout with our Stripe account and its webhook secret, running the background work in memory for now.",
     "modules": ["subscription", "subscription-stripe", "queue", "queue-memory"],
+    "allowed": ["teams"],
     "provider": { "key": "SUBSCRIPTION_PROVIDER", "value": "stripe" },
     "env": [
       "SUBSCRIPTION_PROVIDER",

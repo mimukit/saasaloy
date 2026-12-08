@@ -20,6 +20,11 @@ export interface Case {
   need: string;
   /** Every module the need uses outside the golden base, with a provider for each core. */
   modules: string[];
+  /**
+   * Modules a correct answer may also name, and need not: a module the need asks for in
+   * other words, or the dependency and provider such a module takes. Never required.
+   */
+  allowed?: string[];
   provider?: { key: string; value: string };
   /** Required env keys only: a key in a descriptor's `envOptional` is not expected. */
   env: string[];
@@ -160,6 +165,9 @@ function shapeProblems(where: string, value: unknown): string[] {
       `${where}: "modules" must be a non-empty list of module names`
     );
   }
+  if (record.allowed !== undefined && !isStringList(record.allowed)) {
+    problems.push(`${where}: "allowed" must be a list of module names`);
+  }
   if (!isStringList(record.env)) {
     problems.push(`${where}: "env" must be a list of env keys`);
   }
@@ -193,7 +201,15 @@ function shapeProblems(where: string, value: unknown): string[] {
       );
     }
   }
-  const known = new Set(["id", "need", "modules", "provider", "env", "probe"]);
+  const known = new Set([
+    "id",
+    "need",
+    "modules",
+    "allowed",
+    "provider",
+    "env",
+    "probe",
+  ]);
   for (const key of Object.keys(record)) {
     if (!known.has(key)) {
       problems.push(`${where}: unknown field "${key}"`);
@@ -216,6 +232,17 @@ function caseProblems(
     problems.push(
       `${where}: names module "${name}", which has no folder under modules/`
     );
+  }
+  for (const name of testCase.allowed ?? []) {
+    if (!byName.has(name)) {
+      problems.push(
+        `${where}: allows module "${name}", which has no folder under modules/`
+      );
+    } else if (own.has(name) || golden.has(name)) {
+      problems.push(
+        `${where}: allows module "${name}", which the case expects or the golden base holds`
+      );
+    }
   }
   if (missing.length > 0) {
     return problems;

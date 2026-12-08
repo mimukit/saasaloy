@@ -27,6 +27,7 @@
     "id": "in-product-alerts",
     "need": "Show signed-in users a bell with unread alerts when something happens to them, let them mute whole categories, and clear old alerts every day.",
     "modules": ["notification"],
+    "allowed": ["queue", "queue-cloudflare", "queue-memory"],
     "env": []
   }
 ]

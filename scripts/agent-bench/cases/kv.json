@@ -40,6 +40,7 @@
     "id": "gradual-rollout",
     "need": "Turn a new feature on for chosen organizations or a percentage of users first, with an off switch and a staff screen to manage it, and keep the cached settings in memory on my machine for now.",
     "modules": ["feature-flags", "kv", "kv-memory"],
+    "allowed": ["teams"],
     "provider": { "key": "KV_PROVIDER", "value": "memory" },
     "env": ["KV_PROVIDER"]
   }
