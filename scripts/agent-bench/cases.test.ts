@@ -131,6 +131,37 @@ describe("coverageProblems", () => {
     ]);
   });
 
+  it("reports an allowed module with no folder, one the case expects and one the base holds", () => {
+    const problems = coverageProblems({
+      cases: [
+        ...FIXTURE_CASES,
+        fixtureCase({
+          allowed: ["ghost", "waitlist", "storage"],
+          id: "allows",
+        }),
+      ],
+      golden: ["storage"],
+      modules: FIXTURE_MODULES,
+    });
+    assert.deepEqual(problems, [
+      'fixture.json [allows]: allows module "ghost", which has no folder under modules/',
+      'fixture.json [allows]: allows module "waitlist", which the case expects or the golden base holds',
+      'fixture.json [allows]: allows module "storage", which the case expects or the golden base holds',
+    ]);
+  });
+
+  it("does not count an allowed module as covered", () => {
+    const problems = coverageProblems({
+      cases: [fixtureCase({ allowed: ["storage", "storage-memory"] })],
+      golden: [],
+      modules: FIXTURE_MODULES,
+    });
+    assert.deepEqual(problems, [
+      "modules/storage: no case in scripts/agent-bench/cases/ expects it",
+      "modules/storage-memory: no case in scripts/agent-bench/cases/ expects it",
+    ]);
+  });
+
   it("reports a need that names an expected module", () => {
     const problems = coverageProblems({
       cases: [

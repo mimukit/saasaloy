@@ -12,7 +12,8 @@
 // How a case is scored. The reply must end with one `MODULES:` line and one `ENV:` line.
 // PASS needs all of:
 //   - the named modules equal the case's `modules`, after a golden-base module the case
-//     does not expect is dropped from the answer, since the copy already holds it;
+//     does not expect is dropped from the answer, since the copy already holds it, and a
+//     module in the case's `allowed` is dropped too;
 //   - the named env keys include the case's `env`;
 //   - the copy's git tree is as it was before the call: same HEAD, same `git status`.
 //
@@ -225,7 +226,10 @@ export function scoreAnswer(
     )
   );
   const missing = [...expected].filter((name) => !named.has(name));
-  const extra = [...named].filter((name) => !expected.has(name));
+  const allowed = new Set(testCase.allowed);
+  const extra = [...named].filter(
+    (name) => !expected.has(name) && !allowed.has(name)
+  );
   const envMissing = testCase.env.filter((key) => !answer.env.includes(key));
   const problems = [
     missing.length > 0 ? `missing modules: ${missing.join(", ")}` : "",

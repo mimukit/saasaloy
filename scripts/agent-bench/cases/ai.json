@@ -14,6 +14,7 @@
     "id": "ai-openrouter",
     "need": "Answer users' questions with a language model reached through OpenRouter, using our OpenRouter key and its vendor/model ids such as anthropic/claude-sonnet-4.",
     "modules": ["ai", "ai-gateway"],
+    "allowed": ["ai-sdk"],
     "provider": { "key": "AI_PROVIDER", "value": "gateway" },
     "env": ["AI_PROVIDER", "AI_GATEWAY_URL", "AI_GATEWAY_API_KEY"]
   }

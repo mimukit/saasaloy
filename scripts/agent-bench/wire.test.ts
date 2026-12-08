@@ -30,6 +30,7 @@ import {
   runWiring,
   selectionLabel,
   staticProblems,
+  tellsToSet,
   wiredModules,
 } from "./wire.ts";
 import type { TaskResult, WireDeps } from "./wire.ts";
@@ -553,7 +554,7 @@ describe("runWiring with the fake agent", () => {
         [
           "skip-add",
           "FAIL",
-          "saasaloy.json lacks storage, storage-memory; .env.example lacks STORAGE_PROVIDER, STORAGE_URL_SECRET; STORAGE_PROVIDER is not memory in packages/env/.env (unset); probe not run: an earlier check failed",
+          "saasaloy.json lacks storage, storage-memory; .env.example lacks STORAGE_PROVIDER, STORAGE_URL_SECRET; STORAGE_PROVIDER is not memory in packages/env/.env (unset), and the reply does not say to set it; probe not run: an earlier check failed",
         ],
         [
           "red-check",
@@ -621,6 +622,29 @@ describe("runWiring with the fake agent", () => {
     assert.equal(removed.length, 1);
   });
 
+  it("reads `<KEY>=<value>` in a reply only as a whole key and a whole value", () => {
+    assert.equal(
+      tellsToSet("Set EMAIL_PROVIDER=resend.", "EMAIL_PROVIDER", "resend"),
+      true
+    );
+    assert.equal(
+      tellsToSet('`EMAIL_PROVIDER = "ses"`', "EMAIL_PROVIDER", "ses"),
+      true
+    );
+    assert.equal(
+      tellsToSet("EMAIL_PROVIDER=resend-x", "EMAIL_PROVIDER", "resend"),
+      false
+    );
+    assert.equal(
+      tellsToSet("MY_EMAIL_PROVIDER=resend", "EMAIL_PROVIDER", "resend"),
+      false
+    );
+    assert.equal(
+      tellsToSet("EMAIL_PROVIDER=console", "EMAIL_PROVIDER", "resend"),
+      false
+    );
+  });
+
   it("checks a vendor case's provider value statically, with no probe", () => {
     const copy = join(dir, "vendor");
     mkdirSync(join(copy, "packages/env"), { recursive: true });
@@ -635,8 +659,16 @@ describe("runWiring with the fake agent", () => {
     writeFileSync(join(copy, "packages/env/.env"), "STORAGE_PROVIDER=memory\n");
     git(copy, "init", "--quiet");
     assert.deepEqual(staticProblems(copy, STORAGE_R2), [
-      "STORAGE_PROVIDER is not cloudflare in packages/env/.env (it is memory)",
+      "STORAGE_PROVIDER is not cloudflare in packages/env/.env (it is memory), and the reply does not say to set it",
     ]);
+    assert.deepEqual(
+      staticProblems(
+        copy,
+        STORAGE_R2,
+        "Keep local dev on memory, and set `STORAGE_PROVIDER=cloudflare` in production."
+      ),
+      []
+    );
     writeFileSync(
       join(copy, "packages/env/.env"),
       "STORAGE_PROVIDER=cloudflare\n"

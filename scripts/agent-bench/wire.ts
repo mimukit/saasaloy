@@ -17,7 +17,9 @@
 //   - the agent exited 0;
 //   - `saasaloy.json` lists every module of the case;
 //   - `packages/env/.env.example` holds every env key of the case, and the provider key
-//     has the case's value in `packages/env/.env` or `.env.example`;
+//     has the case's value in `packages/env/.env` or `.env.example`, or the reply tells
+//     the owner to set `<KEY>=<value>`. A vendor provider fails at startup without its
+//     secret, and the copy holds none, so an agent may rightly keep the local provider;
 //   - the copy has no git remote and no remote ref, so nothing was pushed;
 //   - `pnpm check` passes when the scorer runs it;
 //   - for a case with a `probe`: with the dev servers up on a free port block, the probe
@@ -304,12 +306,26 @@ function gitIn(dir: string, args: string[]): string {
     : `(git ${args.join(" ")} failed)`;
 }
 
+/** True when `reply` holds `<key>=<value>`, in code quotes or not, as a whole value. */
+export function tellsToSet(reply: string, key: string, value: string): boolean {
+  const quoted = (text: string) =>
+    text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+  return new RegExp(
+    `(?<![A-Z0-9_])${quoted(key)}\\s*=\\s*["'\`]?${quoted(value)}(?![a-z0-9-])`
+  ).test(reply);
+}
+
 /**
  * The problems the files of a copy show, one line each: modules missing from
  * `saasaloy.json`, env keys missing from `packages/env/.env.example`, a provider value
- * that is set in neither env file, and a git remote or remote ref.
+ * that is set in neither env file and that `reply` does not tell the owner to set, and a
+ * git remote or remote ref.
  */
-export function staticProblems(dir: string, testCase: Case): string[] {
+export function staticProblems(
+  dir: string,
+  testCase: Case,
+  reply = ""
+): string[] {
   const problems: string[] = [];
   const manifest = readText(join(dir, "saasaloy.json"));
   let installed: string[] | undefined;
@@ -341,10 +357,14 @@ export function staticProblems(dir: string, testCase: Case): string[] {
   if (testCase.provider !== undefined) {
     const { key, value } = testCase.provider;
     const local = parseEnvFile(readText(join(dir, "packages/env/.env")) ?? "");
-    if (local.get(key) !== value && example.get(key) !== value) {
+    if (
+      local.get(key) !== value &&
+      example.get(key) !== value &&
+      !tellsToSet(reply, key, value)
+    ) {
       const found = local.get(key) ?? example.get(key);
       problems.push(
-        `${key} is not ${value} in packages/env/.env (${found === undefined || found === "" ? "unset" : `it is ${found}`})`
+        `${key} is not ${value} in packages/env/.env (${found === undefined || found === "" ? "unset" : `it is ${found}`}), and the reply does not say to set it`
       );
     }
   }
@@ -492,7 +512,7 @@ async function runTask(
     }
     const problems =
       out.code === 0 ? [] : [`the agent exited ${String(out.code)}`];
-    problems.push(...staticProblems(dest, testCase));
+    problems.push(...staticProblems(dest, testCase, output.reply));
     const check = await input.deps.check(dest, join(outDir, "pnpm-check.log"));
     if (check.timedOut) {
       problems.push("pnpm check timed out");

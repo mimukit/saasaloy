@@ -3,6 +3,7 @@
     "id": "postgres-records",
     "need": "Store users and organizations in Postgres with typed tables, generated migrations and a seed script.",
     "modules": ["database", "database-postgres"],
+    "allowed": ["teams"],
     "env": ["DATABASE_URL"]
   }
 ]

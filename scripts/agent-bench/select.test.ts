@@ -145,6 +145,33 @@ describe("scoreAnswer", () => {
   });
 });
 
+describe("scoreAnswer with allowed modules", () => {
+  const ALERTS: Case = {
+    ...STORAGE,
+    allowed: ["queue", "queue-memory"],
+  };
+
+  it("passes an allowed module, named or not", () => {
+    for (const reply of [
+      "MODULES: storage, storage-memory, queue, queue-memory\nENV: STORAGE_PROVIDER, STORAGE_URL_SECRET",
+      "MODULES: storage, storage-memory\nENV: STORAGE_PROVIDER, STORAGE_URL_SECRET",
+    ]) {
+      assert.equal(scoreAnswer(ALERTS, reply, GOLDEN).verdict, "PASS");
+    }
+  });
+
+  it("still fails a missing expected module and an extra that is not allowed", () => {
+    assert.equal(
+      scoreAnswer(
+        ALERTS,
+        "MODULES: storage, queue, queue-cloudflare\nENV: STORAGE_PROVIDER, STORAGE_URL_SECRET",
+        GOLDEN
+      ).detail,
+      "missing modules: storage-memory; extra modules: queue-cloudflare"
+    );
+  });
+});
+
 describe("promptFor", () => {
   it("puts the need into the prompt file, which asks for both lines", () => {
     const message = promptFor(readFileSync(PROMPT_FILE, "utf-8"), STORAGE.need);
