@@ -310,7 +310,11 @@ function stopOnExit(server: Server): void {
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
     process.once(signal, () => {
       stopServer(server);
-      process.exit(130);
+      // A stage's own handler, registered later, stops the detached agents and servers
+      // and exits when they are gone; exiting here first would leave them running.
+      if (process.listenerCount(signal) === 0) {
+        process.exit(130);
+      }
     });
   }
 }
