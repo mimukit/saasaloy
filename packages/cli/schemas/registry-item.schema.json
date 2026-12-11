@@ -184,7 +184,7 @@
     },
     "envServices": {
       "type": "object",
-      "description": "Which services read each of this module's `envVars` — a service being a workspace that reads a `.env` (`api`, `web`, `admin`), or `deploy`, the Cloudflare credentials `pnpm deploy:production` loads with no file. `default` covers every key the module declares; a key named alongside it overrides that list for itself. `saasaloy add` groups the key list in `packages/env/.env.example` under a `# @services` line per distinct set. Omit it and the `PUBLIC_` prefix rule decides instead, with a warning naming the module: a prefixed key goes to every client service, everything else to the api.",
+      "description": "Which services read each of this module's `envVars` — a service being a workspace that reads a `.env` (`api`, `web`, `admin`, `app`, `mobile`), or `deploy`, the Cloudflare credentials `pnpm deploy:production` loads with no file. `default` covers every key the module declares; a key named alongside it overrides that list for itself. `saasaloy add` groups the key list in `packages/env/.env.example` under a `# @services` line per distinct set. Omit it and the `PUBLIC_` prefix rule decides instead, with a warning naming the module: a prefixed key goes to every client service, everything else to the api.",
       "properties": {
         "default": {
           "type": "array",
@@ -192,7 +192,7 @@
           "minItems": 1,
           "items": {
             "type": "string",
-            "enum": ["api", "web", "admin", "app", "deploy"]
+            "enum": ["api", "web", "admin", "app", "mobile", "deploy"]
           }
         }
       },
@@ -205,7 +205,7 @@
         "minItems": 1,
         "items": {
           "type": "string",
-          "enum": ["api", "web", "admin", "app", "deploy"]
+          "enum": ["api", "web", "admin", "app", "mobile", "deploy"]
         }
       }
     },

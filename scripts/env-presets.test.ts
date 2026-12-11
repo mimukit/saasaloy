@@ -32,7 +32,7 @@ const BASE_ENV = join(ROOT, "packages/cli/templates/base/apps/web/src/env.ts");
 const BASE_PACKAGES = join(ROOT, "packages/cli/templates/base/packages");
 
 /** The services a `# @services` line and an `envServices` entry may name. */
-const SERVICES = new Set(["api", "web", "admin", "app", "deploy"]);
+const SERVICES = new Set(["api", "web", "admin", "app", "mobile", "deploy"]);
 
 type Condition = { key: string; is: string } | { key: string; isNot: string };
 
