@@ -5,6 +5,12 @@ dist/
 .wrangler/
 *.tsbuildinfo
 
+# Expo: the CLI's cache, and the native projects `expo prebuild` writes. EAS builds the
+# native projects from app.config.ts, so neither is checked in.
+.expo/
+apps/mobile/android/
+apps/mobile/ios/
+
 # Playwright output. `saasaloy add e2e` writes both under packages/e2e/.
 playwright-report/
 test-results/

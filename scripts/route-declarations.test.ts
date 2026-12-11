@@ -121,8 +121,8 @@ describe("the route reader", () => {
 describe("every shipped api route states whether agents may call it", () => {
   it("finds the mounted route files", () => {
     // The CMS mounts its public routes and admin routes separately.
-    assert.equal(chains.length, 24);
-    assert.equal(new Set(chains.map((c) => c.module)).size, 17);
+    assert.equal(chains.length, 25);
+    assert.equal(new Set(chains.map((c) => c.module)).size, 18);
     assert.ok(routes.length > 100, `only ${String(routes.length)} routes read`);
   });
 

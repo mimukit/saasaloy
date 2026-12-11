@@ -39,3 +39,6 @@ packages/db/migrations/meta/
 **/.turbo
 **/.astro
 **/.wrangler
+**/.expo
+apps/mobile/android
+apps/mobile/ios

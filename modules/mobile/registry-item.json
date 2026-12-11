@@ -1,0 +1,260 @@
+{
+  "$schema": "https://saasaloy.dev/schemas/registry-item.schema.json",
+  "name": "mobile",
+  "type": "saasaloy:capability",
+  "description": "An apps/mobile Expo and React Native app for signed-in users on Android and iOS: sign-in and sign-up on the api, a home and settings tab, and an update-required gate.",
+  "stage": "mvp",
+  "needs": [],
+  "requires": {
+    "saasaloy": ">=0.15.0"
+  },
+  "dependsOn": ["api", "auth", "validators"],
+  "dependencies": [],
+  "envVars": {
+    "EXPO_PUBLIC_API_URL": "Origin the mobile app calls for api and auth requests (e.g. https://api.x.com). Expo inlines it into the app bundle at build time, so it is never a secret. A phone cannot reach localhost: in dev, set it to the api on this machine's tailnet address (http://<tailnet-ip>:4000). The `EXPO_PUBLIC_` prefix is what Expo exposes to the bundle.",
+    "MOBILE_MIN_BUILD": "Lowest native build number of the mobile app the api still serves. GET /mobile/version answers with it, and an installed build below it shows the update-required screen. Blank or 0 lets every build through. Raise it after a store release that old builds must not outlive."
+  },
+  "envServices": {
+    "EXPO_PUBLIC_API_URL": ["mobile"],
+    "MOBILE_MIN_BUILD": ["api"]
+  },
+  "envOptional": ["MOBILE_MIN_BUILD"],
+  "devVars": {
+    "EXPO_PUBLIC_API_URL": "http://localhost:4000"
+  },
+  "patches": [
+    {
+      "file": "packages/auth/package.json",
+      "kind": "package-json-dependency",
+      "section": "dependencies",
+      "name": "@better-auth/expo",
+      "range": "1.7.7"
+    }
+  ],
+  "files": [
+    {
+      "path": "files/config/mobile.ts",
+      "target": "@config/sections/mobile.ts"
+    },
+    {
+      "path": "files/validators/mobile.ts",
+      "target": "@validators/mobile.ts"
+    },
+    {
+      "path": "files/api/routes/mobile.ts",
+      "target": "@api/routes/mobile.ts"
+    },
+    {
+      "path": "files/src/env-preset.ts",
+      "target": "@api/env/mobile.ts"
+    },
+    {
+      "path": "files/auth/plugins/mobile.ts",
+      "target": "@auth/plugins/mobile.ts"
+    },
+    {
+      "path": "files/auth/expo.ts",
+      "target": "@auth/expo.ts"
+    }
+  ],
+  "tables": [
+    {
+      "id": "mobile.nav",
+      "file": "@mobile/navigation/nav.generated.ts",
+      "shape": "objects",
+      "type": {
+        "name": "MobileNavItem",
+        "from": "./nav"
+      }
+    }
+  ],
+  "entries": [
+    {
+      "table": "env.services",
+      "entry": {
+        "name": "mobile",
+        "file": "apps/mobile/.env",
+        "environment": "dev",
+        "omit": []
+      }
+    },
+    {
+      "table": "config.sections",
+      "call": "mobileConfig",
+      "import": {
+        "name": "mobileConfig",
+        "from": "./sections/mobile"
+      }
+    },
+    {
+      "table": "api.routes",
+      "path": "/mobile",
+      "call": "mobile",
+      "import": {
+        "name": "mobile",
+        "from": "./routes/mobile"
+      }
+    },
+    {
+      "table": "api.envPresets",
+      "call": "mobileEnv",
+      "import": {
+        "name": "mobileEnv",
+        "from": "./env/mobile"
+      }
+    },
+    {
+      "table": "auth.plugins",
+      "call": "mobileAuth",
+      "import": {
+        "name": "mobileAuth",
+        "from": "./plugins/mobile"
+      }
+    }
+  ],
+  "scaffolds": [
+    {
+      "workspace": "apps/mobile",
+      "aliases": {
+        "@mobile": "apps/mobile/src"
+      },
+      "files": [
+        {
+          "path": "files/package.json",
+          "target": "package.json"
+        },
+        {
+          "path": "files/tsconfig.json",
+          "target": "tsconfig.json"
+        },
+        {
+          "path": "files/app.config.ts",
+          "target": "app.config.ts"
+        },
+        {
+          "path": "files/node-ts-resolve.ts",
+          "target": "node-ts-resolve.ts"
+        },
+        {
+          "path": "files/metro.config.mjs",
+          "target": "metro.config.mjs"
+        },
+        {
+          "path": "files/postcss.config.mjs",
+          "target": "postcss.config.mjs"
+        },
+        {
+          "path": "files/global.css",
+          "target": "global.css"
+        },
+        {
+          "path": "files/nativewind-env.d.ts",
+          "target": "nativewind-env.d.ts"
+        },
+        {
+          "path": "files/src/api-types.d.ts",
+          "target": "src/api-types.d.ts"
+        },
+        {
+          "path": "files/src/app/(tabs)/_layout.tsx",
+          "target": "src/app/(tabs)/_layout.tsx"
+        },
+        {
+          "path": "files/src/app/(tabs)/index.tsx",
+          "target": "src/app/(tabs)/index.tsx"
+        },
+        {
+          "path": "files/src/app/(tabs)/settings.tsx",
+          "target": "src/app/(tabs)/settings.tsx"
+        },
+        {
+          "path": "files/src/app/_layout.tsx",
+          "target": "src/app/_layout.tsx"
+        },
+        {
+          "path": "files/src/app/sign-in.tsx",
+          "target": "src/app/sign-in.tsx"
+        },
+        {
+          "path": "files/src/app/sign-up.tsx",
+          "target": "src/app/sign-up.tsx"
+        },
+        {
+          "path": "files/src/components/button.tsx",
+          "target": "src/components/button.tsx"
+        },
+        {
+          "path": "files/src/components/card.tsx",
+          "target": "src/components/card.tsx"
+        },
+        {
+          "path": "files/src/components/error-banner.tsx",
+          "target": "src/components/error-banner.tsx"
+        },
+        {
+          "path": "files/src/components/icon.tsx",
+          "target": "src/components/icon.tsx"
+        },
+        {
+          "path": "files/src/components/screen.tsx",
+          "target": "src/components/screen.tsx"
+        },
+        {
+          "path": "files/src/components/skeleton.tsx",
+          "target": "src/components/skeleton.tsx"
+        },
+        {
+          "path": "files/src/components/text-field.tsx",
+          "target": "src/components/text-field.tsx"
+        },
+        {
+          "path": "files/src/components/update-required.tsx",
+          "target": "src/components/update-required.tsx"
+        },
+        {
+          "path": "files/src/components/version-gate.tsx",
+          "target": "src/components/version-gate.tsx"
+        },
+        {
+          "path": "files/src/env.ts",
+          "target": "src/env.ts"
+        },
+        {
+          "path": "files/src/lib/api.ts",
+          "target": "src/lib/api.ts"
+        },
+        {
+          "path": "files/src/lib/app-variant.ts",
+          "target": "src/lib/app-variant.ts"
+        },
+        {
+          "path": "files/src/lib/auth.ts",
+          "target": "src/lib/auth.ts"
+        },
+        {
+          "path": "files/src/lib/initials.ts",
+          "target": "src/lib/initials.ts"
+        },
+        {
+          "path": "files/src/lib/session-storage.ts",
+          "target": "src/lib/session-storage.ts"
+        },
+        {
+          "path": "files/src/lib/session.tsx",
+          "target": "src/lib/session.tsx"
+        },
+        {
+          "path": "files/src/lib/version-gate.ts",
+          "target": "src/lib/version-gate.ts"
+        },
+        {
+          "path": "files/src/navigation/nav.ts",
+          "target": "src/navigation/nav.ts"
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "skills": ["skills/saasaloy-mobile"]
+  }
+}

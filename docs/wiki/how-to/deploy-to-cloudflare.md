@@ -64,6 +64,8 @@ What lands in the secrets file: the service's values, minus every `CLOUDFLARE_*`
 | `apps/admin` | `saasaloy add admin` | `apps/admin/wrangler.jsonc` | the Vite-built admin SPA as Workers static assets |
 | `apps/app` | `saasaloy add app` | `apps/app/wrangler.jsonc` | the Vite-built customer app as Workers static assets |
 
+`apps/mobile` (`saasaloy add mobile`) is not deployable here. It has no `wrangler.jsonc` and no `deploy` script, so `pnpm deploy:production` passes it by; the app reaches phones through the app stores.
+
 A project that only ran `saasaloy init` has one Worker, `<project-name>-web`, and `pnpm deploy:production` prints its `workers.dev` URL.
 
 `apps/web/wrangler.jsonc` is not the file that deploys. The build writes `.wrangler/deploy/config.json`, which redirects wrangler to the config the Cloudflare adapter generates at `dist/client/wrangler.json`, and wrangler prints "Using redirected Wrangler configuration" when it does. `env-deploy` reads the same redirect to decide which keys are `vars`.
@@ -113,6 +115,7 @@ Two kinds of setup stay manual:
 | base (`deploy`) | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
 | `api` | `CORS_ORIGINS` |
 | `admin`, `app` | `PUBLIC_API_URL` |
+| `mobile` | `MOBILE_MIN_BUILD` on the api, optional; `EXPO_PUBLIC_API_URL` goes into the app build, not the Worker |
 | `auth` | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `COOKIE_DOMAIN` |
 | `email` | `EMAIL_PROVIDER`, `EMAIL_FROM` |
 | `sms` | `SMS_PROVIDER`, `SMS_FROM` |

@@ -15,3 +15,10 @@ allowBuilds:
   esbuild: true
   workerd: true
   sharp: true
+
+# react-native-css, which the `mobile` module's NativeWind runs on, loads lightningcss
+# through @expo/metro-config, and lightningcss 1.31.1 to 1.33.0 fail on every CSS var().
+# Scoped to that one parent, so Vite and Tailwind keep their own lightningcss. A project
+# without @expo/metro-config never reads it.
+overrides:
+  "@expo/metro-config>lightningcss": "1.30.1"
