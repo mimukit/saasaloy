@@ -66,6 +66,11 @@
         "name": "MobileNavItem",
         "from": "./nav"
       }
+    },
+    {
+      "id": "mobile.expoConfig",
+      "file": "apps/mobile/expo-config.generated.ts",
+      "shape": "calls"
     }
   ],
   "entries": [

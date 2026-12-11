@@ -31,7 +31,7 @@ pnpm install
 | Depends on | [`api`](api.md), [`auth`](auth.md), [`validators`](validators.md) |
 | Requires one of | none |
 | Conflicts with | none |
-| Depended on by | none |
+| Depended on by | [`mobile-eas`](mobile-eas.md) |
 
 ## Environment variables
 
@@ -65,6 +65,7 @@ The CLI writes each table in full on every run, from the rows of the installed m
 | Table | Generated file | Shape |
 |---|---|---|
 | `mobile.nav` | `@mobile/navigation/nav.generated.ts` | `objects` |
+| `mobile.expoConfig` | `apps/mobile/expo-config.generated.ts` | `calls` |
 
 ## Rows it adds to tables
 
@@ -182,6 +183,8 @@ Override any of them in `packages/config/src/project.ts`. The scaffold writes `c
 
 `app.config.ts` reads the section and `APP_VARIANT`. `development` adds `.dev` to both ids and ` (Dev)` to the name, `preview` adds `.preview`, and unset is production. So the three builds install side by side on one phone. The scheme stays the same in every variant. Any other `APP_VARIANT` value fails the config with a message.
 
+A module adds to the Expo config with a `mobile.expoConfig` row: a function that takes the config and answers with a new one. The CLI writes the rows into `apps/mobile/expo-config.generated.ts`, and `app.config.ts` applies them in order after its own values. `mobile-eas` adds the runtime version and the update URL this way, so no module edits `app.config.ts`.
+
 #### The version gate
 
 The api answers `GET /mobile/version` with `{ minBuild }`, from `MOBILE_MIN_BUILD`. On launch, `VersionGate` asks once, compares the answer with the installed build number (`expo-application` `nativeBuildVersion`), and shows the update-required screen when the build is lower. On Android its button opens the Play Store listing.
@@ -249,4 +252,4 @@ A project made with an older CLI may lack them. Copy the entries from a new proj
 
 Before the first store upload, set `androidPackage` and `iosBundleIdentifier` in `packages/config/src/project.ts`. The stores refuse `com.example` ids and never let an app change its id later.
 
-Ship builds to the stores with the `mobile-eas` module once it exists. For the web app beside it, read `saasaloy-app`; for a new api route the app calls, read `saasaloy-api`.
+Ship builds to the stores with `saasaloy add mobile-eas`, then read `saasaloy-mobile-eas`. For the web app beside it, read `saasaloy-app`; for a new api route the app calls, read `saasaloy-api`.

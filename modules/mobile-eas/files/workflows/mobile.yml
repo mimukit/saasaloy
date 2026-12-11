@@ -1,0 +1,171 @@
+# Written by the saasaloy `mobile-eas` module. A `mobile-v*` tag builds the Android app on
+# EAS and submits it to the Google Play internal track. A push to main publishes an EAS
+# Update to the `preview` channel. Every credential comes from a repository secret; the
+# list is in .agents/skills/saasaloy-mobile-eas/SKILL.md.
+#
+# Every `uses:` names a full commit SHA, with the release tag in the comment. A tag can be
+# moved to other code; a SHA cannot. A newer saasaloy release brings newer pins.
+name: mobile
+
+on:
+  push:
+    branches:
+      - main
+    # `mobile-v1.2.0`, so a release tag of the project or a deploy tag never starts a
+    # store build.
+    tags:
+      - "mobile-v*"
+
+# One run per ref at a time, and never cancel one that has started: a cancelled job can
+# leave the EAS environment half synced.
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # A project that has not set EXPO_TOKEN yet gets a skipped update on main, not a red
+  # run. A tag always runs the release job, which then fails on the missing token.
+  token:
+    name: token
+    runs-on: ubuntu-latest
+    outputs:
+      present: ${{ steps.check.outputs.present }}
+    steps:
+      - id: check
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -n "$EXPO_TOKEN" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::EXPO_TOKEN is not set, so no EAS job runs on main."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  update:
+    name: update
+    needs: token
+    if: github.ref == 'refs/heads/main' && needs.token.outputs.present == 'true'
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      # The fingerprint hashes the app config, and the preview build was made with this
+      # variant. Any other value gives a runtime version no installed build has.
+      APP_VARIANT: preview
+      # `local` (or unset) reads the production values from the ENV_PROD secret below;
+      # `infisical` reads them from Infisical with the machine identity.
+      ENV_SOURCE: ${{ secrets.ENV_SOURCE }}
+      INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+      INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+      HUSKY: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # No `version` key: the action reads `packageManager` from package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The local source reads packages/env/.env.prod, which git ignores. The ENV_PROD
+      # secret holds that whole file.
+      - name: Write packages/env/.env.prod
+        if: env.ENV_SOURCE != 'infisical'
+        env:
+          ENV_PROD: ${{ secrets.ENV_PROD }}
+        run: |
+          if [ -z "$ENV_PROD" ]; then
+            echo "::error::Set the ENV_PROD repository secret to the contents of packages/env/.env.prod, or set ENV_SOURCE to infisical."
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$ENV_PROD" > packages/env/.env.prod
+
+      - name: Install the Infisical CLI
+        if: env.ENV_SOURCE == 'infisical'
+        run: npm install --global @infisical/cli@0.44.9
+
+      # Links apps/mobile to its EAS project. With the id already in app.json this
+      # changes nothing; without it, it links or creates the project the slug names.
+      - name: eas init
+        working-directory: apps/mobile
+        run: pnpm exec eas init --non-interactive --force
+
+      - run: pnpm mobile:env:sync --environment preview
+
+      - name: eas update
+        working-directory: apps/mobile
+        env:
+          COMMIT: ${{ github.sha }}
+        run: pnpm exec eas update --channel preview --environment preview --platform android --message "main $COMMIT" --non-interactive
+
+  release:
+    name: release
+    if: startsWith(github.ref, 'refs/tags/mobile-v')
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      ENV_SOURCE: ${{ secrets.ENV_SOURCE }}
+      INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+      INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+      HUSKY: "0"
+    steps:
+      - name: Check EXPO_TOKEN
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Set the EXPO_TOKEN repository secret to an Expo access token."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # No `version` key: the action reads `packageManager` from package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Write packages/env/.env.prod
+        if: env.ENV_SOURCE != 'infisical'
+        env:
+          ENV_PROD: ${{ secrets.ENV_PROD }}
+        run: |
+          if [ -z "$ENV_PROD" ]; then
+            echo "::error::Set the ENV_PROD repository secret to the contents of packages/env/.env.prod, or set ENV_SOURCE to infisical."
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$ENV_PROD" > packages/env/.env.prod
+
+      - name: Install the Infisical CLI
+        if: env.ENV_SOURCE == 'infisical'
+        run: npm install --global @infisical/cli@0.44.9
+
+      - name: eas init
+        working-directory: apps/mobile
+        run: pnpm exec eas init --non-interactive --force
+
+      - run: pnpm mobile:env:sync --environment production
+
+      # The `production` build profile signs an AAB with the EAS upload key, and
+      # `--auto-submit` hands it to the `production` submit profile, which uploads it to
+      # the Play internal track with the service account key held in EAS credentials.
+      # `--no-wait` ends the job once EAS has the build; the EAS dashboard shows the rest.
+      - name: eas build
+        working-directory: apps/mobile
+        run: pnpm exec eas build --platform android --profile production --auto-submit --non-interactive --no-wait
