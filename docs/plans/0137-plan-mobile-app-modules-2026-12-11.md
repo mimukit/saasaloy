@@ -42,7 +42,7 @@ Target: a fresh `.dev` project reaches the Google Play internal track with a sig
 | Dev connectivity | Metro and the api listen on this box's tailnet address, and the phone joins the tailnet. The `development` variant allows cleartext HTTP. `expo start --tunnel` is the fallback. |
 | Phone checks | Build phases end on automated checks: the repo's done-gate, vitest, `expo export --platform android`, and a finished EAS build. Two attended phases (5 and 10) run a qakit checklist on the phone. |
 | Test approach | Pure logic (session storage, token registration, the version gate, route helpers) gets vitest tests beside the source. `expo export --platform android` proves the bundle builds headless. No React Native component-render tests and no device automation in this plan. |
-| Automated device tests | Deferred. Maestro flows on a CI emulator (`mobile-e2e`) move to a follow-up GitHub issue. |
+| Automated device tests | Deferred. Maestro flows on a CI emulator (`mobile-e2e`) move to issue #436. |
 | Outward actions for unattended runs | An unattended run may start EAS builds, publish EAS Updates to the `preview` channel, and submit to the Play internal track. It never submits to a production track and never changes a store listing. |
 | UI house rules | No DESIGN.md exists. The screens follow the web brand tokens and the `apps/app` screen set (sign-in, sign-up, home, settings). Light and dark follow the device setting. These rules are new and move into a DESIGN.md when one is written. |
 | Visual reference | None yet. Phase 1 makes the mockup, and the owner approves it before any build. |
@@ -68,7 +68,7 @@ Rejected alternatives, one line each:
 - **Expo DOM components (`"use dom"`) to reuse `packages/ui` blocks:** kept as a possible later escape hatch for complex web-only screens, not the base, because it ships a web view inside each such screen.
 - **Versioned api paths (`/v1`) for old builds:** rejected for the minimum-version gate, because it changes every route in every project.
 
-### Phase 1: Mobile mockup
+### Phase 1: Mobile mockup (#437)
 
 Attended: the owner approves the mockup screenshots and the round they settle on.
 
@@ -78,7 +78,7 @@ Attended: the owner approves the mockup screenshots and the round they settle on
 
 Done when: this plan carries a Design decisions row with the approved mockup paths, the round, and the date.
 
-### Phase 2: Accounts and store credentials
+### Phase 2: Accounts and store credentials (#437)
 
 Attended: the owner creates the vendor accounts and supplies the secrets.
 
@@ -90,7 +90,7 @@ Attended: the owner creates the vendor accounts and supplies the secrets.
 
 Done when: `eas whoami` succeeds with the CI token, the Play service account appears under the Play Console API access page, and the phone reaches a test port on this box's tailnet address.
 
-### Phase 3: Toolchain spike
+### Phase 3: Toolchain spike (#437)
 
 Use prototypekit in a `.dev` project, then delete the spike code. It answers these questions and writes the answers to a research doc and an ADR:
 
@@ -104,7 +104,7 @@ Use prototypekit in a `.dev` project, then delete the spike code. It answers the
 
 Done when: `expo export --platform android` succeeds in the spike project, an EAS `development` build finishes, a research doc under `docs/research/` answers each question with the command and its output, and an ADR records the toolchain shape the `mobile` module uses.
 
-### Phase 4: `mobile` capability
+### Phase 4: `mobile` capability (#437)
 
 - Write `modules/mobile/registry-item.json`: `dependsOn` `api`, `auth`, `validators`; a `files` set that scaffolds `apps/mobile` (Expo Router, NativeWind, `app.config.ts` with `APP_VARIANT` suffixes, `metro.config.js`, `package.json` with a `clean` script); a `mobile` config section; `EXPO_PUBLIC_API_URL` and `MOBILE_MIN_BUILD` in `envVars` with explicit `envServices`; an `auth.plugins` row for `expo()`; a `mobile` nav table for feature module screens.
 - Write `apps/mobile/src/lib/auth.ts` (Expo client, secure storage, session cache) and `src/lib/api.ts` (typed client with the cookie header).
@@ -115,7 +115,7 @@ Done when: `expo export --platform android` succeeds in the spike project, an EA
 
 Done when: the repo's done-gate passes; in a `.dev` project, `saasaloy add mobile` succeeds, `expo export --platform android` succeeds in `apps/mobile`, and an EAS `development` build finishes; vitest covers session storage and the version gate comparison.
 
-### Phase 5: Phone acceptance of the `mobile` app
+### Phase 5: Phone acceptance of the `mobile` app (#437)
 
 Attended: the owner runs the checks on their Android phone.
 
@@ -125,7 +125,7 @@ Attended: the owner runs the checks on their Android phone.
 
 Done when: the qakit checklist under `docs/qa/` records each check as passed, with a screenshot from the phone for each screen.
 
-### Phase 6: Expo SDK dependency group
+### Phase 6: Expo SDK dependency group (#437)
 
 - Extend `pnpm deps:update` with an Expo SDK group that reads the SDK's `bundledNativeModules.json` for every dependency of `modules/mobile/files/**`.
 - Make crossing to a new SDK an opt-in group, like a major.
@@ -134,7 +134,7 @@ Done when: the qakit checklist under `docs/qa/` records each check as passed, wi
 
 Done when: the repo's done-gate passes; a test fixture with a React Native version outside the SDK list makes `pnpm deps:check` exit non-zero, and `pnpm deps:update --yes` restores the listed version.
 
-### Phase 7: `mobile-eas`
+### Phase 7: `mobile-eas` (#437)
 
 - Scaffold `apps/mobile/eas.json` with `development`, `preview` and `production` profiles and one EAS Update channel per profile, with the `fingerprint` runtime version policy.
 - Add the `mobile:env:sync` script that pushes `EXPO_PUBLIC_*` keys from the value source to each EAS environment.
@@ -144,7 +144,7 @@ Done when: the repo's done-gate passes; a test fixture with a React Native versi
 
 Done when: the repo's done-gate passes; a tag on a fresh `.dev` project, with only secrets supplied and no hand edit to a scaffolded file, produces a signed AAB that the Play internal track lists (the Android target).
 
-### Phase 8: `push`, `push-console`, `push-expo`
+### Phase 8: `push`, `push-console`, `push-expo` (#438)
 
 - `push` core: provider contract, `definePush`, `createPush(env)`, a `PushError` with stable codes, the `push_devices` table (`user_id`, `token` unique, `provider`, `platform`, timestamps), `POST /push/devices` (upsert by token) and `DELETE /push/devices/:id` routes, and a `sendPush(db, { userId, title, body, data })` helper that enqueues one queue job per send.
 - `push-console`: logs each send, for development and tests.
@@ -153,7 +153,7 @@ Done when: the repo's done-gate passes; a tag on a fresh `.dev` project, with on
 
 Done when: the repo's done-gate passes; vitest covers the core, `push-console`, the token upsert that moves a token to a new user, and the receipt job that deletes a `DeviceNotRegistered` token.
 
-### Phase 9: Notifications on mobile
+### Phase 9: Notifications on mobile (#438)
 
 - When `push` and `notification` are both installed, `notify()` also calls `sendPush` for users who have not opted out of the category.
 - Add a notifications tab to `apps/mobile` from the `notification` module through the `mobile` nav table, on the existing `/notifications` routes.
@@ -161,7 +161,7 @@ Done when: the repo's done-gate passes; vitest covers the core, `push-console`, 
 
 Done when: the repo's done-gate passes; vitest shows that `notify()` enqueues a push for an opted-in user and none for an opted-out user; `expo export --platform android` succeeds with the notifications tab.
 
-### Phase 10: Phone acceptance of push and release
+### Phase 10: Phone acceptance of push and release (#438)
 
 Attended: the owner runs the checks on their Android phone.
 
@@ -171,7 +171,7 @@ Attended: the owner runs the checks on their Android phone.
 
 Done when: the qakit checklist under `docs/qa/` records each check as passed, with a screenshot from the phone for each check.
 
-### Phase 11: iOS
+### Phase 11: iOS (#439)
 
 Attended: the Apple Developer Program account exists and its credentials are in the value source.
 
@@ -195,5 +195,5 @@ None. The 2026-12-11 grill settled every decision.
 - Mobile screens for feature modules beyond auth, home, settings and notifications. Each gets its own plan.
 - In-app payments for digital goods. A later plan adds a store billing provider (for example RevenueCat). `payment-bkash` and `payment-sslcommerz` stay for physical goods and services.
 - Crash reporting. A later `error-tracking` capability with providers covers the web and mobile together.
-- Automated device tests (`mobile-e2e`, Maestro on a CI emulator). A follow-up GitHub issue tracks it.
+- Automated device tests (`mobile-e2e`, Maestro on a CI emulator). Issue #436 tracks it.
 - Store listing copy, screenshots, production track releases and release management in the store consoles.
