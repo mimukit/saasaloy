@@ -44,6 +44,7 @@ export type Status =
   | "range→exact"
   | "bare→pinned"
   | "major-available"
+  | "off-sdk"
   | "unresolved";
 
 /** The statuses a default `deps:update` writes and `deps:check` exits 1 on. */
@@ -51,6 +52,7 @@ export const ACTIONABLE: ReadonlySet<Status> = new Set<Status>([
   "outdated",
   "range→exact",
   "bare→pinned",
+  "off-sdk",
 ]);
 
 export type CandidateKind = "primary" | "major";
@@ -250,4 +252,130 @@ export function evaluateDependency(
     resolved,
     status,
   };
+}
+
+// --- The Expo SDK group ------------------------------------------------------
+// An Expo SDK release lists the version of each native package it was built against in
+// `bundledNativeModules.json`. A package that SDK lists takes its version from that list,
+// not from the within-major rule above: `react-native` 0.88 to 0.89 is a "major" by
+// semver, yet the SDK, not the maintainer, decides it. `expo` itself keeps the normal
+// policy, so crossing to a new SDK is the same opt-in as any other major.
+
+/** Package name to the version range the pinned Expo SDK lists for it. */
+export type ExpoSdkList = Record<string, string>;
+
+/** The SDK whose list a run writes, and whether reaching it crosses an `expo` major. */
+export interface ExpoSdkPlan {
+  version: string;
+  crossing: boolean;
+}
+
+/**
+ * The `expo` version whose list governs this run: the one a default apply pins (the
+ * within-major target), or the newest major when the caller opted into crossing.
+ */
+export function planExpoSdk(
+  expo: Evaluation,
+  allowMajor: boolean
+): ExpoSdkPlan | null {
+  const major = expo.candidates.find((c) => c.kind === "major");
+  if (allowMajor && major) {
+    return { crossing: true, version: major.target };
+  }
+  const target = expo.resolved.target;
+  return target === null ? null : { crossing: false, version: target };
+}
+
+/** One `>=lo <hi` window over stable triples. */
+interface Window {
+  lo: Semver;
+  hi: Semver;
+}
+
+function cmpTriple(a: Semver, b: Semver): number {
+  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+}
+
+/** The window one `~x.y.z`, `^x.y.z` or `x.y.z` comparator allows; null for any other shape. */
+function rangeWindow(part: string): Window | null {
+  const m = /^([~^]?)(\d+)\.(\d+)\.(\d+)$/.exec(part.trim());
+  if (!m) {
+    return null;
+  }
+  const lo: Semver = [Number(m[2]), Number(m[3]), Number(m[4])];
+  const [x, y, z] = lo;
+  if (m[1] === "~") {
+    return { hi: [x, y + 1, 0], lo };
+  }
+  if (m[1] === "^") {
+    // A caret below 1.0 locks the leftmost non-zero part, as npm's semver does.
+    const hi: Semver =
+      x > 0 ? [x + 1, 0, 0] : y > 0 ? [0, y + 1, 0] : [0, 0, z + 1];
+    return { hi, lo };
+  }
+  return { hi: [x, y, z + 1], lo };
+}
+
+/**
+ * The exact version an SDK range pins. An exact entry is taken as written, prerelease
+ * included. A `~`, `^` or `||` range pins the highest stable published version inside it.
+ * Null when the range has a shape this reader does not parse or nothing published fits.
+ */
+export function resolveSdkRange(range: string, doc: Packument): string | null {
+  if (classifySpec(range) === "exact") {
+    return range;
+  }
+  const windows: Window[] = [];
+  for (const part of range.split("||")) {
+    const w = rangeWindow(part);
+    if (w === null) {
+      return null;
+    }
+    windows.push(w);
+  }
+  const fits = (v: string): boolean => {
+    const t = parseSemver(v);
+    return (
+      t !== null &&
+      windows.some((w) => cmpTriple(t, w.lo) >= 0 && cmpTriple(t, w.hi) < 0)
+    );
+  };
+  const matching = Object.keys(doc.versions).filter(fits).toSorted(cmp);
+  return matching.at(-1) ?? null;
+}
+
+/**
+ * The decision for a package the Expo SDK lists. The SDK's version is the only one in
+ * policy, in either direction, so a pin above the list is drift as much as one below it.
+ * Under a crossing plan the write is a `major` candidate: offered, never applied by default.
+ */
+export function evaluateSdkDependency(
+  dep: VersionSpec,
+  sdkRange: string,
+  packument: Packument,
+  crossing: boolean
+): Evaluation {
+  const target = resolveSdkRange(sdkRange, packument);
+  const resolved: Resolved = {
+    newerMajor: false,
+    target,
+    targetOverall: target,
+  };
+  if (target === null) {
+    return { candidates: [], resolved, status: "unresolved" };
+  }
+  if (dep.spec === target) {
+    return { candidates: [], resolved, status: "up-to-date" };
+  }
+  return crossing
+    ? {
+        candidates: [{ kind: "major", target }],
+        resolved,
+        status: "major-available",
+      }
+    : {
+        candidates: [{ kind: "primary", target }],
+        resolved,
+        status: "off-sdk",
+      };
 }
