@@ -64,7 +64,7 @@ What lands in the secrets file: the service's values, minus every `CLOUDFLARE_*`
 | `apps/admin` | `saasaloy add admin` | `apps/admin/wrangler.jsonc` | the Vite-built admin SPA as Workers static assets |
 | `apps/app` | `saasaloy add app` | `apps/app/wrangler.jsonc` | the Vite-built customer app as Workers static assets |
 
-`apps/mobile` (`saasaloy add mobile`) is not deployable here. It has no `wrangler.jsonc` and no `deploy` script, so `pnpm deploy:production` passes it by; the app reaches phones through the app stores.
+`apps/mobile` (`saasaloy add mobile`) is not deployable here. It has no `wrangler.jsonc` and no `deploy` script, so `pnpm deploy:production` passes it by; the app reaches phones through the app stores. `saasaloy add mobile-eas` builds it with EAS and sends it to the Play internal track from a GitHub Actions workflow, and adds a `/.well-known/assetlinks.json` route to `apps/web`, which deploys with the web Worker.
 
 A project that only ran `saasaloy init` has one Worker, `<project-name>-web`, and `pnpm deploy:production` prints its `workers.dev` URL.
 
@@ -200,4 +200,4 @@ A project scaffolded before this flow may still have an `infra/` workspace and a
 
 _The gated flow was checked against branch `issue-234-gate-order-and-tag-the-production-deploy` on 2026-10-23 with `pnpm deploy:production --dry-run` in a generated project; no live deploy ran. Checked against branch `issue-198` on 2026-10-21 with live deploys to a disposable Cloudflare account: the landing page, and a project with `api`, the database driver of that time (since removed, see [Why Postgres, not D1](../why-postgres.md)), `auth`, `kv-cloudflare` and `queue-cloudflare`. The teardown above ran in this order. R2 and the `infra` runbook were not run live._
 
-_Verified against `main`@`1ed91094` on 2026-12-11._
+_Verified against `main`@`c3c93c13` on 2026-12-11._
