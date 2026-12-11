@@ -7,6 +7,8 @@ import { authClientPlugins } from "./client";
 export interface ExpoClientOptions {
   /** The app's URL scheme, `config.mobile.scheme`. The server trusts `<scheme>://`. */
   scheme: string;
+  /** `client`, or `<AUTH_COOKIE_PREFIX>-client` for a linked worktree's api. Other cookies are dropped. */
+  cookiePrefix: string;
   /** Where the session cookie and the cached session live: `expo-secure-store` or a wrapper. */
   storage: ExpoClientStorage;
 }
@@ -25,9 +27,7 @@ export function createExpoClient(baseURL: string, options: ExpoClientOptions) {
       expoClient({
         scheme: options.scheme,
         storagePrefix: options.scheme,
-        // The client instance names its cookie `client.session_token`. Any other prefix
-        // makes the plugin drop every Set-Cookie it sees, with no error.
-        cookiePrefix: "client",
+        cookiePrefix: options.cookiePrefix,
         storage: options.storage,
       }),
     ],

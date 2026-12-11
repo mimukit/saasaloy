@@ -1,10 +1,12 @@
 import { definePreset } from "@repo/env";
 import { z } from "@repo/env/zod";
 
-// The api key the `mobile` module adds. `GET /mobile/version` answers with it, and an
-// installed app with a lower native build number shows its "update required" screen.
+// The keys the `mobile` module adds, one preset for each service that reads them. The
+// module writes this file twice, to `apps/api/src/env/mobile.ts` and
+// `apps/mobile/src/env-preset.ts`, so neither workspace imports the other.
 
-export const mobilePreset = definePreset({
+/** The api's key. `GET /mobile/version` answers with it. */
+export const mobileApiPreset = definePreset({
   module: "mobile",
   server: {
     MOBILE_MIN_BUILD: z.coerce
@@ -18,7 +20,19 @@ export const mobilePreset = definePreset({
   },
 });
 
+/** The app bundle's key. `apps/mobile/src/env.ts` validates it. */
+export const mobileAppPreset = definePreset({
+  module: "mobile",
+  shared: {
+    EXPO_PUBLIC_API_URL: z
+      .url()
+      .describe(
+        "Origin the mobile app calls for api and auth requests, e.g. https://api.x.com. In dev, the api on this machine's tailnet address."
+      ),
+  },
+});
+
 /** The preset `apps/api/src/env.ts` folds in through its generated table. */
 export function mobileEnv() {
-  return mobilePreset;
+  return mobileApiPreset;
 }

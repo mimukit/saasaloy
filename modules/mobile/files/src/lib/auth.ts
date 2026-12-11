@@ -18,8 +18,12 @@ export const sessionStore = createSessionStore(
   config.mobile.scheme
 );
 
+// The main checkout's client instance names its cookie `client.session_token`. A linked
+// worktree's api adds its `AUTH_COOKIE_PREFIX` in front, which no bundle key carries, so
+// the app signs in against the main checkout's api.
 export const auth = createExpoClient(apiBaseUrl, {
   scheme: config.mobile.scheme,
+  cookiePrefix: "client",
   storage: sessionStore,
 });
 
