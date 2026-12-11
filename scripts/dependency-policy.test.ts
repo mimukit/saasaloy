@@ -9,7 +9,10 @@ import {
   classifySpec,
   cmp,
   evaluateDependency,
+  evaluateSdkDependency,
   isUnorderableExact,
+  planExpoSdk,
+  resolveSdkRange,
 } from "./dependency-policy.ts";
 import type { Packument, VersionSpec } from "./dependency-policy.ts";
 
@@ -137,11 +140,105 @@ describe("cmp", () => {
 });
 
 describe("actionable statuses", () => {
-  it("are exactly the three a default deps:update writes", () => {
+  it("are exactly the four a default deps:update writes", () => {
     assert.deepEqual([...ACTIONABLE].toSorted(), [
       "bare→pinned",
+      "off-sdk",
       "outdated",
       "range→exact",
     ]);
+  });
+});
+
+describe("Expo SDK: resolveSdkRange", () => {
+  const published = packument([
+    "58.0.15",
+    "58.0.16",
+    "58.0.19",
+    "58.1.0",
+    "59.0.0",
+    "58.0.20-canary.1",
+  ]);
+
+  it("takes an exact entry as written, prerelease included", () => {
+    assert.equal(resolveSdkRange("0.88.2", packument([])), "0.88.2");
+    assert.equal(resolveSdkRange("5.0.0-rc.2", packument([])), "5.0.0-rc.2");
+  });
+
+  it("pins a tilde range to its highest stable patch", () => {
+    assert.equal(resolveSdkRange("~58.0.16", published), "58.0.19");
+  });
+
+  it("pins a caret range to its highest stable minor", () => {
+    assert.equal(resolveSdkRange("^58.0.16", published), "58.1.0");
+  });
+
+  it("locks the minor of a caret range below 1.0", () => {
+    const zero = packument(["0.5.0", "0.5.3", "0.6.0"]);
+    assert.equal(resolveSdkRange("^0.5.0", zero), "0.5.3");
+  });
+
+  it("reads an || union", () => {
+    assert.equal(resolveSdkRange("~57.0.0 || ~58.0.16", published), "58.0.19");
+  });
+
+  it("returns null for a shape it does not parse, or when nothing fits", () => {
+    assert.equal(resolveSdkRange(">=58.0.0", published), null);
+    assert.equal(resolveSdkRange("~60.0.0", published), null);
+  });
+});
+
+describe("Expo SDK: evaluateSdkDependency", () => {
+  const rn = packument(["0.87.0", "0.88.2", "0.89.0"]);
+
+  it("reports a pin below the list as off-sdk with a primary write to the listed version", () => {
+    const e = evaluateSdkDependency(dep("0.87.0"), "0.88.2", rn, false);
+    assert.equal(e.status, "off-sdk");
+    assert.deepEqual(e.candidates, [{ kind: "primary", target: "0.88.2" }]);
+  });
+
+  it("reports a pin above the list as off-sdk too, and writes the listed version", () => {
+    const e = evaluateSdkDependency(dep("0.89.0"), "0.88.2", rn, false);
+    assert.equal(e.status, "off-sdk");
+    assert.deepEqual(e.candidates, [{ kind: "primary", target: "0.88.2" }]);
+  });
+
+  it("is up to date with no candidates on the listed version", () => {
+    const e = evaluateSdkDependency(dep("0.88.2"), "0.88.2", rn, false);
+    assert.equal(e.status, "up-to-date");
+    assert.deepEqual(e.candidates, []);
+  });
+
+  it("offers a crossing write as a major, never a primary", () => {
+    const e = evaluateSdkDependency(dep("0.88.2"), "0.89.0", rn, true);
+    assert.equal(e.status, "major-available");
+    assert.equal(ACTIONABLE.has(e.status), false);
+    assert.deepEqual(e.candidates, [{ kind: "major", target: "0.89.0" }]);
+  });
+
+  it("is unresolved when nothing published fits the SDK range", () => {
+    const e = evaluateSdkDependency(dep("0.88.2"), "~0.90.0", rn, false);
+    assert.equal(e.status, "unresolved");
+    assert.deepEqual(e.candidates, []);
+  });
+});
+
+describe("Expo SDK: planExpoSdk", () => {
+  const expo = packument(["58.1.2", "58.1.4", "59.0.0"]);
+
+  it("follows the within-major target by default", () => {
+    const plan = planExpoSdk(evaluateDependency(dep("58.1.2"), expo), false);
+    assert.deepEqual(plan, { crossing: false, version: "58.1.4" });
+  });
+
+  it("crosses to the newest SDK only on opt-in", () => {
+    const plan = planExpoSdk(evaluateDependency(dep("58.1.2"), expo), true);
+    assert.deepEqual(plan, { crossing: true, version: "59.0.0" });
+  });
+
+  it("stays on the pinned SDK when it is current and no newer SDK exists", () => {
+    const current = packument(["58.1.2"]);
+    const plan = planExpoSdk(evaluateDependency(dep("58.1.2"), current), true);
+    assert.deepEqual(plan, { crossing: false, version: "58.1.2" });
   });
 });

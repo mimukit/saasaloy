@@ -436,6 +436,7 @@ are informational: neither writes a change and neither affects the `deps:check` 
 - **Majors** — never applied by default. Cross one **deliberately**: tick it in the picker's **Major**
   group, or pass `--allow-major` for a non-interactive run. Majors are where the template breaks
   (`astro 5→6`, `wrangler 4→5`), so each is blessed by hand.
+- **Expo SDK** — a manifest that declares `expo` (`modules/mobile/files/package.json`) takes every package the SDK's `bundledNativeModules.json` lists at the version the list names: an exact entry as written, a `~` or `^` range at the highest stable version inside it. A pin above or below that version is `off-sdk`: `deps:check` fails on it and `deps:update --yes` writes the listed version, even across a semver major such as `react-native 0.87 → 0.88`. `expo` itself follows the normal policy. Crossing to a new SDK is an `expo` major, so it is opt-in like any major: `--allow-major`, or the picker's unchecked "Expo SDK — crosses to a new SDK" group, moves `expo` and every listed package together. A name in the manifest's `expo.install.exclude` stays on the normal policy. See the 2026-12-11 amendment to ADR 0016.
 - `--yes` / `-y` — skip the picker and confirm; apply all eligible bumps (majors only with
   `--allow-major`). A non-TTY pipe behaves the same. For CI writes / automation.
 - `--dry-run` — **print-only preview**: prints the report and the "would update" list a

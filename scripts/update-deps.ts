@@ -30,6 +30,10 @@
 // packument, a clock value, and the flags. This file owns everything around it: the
 // npm fetch, the report, the picker, and the writes. Each manifest resolves independently from npm.
 //
+// The Expo SDK group covers every manifest that declares `expo`: each package the pinned
+// SDK lists takes the version its `bundledNativeModules.json` names, read from the `expo`
+// tarball on the npm registry. Crossing to a new SDK is an `expo` major, so it is opt-in.
+//
 // The `github-actions` group covers the third thing pnpm cannot see: the `uses:` lines of
 // the workflows this repo ships (`modules/*/files/**` and the base template). Each one
 // pins a commit SHA with a `# vX.Y.Z` comment, and the group resolves each tag to its SHA
@@ -40,7 +44,8 @@
 // types are checked by `pnpm typecheck` through tsconfig.scripts.json (#54).
 
 import { readFile, writeFile, readdir } from "node:fs/promises";
-import { join, relative, resolve } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
+import { gunzipSync } from "node:zlib";
 import {
   intro,
   outro,
@@ -61,10 +66,15 @@ import {
   classifySpec,
   cmp,
   evaluateDependency,
+  evaluateSdkDependency,
   parseSemver,
+  planExpoSdk,
   specMajor,
 } from "./dependency-policy.ts";
 import type {
+  Evaluation,
+  ExpoSdkList,
+  ExpoSdkPlan,
   Packument,
   PolicyCandidate,
   Resolved,
@@ -116,6 +126,8 @@ export interface Dep {
    * every bucket-declared dep, which is the common case.
    */
   patchIndex?: number;
+  /** The `file` a `package-json-dependency` patch writes into. */
+  patchFile?: string;
 }
 
 /**
@@ -161,6 +173,8 @@ export interface Row {
   /** What the policy is willing to write for this row; empty when unresolved. */
   candidates: PolicyCandidate[];
   error?: string;
+  /** The `expo` version whose SDK list decided this row; set only in the Expo SDK group. */
+  sdk?: string;
 }
 
 /** A (manifest, dep) pair awaiting registry resolution. */
@@ -186,6 +200,7 @@ type GroupKey =
   | "patch"
   | "migration"
   | "major-available"
+  | "expo-sdk"
   | "unresolved"
   | "up-to-date";
 
@@ -440,6 +455,7 @@ export async function readManifestDeps(
         spec: range,
         kind: classifySpec(range),
         patchIndex,
+        patchFile: typeof patch.file === "string" ? patch.file : undefined,
       });
     }
   };
@@ -453,6 +469,262 @@ export async function readManifestDeps(
     pushPatches();
   }
   return { deps, file: manifest.file, json, kind: manifest.kind, raw };
+}
+
+// --- The Expo SDK group --------------------------------------------------------
+// The SDK list ships inside the `expo` package, so it is read from the registry tarball
+// of the planned `expo` version. Tests inject `packument` and `sdkList`, so none of this
+// reaches the network under `node --test`.
+
+/** The package.json an `apps/mobile` patch writes into, and the manifest that pins its SDK. */
+const MOBILE_PACKAGE_JSON = "apps/mobile/package.json";
+const MOBILE_MANIFEST = join("modules", "mobile", "files", "package.json");
+
+/** Something that answers a URL with its body bytes. Tests pass a fake. */
+export type FetchBytes = (url: string) => Promise<Uint8Array>;
+
+const fetchBytes: FetchBytes = async (url) => {
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`registry ${res.status} for ${url}`);
+  }
+  return new Uint8Array(await res.arrayBuffer());
+};
+
+/**
+ * One file of an uncompressed tar archive, as text, or null when the archive lacks it.
+ * Reads the ustar `prefix` field too, since a long path is split across it.
+ */
+export function readTarEntry(tar: Uint8Array, path: string): string | null {
+  const decoder = new TextDecoder();
+  const field = (start: number, length: number): string => {
+    const bytes = tar.subarray(start, start + length);
+    const nul = bytes.indexOf(0);
+    return decoder.decode(nul === -1 ? bytes : bytes.subarray(0, nul));
+  };
+  let offset = 0;
+  while (offset + 512 <= tar.length) {
+    const name = field(offset, 100);
+    if (name === "") {
+      return null; // the zero block that ends the archive
+    }
+    const size = Number.parseInt(field(offset + 124, 12).trim() || "0", 8);
+    const prefix = field(offset + 257, 6).startsWith("ustar")
+      ? field(offset + 345, 155)
+      : "";
+    const body = offset + 512;
+    if ((prefix ? `${prefix}/${name}` : name) === path) {
+      return decoder.decode(tar.subarray(body, body + size));
+    }
+    offset = body + Math.ceil(size / 512) * 512;
+  }
+  return null;
+}
+
+/** Merge expo's own `dependencies` under its `bundledNativeModules.json`; the list wins. */
+export function sdkListFrom(
+  bundled: unknown,
+  expoDependencies: unknown
+): ExpoSdkList {
+  const list: ExpoSdkList = {};
+  for (const source of [expoDependencies, bundled]) {
+    if (!isRecord(source)) {
+      continue;
+    }
+    for (const [name, range] of Object.entries(source)) {
+      if (typeof range === "string") {
+        list[name] = range;
+      }
+    }
+  }
+  return list;
+}
+
+const sdkListCache = new Map<string, Promise<ExpoSdkList>>();
+
+/** The SDK list of `expo@version`, read from the tarball its packument entry names. */
+export function fetchExpoSdkList(
+  version: string,
+  expo: Packument,
+  get: FetchBytes = fetchBytes
+): Promise<ExpoSdkList> {
+  const cached = sdkListCache.get(version);
+  if (cached) {
+    return cached;
+  }
+  const p = (async (): Promise<ExpoSdkList> => {
+    const doc = expo.versions[version];
+    const dist = isRecord(doc) ? doc.dist : undefined;
+    const tarball = isRecord(dist) ? dist.tarball : undefined;
+    if (!isRecord(doc) || typeof tarball !== "string") {
+      throw new Error(`expo@${version} has no tarball in the registry`);
+    }
+    const tar = gunzipSync(await get(tarball));
+    const bundled = readTarEntry(tar, "package/bundledNativeModules.json");
+    if (bundled === null) {
+      throw new Error(`expo@${version} ships no bundledNativeModules.json`);
+    }
+    return sdkListFrom(JSON.parse(bundled), doc.dependencies);
+  })();
+  // A failed read is not cached, so a test or a retry with another fetch starts clean.
+  p.catch(() => sdkListCache.delete(version));
+  sdkListCache.set(version, p);
+  return p;
+}
+
+/** The SDK one manifest pins, with the list it resolved to. */
+interface SdkContext extends ExpoSdkPlan {
+  list: ExpoSdkList;
+  /** Names `expo.install.exclude` takes out of the SDK check, as Expo itself does. */
+  exclude: ReadonlySet<string>;
+}
+
+function installExclude(json: Record<string, unknown>): Set<string> {
+  const expo = json.expo;
+  const install = isRecord(expo) ? expo.install : undefined;
+  const exclude = isRecord(install) ? install.exclude : undefined;
+  return new Set(
+    Array.isArray(exclude)
+      ? exclude.filter((x): x is string => typeof x === "string")
+      : []
+  );
+}
+
+/** How `resolveRows` reaches the registry. Every field has a network default. */
+export interface ResolveOptions {
+  /** Cross to the newest SDK; never set under `--check`. */
+  allowMajor: boolean;
+  packument?: (name: string) => Promise<Packument>;
+  sdkList?: (version: string, expo: Packument) => Promise<ExpoSdkList>;
+  onResolved?: (name: string) => void;
+}
+
+/**
+ * Resolve every dep of every manifest into a report row. A manifest that declares `expo`
+ * puts each package its SDK lists into the Expo SDK group; every other dep, and `expo`
+ * itself, takes the within-major policy.
+ */
+export async function resolveRows(
+  manifests: Manifest[],
+  options: ResolveOptions
+): Promise<Row[]> {
+  const getPackument = options.packument ?? fetchPackument;
+  const getSdkList = options.sdkList ?? fetchExpoSdkList;
+
+  const contexts = new Map<string, Promise<SdkContext>>();
+  let mobile: Promise<SdkContext> | undefined;
+  for (const manifest of manifests) {
+    const expoDep = manifest.deps.find(
+      (d) => d.name === "expo" && d.patchIndex === undefined
+    );
+    if (manifest.kind !== "package-json" || expoDep === undefined) {
+      continue;
+    }
+    const context = (async (): Promise<SdkContext> => {
+      const expo = await getPackument("expo");
+      const plan = planExpoSdk(
+        evaluateDependency(expoDep, expo),
+        options.allowMajor
+      );
+      if (plan === null) {
+        throw new Error("expo has no stable version to read an SDK list from");
+      }
+      return {
+        ...plan,
+        exclude: installExclude(manifest.json),
+        list: await getSdkList(plan.version, expo),
+      };
+    })();
+    // A manifest whose only dep is `expo` has no row awaiting this; mark it handled.
+    context.catch(() => null);
+    contexts.set(manifest.file, context);
+    if (manifest.file.endsWith(`${sep}${MOBILE_MANIFEST}`)) {
+      mobile = context;
+    }
+  }
+
+  const sdkContextFor = (
+    manifest: Manifest,
+    dep: Dep
+  ): Promise<SdkContext> | undefined => {
+    if (dep.name === "expo") {
+      return undefined;
+    }
+    if (dep.patchFile === MOBILE_PACKAGE_JSON) {
+      return mobile;
+    }
+    return dep.patchIndex === undefined
+      ? contexts.get(manifest.file)
+      : undefined;
+  };
+
+  const jobs: Job[] = manifests.flatMap((manifest) =>
+    manifest.deps.map((dep) => ({ dep, manifest }))
+  );
+  return mapWithConcurrency(jobs, 12, async ({ manifest, dep }) => {
+    let row: Row;
+    try {
+      const sdkContext = sdkContextFor(manifest, dep);
+      const context = sdkContext
+        ? await sdkContext.catch((error: unknown) => {
+            throw new Error(
+              `Expo SDK list: ${error instanceof Error ? error.message : String(error)}`
+            );
+          })
+        : undefined;
+      const range =
+        context && !context.exclude.has(dep.name)
+          ? context.list[dep.name]
+          : undefined;
+      const packument = await getPackument(dep.name);
+      let decision: Evaluation;
+      if (context !== undefined && range !== undefined) {
+        decision = evaluateSdkDependency(
+          dep,
+          range,
+          packument,
+          context.crossing
+        );
+        row = { dep, manifest, ...decision, sdk: context.version };
+        if (decision.status === "unresolved") {
+          row.error = `no published version fits the SDK range ${range}`;
+        }
+      } else {
+        decision = evaluateDependency(dep, packument);
+        row = { dep, manifest, ...decision };
+      }
+    } catch (error) {
+      row = {
+        manifest,
+        dep,
+        candidates: [],
+        resolved: null,
+        status: "unresolved",
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+    options.onResolved?.(dep.name);
+    return row;
+  });
+}
+
+/** What `deps:check` counts: every row and action pin a default apply would change. */
+export function pendingCount(
+  rows: readonly Row[],
+  actionRows: readonly ActionRow[]
+): number {
+  return (
+    rows.filter((r) => ACTIONABLE.has(r.status)).length +
+    actionRows.filter((r) => r.status === "update").length
+  );
+}
+
+/** The writes `--yes`, a non-TTY run and `--dry-run` apply: primaries, majors on opt-in. */
+export function defaultWrites(
+  candidates: Candidate[],
+  allowMajor: boolean
+): Candidate[] {
+  return candidates.filter((c) => c.kind === "primary" || allowMajor);
 }
 
 // --- Repo's own pins (for the shared-dep major-divergence note) --------------
@@ -531,6 +803,7 @@ function buildDivergenceNotes(rows: Row[]): string[] {
 const STATUS_LABEL: Record<Status, string> = {
   "bare→pinned": "bare→pinned",
   "major-available": "major-available",
+  "off-sdk": "off-sdk",
   outdated: "outdated",
   "range→exact": "range→exact",
   unresolved: "unresolved",
@@ -635,6 +908,9 @@ function colorTarget(cur: string, target: string): string {
 // Which report group a row renders under. Actionable `outdated` rows split by bump
 // level; migrations and errors get their own groups; up-to-date is hidden.
 function groupKey(row: Row): GroupKey {
+  if (row.sdk !== undefined && row.status !== "unresolved") {
+    return row.status === "up-to-date" ? "up-to-date" : "expo-sdk";
+  }
   switch (row.status) {
     case "outdated": {
       // decideStatus only returns "outdated" with a resolved target, so the null arm is
@@ -717,6 +993,9 @@ const PRIMARY_GROUP_TITLE = {
 };
 export const MAJOR_GROUP_TITLE =
   "Major — crosses a major, review before selecting";
+export const EXPO_SDK_GROUP_TITLE = "Expo SDK — the versions the SDK lists";
+export const EXPO_SDK_CROSSING_TITLE =
+  "Expo SDK — crosses to a new SDK, review before selecting";
 
 function primaryGroupTitle(cur: string, target: string): string {
   const d = semverDelta(cur, target);
@@ -732,10 +1011,23 @@ function primaryGroupTitle(cur: string, target: string): string {
 // Lift the policy's candidates onto their rows and give each the report group the
 // picker lists it under. A primary that `semverDelta` reads as major (a `0.y → 0.z`
 // bump) joins the major group, so it is never pre-checked and needs --allow-major.
+// An Expo SDK row keeps the policy's kind: the SDK list, not semver, decides whether its
+// write crosses anything, and an `expo` major joins the SDK crossing group.
 export function buildCandidates(rows: Row[]): Candidate[] {
   const out: Candidate[] = [];
   for (const row of rows) {
+    const isExpo = row.dep.name === "expo";
     for (const c of row.candidates) {
+      if (row.sdk !== undefined || (isExpo && c.kind === "major")) {
+        out.push({
+          group:
+            c.kind === "major" ? EXPO_SDK_CROSSING_TITLE : EXPO_SDK_GROUP_TITLE,
+          kind: c.kind,
+          row,
+          target: c.target,
+        });
+        continue;
+      }
       const kind =
         c.kind === "major" || semverDelta(row.dep.spec, c.target) === "major"
           ? "major"
@@ -790,7 +1082,9 @@ async function pickInteractive(
     PRIMARY_GROUP_TITLE.patch,
     PRIMARY_GROUP_TITLE.minor,
     PRIMARY_GROUP_TITLE.migration,
+    EXPO_SDK_GROUP_TITLE,
     MAJOR_GROUP_TITLE,
+    EXPO_SDK_CROSSING_TITLE,
   ];
   // An option's value is its index into `candidates`, so a pick maps straight back.
   const groups: Record<string, Option<number>[]> = {};
@@ -876,24 +1170,12 @@ async function main(): Promise<void> {
     `Resolving ${jobs.length} dependenc${jobs.length === 1 ? "y" : "ies"} from npm`
   );
   let done = 0;
-  const rows = await mapWithConcurrency(jobs, 12, async ({ manifest, dep }) => {
-    let row: Row;
-    try {
-      const packument = await fetchPackument(dep.name);
-      const decision = evaluateDependency(dep, packument);
-      row = { dep, manifest, ...decision };
-    } catch (error) {
-      row = {
-        manifest,
-        dep,
-        candidates: [],
-        resolved: null,
-        status: "unresolved",
-        error: error instanceof Error ? error.message : String(error),
-      };
-    }
-    s.message(`Resolved ${++done}/${jobs.length} — ${dep.name}`);
-    return row;
+  // `deps:check` gates what a default apply writes, so it never plans an SDK crossing.
+  const rows = await resolveRows(manifests, {
+    allowMajor: flags.allowMajor && !flags.check,
+    onResolved: (name) => {
+      s.message(`Resolved ${++done}/${jobs.length} — ${name}`);
+    },
   });
   s.stop(
     `Resolved ${jobs.length} dependenc${jobs.length === 1 ? "y" : "ies"} from npm`
@@ -927,9 +1209,7 @@ async function main(): Promise<void> {
 
   if (flags.check) {
     // Read-only CI gate: exit non-zero only on what a default deps:update would change.
-    const pending =
-      rows.filter((r) => ACTIONABLE.has(r.status)).length +
-      actionUpdates.length;
+    const pending = pendingCount(rows, actionRows);
     outro(
       pending > 0
         ? pc.yellow(`${pending} pending — run ${pc.bold("pnpm deps:update")}`)
@@ -963,9 +1243,7 @@ async function main(): Promise<void> {
     // Preview only: never prompt. Show exactly what a default apply would change (every
     // primary bump, plus majors only with --allow-major); writeUpdates prints the
     // "would update" lines and writes nothing.
-    toWrite = candidates.filter(
-      (c) => c.kind === "primary" || flags.allowMajor
-    );
+    toWrite = defaultWrites(candidates, flags.allowMajor);
   } else if (process.stdout.isTTY && !flags.yes) {
     // TTY: always pick + confirm. Primaries pre-checked; majors listed, unchecked.
     const picked = await pickInteractive(candidates);
@@ -983,9 +1261,7 @@ async function main(): Promise<void> {
         )
       );
     }
-    toWrite = candidates.filter(
-      (c) => c.kind === "primary" || flags.allowMajor
-    );
+    toWrite = defaultWrites(candidates, flags.allowMajor);
   }
 
   await writeUpdates(manifests, toWrite);
@@ -1029,6 +1305,12 @@ function printReport(rows: Row[], notes: string[]): void {
   section(buckets.get("minor"), pc.cyan, "Minor");
   section(buckets.get("patch"), pc.green, "Patch");
   section(buckets.get("migration"), pc.cyan, "Pin / migrate to exact");
+  const sdks = [...new Set(rows.flatMap((r) => r.sdk ?? []))].toSorted(cmp);
+  section(
+    buckets.get("expo-sdk"),
+    pc.magenta,
+    `Expo SDK — not the version expo@${sdks.join(", expo@")} lists`
+  );
   section(
     rows.filter((r) => r.resolved?.newerMajor),
     pc.red,
