@@ -220,12 +220,21 @@
           "target": "src/env.ts"
         },
         {
+          "path": "files/src/env-preset.ts",
+          "target": "src/env-preset.ts"
+        },
+        {
           "path": "files/src/lib/api.ts",
           "target": "src/lib/api.ts"
         },
         {
           "path": "files/src/lib/app-variant.ts",
           "target": "src/lib/app-variant.ts"
+        },
+        {
+          "path": "files/src/lib/app-variant.vitest.ts",
+          "target": "src/lib/app-variant.test.ts",
+          "when": { "testing": true }
         },
         {
           "path": "files/src/lib/auth.ts",
@@ -236,8 +245,18 @@
           "target": "src/lib/initials.ts"
         },
         {
+          "path": "files/src/lib/initials.vitest.ts",
+          "target": "src/lib/initials.test.ts",
+          "when": { "testing": true }
+        },
+        {
           "path": "files/src/lib/session-storage.ts",
           "target": "src/lib/session-storage.ts"
+        },
+        {
+          "path": "files/src/lib/session-storage.vitest.ts",
+          "target": "src/lib/session-storage.test.ts",
+          "when": { "testing": true }
         },
         {
           "path": "files/src/lib/session.tsx",
@@ -246,6 +265,11 @@
         {
           "path": "files/src/lib/version-gate.ts",
           "target": "src/lib/version-gate.ts"
+        },
+        {
+          "path": "files/src/lib/version-gate.vitest.ts",
+          "target": "src/lib/version-gate.test.ts",
+          "when": { "testing": true }
         },
         {
           "path": "files/src/navigation/nav.ts",

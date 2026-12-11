@@ -22,7 +22,8 @@ The toolchain is recorded in ADR 0075: Expo SDK 58, React Native 0.88, NativeWin
 | The tab list and the `mobile.nav` table | `apps/mobile/src/navigation/nav.ts`, `nav.generated.ts` |
 | The `mobile` config section | `packages/config/src/sections/mobile.ts` |
 | `GET /mobile/version` | `apps/api/src/routes/mobile.ts` |
-| The `MOBILE_MIN_BUILD` preset | `apps/api/src/env/mobile.ts` |
+| The env presets for `MOBILE_MIN_BUILD` (api) and `EXPO_PUBLIC_API_URL` (app), one file written twice | `apps/api/src/env/mobile.ts`, `apps/mobile/src/env-preset.ts` |
+| Tests for the session storage, the version gate, the variant and the initials, when testing is on | `apps/mobile/src/lib/*.test.ts` |
 | The response shape of `/mobile/version` | `packages/validators/src/mobile.ts` |
 | The Expo server plugin, as an `auth.plugins` row | `packages/auth/src/plugins/mobile.ts` |
 | The Expo client, `@repo/auth/expo` | `packages/auth/src/expo.ts` |
@@ -41,7 +42,7 @@ The session is the same rolling Better Auth session as the web. `src/lib/session
 
 Two limits:
 
-- The client keeps only cookies whose name starts with `client` (after `__Secure-`). In a linked worktree `pnpm dev:ports` sets `AUTH_COOKIE_PREFIX`, the cookie becomes `<prefix>-client.session_token`, and the app drops it. Point the phone at the api of the main checkout.
+- The client keeps only cookies whose name starts with the `cookiePrefix` that `src/lib/auth.ts` passes, `client` (after `__Secure-`). In a linked worktree `pnpm dev:ports` sets `AUTH_COOKIE_PREFIX`, the cookie becomes `<prefix>-client.session_token`, and the app drops it. Point the phone at the api of the main checkout. To test against a worktree's api, pass `<prefix>-client` as `cookiePrefix` for that run, with the prefix from the worktree's `.devports.json`.
 - Expo Go is not supported. It opens on `exp://`, which a Worker never trusts. Use a development build.
 
 ## Call the api
@@ -135,6 +136,16 @@ If the phone cannot join the tailnet, run `pnpm exec expo start --tunnel` in `ap
 
 Google Play and the App Store require their own in-app billing for digital goods and subscriptions sold inside the app: a plan, credits, a feature unlock. An app that takes that money through another processor is rejected or removed. The `payment-bkash`, `payment-sslcommerz` and other payment modules are for physical goods and services only (a delivery, a booking, a service in person). Do not open their checkout for a digital good from the app. A store billing provider is a later module; until then, sell digital goods on the web only.
 
+## Root files the base template carries
+
+The module writes no root file. The base template already holds what the app needs at the root, and each entry does nothing without `apps/mobile`:
+
+- `pnpm-workspace.yaml`: the `"@expo/metro-config>lightningcss": "1.30.1"` override.
+- `turbo.json`: `EXPO_PUBLIC_*` and `APP_VARIANT` in the `build` task's `env`, so a change to either rebuilds the bundle.
+- `.gitignore` and `.prettierignore`: `.expo/`, `apps/mobile/android/` and `apps/mobile/ios/`.
+
+A project made with an older CLI may lack them. Copy the entries from a new project, then run `pnpm install`.
+
 ## What `remove` leaves behind
 
 `saasaloy remove mobile` deletes `apps/mobile`, the route, the preset, the config section, the auth plugin and the `@repo/auth/expo` client, and takes their table rows out of the generated files. It leaves:
@@ -147,12 +158,14 @@ Google Play and the App Store require their own in-app billing for digital goods
 ## Failure modes
 
 - **Every sign-in answers 403 `Invalid origin`.** The api runs without the mobile plugin, or the app's scheme differs from `config.mobile.scheme`. Check that `packages/auth/src/plugins.generated.ts` lists `mobileAuth()`, and redeploy the api.
-- **Sign-in succeeds and the next screen is signed out.** The cookie prefix does not start with `client`: a linked worktree with `AUTH_COOKIE_PREFIX` set. Use the main checkout's api.
+- **Sign-in succeeds and the next screen is signed out.** The api's cookie prefix differs from the `cookiePrefix` in `src/lib/auth.ts`: a linked worktree with `AUTH_COOKIE_PREFIX` set. Use the main checkout's api.
 - **`failed to deserialize; expected an object-like struct named Specifier`.** lightningcss above 1.30.1 reached react-native-css. Check that `pnpm-workspace.yaml` has the `"@expo/metro-config>lightningcss": "1.30.1"` override, then run `pnpm install`.
 - **The app throws `EXPO_PUBLIC_API_URL ... missing` on launch.** `apps/mobile/.env` has no value. Set it, run `pnpm env:setup`, and restart Metro with `--clear`.
 - **The phone shows a network error.** It cannot reach the api: check the tailnet address in `EXPO_PUBLIC_API_URL`, and that a release build uses `https://`.
 - **`expo start` rewrites `tsconfig.json`.** Run `pnpm format` once and commit the result.
 
 ## Next
+
+Before the first store upload, set `androidPackage` and `iosBundleIdentifier` in `packages/config/src/project.ts`. The stores refuse `com.example` ids and never let an app change its id later.
 
 Ship builds to the stores with the `mobile-eas` module once it exists. For the web app beside it, read `saasaloy-app`; for a new api route the app calls, read `saasaloy-api`.
