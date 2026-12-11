@@ -36,7 +36,7 @@ Target: a fresh `.dev` project reaches the Google Play internal track with a sig
 | Push token ownership | Sign-out deletes the device row. Registration upserts by `token`, so a token moves to the user who signed in last, and the previous user's pushes never reach the next user. |
 | Feature module screens | A feature module adds mobile screens through an `onlyWith: mobile` row in a `mobile` table, the same way it adds screens to `app`. This plan ships only the notification screens. |
 | `mobile` and `app` | `mobile` does not depend on `app`, so a mobile-only project is possible. `notification` keeps its own `app` dependency. |
-| App Links files | `apps/web/public/.well-known/assetlinks.json` lands in Phase 7. `apple-app-site-association` lands in Phase 11. |
+| App Links files | `/.well-known/assetlinks.json` lands in Phase 7, served by a prerendered Astro endpoint `apps/web/src/pages/.well-known/assetlinks.json.ts`. It reads the package from the `mobile` config section and the fingerprints from the `mobile-eas` section, so a project sets them in `packages/config/src/project.ts` and never hand-edits a scaffolded file. The #437 build amended this row on 2026-12-11; it first named a static `apps/web/public/` file. `apple-app-site-association` lands in Phase 11. |
 | Module names and stage | `mobile`, `mobile-eas`, `push`, `push-expo`, `push-console`. All singular, per the module naming rule. Each starts at stage `mvp`, like `app`. |
 | Device for acceptance | The owner's Android phone. This box has no `/dev/kvm` and no Android SDK, so no emulator runs here. An EAS `development` build is installed on the phone after each native change, and JS changes reload over Metro. |
 | Dev connectivity | Metro and the api listen on this box's tailnet address, and the phone joins the tailnet. The `development` variant allows cleartext HTTP. `expo start --tunnel` is the fallback. |
@@ -140,7 +140,7 @@ Done when: the repo's done-gate passes; a test fixture with a React Native versi
 - Scaffold `apps/mobile/eas.json` with `development`, `preview` and `production` profiles and one EAS Update channel per profile, with the `fingerprint` runtime version policy.
 - Add the `mobile:env:sync` script that pushes `EXPO_PUBLIC_*` keys from the value source to each EAS environment.
 - Add a GitHub Actions workflow: on a tag, run `mobile:env:sync`, EAS Build for Android, and EAS Submit to the Play internal track; on a push to `main`, publish an EAS Update to the `preview` channel.
-- Add `apps/web/public/.well-known/assetlinks.json` from the EAS upload key fingerprint.
+- Serve `/.well-known/assetlinks.json` from the web app, built from the EAS app-signing key fingerprint in config (a prerendered endpoint, see the App Links files row).
 - Document the Phase 2 credentials in the module skill.
 
 Done when: the repo's done-gate passes; a tag on a fresh `.dev` project, with only secrets supplied and no hand edit to a scaffolded file, produces a signed AAB that the Play internal track lists (the Android target).
