@@ -117,6 +117,7 @@ export default defineConfig({
           include: [
             "storage-cloudflare/files/**/*.vitest.ts",
             "mobile/files/**/*.vitest.ts",
+            "mobile-eas/files/**/*.vitest.ts",
           ],
         },
       },

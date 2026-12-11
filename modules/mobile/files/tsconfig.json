@@ -12,8 +12,10 @@
   },
   "include": [
     "app.config.ts",
+    "expo-config.generated.ts",
     "node-ts-resolve.ts",
     "src",
+    "scripts",
     "nativewind-env.d.ts"
   ]
 }
