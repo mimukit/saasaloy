@@ -64,7 +64,7 @@ What lands in the secrets file: the service's values, minus every `CLOUDFLARE_*`
 | `apps/admin` | `saasaloy add admin` | `apps/admin/wrangler.jsonc` | the Vite-built admin SPA as Workers static assets |
 | `apps/app` | `saasaloy add app` | `apps/app/wrangler.jsonc` | the Vite-built customer app as Workers static assets |
 
-`apps/mobile` (`saasaloy add mobile`) is not deployable here. It has no `wrangler.jsonc` and no `deploy` script, so `pnpm deploy:production` passes it by; the app reaches phones through the app stores.
+`apps/mobile` (`saasaloy add mobile`) is not deployable here. It has no `wrangler.jsonc` and no `deploy` script, so `pnpm deploy:production` passes it by; the app reaches phones through the app stores. `saasaloy add mobile-eas` builds it with EAS and sends it to the Play internal track from a GitHub Actions workflow, and adds a `/.well-known/assetlinks.json` route to `apps/web`, which deploys with the web Worker.
 
 A project that only ran `saasaloy init` has one Worker, `<project-name>-web`, and `pnpm deploy:production` prints its `workers.dev` URL.
 
