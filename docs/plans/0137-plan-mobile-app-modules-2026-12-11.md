@@ -46,6 +46,7 @@ Target: a fresh `.dev` project reaches the Google Play internal track with a sig
 | Outward actions for unattended runs | An unattended run may start EAS builds, publish EAS Updates to the `preview` channel, and submit to the Play internal track. It never submits to a production track and never changes a store listing. |
 | UI house rules | No DESIGN.md exists. The screens follow the web brand tokens and the `apps/app` screen set (sign-in, sign-up, home, settings). Light and dark follow the device setting. These rules are new and move into a DESIGN.md when one is written. |
 | Visual reference | None yet. Phase 1 makes the mockup, and the owner approves it before any build. |
+| Mobile mockup | Round 1, 2026-12-11, picked by the unattended afkkit run for #437; the owner's approval is pending in the PR review. Nine boards, each with a light and a dark phone, kept outside the repo in `~/mockups/saasaloy-437/round-1/`: `01-sign-in.png`, `02-sign-in-error-keyboard.png` (error and keyboard states), `03-sign-up.png` (loading button), `04-home.png` (tab bar), `05-home-loading.png` (loading state), `06-settings.png`, `07-notifications.png`, `08-notifications-empty.png` (empty state), `09-update-required.png`. A rejected round goes back through a new round before the screens change. |
 
 ## Approach
 
