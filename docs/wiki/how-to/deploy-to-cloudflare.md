@@ -116,7 +116,7 @@ Two kinds of setup stay manual:
 | base (`deploy`) | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
 | `api` | `CORS_ORIGINS` |
 | `admin`, `app` | `PUBLIC_API_URL` |
-| `mobile` | `MOBILE_MIN_BUILD` on the api, optional; `EXPO_PUBLIC_API_URL` goes into the app build, not the Worker |
+| `mobile` | `MOBILE_MIN_BUILD` on the api, optional; `EXPO_PUBLIC_API_URL` goes into the app build, not the Worker, but the env check still stops on a blank production value |
 | `auth` | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `COOKIE_DOMAIN` |
 | `email` | `EMAIL_PROVIDER`, `EMAIL_FROM` |
 | `sms` | `SMS_PROVIDER`, `SMS_FROM` |
