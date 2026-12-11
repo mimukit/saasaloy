@@ -40,6 +40,7 @@ export const SERVICE_NAMES = [
   "web",
   "admin",
   "app",
+  "mobile",
   "deploy",
   "dev-ports",
 ] as const;

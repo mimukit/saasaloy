@@ -1,0 +1,123 @@
+{
+  "$schema": "https://saasaloy.dev/schemas/registry-item.schema.json",
+  "name": "mobile-eas",
+  "type": "saasaloy:feature",
+  "description": "Builds and ships the mobile app with EAS: eas.json profiles with one update channel each, the fingerprint runtime version, a mobile:env:sync script for EXPO_PUBLIC_* values, a GitHub Actions workflow that sends a mobile-v* tag to the Play internal track and main to the preview channel, and the web app's assetlinks.json.",
+  "stage": "mvp",
+  "needs": ["vendor-account"],
+  "requires": {
+    "saasaloy": ">=0.15.0"
+  },
+  "dependsOn": ["mobile"],
+  "dependencies": [],
+  "envVars": {},
+  "patches": [
+    {
+      "file": "package.json",
+      "kind": "package-json-script",
+      "name": "mobile:env:sync",
+      "value": "node apps/mobile/scripts/env-sync.ts"
+    },
+    {
+      "file": "apps/mobile/package.json",
+      "kind": "package-json-dependency",
+      "section": "dependencies",
+      "name": "expo-updates",
+      "range": "58.0.23"
+    },
+    {
+      "file": "apps/mobile/package.json",
+      "kind": "package-json-dependency",
+      "section": "devDependencies",
+      "name": "eas-cli",
+      "range": "28.2.0"
+    }
+  ],
+  "files": [
+    {
+      "path": "files/config/mobile-eas.ts",
+      "target": "@config/sections/mobile-eas.ts"
+    },
+    {
+      "path": "files/src/eas-config.ts",
+      "target": "@mobile/lib/eas-config.ts"
+    },
+    {
+      "path": "files/src/eas-config.vitest.ts",
+      "target": "@mobile/lib/eas-config.test.ts",
+      "when": { "testing": true }
+    },
+    {
+      "path": "files/web/asset-links.ts",
+      "target": "@web/lib/asset-links.ts"
+    },
+    {
+      "path": "files/web/asset-links.vitest.ts",
+      "target": "@web/lib/asset-links.test.ts",
+      "when": { "testing": true }
+    },
+    {
+      "path": "files/web/assetlinks.json.ts",
+      "target": "@web/pages/.well-known/assetlinks.json.ts"
+    },
+    {
+      "path": "files/workflows/mobile.yml",
+      "target": "@root/.github/workflows/mobile.yml"
+    }
+  ],
+  "entries": [
+    {
+      "table": "mobile.expoConfig",
+      "call": "easExpoConfig",
+      "import": {
+        "name": "easExpoConfig",
+        "from": "./src/lib/eas-config"
+      }
+    },
+    {
+      "table": "config.sections",
+      "call": "mobileEasConfig",
+      "import": {
+        "name": "mobileEasConfig",
+        "from": "./sections/mobile-eas"
+      }
+    }
+  ],
+  "scaffolds": [
+    {
+      "workspace": "apps/mobile",
+      "files": [
+        {
+          "path": "files/eas.json",
+          "target": "eas.json"
+        },
+        {
+          "path": "files/app.json",
+          "target": "app.json",
+          "seed": true
+        },
+        {
+          "path": "files/scripts/eas-env.ts",
+          "target": "scripts/eas-env.ts"
+        },
+        {
+          "path": "files/scripts/eas-env.vitest.ts",
+          "target": "scripts/eas-env.test.ts",
+          "when": { "testing": true }
+        },
+        {
+          "path": "files/scripts/env-sync.ts",
+          "target": "scripts/env-sync.ts"
+        }
+      ]
+    },
+    {
+      "workspace": ".",
+      "aliases": { "@root": "." },
+      "files": []
+    }
+  ],
+  "agent": {
+    "skills": ["skills/saasaloy-mobile-eas"]
+  }
+}

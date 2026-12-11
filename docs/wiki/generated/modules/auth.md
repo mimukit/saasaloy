@@ -31,7 +31,7 @@ pnpm install
 | Depends on | [`api`](api.md), [`database`](database.md) |
 | Requires one of | none |
 | Conflicts with | none |
-| Depended on by | [`admin`](admin.md), [`agent`](agent.md), [`api-keys`](api-keys.md), [`api-keys-user`](api-keys-user.md), [`app`](app.md), [`auth-phone`](auth-phone.md), [`cms`](cms.md), [`ecommerce`](ecommerce.md), [`feature-flags`](feature-flags.md), [`file-uploads`](file-uploads.md), [`multitenant`](multitenant.md), [`notification`](notification.md), [`payment`](payment.md), [`subscription`](subscription.md), [`teams`](teams.md) |
+| Depended on by | [`admin`](admin.md), [`agent`](agent.md), [`api-keys`](api-keys.md), [`api-keys-user`](api-keys-user.md), [`app`](app.md), [`auth-phone`](auth-phone.md), [`cms`](cms.md), [`ecommerce`](ecommerce.md), [`feature-flags`](feature-flags.md), [`file-uploads`](file-uploads.md), [`mobile`](mobile.md), [`multitenant`](multitenant.md), [`notification`](notification.md), [`payment`](payment.md), [`subscription`](subscription.md), [`teams`](teams.md) |
 
 ## Environment variables
 

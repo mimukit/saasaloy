@@ -6,6 +6,18 @@
     "env": ["PUBLIC_API_URL"]
   },
   {
+    "id": "phone-app",
+    "need": "Give our customers an Android and iPhone app where they sign in with the same account as the website, and make very old installed versions ask to update.",
+    "modules": ["mobile"],
+    "env": ["EXPO_PUBLIC_API_URL"]
+  },
+  {
+    "id": "ship-phone-app",
+    "need": "Build our Android app in the cloud and put it on the Play Store internal testing track when we push a release tag, and send small fixes to testers' phones without a new install.",
+    "modules": ["mobile", "mobile-eas"],
+    "env": ["EXPO_PUBLIC_API_URL"]
+  },
+  {
     "id": "staff-back-office",
     "need": "Give our staff a separate back office behind sign-in where they look up users and read the audit trail.",
     "modules": ["admin"],

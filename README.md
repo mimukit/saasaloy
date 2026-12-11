@@ -111,6 +111,7 @@ Each row installs on top of the previous one. Nothing from a later row lands in 
 |---|---|
 | Marketing site (`apps/web`) | Astro on Workers static assets |
 | App (`apps/admin`) | TanStack Router + Vite SPA |
+| Mobile app (`apps/mobile`) | Expo and React Native, with NativeWind |
 | Backend (`apps/api`) | Hono on Cloudflare Workers |
 | Database | Drizzle ORM on Postgres |
 | Auth | Better Auth |
@@ -127,8 +128,8 @@ Modules come in tiers. A **capability** scaffolds a workspace and sets conventio
 
 | Tier | Modules |
 |---|---|
-| Capability | `api`, `database`, `validators`, `logger`, `auth`, `admin`, `agent`, `email`, `sms`, `queue`, `kv`, `storage`, `subscription`, `payment`, `ai` |
-| Feature | `waitlist`, `teams`, `multitenant`, `api-keys`, `email-react`, `ratelimit`, `feature-flags`, `command`, `notification` |
+| Capability | `api`, `database`, `validators`, `logger`, `auth`, `admin`, `mobile`, `agent`, `email`, `sms`, `queue`, `kv`, `storage`, `subscription`, `payment`, `ai` |
+| Feature | `waitlist`, `teams`, `multitenant`, `api-keys`, `email-react`, `ratelimit`, `feature-flags`, `command`, `notification`, `mobile-eas` |
 | Provider | `email-console`, `email-cloudflare`, `email-plunk`, `email-reloop`, `email-resend`, `email-ses`, `logger-console`, `sms-console`, `sms-khudebarta`, `sms-whiteinfobd`, `sms-bulksmsdhaka`, `queue-cloudflare`, `queue-memory`, `kv-cloudflare`, `kv-upstash`, `kv-memory`, `storage-cloudflare`, `storage-memory`, `billing-console`, `billing-stripe`, `payment-console`, `payment-manual`, `payment-bkash`, `payment-sslcommerz`, `ai-gateway`, `ai-mock` |
 | Driver | `database-postgres`, `api-keys-organization`, `api-keys-user`, `ai-sdk` |
 
