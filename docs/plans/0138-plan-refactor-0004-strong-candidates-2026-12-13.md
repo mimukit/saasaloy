@@ -104,7 +104,7 @@ Done when: the repo's done-gate passes; a test gives `readDescriptor` a descript
 
 Done when: the repo's done-gate passes; every descriptor-rule test in `doctor.test.ts` calls `checkDescriptor` with an object literal; only the `missing-file`, `escape-path`, `bad-skill`, `bad-json` and `no-descriptor` cases still read a fixture folder; `commands/doctor.ts` and `commands/new.ts` are unchanged.
 
-### Phase 5: Requirement settling leaves `addModules` (#444)
+### Phase 5: Requirement settling leaves `addModules` (#444) (built 2026-12-13)
 
 - Add `settleRequirements` to `lib/requires.ts`.
 - Make `addModules` (`add.ts:463-577`) load the sides and call it; delete its copies of `formatUnansweredWith` and `formatMissingRequirements`.

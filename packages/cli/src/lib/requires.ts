@@ -103,6 +103,97 @@ export function formatSingleOption({
   return `${declaredBy} needs ${option}; adding it.`;
 }
 
+/** A descriptor cycle could add a one-option module forever; no real chain is this deep. */
+const MAX_SETTLE_ROUNDS = 8;
+
+export interface SettleRequirementsArgs {
+  /** The lock's `requested` list plus the named modules, before any `--with`. */
+  requested: readonly string[];
+  /** `--with <module>`, in command-line order. */
+  with: readonly string[];
+  /** The unmet requirements of the closure of a `requested` list. */
+  unmetOf: (requested: readonly string[]) => Promise<MissingRequirement[]>;
+  /** One prompt for one choice; `undefined` when the user cancels it. */
+  ask: (requirement: MissingRequirement) => Promise<string | undefined>;
+  /** False with no terminal, under `--yes` and under `--json`: a choice refuses (ADR 0046). */
+  canAsk: boolean;
+  /** Told each requirement settled with its one option, as it is settled. */
+  onSingle?: (single: SingleOption) => void;
+}
+
+export type SettledRequirements =
+  | { kind: "settled"; requested: string[] }
+  | { kind: "unanswered-with"; names: string[] }
+  | { kind: "unmet"; unmet: MissingRequirement[] }
+  | { kind: "cancelled" };
+
+/**
+ * `add`'s `requiresOneOf` rule: `--with` answers a choice first, a one-option list is added
+ * with no question (plan 0119), a terminal gets one prompt per remaining choice, and
+ * anything else refuses. `--yes` never picks an option of a list of two or more.
+ */
+export async function settleRequirements(
+  args: SettleRequirementsArgs
+): Promise<SettledRequirements> {
+  const { unmetOf, ask, canAsk, onSingle } = args;
+  const requested = [...args.requested];
+  let unmet = await unmetOf(requested);
+
+  // A `--with` module can answer a choice that only an earlier `--with` brings in.
+  const pending = new Set(args.with);
+  for (let progressed = true; pending.size > 0 && progressed;) {
+    progressed = false;
+    for (const name of pending) {
+      if (!unmet.some((requirement) => requirement.options.includes(name))) {
+        continue;
+      }
+      requested.push(name);
+      pending.delete(name);
+      unmet = await unmetOf(requested);
+      progressed = true;
+    }
+  }
+  if (pending.size > 0) {
+    return { kind: "unanswered-with", names: [...pending] };
+  }
+
+  // A module a one-option list adds can declare a one-option list of its own.
+  const settleSingles = async (): Promise<void> => {
+    for (let round = 0; round < MAX_SETTLE_ROUNDS; round++) {
+      const singles = singleOptions(unmet);
+      if (singles.length === 0) {
+        return;
+      }
+      for (const single of singles) {
+        onSingle?.(single);
+        requested.push(single.option);
+      }
+      unmet = await unmetOf(requested);
+    }
+  };
+  await settleSingles();
+  if (unmet.length > 0 && !canAsk) {
+    return { kind: "unmet", unmet };
+  }
+
+  for (let round = 0; round < MAX_SETTLE_ROUNDS; round++) {
+    const [requirement] = unmet;
+    if (requirement === undefined) {
+      break;
+    }
+    const picked = await ask(requirement);
+    if (picked === undefined) {
+      return { kind: "cancelled" };
+    }
+    requested.push(picked);
+    unmet = await unmetOf(requested);
+    await settleSingles();
+  }
+  return unmet.length > 0
+    ? { kind: "unmet", unmet }
+    : { kind: "settled", requested };
+}
+
 // One unmet requirement as a sentence. `requested` is what the user typed, so a
 // requirement raised by a transitive prerequisite says so rather than naming a module the
 // user never mentioned — same shape as conflicts.ts's `describe`.

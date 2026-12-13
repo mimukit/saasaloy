@@ -40,7 +40,13 @@ import {
 } from "../lib/registry.js";
 import type { Coordinate } from "../lib/registry.js";
 import { listLabel } from "../lib/requested.js";
-import { formatSingleOption, singleOptions } from "../lib/requires.js";
+import type { Requested } from "../lib/requested.js";
+import {
+  formatMissingRequirements,
+  formatSingleOption,
+  formatUnansweredWith,
+  settleRequirements,
+} from "../lib/requires.js";
 import { isInteractive, wrapForNote } from "../lib/tui.js";
 import { uiBlockFiles } from "../lib/ui-blocks.js";
 import type { CommandHelp } from "../lib/usage.js";
@@ -60,7 +66,6 @@ import {
   summarize,
   unmetRequirements,
 } from "./apply-run.js";
-import type { Unmet } from "./apply-run.js";
 import { DESCRIPTIONS } from "./descriptions.js";
 
 // `saasaloy add <module>...`: one apply from the lock's `requested` list to that list plus
@@ -460,15 +465,13 @@ async function addModules(
     names = picked;
   }
 
+  const asked: Requested = { names, rootOf: new Map() };
   const forced = opts.force ? names.filter((name) => installed.has(name)) : [];
   const fresh = names.filter((name) => !installed.has(name));
-  const withRefusal = (pending: readonly string[]): string =>
-    `Cannot add ${listLabel(names)} — ${pending.map((name) => `--with ${name}`).join(", ")} answers no unmet requirement. ` +
-    "`--with` picks one option of a `requiresOneOf` list; add any other module with its own `saasaloy add`.";
   if (fresh.length === 0 && forced.length === 0) {
     // Nothing to add leaves no requirement for `--with` to answer (#223).
     if (opts.with.length > 0) {
-      return out.refuse(withRefusal(opts.with), EXIT_REFUSED);
+      return out.refuse(formatUnansweredWith(opts.with, asked), EXIT_REFUSED);
     }
     if (opts.json) {
       printJson(
@@ -497,88 +500,55 @@ async function addModules(
   const cannotConfirm =
     !opts.yes && !opts.dryRun && !opts.diff && !process.stdin.isTTY;
   const version = state.version ?? cliVersion;
-  const requested = [...new Set([...state.requested, ...fresh])];
   const load = (list: readonly string[]): Promise<LoadedSide> =>
     loadSide(sideSpec(state, list, version, coordinates), { cliVersion });
-
-  // `requiresOneOf`: `--with` answers a choice up front, a list with one option is added
-  // with one line and no question (plan 0119), a terminal gets one prompt per unmet choice,
-  // and anything else refuses and names the options.
-  let next = await load([...requested, ...opts.with]);
-  let unmet = unmetRequirements(next.side.payload, requested);
-  const pending = new Set(opts.with);
-  for (let progressed = true; pending.size > 0 && progressed;) {
-    progressed = false;
-    for (const name of pending) {
-      if (!unmet.some((requirement) => requirement.options.includes(name))) {
-        continue;
+  const wanted = [...new Set([...state.requested, ...fresh])];
+  // Loading the `--with` modules up front refuses an unknown one by name; a payload that
+  // already holds a list's closure answers for it with no second load.
+  let { payload } = (await load([...wanted, ...opts.with])).side;
+  const settled = await settleRequirements({
+    ask: async (requirement) => {
+      const picked = await select({
+        answeredBy: `\`--with <${requirement.options.join(" | ")}>\``,
+        message: `${pc.cyan(requirement.declaredBy)} needs one of these — pick one`,
+        options: requirement.options.map((name) => ({
+          label: name,
+          value: name,
+        })),
+      });
+      return isCancel(picked) ? undefined : picked;
+    },
+    canAsk: isInteractive() && !opts.yes && !opts.json,
+    onSingle: (single) => {
+      log.info(formatSingleOption(single), tui);
+    },
+    requested: wanted,
+    unmetOf: async (list) => {
+      if (list.some((name) => !payload.modules.has(name))) {
+        ({ payload } = (await load(list)).side);
       }
-      requested.push(name);
-      pending.delete(name);
-      unmet = unmetRequirements(next.side.payload, requested);
-      progressed = true;
-    }
+      return unmetRequirements(payload, list);
+    },
+    with: opts.with,
+  });
+  if (settled.kind === "cancelled") {
+    cancel("add cancelled", tui);
+    return EXIT_FAILURE;
   }
-  if (pending.size > 0) {
-    return out.refuse(withRefusal([...pending]), EXIT_REFUSED);
+  if (settled.kind === "unanswered-with") {
+    return out.refuse(formatUnansweredWith(settled.names, asked), EXIT_REFUSED);
   }
-  // A module this adds can declare a one-option list of its own, so repeat until none is
-  // left. The bound only guards a descriptor cycle.
-  const settleSingleOptions = async (): Promise<void> => {
-    for (let round = 0; round < 8; round++) {
-      const singles = singleOptions(unmet);
-      if (singles.length === 0) {
-        return;
-      }
-      for (const single of singles) {
-        log.info(formatSingleOption(single), tui);
-        requested.push(single.option);
-      }
-      next = await load(requested);
-      unmet = unmetRequirements(next.side.payload, requested);
-    }
-  };
-  await settleSingleOptions();
-  const unmetMessage = (list: Unmet[]): string =>
-    [
-      `Cannot add ${listLabel(names)} — unmet requirement${list.length > 1 ? "s" : ""}:`,
-      ...list.map(
-        (requirement) =>
-          `  ${requirement.declaredBy} needs one of: ${requirement.options.join(", ")}, and none is installed. Re-run as \`saasaloy add ${names.join(" ")} --with ${requirement.options[0] ?? ""}\`, or pick another from that list.`
-      ),
-    ].join("\n");
-  if (unmet.length > 0 && (!isInteractive() || opts.yes || opts.json)) {
-    return out.refuse(unmetMessage(unmet), EXIT_REFUSED);
-  }
-  for (let round = 0; unmet.length > 0 && round < 8; round++) {
-    const requirement = unmet[0];
-    if (requirement === undefined) {
-      break;
-    }
-    const picked = await select({
-      answeredBy: `\`--with <${requirement.options.join(" | ")}>\``,
-      message: `${pc.cyan(requirement.declaredBy)} needs one of these — pick one`,
-      options: requirement.options.map((name) => ({
-        label: name,
-        value: name,
-      })),
-    });
-    if (isCancel(picked)) {
-      cancel("add cancelled", tui);
-      return EXIT_FAILURE;
-    }
-    requested.push(picked);
-    next = await load(requested);
-    unmet = unmetRequirements(next.side.payload, requested);
-    await settleSingleOptions();
-  }
-  if (unmet.length > 0) {
-    return out.refuse(unmetMessage(unmet), EXIT_REFUSED);
+  if (settled.kind === "unmet") {
+    return out.refuse(
+      formatMissingRequirements(settled.unmet, asked),
+      EXIT_REFUSED
+    );
   }
   if (cannotConfirm) {
     return out.refuse(NO_TERMINAL_TO_CONFIRM, EXIT_REFUSED);
   }
-  next = await load(requested);
+  const { requested } = settled;
+  const next = await load(requested);
 
   const nextSet = closure(next.side.payload, requested);
   const mismatches = detectCliMismatches({
