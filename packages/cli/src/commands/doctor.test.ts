@@ -132,8 +132,8 @@ describe("runDoctor — what it reports and what it exits with", () => {
   it("names the module each finding belongs to", async () => {
     const { out } = await run([BROKEN]);
 
-    expect(out).toContain("unknown-alias");
-    expect(out).toContain("ghost-dep");
+    expect(out).toContain("missing-file");
+    expect(out).toContain("bad-skill");
   });
 
   it("reports how many modules were clean", async () => {
@@ -549,9 +549,9 @@ describe("runDoctor --json (#223)", () => {
       module: string;
       findings: { where: string; message: string }[];
     }[];
-    const noDescription = modules.find((m) => m.module === "no-description");
-    expect(noDescription?.findings.map((f) => f.where)).toStrictEqual([
-      "/description",
+    const missingFile = modules.find((m) => m.module === "missing-file");
+    expect(missingFile?.findings.map((f) => f.where)).toStrictEqual([
+      "/files/1/path",
     ]);
     expect(doc.problems).toBe(
       modules.reduce((sum, m) => sum + m.findings.length, 0)

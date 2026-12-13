@@ -92,4 +92,4 @@ Before step 7, restore `infra/` and the files step 4 changed from git, run `pnpm
 
 A later module named `infra-ci-deploy` (issue #199) writes a GitHub Actions workflow that runs `pnpm deploy:production` on a push to `main`. It has nothing to do with the deleted `infra` module, holds no Pulumi program, and needs no step from this runbook.
 
-_Verified against `main`@`be6eca1e` on 2026-11-25._
+_Verified against `main`@`c6054675` on 2026-12-13._

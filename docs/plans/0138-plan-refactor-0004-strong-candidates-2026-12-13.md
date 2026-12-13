@@ -95,7 +95,7 @@ Done when: the repo's done-gate passes; `define.test.ts` covers `isReviewable` f
 
 Done when: the repo's done-gate passes; a test gives `readDescriptor` a descriptor with a `plugin-array` patch and gets errors at the current ref and a trimmed item with `atOldRef: true`; the refusal text names the module, `plugin-array`, its replacement and `saasaloy doctor`; `doctor` and `add` both refuse that descriptor in a registry fixture at the current ref; `grep -rn "dropLegacyTablePatches" packages/cli/src --include=*.ts` shows its definition only in `retired-keys.ts`.
 
-### Phase 4: Doctor's descriptor rules take a plain object (#444)
+### Phase 4: Doctor's descriptor rules take a plain object (#444) (built 2026-12-13)
 
 - Extract `checkDescriptor(raw, { module, siblings, aliases })` from `checkModule` in `lib/doctor.ts`, fed by the item Phase 3 returns.
 - Move the disk reads (`registry-item.json`, `checkSourcePath`, the skill folder) into `checkTarget`.

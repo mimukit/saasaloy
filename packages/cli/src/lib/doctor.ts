@@ -151,62 +151,45 @@ async function parseDescriptorFile(dir: string): Promise<unknown> {
   }
 }
 
-export interface CheckModuleInput {
-  /** Absolute path of the module folder. */
-  dir: string;
+export interface DescriptorContext {
+  /** The module folder the descriptor sits in; its `name` must match. */
+  module: string;
   /** Every module name the surrounding registry offers, for `dependsOn` resolution. */
   siblings: string[];
   aliases: AliasSources;
 }
 
+/** The problems and warnings one descriptor carries, with no read of its folder. */
+export interface DescriptorFindings {
+  findings: Finding[];
+  warnings: Finding[];
+}
+
 /**
- * Every violation one module folder carries. Schema errors and structural errors are
- * reported together rather than the schema pass short-circuiting: an author fixing a
- * descriptor wants the whole list, not the first line of it.
+ * Every rule that reads only the parsed descriptor, so each one tests with an object literal.
+ * Schema errors and rule findings are reported together rather than the schema pass
+ * short-circuiting: an author fixing a descriptor wants the whole list, not the first line.
  */
-export async function checkModule(
-  input: CheckModuleInput
-): Promise<ModuleReport> {
-  const { aliases, dir, siblings } = input;
-  const module = basename(dir);
+export async function checkDescriptor(
+  raw: unknown,
+  context: DescriptorContext
+): Promise<DescriptorFindings> {
+  const { aliases, module, siblings } = context;
   const findings: Finding[] = [];
   const warnings: Finding[] = [];
-  const report = (): ModuleReport => ({ dir, findings, module, warnings });
-
-  const file = join(dir, "registry-item.json");
-  if (!(await pathExists(file))) {
-    findings.push(
-      finding(module, "(root)", `no registry-item.json in ${module}/`)
-    );
-    return report();
-  }
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(await readFile(file, "utf-8")) as unknown;
-  } catch (error) {
-    findings.push(
-      finding(
-        module,
-        "(root)",
-        `registry-item.json is not valid JSON: ${error instanceof Error ? error.message : String(error)}`
-      )
-    );
-    return report();
-  }
 
   // `doctor` checks the registry an author is about to publish, so it reads at the
   // running CLI's own ref, the read `add` makes of it.
-  const read = await readDescriptor(parsed, { module });
+  const read = await readDescriptor(raw, { module });
   const schemaFindings = (read.errors ?? []).map((error) => {
     const [where, ...rest] = error.split(": ");
     return finding(module, where ?? "(root)", rest.join(": "));
   });
 
-  // The structural checks below read the parsed object even when the schema rejected it.
-  // A descriptor usually fails on one property, and reporting only that hides the
-  // missing file or the unknown alias the author would fix in the same pass.
-  const item = asRecord(parsed);
+  // The rules below read the raw object even when the schema rejected it. A descriptor
+  // usually fails on one property, and reporting only that hides the unknown alias the
+  // author would fix in the same pass.
+  const item = asRecord(raw);
 
   // The schema keeps `description` optional, so a project can still read an older
   // descriptor. A registry author is held to it: `saasaloy list --json` hands it to an
@@ -239,7 +222,7 @@ export async function checkModule(
   const known = { ...aliases.base, ...aliases.fromScaffolds };
   const knownList = Object.keys(known).toSorted().join(", ") || "(none)";
   for (const [index, entry] of asArray(item.files).entries()) {
-    await checkSourcePath(findings, module, dir, `/files/${index}/path`, entry);
+    checkSourcePath(findings, module, `/files/${index}/path`, entry);
     const target = asRecord(entry).target;
     const alias = typeof target === "string" ? target.split("/")[0] : undefined;
     if (alias && !(alias in known)) {
@@ -257,10 +240,9 @@ export async function checkModule(
     for (const [fileIndex, entry] of asArray(
       asRecord(scaffold).files
     ).entries()) {
-      await checkSourcePath(
+      checkSourcePath(
         findings,
         module,
-        dir,
         `/scaffolds/${index}/files/${fileIndex}/path`,
         entry
       );
@@ -436,15 +418,12 @@ export async function checkModule(
         )
       );
     }
-    const missing = await missingModulePath(dir, skill);
-    if (missing) {
+    if (escapesModule(skill)) {
       findings.push(
         finding(
           module,
           `/agent/skills/${index}`,
-          missing === "escape"
-            ? `"${skill}" escapes the module folder`
-            : `no such folder: ${skill}`
+          `"${skill}" escapes the module folder`
         )
       );
     }
@@ -458,7 +437,7 @@ export async function checkModule(
     ...schemaFindings.filter((found) => !explained.has(found.where))
   );
 
-  return report();
+  return { findings, warnings };
 }
 
 /**
@@ -538,47 +517,132 @@ function checkRequiredWhen(
   }
 }
 
-async function checkSourcePath(
+function checkSourcePath(
   findings: Finding[],
   module: string,
-  dir: string,
   where: string,
   entry: unknown
-): Promise<void> {
+): void {
   const path = asRecord(entry).path;
-  if (typeof path !== "string" || path === "") {
-    return;
-  }
-  const missing = await missingModulePath(dir, path);
-  if (missing) {
+  if (typeof path === "string" && path !== "" && escapesModule(path)) {
     findings.push(
       finding(
         module,
         where,
-        missing === "escape"
-          ? `"${path}" escapes the module folder — the applier refuses this descriptor`
-          : `no such file: ${path}`
+        `"${path}" escapes the module folder — the applier refuses this descriptor`
       )
     );
   }
 }
 
+// `joinModulePath` refuses a path on its segments alone, so a stand-in folder answers
+// whether a descriptor path escapes without reading the disk.
+const STAND_IN_MODULE_DIR = resolve("/module");
+
 /**
- * Whether a descriptor-authored path is absent under the module folder, and why. The
- * applier resolves the same paths through `joinModulePath`, so a `../` that slips past
- * doctor here would be reported present and then refused on a stranger's machine.
+ * Whether a descriptor-authored path leaves the module folder. The applier resolves the
+ * same paths through `joinModulePath`, so a `../` that slips past doctor here would be
+ * refused on a stranger's machine.
  */
-async function missingModulePath(
-  dir: string,
-  relPosix: string
-): Promise<false | "absent" | "escape"> {
-  let abs: string;
+function escapesModule(relPosix: string): boolean {
   try {
-    abs = joinModulePath(dir, relPosix);
+    joinModulePath(STAND_IN_MODULE_DIR, relPosix);
+    return false;
   } catch {
-    return "escape";
+    return true;
   }
-  return (await pathExists(abs)) ? false : "absent";
+}
+
+/** Read and check one module folder: its descriptor, then the paths it names. */
+async function checkModuleFolder(
+  dir: string,
+  registry: Omit<DescriptorContext, "module">
+): Promise<ModuleReport> {
+  const module = basename(dir);
+  const report = (found: Partial<DescriptorFindings>): ModuleReport => ({
+    dir,
+    findings: found.findings ?? [],
+    module,
+    warnings: found.warnings ?? [],
+  });
+
+  const file = join(dir, "registry-item.json");
+  if (!(await pathExists(file))) {
+    return report({
+      findings: [
+        finding(module, "(root)", `no registry-item.json in ${module}/`),
+      ],
+    });
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(await readFile(file, "utf-8")) as unknown;
+  } catch (error) {
+    return report({
+      findings: [
+        finding(
+          module,
+          "(root)",
+          `registry-item.json is not valid JSON: ${error instanceof Error ? error.message : String(error)}`
+        ),
+      ],
+    });
+  }
+
+  const checked = await checkDescriptor(parsed, { ...registry, module });
+  return report({
+    findings: [
+      ...checked.findings,
+      ...(await missingModulePaths(dir, module, parsed)),
+    ],
+    warnings: checked.warnings,
+  });
+}
+
+/** Every source file and skill folder the descriptor names that is not on disk. */
+async function missingModulePaths(
+  dir: string,
+  module: string,
+  raw: unknown
+): Promise<Finding[]> {
+  const item = asRecord(raw);
+  const sources: [string, unknown][] = [
+    ...asArray(item.files).map((entry, index): [string, unknown] => [
+      `/files/${index}/path`,
+      asRecord(entry).path,
+    ]),
+    ...asArray(item.scaffolds).flatMap((scaffold, index) =>
+      asArray(asRecord(scaffold).files).map(
+        (entry, fileIndex): [string, unknown] => [
+          `/scaffolds/${index}/files/${fileIndex}/path`,
+          asRecord(entry).path,
+        ]
+      )
+    ),
+  ];
+  const findings: Finding[] = [];
+  for (const [where, path] of sources) {
+    if (typeof path === "string" && (await isAbsent(dir, path))) {
+      findings.push(finding(module, where, `no such file: ${path}`));
+    }
+  }
+  for (const [index, skill] of asArray(asRecord(item.agent).skills).entries()) {
+    if (typeof skill === "string" && (await isAbsent(dir, skill))) {
+      findings.push(
+        finding(module, `/agent/skills/${index}`, `no such folder: ${skill}`)
+      );
+    }
+  }
+  return findings;
+}
+
+// An escaping path is `checkDescriptor`'s finding, so it is not looked up here.
+async function isAbsent(dir: string, relPosix: string): Promise<boolean> {
+  if (escapesModule(relPosix)) {
+    return false;
+  }
+  return !(await pathExists(joinModulePath(dir, relPosix)));
 }
 
 export interface ProjectCheckArgs {
@@ -1349,9 +1413,8 @@ export async function checkTarget(
   const reports: ModuleReport[] = [];
   for (const name of target.names) {
     reports.push(
-      await checkModule({
+      await checkModuleFolder(join(target.registryDir, name), {
         aliases,
-        dir: join(target.registryDir, name),
         siblings,
       })
     );
