@@ -1,9 +1,7 @@
 // A fake agent command for the harness test (issue #347). It plays the agent's side of
 // the agent command contract in `agents/claude.ts` with no model: it asks questions 1 to
 // 14 in batches, shows the read-back, and on the answer `a` writes a tiny project and
-// ends its turn. Each call prints a Claude Code style `result` event, except the read-back
-// call when FAKE_AGENT_PLAIN is set, which prints plain text so the harness must record
-// the turns and the cost as unknown.
+// ends its turn. Each call prints a Claude Code style `result` event.
 //
 // It records what it saw in `$AGENT_BENCH_STATE/fake-agent.jsonl`, so the test can check
 // the turn numbers, the session, the stdin and the environment the harness passed.
@@ -135,7 +133,7 @@ if (message.includes("MODULES:")) {
   );
   const reply =
     "Starting the build now.\n\nThe build is done. See docs/build-log.md.";
-  console.log(process.env.FAKE_AGENT_PLAIN ? reply : result(reply));
+  console.log(result(reply));
 }
 
 function listOf(text: string | undefined): string[] {

@@ -120,7 +120,7 @@ Done when: the repo's done-gate passes; `requires.test.ts` covers the `--with` f
 
 Done when: the repo's done-gate passes; `grep -n "function tierOf\|function parentOf" scripts/docs-generate.ts` prints nothing; `module-catalog.test.ts` asserts that a module with `conflictsWith` and no `requiresOneOf` listing is a driver, and that a `saasaloy:capability` module listed in a `requiresOneOf` is a driver; `pnpm docs:check` passes.
 
-### Phase 7: The spine stage gets the stage contract (#444)
+### Phase 7: The spine stage gets the stage contract (#444) (built 2026-12-13)
 
 - Move `converse` and `runSpine` from `scripts/agent-bench.ts` into `scripts/agent-bench/spine.ts` as `runSpineStage({ …, deps })` returning `StageOutcome`.
 - Make `runRelease` read the spine's failures from the outcome, not from `parseSpineBlock` over the report.
