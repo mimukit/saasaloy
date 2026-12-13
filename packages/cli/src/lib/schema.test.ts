@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { PATCH_KINDS } from "./patch/index.js";
 import type { PatchKind } from "./patch/index.js";
-import { LEGACY_TABLE_KINDS } from "./registry.js";
+import { LEGACY_TABLE_KINDS } from "./retired-keys.js";
 import {
   MODULE_NEEDS,
   MODULE_STAGES,
@@ -58,7 +58,7 @@ describe("patch-kind enums agree across both schemas", () => {
         "properties",
         "kind",
       ])
-    ).toStrictEqual([...PATCH_KINDS, ...LEGACY_TABLE_KINDS].toSorted());
+    ).toStrictEqual([...PATCH_KINDS, ...LEGACY_TABLE_KINDS.keys()].toSorted());
   });
 });
 

@@ -558,6 +558,28 @@ describe("runDoctor --json (#223)", () => {
     );
   });
 
+  it("refuses a retired table patch kind at the CLI's own ref and exits 2", async () => {
+    const { code, doc } = await runJson(runDoctor, [
+      fileURLToPath(
+        new URL("../../test/fixtures/registry-retired-kind", import.meta.url)
+      ),
+      "--json",
+    ]);
+
+    expect(code).toBe(2);
+    const [widget] = doc.modules as {
+      module: string;
+      findings: { where: string; message: string }[];
+    }[];
+    expect(widget?.module).toBe("widget");
+    expect(widget?.findings.map((f) => f.where)).toStrictEqual([
+      "/patches/0/kind",
+    ]);
+    expect(widget?.findings[0]?.message).toContain(
+      '"plugin-array" is a retired patch kind'
+    );
+  });
+
   it("prints the project report in project mode", async () => {
     const project = await mkdtemp(join(tmpdir(), "saasaloy-doctor-json-"));
     temps.push(project);

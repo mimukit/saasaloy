@@ -3,6 +3,7 @@ import { parseModule } from "magicast";
 import { readFile } from "node:fs/promises";
 import { basename, dirname, join, posix, resolve } from "node:path";
 import { BASE_MODULE } from "./base.js";
+import { readDescriptor } from "./descriptor.js";
 import { ENV_EXAMPLE, servicesFor } from "./env-example.js";
 import {
   hashContent,
@@ -21,7 +22,6 @@ import { ROOT_MANIFEST, withRootVersion } from "./root-version.js";
 import { loadConfig } from "./saasaloy-config.js";
 import { baseTemplateDir } from "./scaffold.js";
 import { isValidRange } from "./semver.js";
-import { validateRegistryItem } from "./schema.js";
 import type { SaasaloyConfig } from "./schema.js";
 
 // The checks behind `saasaloy doctor`. Split from the command so the rules are testable
@@ -125,7 +125,7 @@ export async function collectAliases(
 
   const fromScaffolds: Record<string, string> = {};
   for (const name of names) {
-    const item = asRecord(await readDescriptor(join(registryDir, name)));
+    const item = asRecord(await parseDescriptorFile(join(registryDir, name)));
     for (const scaffold of asArray(item.scaffolds)) {
       const aliases = asRecord(asRecord(scaffold).aliases);
       for (const [alias, prefix] of Object.entries(aliases)) {
@@ -139,7 +139,7 @@ export async function collectAliases(
 }
 
 /** Parse a module folder's descriptor, or `undefined` when it is missing or unreadable. */
-async function readDescriptor(dir: string): Promise<unknown> {
+async function parseDescriptorFile(dir: string): Promise<unknown> {
   const file = join(dir, "registry-item.json");
   if (!(await pathExists(file))) {
     return undefined;
@@ -195,8 +195,10 @@ export async function checkModule(
     return report();
   }
 
-  const schema = await validateRegistryItem(parsed);
-  const schemaFindings = schema.errors.map((error) => {
+  // `doctor` checks the registry an author is about to publish, so it reads at the
+  // running CLI's own ref, the read `add` makes of it.
+  const read = await readDescriptor(parsed, { module });
+  const schemaFindings = (read.errors ?? []).map((error) => {
     const [where, ...rest] = error.split(": ");
     return finding(module, where ?? "(root)", rest.join(": "));
   });
@@ -205,16 +207,6 @@ export async function checkModule(
   // A descriptor usually fails on one property, and reporting only that hides the
   // missing file or the unknown alias the author would fix in the same pass.
   const item = asRecord(parsed);
-
-  if (typeof item.name === "string" && item.name !== module) {
-    findings.push(
-      finding(
-        module,
-        "/name",
-        `declares name "${item.name}" — the folder and the descriptor name must match`
-      )
-    );
-  }
 
   // The schema keeps `description` optional, so a project can still read an older
   // descriptor. A registry author is held to it: `saasaloy list --json` hands it to an

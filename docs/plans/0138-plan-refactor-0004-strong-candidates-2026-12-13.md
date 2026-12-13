@@ -86,7 +86,7 @@ Done when: the repo's done-gate passes; the shell's `initials.test.ts` asserts t
 
 Done when: the repo's done-gate passes; `define.test.ts` covers `isReviewable` for a submitted payment, a pending payment with no submit fields, and a pending payment with submit fields; `grep -rn "as unknown as Payment\|as unknown as (typeof payments)\|PAYMENT_STATUS:" modules/ecommerce/files` prints nothing; `ecommerce-payments.vitest.ts` passes with no change to its assertions.
 
-### Phase 3: One descriptor read for `add` and `doctor` (#444)
+### Phase 3: One descriptor read for `add` and `doctor` (#444) (built 2026-12-13)
 
 - Move `dropLegacyTablePatches` from `lib/registry.ts` into `lib/retired-keys.ts` under the `atOldRef` gate.
 - Add `lib/descriptor.ts` with `readDescriptor(raw, { atOldRef })`, and the folder-name check as one rule.
