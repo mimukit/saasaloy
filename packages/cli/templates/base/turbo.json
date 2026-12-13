@@ -6,7 +6,7 @@
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.local"],
-      "env": ["PUBLIC_*"],
+      "env": ["PUBLIC_*", "EXPO_PUBLIC_*", "APP_VARIANT"],
       "outputs": ["dist/**", ".astro/**"]
     },
     "clean": {

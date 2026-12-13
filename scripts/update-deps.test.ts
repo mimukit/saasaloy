@@ -21,20 +21,30 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { gzipSync } from "node:zlib";
+import { classifySpec } from "./dependency-policy.ts";
+import type { ExpoSdkList, Packument } from "./dependency-policy.ts";
 import {
   applyActionPins,
   applyBumps,
   buildCandidates,
   depPath,
+  defaultWrites,
   depValue,
   discoverManifests,
+  EXPO_SDK_CROSSING_TITLE,
+  EXPO_SDK_GROUP_TITLE,
+  fetchExpoSdkList,
   discoverWorkflows,
   evaluateActionPin,
   fetchActionTags,
   MAJOR_GROUP_TITLE,
   parseActionPins,
+  pendingCount,
   readManifestDeps,
+  readTarEntry,
   resolveActionPins,
+  resolveRows,
   semverDelta,
 } from "./update-deps.ts";
 import type {
@@ -524,5 +534,332 @@ describe("github-actions: fetchActionTags and resolveActionPins", () => {
     const files = await discoverWorkflows();
     assert.ok(files.length > 0);
     assert.ok(files.every((file) => !file.includes("/.github/")));
+  });
+});
+
+// --- The Expo SDK group --------------------------------------------------------
+// No test here reaches the network: packuments and SDK lists come from fakes, and the
+// tarball reader gets a tar built in memory.
+
+/** An uncompressed ustar archive of the given files. The reader ignores the checksum. */
+function tarOf(files: Record<string, string>): Uint8Array {
+  const blocks: Uint8Array[] = [];
+  const encoder = new TextEncoder();
+  for (const [name, text] of Object.entries(files)) {
+    const body = encoder.encode(text);
+    const header = new Uint8Array(512);
+    header.set(encoder.encode(name), 0);
+    header.set(
+      encoder.encode(`${body.length.toString(8).padStart(11, "0")}\0`),
+      124
+    );
+    header.set(encoder.encode("ustar\0"), 257);
+    const padded = new Uint8Array(Math.ceil(body.length / 512) * 512);
+    padded.set(body);
+    blocks.push(header, padded);
+  }
+  blocks.push(new Uint8Array(1024));
+  const out = new Uint8Array(blocks.reduce((n, b) => n + b.length, 0));
+  let offset = 0;
+  for (const block of blocks) {
+    out.set(block, offset);
+    offset += block.length;
+  }
+  return out;
+}
+
+describe("Expo SDK: the SDK list from the expo tarball", () => {
+  it("reads one file out of a tar and returns null for a missing one", () => {
+    const tar = tarOf({ "package/a.json": "{}", "package/b.json": '{"b":1}' });
+    assert.equal(readTarEntry(tar, "package/b.json"), '{"b":1}');
+    assert.equal(readTarEntry(tar, "package/c.json"), null);
+  });
+
+  it("merges expo's dependencies under bundledNativeModules.json, the list winning", async () => {
+    const bundled = { "react-native": "0.88.2", "expo-constants": "~58.0.16" };
+    const tgz = gzipSync(
+      tarOf({
+        "package/package.json": "{}",
+        "package/bundledNativeModules.json": JSON.stringify(bundled),
+      })
+    );
+    const asked: string[] = [];
+    const expo: Packument = {
+      versions: {
+        "90.0.1": {
+          dist: { tarball: "https://registry.example/expo-90.0.1.tgz" },
+          dependencies: {
+            "@expo/metro-config": "~90.0.3",
+            "expo-constants": "~90.0.0",
+          },
+        },
+      },
+    };
+    const list = await fetchExpoSdkList("90.0.1", expo, (url) => {
+      asked.push(url);
+      return Promise.resolve(tgz);
+    });
+    assert.deepEqual(asked, ["https://registry.example/expo-90.0.1.tgz"]);
+    assert.deepEqual(list, {
+      "@expo/metro-config": "~90.0.3",
+      "expo-constants": "~58.0.16",
+      "react-native": "0.88.2",
+    });
+  });
+
+  it("fails when the tarball ships no bundledNativeModules.json", async () => {
+    const tgz = gzipSync(tarOf({ "package/package.json": "{}" }));
+    const expo: Packument = {
+      versions: { "90.0.2": { dist: { tarball: "https://x/expo.tgz" } } },
+    };
+    await assert.rejects(
+      fetchExpoSdkList("90.0.2", expo, () => Promise.resolve(tgz)),
+      /ships no bundledNativeModules\.json/
+    );
+  });
+});
+
+/** The `apps/mobile` manifest as `modules/mobile/files/package.json` holds it. */
+const MOBILE_MANIFEST = `{
+  "name": "@repo/mobile",
+  "dependencies": {
+    "@repo/auth": "workspace:*",
+    "expo": "58.1.2",
+    "expo-router": "58.0.35",
+    "hono": "4.13.12",
+    "react": "19.3.0",
+    "react-native": "0.87.0"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  },
+  "expo": {
+    "install": {
+      "exclude": ["typescript"]
+    }
+  }
+}
+`;
+
+const SDK_58: ExpoSdkList = {
+  "expo-router": "~58.0.35",
+  react: "19.3.0",
+  "react-native": "0.88.2",
+  typescript: "~6.0.3",
+};
+const SDK_59: ExpoSdkList = {
+  "expo-router": "~59.0.0",
+  react: "19.3.0",
+  "react-native": "0.89.0",
+  typescript: "~6.0.3",
+};
+
+const PUBLISHED: Record<string, string[]> = {
+  expo: ["58.1.2", "59.0.0"],
+  "expo-router": ["58.0.35", "58.1.0", "59.0.0"],
+  hono: ["4.13.12", "4.13.20"],
+  react: ["19.3.0", "19.4.0"],
+  "react-native": ["0.87.0", "0.88.2", "0.89.0"],
+  typescript: ["6.0.3", "7.0.2", "7.0.5"],
+};
+
+/** A manifest read the way `readManifestDeps` reads one, from an inline fixture. */
+function mobileFixture(raw: string, file: string): Manifest {
+  const json = JSON.parse(raw) as Record<string, unknown>;
+  const deps: Dep[] = [];
+  for (const bucket of ["dependencies", "devDependencies"] as const) {
+    const map = json[bucket] as Record<string, string> | undefined;
+    for (const [name, spec] of Object.entries(map ?? {})) {
+      if (!name.startsWith("@repo/")) {
+        deps.push({ bucket, kind: classifySpec(spec), name, spec });
+      }
+    }
+  }
+  return { deps, file, json, kind: "package-json", raw };
+}
+
+function resolveMobile(manifests: Manifest[], allowMajor = false) {
+  return resolveRows(manifests, {
+    allowMajor,
+    packument: (name) =>
+      Promise.resolve({
+        versions: Object.fromEntries(
+          (PUBLISHED[name] ?? []).map((v) => [v, {}])
+        ),
+      }),
+    sdkList: (version) =>
+      version === "58.1.2"
+        ? Promise.resolve(SDK_58)
+        : version === "59.0.0"
+          ? Promise.resolve(SDK_59)
+          : Promise.reject(new Error(`no list for ${version}`)),
+  });
+}
+
+const MOBILE_FILE = "/fixtures/modules/mobile/files/package.json";
+
+describe("Expo SDK: a react-native version outside the SDK list", () => {
+  it("is actionable drift, so deps:check exits non-zero", async () => {
+    const manifest = mobileFixture(MOBILE_MANIFEST, MOBILE_FILE);
+    const rows = await resolveMobile([manifest]);
+    const rn = rows.find((r) => r.dep.name === "react-native");
+    assert.equal(rn?.status, "off-sdk");
+    assert.equal(rn?.sdk, "58.1.2");
+    assert.ok(rn !== undefined);
+    assert.equal(pendingCount([rn], []), 1, "deps:check would exit 0");
+  });
+
+  it("counts with the github-actions pins in one deps:check total", () => {
+    const pin = parseActionPins("ci.yml", WORKFLOW)[0];
+    assert.ok(pin !== undefined);
+    assert.equal(
+      pendingCount(
+        [],
+        [
+          { pin, status: "update" },
+          { pin, status: "up-to-date" },
+        ]
+      ),
+      1
+    );
+  });
+
+  it("is restored to the listed version by the --yes write set", async () => {
+    const manifest = mobileFixture(MOBILE_MANIFEST, MOBILE_FILE);
+    const rows = await resolveMobile([manifest]);
+    const writes = defaultWrites(buildCandidates(rows), false);
+    const rnWrite = writes.find((c) => c.row.dep.name === "react-native");
+    assert.equal(rnWrite?.group, EXPO_SDK_GROUP_TITLE);
+    const after = applyBumps(
+      manifest,
+      writes.map((c) => ({ dep: c.row.dep, target: c.target }))
+    );
+    assert.match(after, /"react-native": "0\.88\.2"/);
+    const again = await resolveMobile([mobileFixture(after, MOBILE_FILE)]);
+    assert.equal(
+      pendingCount(again, []),
+      0,
+      "deps:check stays red after --yes"
+    );
+  });
+
+  it("leaves the SDK-listed and the unlisted packages to their own policies", async () => {
+    const rows = await resolveMobile([
+      mobileFixture(MOBILE_MANIFEST, MOBILE_FILE),
+    ]);
+    const byName = new Map(rows.map((r) => [r.dep.name, r]));
+    // The SDK lists ~58.0.35, so 58.1.0 is out of reach even though it is within major.
+    assert.equal(byName.get("expo-router")?.status, "up-to-date");
+    assert.equal(byName.get("expo-router")?.sdk, "58.1.2");
+    // Unlisted, and `expo.install.exclude` takes typescript out of the SDK check.
+    assert.equal(byName.get("hono")?.sdk, undefined);
+    assert.equal(byName.get("hono")?.resolved?.target, "4.13.20");
+    assert.equal(byName.get("typescript")?.sdk, undefined);
+    assert.equal(byName.get("typescript")?.resolved?.target, "7.0.5");
+    // expo itself is on the normal policy: current within 58, SDK 59 as a major.
+    assert.equal(byName.get("expo")?.sdk, undefined);
+    assert.equal(byName.get("expo")?.status, "major-available");
+  });
+});
+
+describe("Expo SDK: crossing to a new SDK", () => {
+  const current = MOBILE_MANIFEST.replace('"0.87.0"', '"0.88.2"');
+
+  it("is not on offer by default, so deps:check passes on a current SDK", async () => {
+    const rows = await resolveMobile([mobileFixture(current, MOBILE_FILE)]);
+    const writes = defaultWrites(buildCandidates(rows), false);
+    assert.equal(
+      writes.some((c) => c.target.startsWith("59.") || c.target === "0.89.0"),
+      false
+    );
+    // hono and typescript have within-major bumps of their own; only the SDK rows count.
+    const sdkRows = rows.filter(
+      (r) => r.sdk !== undefined || r.dep.name === "expo"
+    );
+    assert.equal(sdkRows.length, 4);
+    assert.equal(pendingCount(sdkRows, []), 0);
+  });
+
+  it("moves expo and every listed package together under --allow-major", async () => {
+    const rows = await resolveMobile(
+      [mobileFixture(current, MOBILE_FILE)],
+      true
+    );
+    const candidates = buildCandidates(rows);
+    const crossing = candidates.filter(
+      (c) => c.group === EXPO_SDK_CROSSING_TITLE
+    );
+    assert.deepEqual(
+      crossing.map((c) => `${c.row.dep.name}@${c.target}`).toSorted(),
+      ["expo-router@59.0.0", "expo@59.0.0", "react-native@0.89.0"]
+    );
+    assert.ok(crossing.every((c) => c.kind === "major"));
+    assert.equal(defaultWrites(crossing, false).length, 0);
+    assert.equal(defaultWrites(crossing, true).length, 3);
+  });
+});
+
+describe("Expo SDK: other sites and failures", () => {
+  it("puts a descriptor patch into apps/mobile under the mobile SDK", async () => {
+    const descriptor = fixture(
+      "registry-item",
+      `{
+  "name": "push-expo",
+  "patches": [
+    { "kind": "package-json-dependency", "file": "apps/mobile/package.json", "section": "dependencies", "name": "react-native", "range": "0.87.0" },
+    { "kind": "package-json-dependency", "file": "apps/api/package.json", "section": "dependencies", "name": "react", "range": "19.3.0" }
+  ]
+}
+`,
+      [
+        {
+          bucket: "dependencies",
+          kind: "exact",
+          name: "react-native",
+          patchFile: "apps/mobile/package.json",
+          patchIndex: 0,
+          spec: "0.87.0",
+        },
+        {
+          bucket: "dependencies",
+          kind: "exact",
+          name: "react",
+          patchFile: "apps/api/package.json",
+          patchIndex: 1,
+          spec: "19.3.0",
+        },
+      ]
+    );
+    const rows = await resolveMobile([
+      mobileFixture(MOBILE_MANIFEST, MOBILE_FILE),
+      descriptor,
+    ]);
+    const patchRows = rows.filter((r) => r.manifest === descriptor);
+    assert.equal(patchRows[0]?.status, "off-sdk");
+    assert.equal(patchRows[0]?.sdk, "58.1.2");
+    assert.equal(patchRows[1]?.sdk, undefined);
+    assert.equal(patchRows[1]?.resolved?.target, "19.4.0");
+  });
+
+  it("reports every non-expo dep as unresolved when the SDK list cannot be read", async () => {
+    const manifest = mobileFixture(MOBILE_MANIFEST, MOBILE_FILE);
+    const rows = await resolveRows([manifest], {
+      allowMajor: false,
+      packument: (name) =>
+        Promise.resolve({
+          versions: Object.fromEntries(
+            (PUBLISHED[name] ?? []).map((v) => [v, {}])
+          ),
+        }),
+      sdkList: () => Promise.reject(new Error("registry 503")),
+    });
+    for (const row of rows.filter((r) => r.dep.name !== "expo")) {
+      assert.equal(row.status, "unresolved", row.dep.name);
+      assert.match(row.error ?? "", /Expo SDK list: registry 503/);
+    }
+    assert.equal(
+      rows.find((r) => r.dep.name === "expo")?.status,
+      "major-available"
+    );
   });
 });

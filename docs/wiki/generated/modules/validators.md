@@ -31,7 +31,7 @@ pnpm install
 | Depends on | [`api`](api.md) |
 | Requires one of | none |
 | Conflicts with | none |
-| Depended on by | [`agent`](agent.md), [`cms`](cms.md), [`ecommerce`](ecommerce.md), [`feature-flags`](feature-flags.md), [`file-uploads`](file-uploads.md), [`notification`](notification.md), [`payment-manual`](payment-manual.md), [`waitlist`](waitlist.md) |
+| Depended on by | [`agent`](agent.md), [`cms`](cms.md), [`ecommerce`](ecommerce.md), [`feature-flags`](feature-flags.md), [`file-uploads`](file-uploads.md), [`mobile`](mobile.md), [`notification`](notification.md), [`payment-manual`](payment-manual.md), [`waitlist`](waitlist.md) |
 
 ## Environment variables
 
