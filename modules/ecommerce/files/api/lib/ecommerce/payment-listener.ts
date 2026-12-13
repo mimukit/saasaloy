@@ -7,7 +7,6 @@ import { paymentEvents } from "@repo/db/schema/payment";
 import { setOrderPaymentHandler } from "@repo/ecommerce";
 import type { OrderPaymentChange } from "@repo/ecommerce";
 import { takesNoSubmission } from "@repo/payment";
-import type { Payment } from "@repo/payment";
 import { and, desc, eq } from "drizzle-orm";
 import { currentAdminWrite } from "../admin-write";
 import { moveOrder } from "./order-flow";
@@ -66,7 +65,7 @@ export async function applyPaymentChange(
   if (!order) {
     return;
   }
-  const noSubmission = takesNoSubmission(payment as unknown as Payment);
+  const noSubmission = takesNoSubmission(payment);
   const holdHours = config.ecommerce.unpaidHoldHours;
   const system = { type: "system" } as const;
 

@@ -63,7 +63,11 @@ import { z } from "zod";
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
-import { createPaymentStore, withPaymentStore } from "../payment-store";
+import {
+  createPaymentStore,
+  toPayment,
+  withPaymentStore,
+} from "../payment-store";
 import {
   imagesOf,
   productCard,
@@ -754,14 +758,12 @@ export const ecommerce = new Hono<{ Bindings: Bindings }>()
         }
         await clearCart(db, cart.id);
         const payments = await orderPayments(db, placed.order.id);
+        const stored = payments.find((row) => row.id === placed.payment.id);
         return c.json(
           {
             next: placed.next,
             order: buyerOrderView(placed.order, payments),
-            payment: paymentView(
-              payments.find((row) => row.id === placed.payment.id) ??
-                (placed.payment as unknown as (typeof payments)[number])
-            ),
+            payment: paymentView(stored ? toPayment(stored) : placed.payment),
           },
           201
         );
@@ -881,14 +883,12 @@ export const ecommerce = new Hono<{ Bindings: Bindings }>()
         });
         const fresh = await ownOrder(db, user, String(order.number));
         const payments = await orderPayments(db, order.id);
+        const stored = payments.find((row) => row.id === started.payment.id);
         return c.json(
           {
             next: started.next,
             order: buyerOrderView(fresh, payments),
-            payment: paymentView(
-              payments.find((row) => row.id === started.payment.id) ??
-                (started.payment as unknown as (typeof payments)[number])
-            ),
+            payment: paymentView(stored ? toPayment(stored) : started.payment),
           },
           201
         );

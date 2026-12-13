@@ -93,7 +93,9 @@ const OPEN: readonly PaymentStatus[] = ["pending", "submitted"];
  * a payment, so staff confirm or reject it from `pending`. A payment with no kept
  * instructions (a gateway's) does not qualify: its verdict comes from the gateway.
  */
-export function takesNoSubmission(payment: Payment): boolean {
+export function takesNoSubmission(
+  payment: Pick<Payment, "providerData">
+): boolean {
   const instructions = payment.providerData?.instructions;
   if (typeof instructions !== "object" || instructions === null) {
     return false;
@@ -102,9 +104,21 @@ export function takesNoSubmission(payment: Payment): boolean {
   return Array.isArray(fields) && fields.length === 0;
 }
 
-/** The statuses staff may confirm or reject a payment from. */
+/**
+ * Whether staff may confirm or reject the payment now: `submitted`, or `pending` when it
+ * takes no submission (ADR 0061). A view's `reviewable` flag and the review writes share it.
+ */
+export function isReviewable(
+  payment: Pick<Payment, "providerData" | "status">
+): boolean {
+  return (
+    payment.status === (takesNoSubmission(payment) ? "pending" : "submitted")
+  );
+}
+
+/** The statuses the review write moves a payment from. Empty answers `conflict`. */
 function reviewableFrom(payment: Payment): readonly PaymentStatus[] {
-  return takesNoSubmission(payment) ? ["pending"] : ["submitted"];
+  return isReviewable(payment) ? [payment.status] : [];
 }
 
 /**

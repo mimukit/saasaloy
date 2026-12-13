@@ -4,6 +4,7 @@ import { PaymentError } from "@repo/payment";
 import { errorBody } from "@repo/validators/common";
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { paymentErrorStatus } from "../../routes/payment";
 
 // The shop routes' error envelope. A repository throws `EcommerceError` and the payment
 // core throws `PaymentError`; neither is an `HTTPException`, so the api's `onError` would
@@ -26,19 +27,6 @@ const ECOMMERCE_STATUS: Record<EcommerceErrorCode, ContentfulStatusCode> = {
   out_of_stock: 409,
 };
 
-/** The payment core's codes on HTTP, as `routes/payment.ts` maps them. */
-const PAYMENT_STATUS: Record<string, ContentfulStatusCode> = {
-  callback_invalid: 400,
-  conflict: 409,
-  declined: 502,
-  duplicate_transaction: 409,
-  invalid_request: 400,
-  method_unavailable: 400,
-  not_found: 404,
-  provider_error: 502,
-  rate_limited: 429,
-};
-
 /** An ecommerce or payment error as the envelope, or a rethrow. */
 export function shopError(c: Context, error: unknown): Response {
   if (isEcommerceError(error)) {
@@ -50,7 +38,7 @@ export function shopError(c: Context, error: unknown): Response {
   if (error instanceof PaymentError) {
     return c.json(
       errorBody(error.code, error.message),
-      PAYMENT_STATUS[error.code] ?? 400
+      paymentErrorStatus(error)
     );
   }
   throw error;

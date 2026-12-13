@@ -77,7 +77,7 @@ Rejected: fixing only the two defects in place. That is the smallest diff, but i
 
 Done when: the repo's done-gate passes; the shell's `initials.test.ts` asserts that `initialsOf("🦊 Fox")` returns `🦊F`; the shell's `restored-page.test.ts` asserts that the listener runs for a `pageshow` event with `persisted: true` and not for one with `persisted: false`; `grep -rn "function initialsOf\|function recordIcon" modules` prints one line for each, both under `modules/shell`; in a `.dev` project with `admin`, `app`, `cms` and `teams`, a user named `🦊 Fox` shows the avatar `🦊F` in both apps.
 
-### Phase 2: Payment owns its row, its view rule and its status map (#444)
+### Phase 2: Payment owns its row, its view rule and its status map (#444) (built 2026-12-13)
 
 - Export `isReviewable(payment)` from `modules/payment/files/src/define.ts` and its `index.ts`; build `reviewableFrom` and `toView` on it.
 - Export `toPayment(row)` from `payment-store.ts` and `paymentErrorStatus` from `routes/payment.ts`.

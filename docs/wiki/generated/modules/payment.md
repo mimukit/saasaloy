@@ -118,7 +118,7 @@ Callers import `@repo/payment`, call `createPayment(env)`, and never learn which
 
 #### The payments table is the source of truth
 
-The `payments` row is the record. A manual payment has no vendor record at all, so nothing else can answer "is order 42 paid". Read the row by reference (`reference_type`, `reference_id`) when you need to know. Do not keep a second "paid" flag on your order and trust it over the row. A listener (below) may update your order, but it can fail, and the row stays correct when it does.
+The `payments` row is the record. A manual payment has no vendor record at all, so nothing else can answer "is order 42 paid". Read the row by reference (`reference_type`, `reference_id`) when you need to know, and turn it into a `Payment` with `toPayment(row)` from `apps/api/src/payment-store.ts`, never with a cast. Do not keep a second "paid" flag on your order and trust it over the row. A listener (below) may update your order, but it can fail, and the row stays correct when it does.
 
 The core is the only writer of `payments`, `payment_events` and `payment_refunds`. Every status change appends one `payment_events` row. A provider never writes the database.
 
@@ -134,7 +134,7 @@ The core is the only writer of `payments`, `payment_events` and `payment_refunds
 
 `confirm` and `reject` are conditional updates on `status = 'submitted'`. Two staff who click at once get one success and one `conflict`.
 
-A method with no submit fields is the one exception (ADR 0061). When the instructions the core kept at `create` hold an empty `fields` list, nobody submits the payment, so `confirm` and `reject` take it from `pending` instead, with the same conditional update and the same `conflict` for the loser. Cash on delivery (`cod` in `payment-manual`) is the case. `takesNoSubmission(payment)` from `@repo/payment` answers the question. A `pending` payment of any other method still answers `conflict` to `confirm` and `reject`, and a gateway payment, which keeps no instructions, never qualifies. A gateway verdict is a conditional update out of `pending` or `submitted`, and a replay of a verdict already applied changes nothing.
+A method with no submit fields is the one exception (ADR 0061). When the instructions the core kept at `create` hold an empty `fields` list, nobody submits the payment, so `confirm` and `reject` take it from `pending` instead, with the same conditional update and the same `conflict` for the loser. Cash on delivery (`cod` in `payment-manual`) is the case. `takesNoSubmission(payment)` from `@repo/payment` answers the question, and `isReviewable(payment)` answers whether staff may confirm or reject the payment now. A screen's `reviewable` flag calls `isReviewable`, so it offers Confirm and Reject on the same payments `confirm` and `reject` accept. A `pending` payment of any other method still answers `conflict` to `confirm` and `reject`, and a gateway payment, which keeps no instructions, never qualifies. A gateway verdict is a conditional update out of `pending` or `submitted`, and a replay of a verdict already applied changes nothing.
 
 A rejected or cancelled payment frees its transaction id. The partial unique index on `(provider, transaction_id_normalized)` covers only rows whose status is not `failed` or `cancelled`, so a payment rejected by mistake can be submitted again. A second live claim on the same id answers `duplicate_transaction`.
 

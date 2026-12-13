@@ -6,6 +6,7 @@ import { paymentProviders } from "./providers.generated";
 export {
   checkReturnUrl,
   definePayment,
+  isReviewable,
   normalize,
   selectProviders,
   takesNoSubmission,

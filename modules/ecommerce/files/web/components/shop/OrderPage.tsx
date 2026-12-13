@@ -34,7 +34,7 @@ import { ErrorLine, FieldLabel, StatusPill, Thumb } from "./shop-ui";
 // buyer, the page shows where to send the money and takes the transaction id. After a
 // failed or cancelled online payment it offers "Pay again" (plan 0106, grill Q11).
 
-const PAYMENT_STATUS: Readonly<Record<string, string>> = {
+const PAYMENT_STATUS_LABEL: Readonly<Record<string, string>> = {
   cancelled: "Cancelled",
   failed: "Failed",
   pending: "Waiting for payment",
@@ -301,7 +301,7 @@ function OrderView({ number }: { number: string }) {
                       {money(payment.amount, payment.currency)}
                     </span>
                     {" · "}
-                    {PAYMENT_STATUS[payment.status] ?? payment.status}
+                    {PAYMENT_STATUS_LABEL[payment.status] ?? payment.status}
                     {" · "}
                     {shownDate(payment.createdAt)}
                   </li>
