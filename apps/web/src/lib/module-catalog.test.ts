@@ -3,7 +3,12 @@ import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
-import { catalogCounts, catalogRows, moduleTier } from "./module-catalog.ts";
+import {
+  catalogCounts,
+  catalogRows,
+  moduleTier,
+  parentOf,
+} from "./module-catalog.ts";
 import type { RegistryDescriptor } from "./module-catalog.ts";
 
 const providersRow = { table: "email.providers" };
@@ -73,6 +78,47 @@ describe("moduleTier", () => {
 
   it("throws on a type it does not know", () => {
     assert.throws(() => moduleTier(descriptor({ type: "saasaloy:other" })));
+  });
+
+  // A rule that checks `type` first reads both of these by their type, not as drivers.
+  it("reads a module with conflictsWith and no requiresOneOf listing as a driver", () => {
+    assert.equal(
+      moduleTier(
+        descriptor({ name: "store-db", conflictsWith: ["store-kv"] }),
+        new Set(["other-driver"])
+      ),
+      "driver"
+    );
+  });
+
+  it("reads a saasaloy:capability listed in a requiresOneOf as a driver", () => {
+    assert.equal(
+      moduleTier(
+        descriptor({ name: "ai-sdk", type: "saasaloy:capability" }),
+        new Set(["ai-sdk"])
+      ),
+      "driver"
+    );
+  });
+});
+
+describe("parentOf", () => {
+  it("picks the longest dependsOn entry the name starts with", () => {
+    assert.equal(
+      parentOf(
+        descriptor({
+          name: "payment-bkash-personal",
+          dependsOn: ["kv", "payment", "payment-bkash"],
+        })
+      ),
+      "payment-bkash"
+    );
+  });
+
+  it("throws when no dependsOn entry prefixes the name", () => {
+    assert.throws(() =>
+      parentOf(descriptor({ name: "ai-sdk", dependsOn: ["api"] }))
+    );
   });
 });
 

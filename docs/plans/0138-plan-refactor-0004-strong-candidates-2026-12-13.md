@@ -111,7 +111,7 @@ Done when: the repo's done-gate passes; every descriptor-rule test in `doctor.te
 
 Done when: the repo's done-gate passes; `requires.test.ts` covers the `--with` fixed point, a single-option round, a prompt answer, and the refusal with no TTY and under `--yes` and `--json`, each with an injected `unmetOf` and `ask`; the `--with` case in `apply-run.test.ts` passes with no change to its assertions.
 
-### Phase 6: One module tier rule (#444)
+### Phase 6: One module tier rule (#444) (built 2026-12-13)
 
 - Export `parentOf` from `apps/web/src/lib/module-catalog.ts`.
 - Make `scripts/docs-generate.ts` import `moduleTier` and `parentOf`; delete `tierOf` and its own `parentOf`.

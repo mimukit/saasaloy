@@ -40,6 +40,8 @@ import {
 } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { fenceReader } from "../apps/web/src/lib/docs-fence.ts";
+import { moduleTier, parentOf } from "../apps/web/src/lib/module-catalog.ts";
+import type { CatalogTier } from "../apps/web/src/lib/module-catalog.ts";
 import { DESCRIPTIONS } from "../packages/cli/src/commands/descriptions.ts";
 import { BADGES_PATH, badgesContent } from "./badges-generate.ts";
 import type { CliSurface } from "./llms-txt.ts";
@@ -100,8 +102,6 @@ interface Scaffold {
   aliases: Record<string, string>;
   files: FileEntry[];
 }
-
-export type Tier = "capability" | "feature" | "provider" | "driver";
 
 /** The generated files, by repo-relative path, in the order they are written. */
 export type Output = Map<string, string>;
@@ -317,38 +317,21 @@ function stripFrontmatter(markdown: string): string {
 
 // --- Module relations --------------------------------------------------------
 
-export function tierOf(item: Descriptor, all: readonly Descriptor[]): Tier {
-  if (item.type === "saasaloy:capability") {
-    return "capability";
-  }
-  if (all.some((other) => other.requiresOneOf.includes(item.name))) {
-    return "driver";
-  }
-  const registersProvider = item.entries.some((row) =>
-    row.table.endsWith(".providers")
-  );
-  return registersProvider ? "provider" : "feature";
-}
-
-/**
- * The module a provider belongs to: the longest `dependsOn` entry its name starts with, so
- * `email-cloudflare` belongs to `email`. `payment-bkash` depends on `kv` too, but it is not a
- * `kv` provider. The site applies the same rule in apps/web/src/lib/module-catalog.ts.
- */
-export function parentOf(item: Descriptor): string | undefined {
-  return item.dependsOn
-    .filter((name) => item.name.startsWith(`${name}-`))
-    .toSorted((a, b) => b.length - a.length)[0];
+/** Every name some module lists in `requiresOneOf`, the set `moduleTier` reads. */
+function requiredOf(all: readonly Descriptor[]): Set<string> {
+  return new Set(all.flatMap((item) => item.requiresOneOf));
 }
 
 export function implementationsOf(
   item: Descriptor,
   all: readonly Descriptor[]
 ): { providers: string[]; drivers: string[] } {
+  const required = requiredOf(all);
   const providers = all
     .filter(
       (other) =>
-        parentOf(other) === item.name && tierOf(other, all) === "provider"
+        moduleTier(other, required) === "provider" &&
+        parentOf(other) === item.name
     )
     .map((other) => other.name);
   return { providers, drivers: [...item.requiresOneOf] };
@@ -381,13 +364,14 @@ function servicesOf(item: Descriptor, key: string): string {
 
 /** A tile of the graph: a module that is a capability or a feature, not a provider or driver. */
 function graphLines(all: readonly Descriptor[]): string[] {
+  const required = requiredOf(all);
   const tiles = all.filter((item) => {
-    const tier = tierOf(item, all);
+    const tier = moduleTier(item, required);
     return tier === "capability" || tier === "feature";
   });
   const names = new Set(tiles.map((item) => item.name));
   return tiles.map((item) => {
-    const tier = tierOf(item, all);
+    const tier = moduleTier(item, required);
     const { providers, drivers } = implementationsOf(item, all);
     const parts: [string, string[]][] = [
       ["depends on", item.dependsOn.filter((name) => names.has(name))],
@@ -439,9 +423,10 @@ function providersBlock(
 
 function catalog(all: readonly Descriptor[]): string {
   const names = new Set(all.map((item) => item.name));
+  const required = requiredOf(all);
   const rows = all.map((item) => [
     moduleLink(item.name, names, "modules/"),
-    tierOf(item, all),
+    moduleTier(item, required),
     item.stage,
     item.description,
   ]);
@@ -574,14 +559,19 @@ function skillParts(
  * then the steps an agent follows. The fence body has no `--dry-run` and no `--yes`,
  * because a person who copies it sees the plan at the confirmation prompt.
  */
-function installSection(item: Descriptor, all: readonly Descriptor[]): string {
+function installSection(
+  item: Descriptor,
+  tier: CatalogTier,
+  all: readonly Descriptor[]
+): string {
   const names = new Set(all.map((other) => other.name));
   const add = `saasaloy add ${item.name}`;
   const choice =
     item.requiresOneOf.length > 1
       ? `Run ${code(`${add} --yes --with <module>`)} to write the files, with one of ${item.requiresOneOf.map((name) => moduleLink(name, names, "")).join(", ")} as the module.`
       : `Run ${code(`${add} --yes`)} to write the files.`;
-  const parent = parentOf(item);
+  const parent =
+    tier === "provider" || tier === "driver" ? parentOf(item) : undefined;
   const parentItem = all.find((other) => other.name === parent);
   let skill: string | undefined;
   if (item.skills.length > 0) {
@@ -647,9 +637,10 @@ function modulePage(
     .filter((other) => other.dependsOn.includes(item.name))
     .map((other) => other.name);
   const { providers, drivers } = implementationsOf(item, all);
+  const tier = moduleTier(item, requiredOf(all));
 
   const facts: string[][] = [
-    ["Tier", tierOf(item, all)],
+    ["Tier", tier],
     ["Stage", item.stage],
     [
       "Needs",
@@ -680,17 +671,13 @@ function modulePage(
     notice(`${code(`modules/${item.name}/registry-item.json`)} and its skill`),
     item.description,
     "## Install",
-    installSection(item, all),
+    installSection(item, tier, all),
     ...(skill.forAgents === "" ? [] : [skill.forAgents]),
     "## Facts",
     table(["Field", "Value"], facts),
   ];
   const selector = selectorOf(item);
-  if (
-    tierOf(item, all) === "capability" &&
-    providers.length > 0 &&
-    selector !== undefined
-  ) {
+  if (tier === "capability" && providers.length > 0 && selector !== undefined) {
     sections.push("## Providers", providersBlock(item, providers, selector));
   }
 
