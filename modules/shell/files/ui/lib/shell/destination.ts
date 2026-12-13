@@ -71,7 +71,7 @@ export function resolveDestination(
   { authPaths, isKnownRoute }: DestinationRules
 ): string {
   const path = toInternalPath(search);
-  if (!path) {
+  if (path === undefined) {
     return DEFAULT_DESTINATION;
   }
 

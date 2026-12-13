@@ -11,7 +11,7 @@ export function onRestoredPage(
   target: EventTarget = window
 ): () => void {
   const onPageShow = (event: Event) => {
-    if ((event as PageTransitionEvent).persisted) {
+    if ("persisted" in event && event.persisted === true) {
       listener();
     }
   };
