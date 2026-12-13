@@ -20,9 +20,9 @@ import { PageHeader } from "@repo/ui/blocks/shell/page-header";
 import { Avatar, AvatarFallback } from "@repo/ui/components/shell/avatar";
 import { Button } from "@repo/ui/components/shell/button";
 import { PageLayout } from "@repo/ui/containers/shell/page-layout";
+import { initialsOf } from "@repo/ui/lib/shell/initials";
 
 import { CmsStatusPill } from "@admin/components/cms/status-pill";
-import { initialsOf } from "@admin/lib/initials";
 import { useNow } from "@admin/lib/cms-now";
 import { collectionFor, listQuery } from "@admin/lib/cms-api";
 import type { CmsSummary } from "@admin/lib/cms-api";

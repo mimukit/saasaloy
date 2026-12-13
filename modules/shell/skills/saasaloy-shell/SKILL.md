@@ -11,10 +11,10 @@ It holds **no auth logic and no router**. Each app reads its own session and rou
 
 | Folder in `packages/ui/src/` | What it holds |
 |---|---|
-| `components/shell/` | the primitives and `NOTICE.md` (the MIT notice the copy needs) |
+| `components/shell/` | the primitives, `RouteError` (the router default error component) and `NOTICE.md` (the MIT notice the copy needs) |
 | `blocks/shell/` | `PageHeader`, `DataTable`, `DetailPanel`, `FilterChips`, `AttributeList`, `EmptyState`, `ErrorState`, `PageSkeleton`, `AttentionMenu`, `BrandMark`, `ThemeMenuItem`, `Dashboard` |
 | `containers/shell/` | `ShellLayout`, `ShellSidebar`, `ShellNav` types, `PageFrame`, `PageLayout`, `PageBody`, `SettingsLayout` |
-| `lib/shell/` | `withLiveCounts`, `useMediaQuery`, the segmented-control variants, `attentionRows`, `groupRows`, `updatedLabel`, the command contract and the key-hint context (`commands.ts`), the sidebar's hint split (`shortcut-hints.ts`), the extension seam (`extensions.ts`), the dashboard rules (`chipText` and `dashboardChips` in `nav-counts.ts`, `quick-actions.ts`, `greeting.ts`) and the record search contract (`record-search.ts`) |
+| `lib/shell/` | `withLiveCounts`, `useMediaQuery`, the segmented-control variants, `attentionRows`, `groupRows`, `updatedLabel`, the command contract and the key-hint context (`commands.ts`), the sidebar's hint split (`shortcut-hints.ts`), the extension seam (`extensions.ts`), the dashboard rules (`chipText` and `dashboardChips` in `nav-counts.ts`, `quick-actions.ts`, `greeting.ts`), the record search contract (`record-search.ts`), and the app glue both signed-in apps share: `initialsOf` (`initials.ts`), `resolveDestination` and `toInternalPath` (`destination.ts`), `recordIcon` (`record-icon.ts`) and `onRestoredPage` (`restored-page.ts`) |
 | `assets/shell/` | `brand-mark-light.svg` and `brand-mark-dark.svg` (replace both with your own mark, see [The brand mark](#the-brand-mark)) and `assets.d.ts` |
 | `styles/shell.css` | the `@source` line for the primitives, the status and sort tokens with defaults, the skeleton and toast motion |
 
@@ -68,7 +68,7 @@ A new signed-in app is a Vite SPA like `apps/admin` or `apps/app`. Four steps pu
    | `extensions?` | the app's `shellExtensions` list; see [Shell extensions](#shell-extensions) |
    | `attention?` | a node rendered last in the header, after the extension headers; the admin passes an `AttentionMenu` (see [The attention menu](#the-attention-menu)) |
 
-4. **Wrap the routes** in `PageFrame` in the root route, and set the router's `defaultPendingComponent` to `PageSkeleton` and `defaultErrorComponent` to a route error that renders `ErrorState`. Mount the toast provider from `components/shell/toast` once.
+4. **Wrap the routes** in `PageFrame` in the root route, and set the router's `defaultPendingComponent` to `PageSkeleton` and `defaultErrorComponent` to `RouteError` from `components/shell/route-error`, which renders `ErrorState` with a retry. Mount the toast provider from `components/shell/toast` once.
 
 The guard stays in the app's root `beforeLoad`. The shell renders whatever the app hands it and never checks a session.
 

@@ -1,6 +1,6 @@
 // Tests for ./commands.ts against the real ./nav.ts. This file is NOT in the descriptor's
 // `scaffolds[].files` list, so `add app` never copies it into a user's project; it
-// exists for this repo only, the same way ../lib/initials.test.ts does. Run it with
+// exists for this repo only, the same way ../lib/redirect.test.ts does. Run it with
 // `pnpm test:modules`.
 //
 // nav.ts and commands.ts import icons from lucide-react, which this repo does not

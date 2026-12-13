@@ -1,8 +1,8 @@
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 import { AttentionMenu } from "@repo/ui/blocks/shell/attention-menu";
@@ -16,8 +16,12 @@ import type { ShellLinkProps } from "@repo/ui/containers/shell/shell-nav";
 import { attentionRows } from "@repo/ui/lib/shell/attention";
 import type { AttentionSource } from "@repo/ui/lib/shell/attention";
 import { useCommands } from "@repo/ui/lib/shell/commands";
+import { initialsOf } from "@repo/ui/lib/shell/initials";
+import { recordIcon } from "@repo/ui/lib/shell/record-icon";
+import type { IconRow } from "@repo/ui/lib/shell/record-icon";
 import { RecordSearchContext } from "@repo/ui/lib/shell/record-search";
 import type { RecordSearch } from "@repo/ui/lib/shell/record-search";
+import { onRestoredPage } from "@repo/ui/lib/shell/restored-page";
 
 import { adminCommands } from "@admin/components/commands";
 import { NAV_AREAS, areaFor } from "@admin/components/nav";
@@ -32,7 +36,6 @@ import { rootWrappers } from "@admin/extend/root";
 import type { AdminSession } from "@admin/lib/auth";
 import { API_CREDENTIALS, API_HEADERS } from "@admin/lib/api";
 import { apiBaseUrl } from "@admin/lib/auth";
-import { initialsOf } from "@admin/lib/initials";
 import { navCountQuery } from "@admin/lib/nav-count";
 
 // The router and session side of the shell. The layout itself lives in @repo/ui as
@@ -131,32 +134,11 @@ const ATTENTION_SOURCES: readonly AttentionSource[] = NAV_COUNTS.flatMap(
   }
 );
 
-/** A nav row as the record search reads it, for the icon of a result. */
-interface NavIconRow {
-  readonly to: string;
-  readonly icon: LucideIcon;
-}
-
-const NAV_ICON_ROWS: readonly NavIconRow[] = NAV_AREAS.flatMap((area) =>
-  area.groups.flatMap((group): readonly NavIconRow[] => group.items)
+/** The nav rows a record result takes its icon from, through `recordIcon`. */
+const NAV_ICON_ROWS: readonly IconRow<LucideIcon>[] = NAV_AREAS.flatMap(
+  (area) =>
+    area.groups.flatMap((group): readonly IconRow<LucideIcon>[] => group.items)
 );
-
-/**
- * A record result's icon: the icon of the nav row whose path holds the result's path, the
- * longest one when several do. `/shop/orders/abc` takes the Orders row's icon.
- */
-function recordIcon(to: string): LucideIcon | undefined {
-  const path = to.split(/[?#]/u)[0] ?? to;
-  let found: NavIconRow | undefined;
-  for (const row of NAV_ICON_ROWS) {
-    const holds =
-      row.to !== "/" && (path === row.to || path.startsWith(`${row.to}/`));
-    if (holds && (found === undefined || row.to.length > found.to.length)) {
-      found = row;
-    }
-  }
-  return found?.icon;
-}
 
 /**
  * One record search request. Plain `fetch` for the reason `fetchNavCount` gives: a source's
@@ -178,8 +160,20 @@ function searchRequest(path: string, signal: AbortSignal): Promise<Response> {
  * TanStack Query refetches on window focus and does not run the interval in a hidden tab.
  * A query with no data yet maps to `undefined`, "not known", so the row keeps its static
  * count; a query that failed after a success still holds its last `data`.
+ *
+ * A page the browser restores from its back-forward cache fires `pageshow` with
+ * `persisted` set and no focus event, so that event invalidates every nav count too.
  */
 function useNavCounts(): Record<string, number | undefined> {
+  const queryClient = useQueryClient();
+  useEffect(
+    () =>
+      onRestoredPage(() => {
+        void queryClient.invalidateQueries({ queryKey: ["nav-count"] });
+      }),
+    [queryClient]
+  );
+
   return useQueries({
     queries: NAV_COUNTS.map(navCountQuery),
     combine: (results) =>
@@ -254,7 +248,7 @@ export function AppShell({
       open: (to) => {
         void navigate({ href: to });
       },
-      iconFor: recordIcon,
+      iconFor: (to) => recordIcon(to, NAV_ICON_ROWS),
     }),
     [navigate]
   );

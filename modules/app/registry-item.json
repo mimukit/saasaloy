@@ -160,10 +160,6 @@
           "target": "src/lib/redirect.ts"
         },
         {
-          "path": "files/src/lib/initials.ts",
-          "target": "src/lib/initials.ts"
-        },
-        {
           "path": "files/src/lib/contact.ts",
           "target": "src/lib/contact.ts"
         },
@@ -206,10 +202,6 @@
         {
           "path": "files/src/components/use-sign-out.ts",
           "target": "src/components/use-sign-out.ts"
-        },
-        {
-          "path": "files/src/components/route-error.tsx",
-          "target": "src/components/route-error.tsx"
         },
         {
           "path": "files/src/routes/__root.tsx",

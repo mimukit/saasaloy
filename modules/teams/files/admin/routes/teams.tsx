@@ -21,11 +21,11 @@ import { StatusPill } from "@repo/ui/components/shell/status-pill";
 import { toastManager } from "@repo/ui/components/shell/toast";
 import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 import { errors } from "@repo/ui/content/errors";
+import { initialsOf } from "@repo/ui/lib/shell/initials";
 
 import { OrganizationCreateForm } from "@admin/components/organization-create-form";
 import { OrganizationWorkspace } from "@admin/components/organization-workspace";
 import { auth, forgetSession } from "@admin/lib/auth";
-import { initialsOf } from "@admin/lib/initials";
 
 // The teams screen, at `/teams`: the organizations the signed-in account belongs to, as a
 // table, with the selected one open in a detail panel. It renders inside the page frame

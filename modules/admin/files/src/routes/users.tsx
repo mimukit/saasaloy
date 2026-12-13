@@ -18,9 +18,9 @@ import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 import { errors } from "@repo/ui/content/errors";
 import { useCommands } from "@repo/ui/lib/shell/commands";
 import type { Command } from "@repo/ui/lib/shell/commands";
+import { initialsOf } from "@repo/ui/lib/shell/initials";
 
 import { ADMIN_ROLE } from "@admin/lib/auth";
-import { initialsOf } from "@admin/lib/initials";
 import { userQuery, usersQuery } from "@admin/lib/users-query";
 import type { AdminUser } from "@admin/lib/users-query";
 

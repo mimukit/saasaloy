@@ -66,6 +66,7 @@ import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 import { errors } from "@repo/ui/content/errors";
 import { useCommands } from "@repo/ui/lib/shell/commands";
 import type { Command } from "@repo/ui/lib/shell/commands";
+import { initialsOf } from "@repo/ui/lib/shell/initials";
 
 import {
   ACTIVITY_KEY,
@@ -76,7 +77,6 @@ import {
 import { memberActivityQuery } from "@admin/lib/activity-query";
 import { api } from "@admin/lib/api";
 import { ADMIN_ROLE, SUPERADMIN_ROLE } from "@admin/lib/auth";
-import { initialsOf } from "@admin/lib/initials";
 import { failureMessage, membersQuery } from "@admin/lib/members-query";
 import type {
   ActiveMember,

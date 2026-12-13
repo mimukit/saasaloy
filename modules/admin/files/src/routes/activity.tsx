@@ -39,6 +39,7 @@ import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 import { errors } from "@repo/ui/content/errors";
 import { useCommands } from "@repo/ui/lib/shell/commands";
 import type { Command } from "@repo/ui/lib/shell/commands";
+import { initialsOf } from "@repo/ui/lib/shell/initials";
 
 import {
   ACTIVITY_RANGES,
@@ -54,7 +55,6 @@ import {
 import type { ActivityRange } from "@admin/lib/activity";
 import { activityPeopleQuery, activityQuery } from "@admin/lib/activity-query";
 import type { ActivityEvent } from "@admin/lib/activity-query";
-import { initialsOf } from "@admin/lib/initials";
 
 // The Activity page at `/activity`: the admin audit log. Every change an admin made
 // through an admin write route, newest first, 50 rows a page with "Load older". The

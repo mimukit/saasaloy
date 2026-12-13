@@ -323,10 +323,6 @@
           "target": "src/lib/redirect.ts"
         },
         {
-          "path": "files/src/lib/initials.ts",
-          "target": "src/lib/initials.ts"
-        },
-        {
           "path": "files/src/components/app-shell.tsx",
           "target": "src/components/app-shell.tsx"
         },
@@ -394,10 +390,6 @@
         {
           "path": "files/src/routes/users.tsx",
           "target": "src/routes/users.tsx"
-        },
-        {
-          "path": "files/src/components/route-error.tsx",
-          "target": "src/components/route-error.tsx"
         },
         {
           "path": "files/src/lib/users-query.ts",

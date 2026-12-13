@@ -90,7 +90,7 @@ Three things the plugin owns, so do not hand-write them:
 
 Loading, not-found and error handling come with the app as well:
 
-- `src/main.tsx` sets `defaultPendingComponent` to the `PageSkeleton` block and `defaultErrorComponent` to `RouteError` (`src/components/route-error.tsx`), which renders the shell `ErrorState` with a retry and the error's message. Every route gets a skeleton while its loader runs and an error screen when it throws, inside the frame, with no code of its own.
+- `src/main.tsx` sets `defaultPendingComponent` to the `PageSkeleton` block and `defaultErrorComponent` to `RouteError` from the shell (`@repo/ui/components/shell/route-error`), which renders the shell `ErrorState` with a retry and the error's message. Every route gets a skeleton while its loader runs and an error screen when it throws, inside the frame, with no code of its own.
 - `__root.tsx` carries a `notFoundComponent` and an `errorComponent` that render the same shell `ErrorState`, so an unknown address shows the themed 404 inside the shell.
 
 A route sets its own `errorComponent` only when its words should differ, as `/users` and the dashboard do. Never register a second `notFoundComponent`: it captures every miss below it. Change the words in `packages/ui/src/content/errors.ts`, not in a new component. The router types `error` as `unknown`, so read a message with `error instanceof Error ? error.message : undefined` and pass it as `detail`.
@@ -182,7 +182,7 @@ A module adds its entry with a row of the `admin.navCounts` table. The CLI write
 
 A count of your own goes after the spread in `nav-counts.ts`, never in the generated file. The CLI overwrites that file, and `saasaloy update` refuses when it was edited.
 
-`AppShell` runs one TanStack query per entry under the key `["nav-count", to]`. Each query fetches `PUBLIC_API_URL` plus `path` with the session cookie and `x-auth-audience: admin`, the same `API_HEADERS` and `API_CREDENTIALS` that `src/lib/api.ts` gives the typed client. The queries refetch on window focus and every 60 s, and TanStack Query does not run the interval in a hidden tab. `AppShell` passes the numbers to `ShellLayout` as `counts`, keyed by `to`.
+`AppShell` runs one TanStack query per entry under the key `["nav-count", to]`. Each query fetches `PUBLIC_API_URL` plus `path` with the session cookie and `x-auth-audience: admin`, the same `API_HEADERS` and `API_CREDENTIALS` that `src/lib/api.ts` gives the typed client. The queries refetch on window focus, every 60 s, and on a `pageshow` with `persisted` set, which is a back-forward cache restore (`onRestoredPage` from `@repo/ui/lib/shell/restored-page`). TanStack Query does not run the interval in a hidden tab. `AppShell` passes the numbers to `ShellLayout` as `counts`, keyed by `to`.
 
 The sidebar applies `withLiveCounts` from `@repo/ui/lib/shell/nav-counts`:
 

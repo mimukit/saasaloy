@@ -13,10 +13,10 @@ import {
 import { Input } from "@repo/ui/components/shell/input";
 import { toastManager } from "@repo/ui/components/shell/toast";
 import { PageBody } from "@repo/ui/containers/shell/page-body";
+import { initialsOf } from "@repo/ui/lib/shell/initials";
 
 import { auth, forgetSession } from "@app/lib/auth";
 import { contactOf } from "@app/lib/contact";
-import { initialsOf } from "@app/lib/initials";
 
 // The Profile settings page: the account's name, which the person may change through
 // Better Auth's `updateUser`, and the sign-in contact, which they may not. A change of

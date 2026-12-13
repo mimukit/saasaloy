@@ -65,7 +65,7 @@ The module phases come first because they fix the two defects a user sees. The C
 
 Rejected: fixing only the two defects in place. That is the smallest diff, but it leaves every copy in place to drift again, which is how the two defects happened.
 
-### Phase 1: Shell owns the app glue (#444)
+### Phase 1: Shell owns the app glue (#444) (built 2026-12-13)
 
 - Add `initials.ts` (admin's grapheme-safe `initialsOf`), `destination.ts`, `record-icon.ts` and `restored-page.ts` to `modules/shell/files/ui/lib/shell/`, each with a `node:test` file beside it that the descriptor does not list.
 - Add `route-error.tsx` to `modules/shell/files/ui/components/shell/` with structural `{ error, reset }` props.

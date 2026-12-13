@@ -1,6 +1,6 @@
 // Tests for ./contact.ts. This file is NOT in the descriptor's `scaffolds[].files` list,
 // so `add app` never copies it into a user's project. It exists for this repo only, the
-// same way ./initials.test.ts does. Run it with `pnpm test:modules`.
+// same way ./redirect.test.ts does. Run it with `pnpm test:modules`.
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
