@@ -65,7 +65,7 @@ The module phases come first because they fix the two defects a user sees. The C
 
 Rejected: fixing only the two defects in place. That is the smallest diff, but it leaves every copy in place to drift again, which is how the two defects happened.
 
-### Phase 1: Shell owns the app glue (#444)
+### Phase 1: Shell owns the app glue (#444) (built 2026-12-13)
 
 - Add `initials.ts` (admin's grapheme-safe `initialsOf`), `destination.ts`, `record-icon.ts` and `restored-page.ts` to `modules/shell/files/ui/lib/shell/`, each with a `node:test` file beside it that the descriptor does not list.
 - Add `route-error.tsx` to `modules/shell/files/ui/components/shell/` with structural `{ error, reset }` props.
@@ -77,7 +77,7 @@ Rejected: fixing only the two defects in place. That is the smallest diff, but i
 
 Done when: the repo's done-gate passes; the shell's `initials.test.ts` asserts that `initialsOf("🦊 Fox")` returns `🦊F`; the shell's `restored-page.test.ts` asserts that the listener runs for a `pageshow` event with `persisted: true` and not for one with `persisted: false`; `grep -rn "function initialsOf\|function recordIcon" modules` prints one line for each, both under `modules/shell`; in a `.dev` project with `admin`, `app`, `cms` and `teams`, a user named `🦊 Fox` shows the avatar `🦊F` in both apps.
 
-### Phase 2: Payment owns its row, its view rule and its status map (#444)
+### Phase 2: Payment owns its row, its view rule and its status map (#444) (built 2026-12-13)
 
 - Export `isReviewable(payment)` from `modules/payment/files/src/define.ts` and its `index.ts`; build `reviewableFrom` and `toView` on it.
 - Export `toPayment(row)` from `payment-store.ts` and `paymentErrorStatus` from `routes/payment.ts`.
@@ -86,7 +86,7 @@ Done when: the repo's done-gate passes; the shell's `initials.test.ts` asserts t
 
 Done when: the repo's done-gate passes; `define.test.ts` covers `isReviewable` for a submitted payment, a pending payment with no submit fields, and a pending payment with submit fields; `grep -rn "as unknown as Payment\|as unknown as (typeof payments)\|PAYMENT_STATUS:" modules/ecommerce/files` prints nothing; `ecommerce-payments.vitest.ts` passes with no change to its assertions.
 
-### Phase 3: One descriptor read for `add` and `doctor` (#444)
+### Phase 3: One descriptor read for `add` and `doctor` (#444) (built 2026-12-13)
 
 - Move `dropLegacyTablePatches` from `lib/registry.ts` into `lib/retired-keys.ts` under the `atOldRef` gate.
 - Add `lib/descriptor.ts` with `readDescriptor(raw, { atOldRef })`, and the folder-name check as one rule.
@@ -95,7 +95,7 @@ Done when: the repo's done-gate passes; `define.test.ts` covers `isReviewable` f
 
 Done when: the repo's done-gate passes; a test gives `readDescriptor` a descriptor with a `plugin-array` patch and gets errors at the current ref and a trimmed item with `atOldRef: true`; the refusal text names the module, `plugin-array`, its replacement and `saasaloy doctor`; `doctor` and `add` both refuse that descriptor in a registry fixture at the current ref; `grep -rn "dropLegacyTablePatches" packages/cli/src --include=*.ts` shows its definition only in `retired-keys.ts`.
 
-### Phase 4: Doctor's descriptor rules take a plain object (#444)
+### Phase 4: Doctor's descriptor rules take a plain object (#444) (built 2026-12-13)
 
 - Extract `checkDescriptor(raw, { module, siblings, aliases })` from `checkModule` in `lib/doctor.ts`, fed by the item Phase 3 returns.
 - Move the disk reads (`registry-item.json`, `checkSourcePath`, the skill folder) into `checkTarget`.
@@ -104,14 +104,14 @@ Done when: the repo's done-gate passes; a test gives `readDescriptor` a descript
 
 Done when: the repo's done-gate passes; every descriptor-rule test in `doctor.test.ts` calls `checkDescriptor` with an object literal; only the `missing-file`, `escape-path`, `bad-skill`, `bad-json` and `no-descriptor` cases still read a fixture folder; `commands/doctor.ts` and `commands/new.ts` are unchanged.
 
-### Phase 5: Requirement settling leaves `addModules` (#444)
+### Phase 5: Requirement settling leaves `addModules` (#444) (built 2026-12-13)
 
 - Add `settleRequirements` to `lib/requires.ts`.
 - Make `addModules` (`add.ts:463-577`) load the sides and call it; delete its copies of `formatUnansweredWith` and `formatMissingRequirements`.
 
 Done when: the repo's done-gate passes; `requires.test.ts` covers the `--with` fixed point, a single-option round, a prompt answer, and the refusal with no TTY and under `--yes` and `--json`, each with an injected `unmetOf` and `ask`; the `--with` case in `apply-run.test.ts` passes with no change to its assertions.
 
-### Phase 6: One module tier rule (#444)
+### Phase 6: One module tier rule (#444) (built 2026-12-13)
 
 - Export `parentOf` from `apps/web/src/lib/module-catalog.ts`.
 - Make `scripts/docs-generate.ts` import `moduleTier` and `parentOf`; delete `tierOf` and its own `parentOf`.
@@ -120,7 +120,7 @@ Done when: the repo's done-gate passes; `requires.test.ts` covers the `--with` f
 
 Done when: the repo's done-gate passes; `grep -n "function tierOf\|function parentOf" scripts/docs-generate.ts` prints nothing; `module-catalog.test.ts` asserts that a module with `conflictsWith` and no `requiresOneOf` listing is a driver, and that a `saasaloy:capability` module listed in a `requiresOneOf` is a driver; `pnpm docs:check` passes.
 
-### Phase 7: The spine stage gets the stage contract (#444)
+### Phase 7: The spine stage gets the stage contract (#444) (built 2026-12-13)
 
 - Move `converse` and `runSpine` from `scripts/agent-bench.ts` into `scripts/agent-bench/spine.ts` as `runSpineStage({ …, deps })` returning `StageOutcome`.
 - Make `runRelease` read the spine's failures from the outcome, not from `parseSpineBlock` over the report.

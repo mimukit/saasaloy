@@ -118,10 +118,11 @@ function moduleStage(descriptor: RegistryDescriptor): CatalogStage {
 }
 
 /**
- * The module a provider or a driver belongs to: the `dependsOn` entry its name starts
- * with, so `email-cloudflare` belongs to `email` and `api-keys-user` to `api-keys`.
+ * The module a provider or a driver belongs to: the longest `dependsOn` entry its name
+ * starts with, so `email-cloudflare` belongs to `email` and `api-keys-user` to `api-keys`.
+ * Throws when no entry matches.
  */
-function parentOf(descriptor: RegistryDescriptor): string {
+export function parentOf(descriptor: RegistryDescriptor): string {
   const [parent] = (descriptor.dependsOn ?? [])
     .filter((name) => descriptor.name.startsWith(`${name}-`))
     .toSorted((a, b) => b.length - a.length);

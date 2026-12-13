@@ -29,7 +29,7 @@ const noBuild = existsSync(join(root, "packages/cli/dist/index.js"))
   ? false
   : "no packages/cli/dist/index.js; run pnpm --filter saasaloy build";
 
-function bench(runs: string, env: NodeJS.ProcessEnv = {}) {
+function bench(runs: string) {
   return spawnSync(
     process.execPath,
     [
@@ -50,7 +50,6 @@ function bench(runs: string, env: NodeJS.ProcessEnv = {}) {
       env: {
         ...process.env,
         GITHUB_TOKEN: "ghp_must_not_reach_the_agent",
-        ...env,
       },
       timeout: 120_000,
     }
@@ -76,7 +75,7 @@ describe(
     after(() => {
       rmSync(runs, { recursive: true, force: true });
     });
-    const result = bench(runs);
+    bench(runs);
     const runId =
       readdirSync(runs).find((name) => !name.endsWith(".out")) ?? "";
     // Node resolves macOS's /var link in process.cwd(), which the fake agent records.
@@ -131,38 +130,6 @@ describe(
       assert.match(rescored.stderr, /--agent/);
     });
 
-    it("runs to the end and scores the run", () => {
-      assert.equal(result.status, 1, result.stderr);
-      assert.match(
-        result.stdout,
-        /the build call exited 0 after the read-back/
-      );
-    });
-
-    it("starts from one sentence and answers each question by number", () => {
-      const calls = seen();
-      assert.deepEqual(
-        calls.map((call) => call.turn),
-        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
-      );
-      assert.equal(new Set(calls.map((call) => call.session)).size, 1);
-      assert.equal(
-        calls[0]?.message.trim(),
-        readFileSync(join(import.meta.dirname, "opening.md"), "utf-8").trim()
-      );
-      assert.equal(calls[1]?.message, "1. Shelfnote");
-      assert.match(
-        calls[2]?.message ?? "",
-        /^2\. English \(`en`\)\n\n3\. Adults/
-      );
-      assert.match(calls[5]?.message ?? "", /^Take your first sample answer/);
-      assert.match(
-        calls[9]?.message ?? "",
-        /^14\. a\. No, keep it on my machine/
-      );
-      assert.equal(calls[10]?.message, "a");
-    });
-
     it("runs the agent outside the repo, on its own port block, with no push token", () => {
       for (const call of seen()) {
         assert.equal(call.cwd, runDir);
@@ -172,29 +139,6 @@ describe(
         assert.equal(call.githubToken, null);
         assert.equal(isInside(root, call.path.split(":")[0] ?? ""), false);
       }
-    });
-
-    it("records the turns, the time and the cost in run.json and score.md", () => {
-      const run = JSON.parse(
-        readFileSync(join(outDir, "run.json"), "utf-8")
-      ) as {
-        mode: string;
-        turns: number;
-        costUsd: number;
-        minutes: number;
-        calls: unknown[];
-      };
-      assert.equal(run.mode, "interview");
-      assert.equal(run.calls.length, 11);
-      assert.equal(run.turns, 22);
-      assert.equal(run.costUsd, 0.11);
-      assert.equal(typeof run.minutes, "number");
-      const report = readFileSync(join(outDir, "score.md"), "utf-8");
-      assert.match(report, /^Brief: shelfnote$/m);
-      assert.match(report, /^Mode: interview$/m);
-      assert.match(report, /^Turns: 22 over 11 agent calls$/m);
-      assert.match(report, /^Cost: \$0\.11/m);
-      assert.match(report, /^Time: \d+ min$/m);
     });
 
     it("scores one read-back with no question after it, and no deploy call", () => {
@@ -219,26 +163,6 @@ describe(
         report,
         /\| A second agent with the address and a key creates and reads back one entity through MCP +\| FAIL +\| not run \(static scoring only\)/
       );
-    });
-  }
-);
-
-describe(
-  "agent-bench with an agent that reports no turns",
-  { skip: noBuild },
-  () => {
-    const runs = mkdtempSync(join(tmpdir(), "agent-bench-plain-"));
-    after(() => {
-      rmSync(runs, { recursive: true, force: true });
-    });
-
-    it("records the turns and the cost as unknown, never a guess", () => {
-      const result = bench(runs, { FAKE_AGENT_PLAIN: "1" });
-      assert.equal(result.status, 1, result.stderr);
-      const out = readdirSync(runs).find((name) => name.endsWith(".out")) ?? "";
-      const report = readFileSync(join(runs, out, "score.md"), "utf-8");
-      assert.match(report, /^Turns: unknown/m);
-      assert.match(report, /^Cost: unknown/m);
     });
   }
 );

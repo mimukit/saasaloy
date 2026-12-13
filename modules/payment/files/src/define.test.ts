@@ -9,7 +9,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
-import { checkReturnUrl, definePayment } from "./define.ts";
+import { checkReturnUrl, definePayment, isReviewable } from "./define.ts";
 import { PaymentError } from "./provider.ts";
 import type {
   Payment,
@@ -704,6 +704,52 @@ describe("listeners", () => {
       changes.map((change) => change.to),
       ["pending", "submitted"]
     );
+  });
+});
+
+describe("isReviewable", () => {
+  const withFields = {
+    instructions: {
+      fields: [{ id: "transactionId", label: "Transaction ID" }],
+    },
+  };
+  const noFields = { instructions: { fields: [] } };
+
+  it("is true for a submitted payment", () => {
+    assert.equal(
+      isReviewable({ providerData: withFields, status: "submitted" }),
+      true
+    );
+    assert.equal(
+      isReviewable({ providerData: null, status: "submitted" }),
+      true
+    );
+  });
+
+  it("is true for a pending payment with no submit fields", () => {
+    assert.equal(
+      isReviewable({ providerData: noFields, status: "pending" }),
+      true
+    );
+  });
+
+  it("is false for a pending payment with submit fields", () => {
+    assert.equal(
+      isReviewable({ providerData: withFields, status: "pending" }),
+      false
+    );
+    assert.equal(
+      isReviewable({ providerData: null, status: "pending" }),
+      false
+    );
+  });
+
+  it("is false for a settled payment", () => {
+    assert.equal(
+      isReviewable({ providerData: noFields, status: "successful" }),
+      false
+    );
+    assert.equal(isReviewable({ providerData: null, status: "failed" }), false);
   });
 });
 

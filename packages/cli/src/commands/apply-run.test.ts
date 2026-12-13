@@ -10,6 +10,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   afterAll,
   afterEach,
@@ -446,6 +447,22 @@ describe("add and remove on the render engine (local registry)", () => {
       pathExists(join(project, "apps/api/src/index.ts"))
     ).resolves.toBeFalsy();
     expect((await lockOf(project)).requested).toStrictEqual([]);
+  });
+
+  it("refuses a module whose descriptor names a retired table patch kind", async () => {
+    process.env[REGISTRY_ENV] = fileURLToPath(
+      new URL("../../test/fixtures/registry-retired-kind", import.meta.url)
+    );
+    const { code, stdout } = await captured(() =>
+      runAdd(["widget", "--dry-run", "--json"])
+    );
+    expect(code).toBe(EXIT_REFUSED);
+    const doc = JSON.parse(stdout) as { error: { message: string } };
+    expect(doc.error.message).toContain('Module "widget"');
+    expect(doc.error.message).toContain(
+      '"plugin-array" is a retired patch kind'
+    );
+    expect(doc.error.message).toContain("`saasaloy doctor`");
   });
 
   it("add, remove and update refuse with exit 2 while a journal is left", async () => {

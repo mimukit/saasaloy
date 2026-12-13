@@ -4,14 +4,13 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { PageSkeleton } from "@repo/ui/blocks/shell/page-skeleton";
+import { RouteError } from "@repo/ui/components/shell/route-error";
 import {
   getStoredTheme,
   hasChosenTheme,
   installThemeToggle,
   setTheme,
 } from "@repo/ui/lib/theme";
-
-import { RouteError } from "@admin/components/route-error";
 
 import { routeTree } from "./routeTree.gen";
 // The one theme import for the whole SPA. admin.css lives in packages/ui beside brand.css:

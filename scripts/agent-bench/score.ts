@@ -316,17 +316,22 @@ export function judgeLanding(html: string, expect: Expect): LineResult {
   return pass("landing", `names "${expect.productName}", no default copy`);
 }
 
+/** A bar line's verdict; a line the scorer did not reach fails. */
+export function barVerdict(
+  results: readonly LineResult[],
+  id: LineId
+): Verdict {
+  return results.find((r) => r.id === id)?.verdict ?? "FAIL";
+}
+
 /** Prints the score table and, under it, the stop point for each FAIL row. */
 export function formatTable(results: LineResult[], stop?: string): string {
-  const rows = MVP_BAR.map((line, index) => {
-    const result = results.find((r) => r.id === line.id);
-    return [
-      String(index + 1),
-      line.text,
-      result?.verdict ?? "FAIL",
-      result?.detail ?? "not scored",
-    ];
-  });
+  const rows = MVP_BAR.map((line, index) => [
+    String(index + 1),
+    line.text,
+    barVerdict(results, line.id),
+    results.find((r) => r.id === line.id)?.detail ?? "not scored",
+  ]);
   const head = ["#", "MVP bar line", "Result", "Detail"];
   const widths = head.map((h, i) =>
     Math.max(h.length, ...rows.map((row) => row[i]?.length ?? 0))

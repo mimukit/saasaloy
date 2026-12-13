@@ -213,6 +213,10 @@
       "target": "@ui/components/shell/radio-group.tsx"
     },
     {
+      "path": "files/ui/components/shell/route-error.tsx",
+      "target": "@ui/components/shell/route-error.tsx"
+    },
+    {
       "path": "files/ui/components/shell/scroll-area.tsx",
       "target": "@ui/components/shell/scroll-area.tsx"
     },
@@ -317,6 +321,10 @@
       "target": "@ui/lib/shell/commands.ts"
     },
     {
+      "path": "files/ui/lib/shell/destination.ts",
+      "target": "@ui/lib/shell/destination.ts"
+    },
+    {
       "path": "files/ui/lib/shell/extensions.ts",
       "target": "@ui/lib/shell/extensions.ts"
     },
@@ -329,12 +337,24 @@
       "target": "@ui/lib/shell/group-rows.ts"
     },
     {
+      "path": "files/ui/lib/shell/initials.ts",
+      "target": "@ui/lib/shell/initials.ts"
+    },
+    {
       "path": "files/ui/lib/shell/nav-counts.ts",
       "target": "@ui/lib/shell/nav-counts.ts"
     },
     {
+      "path": "files/ui/lib/shell/record-icon.ts",
+      "target": "@ui/lib/shell/record-icon.ts"
+    },
+    {
       "path": "files/ui/lib/shell/record-search.ts",
       "target": "@ui/lib/shell/record-search.ts"
+    },
+    {
+      "path": "files/ui/lib/shell/restored-page.ts",
+      "target": "@ui/lib/shell/restored-page.ts"
     },
     {
       "path": "files/ui/lib/shell/quick-actions.ts",

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://saasaloy.dev/schemas/registry-item.schema.json",
+  "name": "widget",
+  "type": "saasaloy:feature",
+  "description": "Test fixture widget, written before the table patch kinds retired.",
+  "patches": [
+    {
+      "file": "packages/auth/src/auth.ts",
+      "kind": "plugin-array",
+      "exportName": "auth",
+      "call": "widget",
+      "import": { "name": "widget", "from": "@repo/widget" }
+    }
+  ]
+}

@@ -9,8 +9,10 @@ import {
   detectMissingRequirements,
   formatMissingRequirements,
   formatSingleOption,
+  settleRequirements,
   singleOptions,
 } from "./requires.js";
+import type { MissingRequirement } from "./requires.js";
 import { validateRegistryItem } from "./schema.js";
 import type { RegistryItem, SaasaloyConfig } from "./schema.js";
 
@@ -175,6 +177,147 @@ describe("singleOptions — the requirements `add` settles with no question", ()
       })
     ).toBe("database needs database-postgres; adding it.");
   });
+});
+
+/** An `unmetOf` over a table of `requiresOneOf` lists, keyed by the declaring module. */
+function unmetFrom(
+  lists: Record<string, string[]>
+): (requested: readonly string[]) => Promise<MissingRequirement[]> {
+  return async (requested) =>
+    Object.entries(lists)
+      .filter(
+        ([declaredBy, options]) =>
+          requested.includes(declaredBy) &&
+          !options.some((option) => requested.includes(option))
+      )
+      .map(([declaredBy, options]) => ({ declaredBy, options }));
+}
+
+const neverAsked = async (): Promise<string> => {
+  throw new Error("asked with no terminal");
+};
+
+const API_KEYS = ["api-keys-organization", "api-keys-user"];
+
+describe("settleRequirements — how `add` meets every requiresOneOf", () => {
+  it("takes each --with that answers a choice, including one an earlier --with brings in", async () => {
+    const settled = await settleRequirements({
+      ask: neverAsked,
+      canAsk: false,
+      requested: ["api-keys"],
+      unmetOf: unmetFrom({
+        "api-keys": API_KEYS,
+        "api-keys-user": ["store-kv", "store-db"],
+      }),
+      with: ["store-db", "api-keys-user"],
+    });
+    expect(settled).toStrictEqual({
+      kind: "settled",
+      requested: ["api-keys", "api-keys-user", "store-db"],
+    });
+  });
+
+  it("refuses a --with that answers no unmet requirement", async () => {
+    const settled = await settleRequirements({
+      ask: neverAsked,
+      canAsk: false,
+      requested: ["api-keys"],
+      unmetOf: unmetFrom({ "api-keys": API_KEYS }),
+      with: ["api-keys-user", "email"],
+    });
+    expect(settled).toStrictEqual({
+      kind: "unanswered-with",
+      names: ["email"],
+    });
+  });
+
+  it("adds the one option of each one-option list, round after round, and says so", async () => {
+    const said: string[] = [];
+    const settled = await settleRequirements({
+      ask: neverAsked,
+      canAsk: false,
+      onSingle: (single) => {
+        said.push(formatSingleOption(single));
+      },
+      requested: ["database"],
+      unmetOf: unmetFrom({
+        database: ["database-postgres"],
+        "database-postgres": ["pg-extensions"],
+      }),
+      with: [],
+    });
+    expect(settled).toStrictEqual({
+      kind: "settled",
+      requested: ["database", "database-postgres", "pg-extensions"],
+    });
+    expect(said).toStrictEqual([
+      "database needs database-postgres; adding it.",
+      "database-postgres needs pg-extensions; adding it.",
+    ]);
+  });
+
+  it("asks once for a choice on a terminal and takes the answer", async () => {
+    const asked: MissingRequirement[] = [];
+    const settled = await settleRequirements({
+      ask: async (requirement) => {
+        asked.push(requirement);
+        return "api-keys-user";
+      },
+      canAsk: true,
+      requested: ["api-keys"],
+      unmetOf: unmetFrom({ "api-keys": API_KEYS }),
+      with: [],
+    });
+    expect(asked).toStrictEqual([
+      { declaredBy: "api-keys", options: API_KEYS },
+    ]);
+    expect(settled).toStrictEqual({
+      kind: "settled",
+      requested: ["api-keys", "api-keys-user"],
+    });
+  });
+
+  it("stops when the user cancels the prompt", async () => {
+    const settled = await settleRequirements({
+      // oxlint-disable-next-line unicorn/no-useless-undefined -- `undefined` is how `ask` reports a cancel
+      ask: async () => undefined,
+      canAsk: true,
+      requested: ["api-keys"],
+      unmetOf: unmetFrom({ "api-keys": API_KEYS }),
+      with: [],
+    });
+    expect(settled).toStrictEqual({ kind: "cancelled" });
+  });
+
+  // `add` passes `canAsk: false` for each of these (ADR 0046): no case may pick.
+  it.each(["no terminal", "--yes", "--json"])(
+    "refuses a choice under %s, names --with, and still adds a one-option list",
+    async () => {
+      const said: string[] = [];
+      const settled = await settleRequirements({
+        ask: neverAsked,
+        canAsk: false,
+        onSingle: (single) => {
+          said.push(single.option);
+        },
+        requested: ["api-keys", "database"],
+        unmetOf: unmetFrom({
+          "api-keys": API_KEYS,
+          database: ["database-postgres"],
+        }),
+        with: [],
+      });
+      expect(settled).toStrictEqual({
+        kind: "unmet",
+        unmet: [{ declaredBy: "api-keys", options: API_KEYS }],
+      });
+      expect(said).toStrictEqual(["database-postgres"]);
+      const unmet = settled.kind === "unmet" ? settled.unmet : [];
+      expect(formatMissingRequirements(unmet, "api-keys")).toContain(
+        "Re-run as `saasaloy add api-keys --with api-keys-organization`"
+      );
+    }
+  );
 });
 
 const item = (requiresOneOf: unknown) => ({

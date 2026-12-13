@@ -1,7 +1,7 @@
 // How every stage of the agent benchmark starts an agent: the tools copy outside the repo,
-// the agent's environment, one agent call, and the clean-up on a signal. The spine build
-// in `../agent-bench.ts` and the selection and wiring stages share them, and `--release`
-// shares one tools copy, one Postgres container and one golden base across its stages.
+// the agent's environment, one agent call, and the clean-up on a signal. The spine,
+// selection and wiring stages share them, and `--release` shares one tools copy, one
+// Postgres container and one golden base across its stages.
 //
 // Imports node: builtins and the files beside it. Node 24 strips the types.
 

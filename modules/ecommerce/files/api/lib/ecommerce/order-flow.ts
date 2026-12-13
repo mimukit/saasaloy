@@ -21,10 +21,16 @@ import {
 import type { OrderActor, OrderStatus } from "@repo/ecommerce";
 import { createLogger } from "@repo/logger";
 import type { LoggerEnv } from "@repo/logger";
-import { createPayment, PaymentError, takesNoSubmission } from "@repo/payment";
+import {
+  createPayment,
+  isReviewable,
+  PaymentError,
+  takesNoSubmission,
+} from "@repo/payment";
 import type { Payment, PaymentEnv, PaymentNext } from "@repo/payment";
 import { createSms } from "@repo/sms";
 import type { SmsEnv } from "@repo/sms";
+import { toPayment } from "../../payment-store";
 import { currentAdminWrite } from "../admin-write";
 
 // What the shop routes and the payment listener share: placing an order and starting its
@@ -46,26 +52,19 @@ export function orderLabel(order: { number: number }): string {
   return formatOrderNumber(shop().orderNumberPrefix, order.number);
 }
 
-function asPayment(row: OrderPaymentRow): Payment {
-  return row as unknown as Payment;
-}
-
 /** One payment as an order screen shows it. */
-export function paymentView(row: OrderPaymentRow) {
-  const payment = asPayment(row);
+export function paymentView(payment: Payment) {
   return {
-    amount: row.amount,
-    createdAt: row.createdAt.toISOString(),
-    currency: row.currency,
-    id: row.id,
-    method: row.method,
-    refundedAmount: row.refundedAmount,
-    reviewable:
-      row.status === "submitted" ||
-      (row.status === "pending" && takesNoSubmission(payment)),
-    status: row.status,
+    amount: payment.amount,
+    createdAt: payment.createdAt.toISOString(),
+    currency: payment.currency,
+    id: payment.id,
+    method: payment.method,
+    refundedAmount: payment.refundedAmount,
+    reviewable: isReviewable(payment),
+    status: payment.status,
     takesNoSubmission: takesNoSubmission(payment),
-    transactionId: row.transactionId,
+    transactionId: payment.transactionId,
   };
 }
 
@@ -107,7 +106,7 @@ export function staffOrderView(
     ...paymentFlags(order, payments),
     label: orderLabel(order),
     nextStatuses: nextStatuses(order.status as OrderStatus),
-    payments: payments.map(paymentView),
+    payments: payments.map((row) => paymentView(toPayment(row))),
     restocked: extra.restocked,
   };
 }
@@ -141,7 +140,7 @@ export function buyerOrderView(
     label: orderLabel(order),
     number: order.number,
     paymentMethod: order.paymentMethod,
-    payments: payments.map(paymentView),
+    payments: payments.map((row) => paymentView(toPayment(row))),
     shipping: order.shipping,
     shippingAddress: order.shippingAddress,
     status: order.status,

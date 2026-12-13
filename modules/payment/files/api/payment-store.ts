@@ -1,4 +1,5 @@
 import {
+  isReviewable,
   PaymentError,
   setPaymentProviderEnv,
   setPaymentStoreResolver,
@@ -354,7 +355,8 @@ export async function paymentDetail(db: Db, id: string) {
 
 type PaymentRow = typeof payments.$inferSelect;
 
-function toPayment(row: PaymentRow): Payment {
+/** One `payments` row as the core's `Payment`. Every reader of the table goes through it. */
+export function toPayment(row: PaymentRow): Payment {
   return {
     ...row,
     providerData: (row.providerData ?? null) as Payment["providerData"],
@@ -373,9 +375,7 @@ function toView(payment: Payment, userEmail: string | null): PaymentView {
     provider: payment.provider,
     receivingAccount: receivingAccountOf(payment),
     referenceId: payment.referenceId,
-    reviewable:
-      payment.status === "submitted" ||
-      (payment.status === "pending" && takesNoSubmission(payment)),
+    reviewable: isReviewable(payment),
     takesNoSubmission: takesNoSubmission(payment),
     referenceType: payment.referenceType,
     refundedAmount: payment.refundedAmount,

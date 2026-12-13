@@ -13,8 +13,28 @@
 //     `when: { installed: [X] }`. Every released use names one of the two SQL drivers,
 //     so with `database-postgres` installed an old render keeps one source per target:
 //     the `.pg.ts` twin.
+//   - The four table patch kinds (plan 0116, Phase 7). Each wrote a registration table
+//     into a file the owner keeps, and is now an `entries` row into a table of one shape.
+
+import type { TableShape } from "./schema.js";
 
 type Entry = Record<string, unknown>;
+
+/** Each retired table patch kind, and the shape of the table its `entries` row joins. */
+export const LEGACY_TABLE_KINDS: ReadonlyMap<string, TableShape> = new Map([
+  ["chained-route", "routes"],
+  ["const-array", "objects"],
+  ["nav-entry", "nav"],
+  ["plugin-array", "calls"],
+]);
+
+/** The retired table kind a patch names, or `undefined` for any other patch. */
+export function legacyTableKind(patch: unknown): string | undefined {
+  if (!isEntry(patch) || typeof patch.kind !== "string") {
+    return undefined;
+  }
+  return LEGACY_TABLE_KINDS.has(patch.kind) ? patch.kind : undefined;
+}
 
 function isEntry(value: unknown): value is Entry {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -56,14 +76,32 @@ function translateFiles(files: unknown): unknown {
 }
 
 /**
- * A copy of a raw descriptor with every retired key translated into its replacement.
- * The input is never changed. A value that is not a descriptor object comes back as is.
+ * A copy of a raw descriptor with its legacy table patches taken out. They are dropped,
+ * not run, so the base of a file that held a table is the file the module shipped, which
+ * is the file a version 1 manifest hashed (plan 0116, "An old project with inline tables").
+ */
+function dropLegacyTablePatches(raw: Entry): Entry {
+  if (!Array.isArray(raw.patches)) {
+    return raw;
+  }
+  return {
+    ...raw,
+    patches: raw.patches.filter(
+      (patch: unknown) => legacyTableKind(patch) === undefined
+    ),
+  };
+}
+
+/**
+ * A copy of a raw descriptor with every retired key translated into its replacement and
+ * every legacy table patch dropped. The input is never changed. A value that is not a
+ * descriptor object comes back as is.
  */
 export function normalizeRetiredKeys(raw: unknown): unknown {
   if (!isEntry(raw)) {
     return raw;
   }
-  const out: Entry = { ...raw };
+  const out: Entry = { ...dropLegacyTablePatches(raw) };
   if ("files" in raw) {
     out.files = translateFiles(raw.files);
   }

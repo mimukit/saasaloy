@@ -10,11 +10,14 @@ A downstream `saasaloy add` cancels with one of the descriptor validation errors
 Unknown module "<name>" — no <name>/registry-item.json in the registry.
 Module "<name>" has an invalid descriptor:
   <ajv errors, one per line>
-Module folder "<name>" declares name "<other>" — the folder and descriptor name must match.
+  /name: declares name "<other>" — the folder and the descriptor name must match
+  /patches/<n>/kind: "plugin-array" is a retired patch kind — write it as an `entries` row into a "calls" table, the shape that replaced it (plan 0116)
+Run `saasaloy doctor` on the module folder to list every retired patch kind it still names (ADR 0046).
 ```
 
-A module the graph pulled in as a prerequisite reports the same errors with
-`(required by <module>)` appended.
+The last line appears only when the descriptor still names a retired table patch kind: `plugin-array`, `const-array`, `chained-route` or `nav-entry`. Each one is now an `entries` row into a table of shape `calls`, `objects`, `routes` or `nav`. At the running CLI's own release, `add` and `doctor` both refuse such a descriptor. Only the read of an older release, such as the base of an `update` merge, drops those patches and loads the rest (`packages/cli/src/lib/retired-keys.ts`).
+
+An unknown module is refused on its own line, so it names the missing folder only. A module the graph pulled in as a prerequisite reports the same errors with `(required by <module>)` appended.
 
 ## 1. Work out who is actually broken
 
@@ -46,7 +49,7 @@ The local source uses the same loader and the same schema validation as a remote
 the error you get here is the error downstream users are getting. `--dry-run` stops before
 anything is written.
 
-`saasaloy doctor` answers the same question on a checkout and needs no scaffolded project. It validates descriptors against the same schema (`packages/cli/src/lib/schema.ts`) plus rules of its own, and it reports every finding rather than the first: `saasaloy doctor /tmp/saasaloy-check/modules` checks the whole registry, `saasaloy doctor /tmp/saasaloy-check/modules/<name>` checks one module. A run with findings exits 2, the refusal code.
+`saasaloy doctor` answers the same question on a checkout and needs no scaffolded project. It reads each descriptor through the same `readDescriptor` as `add` (`packages/cli/src/lib/descriptor.ts`), so the two give one verdict on the schema, the folder name and a retired patch kind. Doctor then adds rules of its own, and it reports every finding rather than the first: `saasaloy doctor /tmp/saasaloy-check/modules` checks the whole registry, `saasaloy doctor /tmp/saasaloy-check/modules/<name>` checks one module. A run with findings exits 2, the refusal code.
 
 ## 3. Revert on `main`
 
@@ -104,4 +107,4 @@ this.
 Until then, the cheap prevention is `saasaloy doctor modules` or step 2, run *before* the merge. See
 [Contribute a module](../how-to/contribute-a-module.md#test-it-before-you-open-the-pr).
 
-_Verified against `main`@`84277d74` on 2026-12-06._
+_Verified against `main`@`c6054675` on 2026-12-13._

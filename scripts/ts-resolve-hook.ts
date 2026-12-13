@@ -25,7 +25,9 @@
 // `@repo/env` and `@repo/env/zod` map onto the base template's env sources, because every
 // module preset (`env.ts`, `env-preset.ts`) imports them, and a test that composes presets
 // through `createEnv` (#390) needs the real gate.
-// The map is deliberately closed — five entries — rather than a general workspace resolver,
+// `@repo/ui/lib/shell/destination` maps onto the shell's payload file, because each app's
+// `lib/redirect.ts` calls the shell's destination rule at runtime and its test needs the real one.
+// The map is deliberately closed — six entries — rather than a general workspace resolver,
 // because every other `@repo/*` package is scaffolded by a module and is not on disk in this
 // repo at all.
 
@@ -60,6 +62,12 @@ const WORKSPACES = new Map([
     pathToFileURL(join(here, "../modules/kv/files/src/index.ts")).href,
   ],
   ["@repo/config", pathToFileURL(join(here, "config-shim.ts")).href],
+  [
+    "@repo/ui/lib/shell/destination",
+    pathToFileURL(
+      join(here, "../modules/shell/files/ui/lib/shell/destination.ts")
+    ).href,
+  ],
   [
     "@repo/config/define",
     pathToFileURL(

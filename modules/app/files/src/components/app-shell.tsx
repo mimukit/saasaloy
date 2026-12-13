@@ -13,8 +13,12 @@ import { SettingsLayout } from "@repo/ui/containers/shell/settings-layout";
 import { ShellLayout } from "@repo/ui/containers/shell/shell-layout";
 import type { ShellLinkProps } from "@repo/ui/containers/shell/shell-nav";
 import { useCommands } from "@repo/ui/lib/shell/commands";
+import { initialsOf } from "@repo/ui/lib/shell/initials";
+import { recordIcon } from "@repo/ui/lib/shell/record-icon";
+import type { IconRow } from "@repo/ui/lib/shell/record-icon";
 import { RecordSearchContext } from "@repo/ui/lib/shell/record-search";
 import type { RecordSearch } from "@repo/ui/lib/shell/record-search";
+import { onRestoredPage } from "@repo/ui/lib/shell/restored-page";
 
 import { appCommands } from "@app/components/commands";
 import { NAV_AREAS, areaFor } from "@app/components/nav";
@@ -27,7 +31,6 @@ import { API_CREDENTIALS } from "@app/lib/api";
 import { apiBaseUrl } from "@app/lib/auth";
 import type { AppSession } from "@app/lib/auth";
 import { contactOf } from "@app/lib/contact";
-import { initialsOf } from "@app/lib/initials";
 import { navCountQuery } from "@app/lib/nav-count";
 
 // The app's frame: the `shell` layout with this app's nav, its session and its sign-out.
@@ -45,32 +48,11 @@ const NOT_CURRENT = {};
 /** The settings row's look on every settings page, where the router sees no match. */
 const SETTINGS_CURRENT = { "aria-current": "page" } as const;
 
-/** A nav row as the record search reads it, for the icon of a result. */
-interface NavIconRow {
-  readonly to: string;
-  readonly icon: LucideIcon;
-}
-
-const NAV_ICON_ROWS: readonly NavIconRow[] = NAV_AREAS.flatMap((area) =>
-  area.groups.flatMap((group): readonly NavIconRow[] => group.items)
+/** The nav rows a record result takes its icon from, through `recordIcon`. */
+const NAV_ICON_ROWS: readonly IconRow<LucideIcon>[] = NAV_AREAS.flatMap(
+  (area) =>
+    area.groups.flatMap((group): readonly IconRow<LucideIcon>[] => group.items)
 );
-
-/**
- * A record result's icon: the icon of the nav row whose path holds the result's path, the
- * longest one when several do.
- */
-function recordIcon(to: string): LucideIcon | undefined {
-  const path = to.split(/[?#]/u)[0] ?? to;
-  let found: NavIconRow | undefined;
-  for (const row of NAV_ICON_ROWS) {
-    const holds =
-      row.to !== "/" && (path === row.to || path.startsWith(`${row.to}/`));
-    if (holds && (found === undefined || row.to.length > found.to.length)) {
-      found = row;
-    }
-  }
-  return found?.icon;
-}
 
 /**
  * One record search request. Plain `fetch` for the reason `fetchNavCount` gives: a source's
@@ -128,17 +110,13 @@ const SETTINGS_ITEMS = SETTINGS.map(({ to, label, icon, group }) => ({
  */
 function useNavCounts(): Record<string, number | undefined> {
   const queryClient = useQueryClient();
-  useEffect(() => {
-    const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) {
+  useEffect(
+    () =>
+      onRestoredPage(() => {
         void queryClient.invalidateQueries({ queryKey: ["nav-count"] });
-      }
-    };
-    window.addEventListener("pageshow", onPageShow);
-    return () => {
-      window.removeEventListener("pageshow", onPageShow);
-    };
-  }, [queryClient]);
+      }),
+    [queryClient]
+  );
 
   return useQueries({
     queries: NAV_COUNTS.map((source) => navCountQuery(source)),
@@ -206,7 +184,7 @@ export function AppShell({
       open: (to) => {
         void navigate({ href: to });
       },
-      iconFor: recordIcon,
+      iconFor: (to) => recordIcon(to, NAV_ICON_ROWS),
     }),
     [navigate]
   );

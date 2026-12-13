@@ -9,7 +9,7 @@ import {
   checkConfigValues,
   RETIRED_ENV_KEYS,
   checkDeploy,
-  checkModule,
+  checkDescriptor,
   checkPartialInstalls,
   checkEnv,
   checkPolicyBindings,
@@ -30,7 +30,7 @@ import {
   DEPLOY_TARGETS_FILE,
   RELEASE_WRAPPER,
 } from "./doctor.js";
-import type { Finding, ModuleReport } from "./doctor.js";
+import type { DescriptorContext, Finding, ModuleReport } from "./doctor.js";
 import { hashContent } from "./fs-utils.js";
 import { emptyLock } from "./lock.js";
 import { emptyManifestV2 } from "../engine/manifest.js";
@@ -52,7 +52,8 @@ const BASE_RECORD = {
 
 // The fixtures live outside `src/` on purpose: several are invalid by design, one is not
 // parseable JSON at all, and the type-aware lint pass and the build both ignore anything
-// under `test/`.
+// under `test/`. A rule that reads only the descriptor tests with an object literal
+// instead; a fixture folder is for what the disk says.
 
 const CLEAN = fileURLToPath(
   new URL("../../test/fixtures/registry-clean", import.meta.url)
@@ -73,6 +74,18 @@ async function findingsFor(name: string): Promise<string[]> {
   return (report?.findings ?? []).map(
     (found) => `${found.where} ${found.message}`
   );
+}
+
+/** The context of a module folder `module` in a registry that offers `siblings`. */
+function inRegistry(
+  module: string,
+  siblings: string[] = []
+): DescriptorContext {
+  return {
+    aliases: { base: { "@web": "apps/web/src" }, fromScaffolds: {} },
+    module,
+    siblings: [module, ...siblings],
+  };
 }
 
 describe("registryModuleNames — what counts as a module", () => {
@@ -124,90 +137,112 @@ describe("doctor — a registry with nothing wrong", () => {
 });
 
 describe("doctor — schema violations", () => {
-  it("reports every violation, not only the first", async () => {
-    const findings = await findingsFor("bad-schema");
+  const badSchema = {
+    description: "Test fixture bad-schema.",
+    files: [{ path: "files/a.ts" }],
+    name: "bad-schema",
+    type: "saasaloy:widget",
+    unexpected: true,
+  };
 
-    expect(findings).toHaveLength(4);
+  it("reports every violation, not only the first", async () => {
+    const { findings } = await checkDescriptor(
+      badSchema,
+      inRegistry("bad-schema")
+    );
+
+    expect(messages(findings)).toStrictEqual([
+      '(root) unexpected property "unexpected"',
+      "/type must be equal to one of the allowed values (saasaloy:capability, saasaloy:feature)",
+      '/files/0 missing required property "target"',
+    ]);
   });
 
   it("names an unexpected property", async () => {
-    await expect(findingsFor("bad-schema")).resolves.toContainEqual(
+    const { findings } = await checkDescriptor(
+      badSchema,
+      inRegistry("bad-schema")
+    );
+
+    expect(messages(findings)).toContainEqual(
       expect.stringContaining('unexpected property "unexpected"')
     );
   });
 
   it("names a missing required property and where it belongs", async () => {
-    await expect(findingsFor("bad-schema")).resolves.toContainEqual(
+    const { findings } = await checkDescriptor(
+      badSchema,
+      inRegistry("bad-schema")
+    );
+
+    expect(messages(findings)).toContainEqual(
       expect.stringContaining('/files/0 missing required property "target"')
     );
   });
 
   it("lists the allowed values for a bad enum", async () => {
-    await expect(findingsFor("bad-schema")).resolves.toContainEqual(
+    const { findings } = await checkDescriptor(
+      badSchema,
+      inRegistry("bad-schema")
+    );
+
+    expect(messages(findings)).toContainEqual(
       expect.stringContaining("saasaloy:capability, saasaloy:feature")
     );
   });
 
   it("reports a descriptor with no description, which the schema allows (#223)", async () => {
-    const findings = await findingsFor("no-description");
+    const { findings } = await checkDescriptor(
+      { name: "no-description", type: "saasaloy:feature" },
+      inRegistry("no-description")
+    );
 
     expect(findings).toHaveLength(1);
-    expect(findings[0]).toMatch(/^\/description missing — add a one-line/);
+    expect(messages(findings)[0]).toMatch(
+      /^\/description missing — add a one-line/
+    );
   });
 
   it("reports an empty description once, as the schema's finding", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "saasaloy-doctor-desc-"));
-    try {
-      await mkdir(join(dir, "empty"));
-      await writeFile(
-        join(dir, "empty", "registry-item.json"),
-        JSON.stringify({
-          description: "",
-          name: "empty",
-          type: "saasaloy:feature",
-        }),
-        "utf-8"
-      );
-      const [report] = await check(dir);
+    const { findings } = await checkDescriptor(
+      { description: "", name: "empty", type: "saasaloy:feature" },
+      inRegistry("empty")
+    );
 
-      expect(report?.findings.map((found) => found.where)).toStrictEqual([
-        "/description",
-      ]);
-    } finally {
-      await rm(dir, { force: true, recursive: true });
-    }
+    expect(findings.map((found) => found.where)).toStrictEqual([
+      "/description",
+    ]);
   });
 
   it("warns on the scaffold's TODO description, and finds no problem in it", async () => {
     // `new module` writes this line so its scaffold passes; the author still owes one.
-    const dir = await mkdtemp(join(tmpdir(), "saasaloy-doctor-todo-"));
-    try {
-      await mkdir(join(dir, "todo"));
-      await writeFile(
-        join(dir, "todo", "registry-item.json"),
-        JSON.stringify({
-          description: "TODO — one line on what todo gives a project.",
-          name: "todo",
-          type: "saasaloy:feature",
-        }),
-        "utf-8"
-      );
-      const [report] = await check(dir);
+    const { findings, warnings } = await checkDescriptor(
+      {
+        description: "TODO — one line on what todo gives a project.",
+        name: "todo",
+        type: "saasaloy:feature",
+      },
+      inRegistry("todo")
+    );
 
-      expect(report?.findings).toStrictEqual([]);
-      expect(report?.warnings.map((found) => found.where)).toStrictEqual([
-        "/description",
-      ]);
-      expect(report?.warnings[0]?.message).toContain("TODO");
-    } finally {
-      await rm(dir, { force: true, recursive: true });
-    }
+    expect(findings).toStrictEqual([]);
+    expect(warnings.map((found) => found.where)).toStrictEqual([
+      "/description",
+    ]);
+    expect(warnings[0]?.message).toContain("TODO");
   });
 
   it("does not warn on a written description", async () => {
-    const [report] = await check(CLEAN, "alpha");
+    const { warnings } = await checkDescriptor(
+      {
+        description: "A module with its line written.",
+        name: "written",
+        type: "saasaloy:feature",
+      },
+      inRegistry("written")
+    );
 
-    expect(report?.warnings).toStrictEqual([]);
+    expect(warnings).toStrictEqual([]);
   });
 
   it("reports a descriptor that is not valid JSON, and stops there", async () => {
@@ -218,25 +253,40 @@ describe("doctor — schema violations", () => {
   });
 
   it("reports a folder with no descriptor at all", async () => {
-    const report = await checkModule({
-      aliases: { base: {}, fromScaffolds: {} },
-      dir: `${BROKEN}/no-descriptor`,
-      siblings: [],
+    const [report] = await checkTarget({
+      names: ["no-descriptor"],
+      registryDir: BROKEN,
     });
 
-    expect(report.findings[0]?.message).toContain("no registry-item.json");
+    expect(report?.findings[0]?.message).toContain("no registry-item.json");
   });
 
   it("reports a wrong-shaped field instead of crashing the whole run", async () => {
-    // `"scaffolds": {}` used to throw inside collectAliases/checkModule, taking every
-    // sibling's report down with it. The schema names each wrong-shaped field.
-    const findings = await findingsFor("wrong-shape");
+    // The rules read every field through a shape guard, so a wrong-shaped one reads as
+    // absent and the schema names it.
+    const { findings } = await checkDescriptor(
+      {
+        agent: { skills: {} },
+        dependsOn: {},
+        description: "Test fixture wrong-shape.",
+        devVars: "not-an-object",
+        files: [{ path: "files/a.ts", target: "@web/a.ts" }],
+        name: "wrong-shape",
+        scaffolds: {},
+        type: "saasaloy:feature",
+      },
+      inRegistry("wrong-shape")
+    );
 
-    expect(findings.length).toBeGreaterThan(0);
-    expect(findings).toContainEqual(expect.stringContaining("/scaffolds"));
+    expect(messages(findings)).toStrictEqual([
+      "/dependsOn must be array",
+      "/devVars must be object",
+      "/scaffolds must be array",
+      "/agent/skills must be array",
+    ]);
   });
 
-  it("still reports the siblings when one descriptor is wrong-shaped", async () => {
+  it("still reports a module when a sibling's descriptor is not valid JSON", async () => {
     const findings = await findingsFor("missing-file");
 
     expect(findings).toContainEqual(
@@ -263,15 +313,51 @@ describe("doctor — the conventions the schema cannot check", () => {
   });
 
   it("reports a target whose alias nothing in the registry defines", async () => {
-    const findings = await findingsFor("unknown-alias");
+    const { findings } = await checkDescriptor(
+      {
+        description: "Test fixture unknown-alias.",
+        files: [{ path: "files/a.ts", target: "@nowhere/a.ts" }],
+        name: "unknown-alias",
+        type: "saasaloy:feature",
+      },
+      inRegistry("unknown-alias")
+    );
 
-    expect(findings[0]).toContain('unknown alias "@nowhere"');
-    // The message names what the author may use instead.
-    expect(findings[0]).toContain("@web");
+    expect(messages(findings)).toStrictEqual([
+      '/files/0/target unknown alias "@nowhere" in "@nowhere/a.ts" — known aliases: @web',
+    ]);
+  });
+
+  it("accepts a target aliased by a sibling's scaffold", async () => {
+    const { findings } = await checkDescriptor(
+      {
+        description: "A route for the api.",
+        files: [{ path: "files/a.ts", target: "@api/a.ts" }],
+        name: "route",
+        type: "saasaloy:feature",
+      },
+      {
+        ...inRegistry("route", ["api"]),
+        aliases: { base: {}, fromScaffolds: { "@api": "apps/api/src" } },
+      }
+    );
+
+    expect(findings).toStrictEqual([]);
   });
 
   it("reports a dependsOn name the registry does not offer", async () => {
-    await expect(findingsFor("ghost-dep")).resolves.toStrictEqual([
+    const { findings } = await checkDescriptor(
+      {
+        dependsOn: ["ghost", "api"],
+        description: "Test fixture ghost-dep.",
+        files: [{ path: "files/a.ts", target: "@web/a.ts" }],
+        name: "ghost-dep",
+        type: "saasaloy:feature",
+      },
+      inRegistry("ghost-dep", ["api"])
+    );
+
+    expect(messages(findings)).toStrictEqual([
       '/dependsOn/0 names "ghost", which this registry does not offer',
     ]);
   });
@@ -279,7 +365,37 @@ describe("doctor — the conventions the schema cannot check", () => {
   // #242. A `when.installed` name the registry does not offer makes an entry that never
   // ships, and `when.testing` takes `true` alone.
   it("reports a when that names an unknown module or a testing value other than true", async () => {
-    await expect(findingsFor("bad-when")).resolves.toStrictEqual([
+    const { findings } = await checkDescriptor(
+      {
+        description: "Test fixture bad-when.",
+        files: [
+          {
+            path: "files/a.ts",
+            target: "@web/a.ts",
+            when: { installed: ["ghost"] },
+          },
+          {
+            path: "files/a.ts",
+            target: "@web/b.ts",
+            when: { testing: false },
+          },
+        ],
+        name: "bad-when",
+        patches: [
+          {
+            file: "package.json",
+            kind: "package-json-script",
+            name: "e2e",
+            value: "playwright test",
+            when: { installed: ["phantom"] },
+          },
+        ],
+        type: "saasaloy:feature",
+      },
+      inRegistry("bad-when")
+    );
+
+    expect(messages(findings)).toStrictEqual([
       '/files/0/when/installed/0 names "ghost", which this registry does not offer, so the entry never ships',
       "/files/1/when/testing is false — the only value is true; leave the key out for an entry that ships in every mode",
       '/patches/0/when/installed/0 names "phantom", which this registry does not offer, so the entry never ships',
@@ -287,13 +403,32 @@ describe("doctor — the conventions the schema cannot check", () => {
   });
 
   it("reports a descriptor whose name does not match its folder", async () => {
-    const findings = await findingsFor("name-mismatch");
+    const { findings } = await checkDescriptor(
+      {
+        description: "Test fixture something-else.",
+        name: "something-else",
+        type: "saasaloy:feature",
+      },
+      inRegistry("name-mismatch")
+    );
 
-    expect(findings[0]).toContain('/name declares name "something-else"');
+    expect(messages(findings)).toStrictEqual([
+      '/name declares name "something-else" — the folder and the descriptor name must match',
+    ]);
   });
 
+  const unpinned = {
+    dependencies: ["zod", "hono@^4.0.0"],
+    description: "Test fixture unpinned-dep.",
+    devDependencies: ["typescript@latest"],
+    name: "unpinned-dep",
+    type: "saasaloy:feature",
+  };
+
   it("reports a dependency that is not exact-pinned, in either bucket", async () => {
-    const findings = await findingsFor("unpinned-dep");
+    const findings = messages(
+      (await checkDescriptor(unpinned, inRegistry("unpinned-dep"))).findings
+    );
 
     expect(findings).toHaveLength(3);
     expect(findings[0]).toContain('"zod" is not exact-pinned');
@@ -302,7 +437,9 @@ describe("doctor — the conventions the schema cannot check", () => {
   });
 
   it("says the rule rather than the regex the schema matched on", async () => {
-    const findings = await findingsFor("unpinned-dep");
+    const findings = messages(
+      (await checkDescriptor(unpinned, inRegistry("unpinned-dep"))).findings
+    );
 
     expect(findings.join("\n")).not.toContain("must match pattern");
     expect(findings.join("\n")).toContain("name@1.2.3");
@@ -327,15 +464,37 @@ describe("doctor — the conventions the schema cannot check", () => {
   });
 
   it("reports a devVars key that no envVars entry describes", async () => {
-    await expect(findingsFor("orphan-devvar")).resolves.toStrictEqual([
+    const { findings } = await checkDescriptor(
+      {
+        description: "Test fixture orphan-devvar.",
+        devVars: {
+          KNOWN_URL: "http://localhost:1",
+          ORPHAN_URL: "http://localhost:2",
+        },
+        envVars: { KNOWN_URL: "Described here." },
+        name: "orphan-devvar",
+        type: "saasaloy:feature",
+      },
+      inRegistry("orphan-devvar")
+    );
+
+    expect(messages(findings)).toStrictEqual([
       "/devVars/ORPHAN_URL has no matching entry in envVars, so nothing describes it",
     ]);
   });
 
   it("reports a requires.saasaloy range it cannot parse", async () => {
-    const findings = await findingsFor("bad-requires");
+    const { findings } = await checkDescriptor(
+      {
+        description: "Test fixture bad-requires.",
+        name: "bad-requires",
+        requires: { saasaloy: ">=nope" },
+        type: "saasaloy:feature",
+      },
+      inRegistry("bad-requires")
+    );
 
-    expect(findings).toStrictEqual([
+    expect(messages(findings)).toStrictEqual([
       '/requires/saasaloy ">=nope" isn\'t a semver range — write one like ">=0.3", ">=0.3 <2", "^1.2.0" or "1.x"',
     ]);
   });
@@ -343,19 +502,35 @@ describe("doctor — the conventions the schema cannot check", () => {
   it("reports a non-string requires.saasaloy once, not twice", async () => {
     // The schema rejects it too, at the same path. The dedupe by `where` keeps the
     // sentence and drops the raw type error under it.
-    const findings = await findingsFor("nonstring-requires");
+    const { findings } = await checkDescriptor(
+      {
+        description: "Test fixture nonstring-requires.",
+        name: "nonstring-requires",
+        requires: { saasaloy: 3 },
+        type: "saasaloy:feature",
+      },
+      inRegistry("nonstring-requires")
+    );
 
-    expect(findings).toStrictEqual([
+    expect(messages(findings)).toStrictEqual([
       "/requires/saasaloy must be a semver range string, not number",
     ]);
   });
 
   it("passes a descriptor whose requires.saasaloy is a valid range", async () => {
-    // `registry-clean/alpha` carries one. doctor never compares it against the running
-    // CLI: an author's version is not the consumer's.
-    const [report] = await check(CLEAN, "alpha");
+    // doctor never compares it against the running CLI: an author's version is not the
+    // consumer's.
+    const { findings } = await checkDescriptor(
+      {
+        description: "A module that names the CLI it needs.",
+        name: "ranged",
+        requires: { saasaloy: ">=99" },
+        type: "saasaloy:feature",
+      },
+      inRegistry("ranged")
+    );
 
-    expect(report?.findings).toStrictEqual([]);
+    expect(findings).toStrictEqual([]);
   });
 
   it("reports a skill folder that lacks the saasaloy- prefix (ADR 0014)", async () => {
@@ -373,28 +548,11 @@ describe("doctor — the conventions the schema cannot check", () => {
 });
 
 describe("doctor — envRequiredWhen (#390)", () => {
-  async function checkDescriptor(
-    fields: Record<string, unknown>
-  ): Promise<ModuleReport | undefined> {
-    const dir = await mkdtemp(join(tmpdir(), "saasaloy-doctor-when-"));
-    try {
-      await mkdir(join(dir, "cond"));
-      await writeFile(
-        join(dir, "cond", "registry-item.json"),
-        JSON.stringify({
-          description: "A conditional key fixture.",
-          name: "cond",
-          type: "saasaloy:feature",
-          ...fields,
-        }),
-        "utf-8"
-      );
-      const [report] = await check(dir);
-      return report;
-    } finally {
-      await rm(dir, { force: true, recursive: true });
-    }
-  }
+  const cond = {
+    description: "A conditional key fixture.",
+    name: "cond",
+    type: "saasaloy:feature",
+  };
 
   const envVars = {
     MAIL_KEY: "The vendor key.",
@@ -402,88 +560,116 @@ describe("doctor — envRequiredWhen (#390)", () => {
   };
 
   it("passes a declared key with one condition", async () => {
-    const report = await checkDescriptor({
-      envRequiredWhen: { MAIL_KEY: { is: "vendor", key: "MAIL_PROVIDER" } },
-      envServices: { default: ["api"] },
-      envVars,
-    });
+    const report = await checkDescriptor(
+      {
+        ...cond,
+        envRequiredWhen: { MAIL_KEY: { is: "vendor", key: "MAIL_PROVIDER" } },
+        envServices: { default: ["api"] },
+        envVars,
+      },
+      inRegistry("cond")
+    );
 
-    expect(report?.findings).toStrictEqual([]);
-    expect(report?.warnings).toStrictEqual([]);
+    expect(report.findings).toStrictEqual([]);
+    expect(report.warnings).toStrictEqual([]);
   });
 
   it("reports a conditional key missing from envVars", async () => {
-    const report = await checkDescriptor({
-      envRequiredWhen: { GHOST_KEY: { is: "vendor", key: "MAIL_PROVIDER" } },
-      envServices: { default: ["api"] },
-      envVars,
-    });
+    const report = await checkDescriptor(
+      {
+        ...cond,
+        envRequiredWhen: { GHOST_KEY: { is: "vendor", key: "MAIL_PROVIDER" } },
+        envServices: { default: ["api"] },
+        envVars,
+      },
+      inRegistry("cond")
+    );
 
-    expect(messages(report?.findings ?? [])).toStrictEqual([
+    expect(messages(report.findings)).toStrictEqual([
       "/envRequiredWhen/GHOST_KEY has no matching entry in envVars, so no key carries the condition",
     ]);
   });
 
   it("reports a key in both envOptional and envRequiredWhen", async () => {
-    const report = await checkDescriptor({
-      envOptional: ["MAIL_KEY"],
-      envRequiredWhen: { MAIL_KEY: { is: "vendor", key: "MAIL_PROVIDER" } },
-      envServices: { default: ["api"] },
-      envVars,
-    });
+    const report = await checkDescriptor(
+      {
+        ...cond,
+        envOptional: ["MAIL_KEY"],
+        envRequiredWhen: { MAIL_KEY: { is: "vendor", key: "MAIL_PROVIDER" } },
+        envServices: { default: ["api"] },
+        envVars,
+      },
+      inRegistry("cond")
+    );
 
-    expect(messages(report?.findings ?? [])).toStrictEqual([
+    expect(messages(report.findings)).toStrictEqual([
       "/envRequiredWhen/MAIL_KEY is also in envOptional — a key is either blank on purpose or required when a condition holds, not both",
     ]);
   });
 
   it("reports a condition with both is and isNot, and one with neither", async () => {
-    const both = await checkDescriptor({
-      envRequiredWhen: {
-        MAIL_KEY: { is: "vendor", isNot: "console", key: "MAIL_PROVIDER" },
+    const both = await checkDescriptor(
+      {
+        ...cond,
+        envRequiredWhen: {
+          MAIL_KEY: { is: "vendor", isNot: "console", key: "MAIL_PROVIDER" },
+        },
+        envServices: { default: ["api"] },
+        envVars,
       },
-      envServices: { default: ["api"] },
-      envVars,
-    });
-    const neither = await checkDescriptor({
-      envRequiredWhen: { MAIL_KEY: { key: "MAIL_PROVIDER" } },
-      envServices: { default: ["api"] },
-      envVars,
-    });
+      inRegistry("cond")
+    );
+    const neither = await checkDescriptor(
+      {
+        ...cond,
+        envRequiredWhen: { MAIL_KEY: { key: "MAIL_PROVIDER" } },
+        envServices: { default: ["api"] },
+        envVars,
+      },
+      inRegistry("cond")
+    );
 
-    expect(messages(both?.findings ?? [])).toStrictEqual([
+    expect(messages(both.findings)).toStrictEqual([
       '/envRequiredWhen/MAIL_KEY names both "is" and "isNot" — set exactly one',
     ]);
-    expect(messages(neither?.findings ?? [])).toStrictEqual([
+    expect(messages(neither.findings)).toStrictEqual([
       '/envRequiredWhen/MAIL_KEY names neither "is" nor "isNot" — set exactly one',
     ]);
   });
 
   it("warns when its own controlling key does not reach the key's services", async () => {
-    const report = await checkDescriptor({
-      envRequiredWhen: { MAIL_KEY: { is: "vendor", key: "MAIL_PROVIDER" } },
-      envServices: { MAIL_KEY: ["api", "web"], default: ["api"] },
-      envVars,
-    });
+    const report = await checkDescriptor(
+      {
+        ...cond,
+        envRequiredWhen: { MAIL_KEY: { is: "vendor", key: "MAIL_PROVIDER" } },
+        envServices: { MAIL_KEY: ["api", "web"], default: ["api"] },
+        envVars,
+      },
+      inRegistry("cond")
+    );
 
-    expect(report?.findings).toStrictEqual([]);
-    expect(report?.warnings.map((found) => found.where)).toStrictEqual([
+    expect(report.findings).toStrictEqual([]);
+    expect(report.warnings.map((found) => found.where)).toStrictEqual([
       "/envRequiredWhen/MAIL_KEY/key",
     ]);
-    expect(report?.warnings[0]?.message).toContain(
+    expect(report.warnings[0]?.message).toContain(
       "MAIL_PROVIDER does not reach web"
     );
   });
 
   it("skips the routing check when another module declares the controlling key", async () => {
-    const report = await checkDescriptor({
-      envRequiredWhen: { MAIL_KEY: { is: "vendor", key: "OTHER_PROVIDER" } },
-      envServices: { default: ["web"] },
-      envVars,
-    });
+    const report = await checkDescriptor(
+      {
+        ...cond,
+        envRequiredWhen: { MAIL_KEY: { is: "vendor", key: "OTHER_PROVIDER" } },
+        envServices: { default: ["web"] },
+        envVars,
+      },
+      inRegistry("cond")
+    );
 
-    expect(report?.findings).toStrictEqual([]);
-    expect(report?.warnings).toStrictEqual([]);
+    expect(report.findings).toStrictEqual([]);
+    expect(report.warnings).toStrictEqual([]);
   });
 });
 

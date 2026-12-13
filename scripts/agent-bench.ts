@@ -10,7 +10,8 @@
 //   node scripts/agent-bench.ts --wire [changed|all|<case-id>...] [--max <n>] [--keep]
 //       wiring stage: one task for each module; see ./agent-bench/wire.ts
 //   node scripts/agent-bench.ts --interview [--brief <name>]
-//       spine build: one sentence, then a scripted owner answers the interview
+//       spine build: one sentence, then a scripted owner answers the interview; see
+//       ./agent-bench/spine.ts
 //   node scripts/agent-bench.ts --score <run-dir> [--static]
 //       score an earlier spine run folder again
 //
@@ -80,27 +81,19 @@
 // Imports nothing but node: builtins and the files beside it. Node 24 strips the types.
 
 import { spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 
-import { parseSpineBlock } from "./bench-gate.ts";
 import {
-  agentEnv,
   callAgent,
-  callOf,
   closeStage,
   installTools,
   openStage,
   stopOnSignal,
 } from "./agent-bench/agent-call.ts";
-import type {
-  Agent,
-  StageContext,
-  StageOutcome,
-} from "./agent-bench/agent-call.ts";
+import type { StageContext, StageOutcome } from "./agent-bench/agent-call.ts";
 import {
   absolutePaths,
   formatHeader,
@@ -109,15 +102,8 @@ import {
   pickBlock,
   runIdOf,
   selectAgent,
-  totals,
 } from "./agent-bench/harness.ts";
-import type { Call, Options, RunRecord } from "./agent-bench/harness.ts";
-import {
-  newInterview,
-  nextMessage,
-  parseAnswers,
-  readTurnOutput,
-} from "./agent-bench/interview.ts";
+import type { Options, RunRecord } from "./agent-bench/harness.ts";
 import {
   formatReleaseReport,
   readBenchNeeds,
@@ -130,16 +116,15 @@ import {
   portBusy,
   scoreRun,
 } from "./agent-bench/score.ts";
-import type { Exchange, Expect, InterviewRecord } from "./agent-bench/score.ts";
+import type { Expect, LineResult } from "./agent-bench/score.ts";
 import { secondAgent } from "./agent-bench/second-agent.ts";
 import { runSelectStage } from "./agent-bench/select.ts";
+import { runSpineStage } from "./agent-bench/spine.ts";
+import type { SpineDeps } from "./agent-bench/spine.ts";
 import { runWireStage, WIRE_MAX } from "./agent-bench/wire.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const benchDir = join(root, "scripts/agent-bench");
-const MAX_TURNS = "400";
-const MAX_CALLS = 40;
-const AGENT_TIMEOUT_MS = 4 * 60 * 60_000;
 
 function fatal(message: string): never {
   console.error(`agent-bench: ${message}`);
@@ -173,7 +158,7 @@ async function score(
     agent: string[];
     header?: string;
   }
-): Promise<{ code: number; report: string }> {
+): Promise<{ code: number; report: string; results: LineResult[] }> {
   const outDir = `${runDir.replace(/\/+$/, "")}.out`;
   const block = await freeBlock(`${runDir}#score`);
   const result = await scoreRun({
@@ -191,74 +176,13 @@ async function score(
   return {
     code: result.results.some((r) => r.verdict === "FAIL") ? 1 : 0,
     report,
+    results: result.results,
   };
 }
 
 function gitText(args: string[]): string {
   const result = spawnSync("git", ["-C", root, ...args], { encoding: "utf-8" });
   return result.status === 0 ? result.stdout.trim() : "";
-}
-
-/** Runs the whole interview, one agent call per turn, and records it. */
-async function converse(
-  agent: Agent,
-  brief: string,
-  outDir: string
-): Promise<{ calls: Call[]; answers: number; end: string }> {
-  const calls: Call[] = [];
-  const exchanges: Exchange[] = [];
-  const record = (
-    end: string
-  ): { calls: Call[]; answers: number; end: string } => {
-    const interview: InterviewRecord = { exchanges, end };
-    writeFileSync(
-      join(outDir, "interview.json"),
-      `${JSON.stringify(interview, null, 2)}\n`
-    );
-    return { calls, answers: Math.max(0, calls.length - 1), end };
-  };
-
-  const answers = parseAnswers(
-    readFileSync(join(briefDir(brief), "answers.md"), "utf-8")
-  );
-  const state = newInterview();
-  let message = readFileSync(join(benchDir, "opening.md"), "utf-8").trim();
-  let kind = "opening";
-  let numbers: number[] = [];
-  for (let turn = 1; turn <= MAX_CALLS; turn += 1) {
-    const out = await callAgent(agent, turn, message);
-    const output = readTurnOutput(out.stdout);
-    calls.push(callOf(turn, out.code, output));
-    exchanges.push({
-      call: turn,
-      kind,
-      numbers,
-      sent: message,
-      reply: output.reply,
-    });
-    console.log(
-      `agent-bench: call ${String(turn)} (${kind}${numbers.length > 0 ? ` ${numbers.join(", ")}` : ""}) exited ${String(out.code)}`
-    );
-    if (out.timedOut) {
-      return record("the agent timed out");
-    }
-    if (out.code !== 0) {
-      return record(
-        `the agent exited ${String(out.code)} on call ${String(turn)}`
-      );
-    }
-    if (kind === "read-back") {
-      return record(`the build call exited 0 after the read-back`);
-    }
-    const step = nextMessage(state, output.reply, answers);
-    if (step.kind === "stop" || step.message === undefined) {
-      return record(step.reason ?? "the interview stopped");
-    }
-    message = step.message;
-    kind = step.kind;
-    numbers = step.numbers;
-  }
-  return record(`${String(MAX_CALLS)} agent calls with no end`);
 }
 
 /** The owner's agent choice, with built-in names expanded to adapter commands. */
@@ -357,93 +281,26 @@ async function runWire(options: Options): Promise<number> {
   return outcome.code;
 }
 
-interface SpineOutcome {
-  /** 0 when no bar line failed, 1 when one did, 2 when a process outlived the run. */
-  code: number;
-  report: string;
-  costUsd: number | "unknown";
-}
-
-/** One spine build of `brief`, scored. `tools` reuses a tools copy a release run made. */
-async function runSpine(
+/** The spine stage's world: the agent call, the scorer and the process clean-up. */
+function spineDeps(
   options: Options,
-  input: {
-    command: string[];
-    brief: string;
-    tools?: { bin: string; registry: string };
-  }
-): Promise<SpineOutcome> {
-  const { command, brief } = input;
-  const runId = runIdOf(new Date());
-  const runDir = join(options.runs, runId);
-  const outDir = `${runDir}.out`;
-  await mkdir(runDir, { recursive: true });
-  stopOnSignal(runDir);
-  await mkdir(join(outDir, "agent"), { recursive: true });
-  await mkdir(join(outDir, "state"), { recursive: true });
-  const { bin, registry } = input.tools ?? installTools(join(outDir, "tools"));
-  const block = await freeBlock(runDir);
-
-  const agent: Agent = {
-    command,
-    cwd: runDir,
-    env: agentEnv(options.runs, bin, registry, {
-      DEV_PORTS_BLOCK: String(block),
-      AGENT_BENCH_SESSION: randomUUID(),
-      AGENT_BENCH_STATE: join(outDir, "state"),
-      AGENT_BENCH_MAX_TURNS: MAX_TURNS,
-    }),
-    transcripts: join(outDir, "agent"),
-    stderr: join(outDir, "agent.stderr.log"),
-    deadline: Date.now() + AGENT_TIMEOUT_MS,
+  command: string[],
+  brief: string
+): SpineDeps {
+  return {
+    installTools,
+    freeBlock,
+    call: callAgent,
+    score: (runDir, header) =>
+      score(runDir, {
+        brief,
+        staticOnly: options.staticOnly,
+        agent: command,
+        header,
+      }),
+    killStrays,
+    stopOnSignal,
   };
-
-  console.log(
-    `agent-bench: run ${runId}, interview, brief ${brief}, block ${String(block)}, agent folder ${runDir}`
-  );
-  const started = Date.now();
-  const talk = await converse(agent, brief, outDir);
-  const leftover = await killStrays(runDir);
-  const minutes = Math.round((Date.now() - started) / 60_000);
-  const sums = totals(talk.calls);
-  const run: RunRecord = {
-    runId,
-    brief,
-    mode: "interview",
-    agent: command,
-    revision: gitText(["rev-parse", "HEAD"]) || "unknown",
-    tree: gitText(["status", "--porcelain"]) === "" ? "clean" : "dirty",
-    block,
-    minutes,
-    calls: talk.calls,
-    turns: sums.turns,
-    costUsd: sums.costUsd,
-    answers: talk.answers,
-    end: talk.end,
-  };
-  writeFileSync(join(outDir, "run.json"), `${JSON.stringify(run, null, 2)}\n`);
-  console.log(
-    `agent-bench: ${talk.end}; ${String(minutes)} min, ${String(sums.turns)} turns, cost ${String(sums.costUsd)}`
-  );
-  if (leftover.length > 0) {
-    console.error(`agent-bench: could not stop pid ${leftover.join(", ")}`);
-  }
-
-  const scored = await score(runDir, {
-    brief,
-    staticOnly: options.staticOnly,
-    agent: command,
-    header: formatHeader(run),
-  });
-  const strays = await killStrays(runDir);
-  if (strays.length > 0) {
-    console.error(`agent-bench: still running: pid ${strays.join(", ")}`);
-    return { code: 2, report: scored.report, costUsd: sums.costUsd };
-  }
-  console.log(
-    "\nagent-bench: no process the benchmark started is still running."
-  );
-  return { code: scored.code, report: scored.report, costUsd: sums.costUsd };
 }
 
 /** The brief `--brief` names, or the one the rotation picks. */
@@ -465,7 +322,13 @@ async function runInterview(options: Options): Promise<number> {
   }
   const command = await agentCommand(options);
   ensureCli(options);
-  return (await runSpine(options, { command, brief })).code;
+  const outcome = await runSpineStage({
+    command,
+    runs: options.runs,
+    brief,
+    deps: spineDeps(options, command, brief),
+  });
+  return outcome.code;
 }
 
 function notRun(stage: StageRow["stage"]): StageRow {
@@ -572,25 +435,15 @@ async function runRelease(options: Options): Promise<number> {
     }
   }
 
-  let spine: StageRow = notRun("spine");
-  let spineCode = 0;
+  let spine: StageOutcome | undefined;
   if (brief !== undefined) {
-    const spineStarted = Date.now();
-    const outcome = await runSpine(options, {
+    spine = await runSpineStage({
       command,
+      runs: options.runs,
       brief,
       ...(tools === undefined ? {} : { tools }),
+      deps: spineDeps(options, command, brief),
     });
-    spineCode = outcome.code;
-    const fails = parseSpineBlock(brief, outcome.report).fails.length;
-    spine = {
-      stage: "spine",
-      ran: `${brief}, interview`,
-      result: `${String(fails)} FAIL line(s)`,
-      minutes: Math.round((Date.now() - spineStarted) / 60_000),
-      costUsd: outcome.costUsd,
-      report: outcome.report,
-    };
   }
 
   const report = formatReleaseReport(
@@ -602,7 +455,11 @@ async function runRelease(options: Options): Promise<number> {
       since: needs.since,
       minutes: Math.round((Date.now() - started) / 60_000),
     },
-    [stageRow("selection", select), stageRow("wiring", wire), spine]
+    [
+      stageRow("selection", select),
+      stageRow("wiring", wire),
+      stageRow("spine", spine),
+    ]
   );
   const file = join(out, "report.md");
   writeFileSync(file, `${report}\n`);
@@ -615,7 +472,7 @@ async function runRelease(options: Options): Promise<number> {
       "agent-bench: copy it into docs/research/ as NNNN-research-agent-bench-<slug>-YYYY-MM-DD.md for the release preflight.",
     ].join("\n")
   );
-  return Math.max(select?.code ?? 0, wire?.code ?? 0, spineCode);
+  return Math.max(select?.code ?? 0, wire?.code ?? 0, spine?.code ?? 0);
 }
 
 /** Scores a run folder again, with the brief its `run.json` records. */

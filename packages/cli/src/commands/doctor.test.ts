@@ -132,8 +132,8 @@ describe("runDoctor — what it reports and what it exits with", () => {
   it("names the module each finding belongs to", async () => {
     const { out } = await run([BROKEN]);
 
-    expect(out).toContain("unknown-alias");
-    expect(out).toContain("ghost-dep");
+    expect(out).toContain("missing-file");
+    expect(out).toContain("bad-skill");
   });
 
   it("reports how many modules were clean", async () => {
@@ -549,12 +549,34 @@ describe("runDoctor --json (#223)", () => {
       module: string;
       findings: { where: string; message: string }[];
     }[];
-    const noDescription = modules.find((m) => m.module === "no-description");
-    expect(noDescription?.findings.map((f) => f.where)).toStrictEqual([
-      "/description",
+    const missingFile = modules.find((m) => m.module === "missing-file");
+    expect(missingFile?.findings.map((f) => f.where)).toStrictEqual([
+      "/files/1/path",
     ]);
     expect(doc.problems).toBe(
       modules.reduce((sum, m) => sum + m.findings.length, 0)
+    );
+  });
+
+  it("refuses a retired table patch kind at the CLI's own ref and exits 2", async () => {
+    const { code, doc } = await runJson(runDoctor, [
+      fileURLToPath(
+        new URL("../../test/fixtures/registry-retired-kind", import.meta.url)
+      ),
+      "--json",
+    ]);
+
+    expect(code).toBe(2);
+    const [widget] = doc.modules as {
+      module: string;
+      findings: { where: string; message: string }[];
+    }[];
+    expect(widget?.module).toBe("widget");
+    expect(widget?.findings.map((f) => f.where)).toStrictEqual([
+      "/patches/0/kind",
+    ]);
+    expect(widget?.findings[0]?.message).toContain(
+      '"plugin-array" is a retired patch kind'
     );
   });
 

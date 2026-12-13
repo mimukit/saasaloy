@@ -4,12 +4,11 @@ import { isAbsolute, join, resolve } from "node:path";
 import { downloadTemplate } from "giget";
 import { readVersion, UNKNOWN_VERSION } from "../version.js";
 import { describeInvalidDescriptor } from "./cli-requires.js";
+import { readDescriptor } from "./descriptor.js";
 import { RefusalError } from "./exit.js";
 import { pathExists, readDirNames } from "./fs-utils.js";
-import { normalizeRetiredKeys } from "./retired-keys.js";
 import type { TemplateVars } from "./scaffold.js";
 import type { RegistryItem } from "./schema.js";
-import { validateRegistryItem } from "./schema.js";
 
 // A module registry is a GitHub repo whose `modules/<name>/` folders each hold one
 // module's `registry-item.json` descriptor plus the files it drops in (build spec §2.4,
@@ -196,9 +195,9 @@ export class UnknownModuleError extends RefusalError {
 export interface LoadOptions {
   /**
    * The read is at a ref that is not the running CLI's own: a release snapshot an older
-   * project renders its base from, or the commit a lock entry pinned. A retired key is
-   * translated before the schema check (`lib/retired-keys.ts`). Absent, the read is of
-   * the running registry and a retired key fails the check.
+   * project renders its base from, or the commit a lock entry pinned. A retired key or
+   * table patch kind is translated before the schema check (`lib/retired-keys.ts`).
+   * Absent, the read is of the running registry and either one is refused.
    */
   atOldRef?: boolean;
 }
@@ -231,63 +230,26 @@ export async function loadModuleFolder(
       { cause: error }
     );
   }
-  const prepared = dropLegacyTablePatches(
-    options.atOldRef === true ? normalizeRetiredKeys(parsed) : parsed
-  );
-  const result = await validateRegistryItem(prepared);
-  if (!result.valid) {
+  const read = await readDescriptor(parsed, {
+    atOldRef: options.atOldRef === true,
+    module: name,
+  });
+  if (read.errors !== undefined) {
     // A descriptor this CLI cannot validate is most often one written for a newer CLI,
     // so the refusal reads its `requires.saasaloy` floor first (#205).
+    const message = describeInvalidDescriptor({
+      cliVersion: await readVersion(),
+      errors: read.errors,
+      name,
+      raw: parsed,
+    });
     throw new RefusalError(
-      describeInvalidDescriptor({
-        cliVersion: await readVersion(),
-        errors: result.errors,
-        name,
-        raw: parsed,
-      })
+      read.retiredKinds.length > 0
+        ? `${message}\nRun \`saasaloy doctor\` on the module folder to list every retired patch kind it still names (ADR 0046).`
+        : message
     );
   }
-  const item = prepared as RegistryItem;
-  if (item.name !== name) {
-    throw new RefusalError(
-      `Module folder "${name}" declares name "${item.name}" — the folder and descriptor name must match.`
-    );
-  }
-  return { dir, item };
-}
-
-/**
- * The four patch kinds that wrote a registration table into a file the owner keeps, up to
- * the release that moved every table into a generated file (plan 0116, Phase 7).
- */
-export const LEGACY_TABLE_KINDS: ReadonlySet<string> = new Set([
-  "chained-route",
-  "const-array",
-  "nav-entry",
-  "plugin-array",
-]);
-
-/**
- * A descriptor with its legacy table patches taken out, in place. The render of an old
- * release still has to load that release's descriptors: it is the base of a merge and
- * the render a conversion proves a hash against. Its table patches are dropped, not run,
- * so the base of a file that held a table is the file the module shipped, which is the
- * file a version 1 manifest hashed (plan 0116, "An old project with inline tables").
- */
-export function dropLegacyTablePatches(parsed: unknown): unknown {
-  if (typeof parsed !== "object" || parsed === null) {
-    return parsed;
-  }
-  const item = parsed as { patches?: unknown };
-  if (Array.isArray(item.patches)) {
-    item.patches = item.patches.filter(
-      (patch: unknown) =>
-        typeof patch !== "object" ||
-        patch === null ||
-        !LEGACY_TABLE_KINDS.has(String((patch as { kind?: unknown }).kind))
-    );
-  }
-  return parsed;
+  return { dir, item: read.item };
 }
 
 // --- Local source (SAASALOY_REGISTRY_DIR) ---------------------------------------

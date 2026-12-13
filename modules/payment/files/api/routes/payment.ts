@@ -109,7 +109,7 @@ function callback(c: PaymentContext) {
 /**
  * One normalized code, one status. A literal union rather than `number`, because `hc`
  * keys a response type by status code and a widened status would hide the success body.
- * `routes/admin-payment.ts` imports it, so the map lives in one place.
+ * Every route that answers a `PaymentError` takes its status from here.
  */
 export function paymentErrorStatus(
   error: PaymentError
