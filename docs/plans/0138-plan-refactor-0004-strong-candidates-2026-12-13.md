@@ -35,7 +35,7 @@ Target: every rule below goes from its 0004 baseline to exactly one implementati
 |----------|-----------|
 | Scope | Candidates 1 to 7 of survey 0004, the seven rated strong. Candidates 8 to 20 are out of scope. The owner chose this on 2026-12-13. |
 | Tracking | One GitHub issue for the whole plan. |
-| Follow-up issues | Three issues, labelled `needs-planning`, each linking survey 0004: CLI engine (candidates 8, 13, 20), modules (9, 10, 11, 12, 16, 17, 18), scripts (14, 15, 19). Filed when this plan is grilled; approved by the owner on 2026-12-13. |
+| Follow-up issues | Three issues, labelled `needs-planning`, each linking survey 0004: CLI engine (candidates 8, 13, 20), modules (9, 10, 11, 12, 16, 17, 18), scripts (14, 15, 19). Filed on 2026-12-13 as #441 (CLI engine), #442 (modules) and #443 (scripts); approved by the owner on 2026-12-13. |
 | PR shape | One PR with one commit for each phase, confirmed by the owner on 2026-12-13 knowing that PR #391 (84 files) was too big. Each phase leaves the repo green on its own. The PR body carries a table of the seven commits, one row per phase with its SHA and `Done when:` check, so a reviewer reads the PR commit by commit. |
 | Visual reference | The avatar and nav-count behaviour that `admin` ships today is the reference for both apps. Approved by the owner on 2026-12-13, with no mockup round, because the change makes app match admin and adds no new screen. |
 | UI house rules | No layout, colour or copy change. The only visible changes are the two defect fixes above. |
@@ -134,7 +134,7 @@ None. The grill on 2026-12-13 settled every question the draft carried.
 
 ## Non-goals
 
-- Candidates 8 to 20 of survey 0004, including the library checks that still take the old engine's `Graph` (candidate 8) and the moderate module candidates. The three follow-up issues track them.
+- Candidates 8 to 20 of survey 0004, including the library checks that still take the old engine's `Graph` (candidate 8) and the moderate module candidates. Issues #441, #442 and #443 track them.
 - The regex in `apps/web/src/lib/docs-text.ts:57` that reads the tier back from a generated module page. After Phase 6 that page comes from the same rule as the site, so the two cannot disagree.
 - The "Outside the four patterns" list in survey 0004: dead code, stale comments and D1 text leftovers. AGENTS.md asks for comment cleanups in their own PR.
 - Any change to `shell-extensions.ts` (ADR 0056), `searchRequest`, or each app's `commands.ts`.
