@@ -92,7 +92,7 @@ waitlist (feature): depends on api, database, validators
 | [`multitenant`](modules/multitenant.md) | feature | teams | Tenant isolation with requireTenant(c) and the forTenant(db, tenantId) guard, plus custom roles and a Roles admin screen. |
 | [`notification`](modules/notification.md) | feature | mvp | In-app notifications for apps/app: the notifications tables, a notify() helper for api routes, the /notifications routes, category opt-outs and a daily prune. |
 | [`payment`](modules/payment.md) | capability | money | One-off payments in a packages/payment workspace: the provider contract, the status machine and staff review routes. |
-| [`payment-bkash`](modules/payment-bkash.md) | provider | money | A payment provider on bKash Tokenized Checkout: a hosted bKash page, settled by a status re-read, with refunds. Needs a bKash merchant account. |
+| [`payment-bkash`](modules/payment-bkash.md) | provider | money | A payment provider on bKash Tokenized Checkout V2: a hosted bKash page, settled by a status re-read, with refunds. Needs a bKash merchant account. |
 | [`payment-console`](modules/payment-console.md) | provider | money | A payment provider with a fake hosted checkout page for development, with no network and no secret. |
 | [`payment-manual`](modules/payment-manual.md) | provider | money | A payment provider for bKash, Nagad, Rocket and bank transfers that staff confirm by hand. |
 | [`payment-sslcommerz`](modules/payment-sslcommerz.md) | provider | money | A payment provider on the SSLCOMMERZ hosted checkout for cards and wallets in Bangladesh; needs an SSLCOMMERZ store. |

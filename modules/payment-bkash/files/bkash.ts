@@ -16,31 +16,32 @@ import type {
 } from "../provider";
 import { paymentProviderEnv } from "../provider-env";
 
-// bKash Tokenized Checkout, v1.2.0-beta, as a `payment` provider. Hold a token, create a
-// payment, send the browser to `bkashURL`, execute the payment when the payer comes back.
-// Reached with `fetch` and JSON: no SDK, no npm dependency. `packages/payment` gains one
-// workspace dependency, `@repo/kv`, and no vendor one (ADR 0057, ADR 0020).
+// bKash Tokenized Checkout V2 (non-beta), without agreement, as a `payment` provider. Hold a
+// token, create a payment, send the browser to `bkashURL`, execute the payment when the payer
+// comes back. Reached with `fetch` and JSON: no SDK, no npm dependency. `packages/payment`
+// gains one workspace dependency, `@repo/kv`, and no vendor one (ADR 0057, ADR 0020).
 //
 // THE TOKEN IS THE HARD PART, AND IT IS WHY THIS FILE OWNS A JOB. An `id_token` lives 3600
-// seconds, and bKash's own documentation carries "Do not call this API more than two times
-// within an hour. If you exceed this limit, the API will return an error, and you will be
-// blocked for one hour" on both the grant page and the refresh page. So the token is minted
-// by ONE caller on a schedule the deployment controls: `bkashTokenJob` runs every 15 minutes
-// and acts only inside 20 minutes of expiry, which is one call every 45 minutes in the
-// steady state, never two inside one hour, with spare ticks to recover a failed one. Request
-// code reads the stored record and calls bKash for a token only on the cold-start path in
-// `currentToken`. `cacheAside` is not used: it has no stampede protection, and
-// `kv-cloudflare` carries a 60-second TTL floor plus a 60-second propagation window, so an
-// on-demand refresh is exactly the miss storm the limit punishes.
+// seconds, and bKash's specification says of the token calls "Do not call this API more than
+// two times within an hour. If you exceed this limit, the API will return an error, and you
+// will be blocked for one hour". So the token is minted by ONE caller on a schedule the
+// deployment controls: `bkashTokenJob` runs every 15 minutes and acts only inside 20 minutes
+// of expiry, which is one call every 45 minutes in the steady state, never two inside one
+// hour, with spare ticks to recover a failed one. Request code reads the stored record and
+// calls bKash for a token only on the cold-start path in `currentToken`. `cacheAside` is not
+// used: it has no stampede protection, and `kv-cloudflare` carries a 60-second TTL floor plus
+// a 60-second propagation window, so an on-demand refresh is exactly the miss storm the limit
+// punishes.
 //
 // THE BUDGET IS DEPLOYMENT-WIDE. Two environments sharing one app key share the two calls an
 // hour and block each other. Nothing in this file can enforce that; the module's skill says
 // so.
 //
-// NOTHING ON THE WIRE IS EVIDENCE. The browser return carries `paymentID` and `status`, and
-// bKash's webhook carries an SNS-shaped body whose signature algorithm is unpublished.
-// Neither is believed. Both are read for one identifier, and every fact this file reports
-// comes off an `execute` or `payment/status` answer it fetched itself from a host it names.
+// NOTHING ON THE WIRE IS EVIDENCE. The browser return carries `paymentID`, `status` and a
+// `signature` whose algorithm bKash does not publish, and the webhook carries an SNS-shaped
+// body. Neither is believed. Both are read for one identifier, and every fact this file
+// reports comes off an `execute` or `query/payment` answer it fetched itself from a host it
+// names.
 
 /** The value `PAYMENT_PROVIDER` lists to select this provider. */
 const PROVIDER_NAME = "bkash";
@@ -49,15 +50,16 @@ const PROVIDER_NAME = "bkash";
 const METHOD = "bkash";
 
 /** The two published hosts, without a trailing slash. */
-const SANDBOX_URL = "https://tokenized.sandbox.bka.sh/v1.2.0-beta";
-const LIVE_URL = "https://tokenized.pay.bka.sh/v1.2.0-beta";
+const SANDBOX_URL = "https://tokenized.sandbox.bka.sh/v2";
+const LIVE_URL = "https://tokenized.pay.bka.sh/v2";
 
-const GRANT_PATH = "/tokenized/checkout/token/grant";
-const REFRESH_PATH = "/tokenized/checkout/token/refresh";
-const CREATE_PATH = "/tokenized/checkout/create";
-const EXECUTE_PATH = "/tokenized/checkout/execute";
-const STATUS_PATH = "/tokenized/checkout/payment/status";
-const REFUND_PATH = "/tokenized/checkout/payment/refund";
+const GRANT_PATH = "/tokenized-checkout/auth/grant-token";
+const REFRESH_PATH = "/tokenized-checkout/auth/refresh-token";
+const CREATE_PATH = "/tokenized-checkout/payment/create";
+const EXECUTE_PATH = "/tokenized-checkout/payment/execute";
+const QUERY_PATH = "/tokenized-checkout/query/payment";
+const REFUND_PATH = "/tokenized-checkout/refund/payment/transaction";
+const REFUND_STATUS_PATH = "/tokenized-checkout/refund/payment/status";
 
 /** The four credentials, checked together before any call. */
 const CREDENTIALS = [
@@ -70,21 +72,22 @@ const CREDENTIALS = [
 /** bKash settles taka and nothing else. */
 const CURRENCY = "BDT";
 
-/** bKash's own word for "this call worked". Anything else is a refusal carrying a code. */
-const OK_STATUS = "0000";
-
 /** The one transaction status that means money moved. */
 const COMPLETED = "Completed";
 
-/** Mode `0011`: a one-off tokenized payment with no agreement. */
-const CHECKOUT_MODE = "0011";
 const INTENT = "sale";
+
+/** bKash's specification: "a default timeout of 30 seconds for all bKash API calls". */
+const TIMEOUT_MS = 30_000;
 
 /** bKash refuses these characters in its free-text fields. */
 const REFUSED_CHARACTERS = /[<>&]/g;
 
 /** Every free-text field is capped at 255 characters. */
 const MAX_FIELD = 255;
+
+/** bKash takes a refund only within 60 days of the transaction. */
+const REFUND_WINDOW_MS = 60 * 24 * 60 * 60 * 1000;
 
 /** The callback paths this provider answers. `return/<payment id>` and `webhook`. */
 const RETURN = "return/";
@@ -122,44 +125,55 @@ interface TokenRecord {
 
 /** A token answer, in the fields this file reads. */
 interface TokenResponse {
-  statusCode?: string;
-  statusMessage?: string;
   id_token?: string;
   refresh_token?: string;
   expires_in?: number | string;
 }
 
-/** A create answer. `bkashURL` is where the browser goes. */
+/** A create answer. The field table spells the URL `bKashURL`; the sample spells it `bkashURL`. */
 interface CreateResponse {
-  statusCode?: string;
-  statusMessage?: string;
-  paymentID?: string;
+  paymentId?: string;
   bkashURL?: string;
+  bKashURL?: string;
+  signature?: string;
 }
 
-/** An `execute` or `payment/status` answer, in the fields this file judges on. */
+/**
+ * An `execute` or `query/payment` answer, in the fields this file judges on. `execute` names
+ * the invoice `merchantInvoiceNumber`, `query/payment` names it `merchantInvoice`.
+ */
 interface PaymentResponse {
-  statusCode?: string;
-  statusMessage?: string;
-  paymentID?: string;
-  trxID?: string;
+  paymentId?: string;
+  trxId?: string;
   transactionStatus?: string;
   amount?: string;
   currency?: string;
   merchantInvoiceNumber?: string;
-  customerMsisdn?: string;
+  merchantInvoice?: string;
+  payerAccount?: string;
   paymentExecuteTime?: string;
 }
 
-/** A refund answer. */
 interface RefundResponse {
-  statusCode?: string;
-  statusMessage?: string;
-  refundTrxID?: string;
-  transactionStatus?: string;
-  amount?: string;
-  currency?: string;
+  refundTrxId?: string;
+  refundTransactionStatus?: string;
 }
+
+interface RefundStatusResponse {
+  refundTransactions?: {
+    refundTrxId?: string;
+    refundTransactionStatus?: string;
+    refundAmount?: string;
+    completedTime?: string;
+  }[];
+}
+
+/**
+ * One bKash answer. The `ok: false` branch carries bKash's code and its `errorMessageEn`
+ * verbatim, which the specification says to show the customer unchanged.
+ */
+type Answer<Body> =
+  { ok: true; body: Body } | { ok: false; code: string; message: string };
 
 /** What one token-job tick did, for the caller's log and for the tests. */
 export type TokenAction =
@@ -224,40 +238,44 @@ export function bkash(deps: BkashDeps = {}): PaymentProvider {
       }
 
       const token = await currentToken(env, open(env));
-      const answer = await postJson<CreateResponse>(
+      const answer = await call<CreateResponse>(
         env,
         CREATE_PATH,
         {
           amount: major(payment.amount),
           // The saasaloy id rides in the path, because bKash appends only its own
-          // `paymentID` and `status` to the query.
+          // `paymentID`, `status` and `signature` to the query.
           callbackURL: input.callbackUrl(
             `${RETURN}${encodeURIComponent(payment.id)}`
           ),
           currency: CURRENCY,
           intent: INTENT,
-          // bKash echoes this on every answer, which is what lets a webhook find the row
-          // from bKash's own status answer rather than from the POST.
+          // bKash echoes this on `execute` and `query/payment`, which is what lets a webhook
+          // find the row from bKash's own answer rather than from the POST.
           merchantInvoiceNumber: field(payment.id),
-          mode: CHECKOUT_MODE,
           payerReference: field(payment.userId ?? payment.referenceId),
         },
         "create",
         authHeaders(env, token)
       );
+      if (!answer.ok) {
+        throw failure(answer, "bkash refused to create a payment");
+      }
 
-      const page = answer.bkashURL?.trim();
-      const paymentId = answer.paymentID?.trim();
-      if (answer.statusCode !== OK_STATUS || !page || !paymentId) {
-        throw failure(
-          answer.statusCode,
-          `bkash refused to create a payment: ${answer.statusMessage ?? answer.statusCode ?? "no reason given"}`
+      const page = (answer.body.bkashURL ?? answer.body.bKashURL)?.trim();
+      const paymentId = answer.body.paymentId?.trim();
+      if (!page || !paymentId) {
+        throw new PaymentError(
+          "provider_error",
+          "bkash answered the create request with no paymentId or no bkashURL.",
+          { providerCode: "incomplete", retryable: false }
         );
       }
+      const signature = answer.body.signature?.trim();
 
       return {
         kind: "redirect",
-        providerData: { paymentID: paymentId },
+        providerData: { paymentId, ...(signature ? { signature } : {}) },
         url: page,
       };
     },
@@ -273,32 +291,56 @@ export function bkash(deps: BkashDeps = {}): PaymentProvider {
       if (!paymentId || !trxId) {
         throw new PaymentError(
           "invalid_request",
-          `Payment "${payment.id}" carries no bKash paymentID and trxID, so bkash cannot refund it.`,
+          `Payment "${payment.id}" carries no bKash paymentId and trxId, so bkash cannot refund it.`,
           { providerCode: "no_trx_id" }
         );
       }
+      const settled = new Date(payment.settledAt ?? payment.createdAt);
+      if (Date.now() - settled.getTime() > REFUND_WINDOW_MS) {
+        throw new PaymentError(
+          "invalid_request",
+          `bkash refunds a payment only within 60 days, and payment "${payment.id}" settled on ${settled.toISOString().slice(0, 10)}. Refund it outside bKash.`,
+          { providerCode: "refund_window" }
+        );
+      }
 
-      const answer = await postJson<RefundResponse>(
-        env,
-        REFUND_PATH,
-        {
-          amount: major(input.amount),
-          paymentID: paymentId,
-          reason: field(input.note?.trim() || "refund"),
-          sku: field(payment.referenceType),
-          trxID: trxId,
-        },
-        "refund",
-        authHeaders(env, await currentToken(env, open(env)))
-      );
+      const headers = authHeaders(env, await currentToken(env, open(env)));
+      let answer: Answer<RefundResponse>;
+      try {
+        answer = await call<RefundResponse>(
+          env,
+          REFUND_PATH,
+          {
+            paymentId,
+            reason: field(input.note?.trim() || "refund"),
+            refundAmount: major(input.amount),
+            sku: field(payment.referenceType),
+            trxId,
+          },
+          "refund",
+          headers
+        );
+      } catch (error) {
+        if (!noAnswer(error)) {
+          throw error;
+        }
+        return await reconcileRefund(env, payment, input, headers, error);
+      }
 
-      const refundTrxId = answer.refundTrxID?.trim();
-      if (answer.transactionStatus?.trim() === COMPLETED && refundTrxId) {
+      if (!answer.ok) {
+        throw failure(answer, "bkash refused the refund");
+      }
+      const refundTrxId = answer.body.refundTrxId?.trim();
+      if (
+        answer.body.refundTransactionStatus?.trim() === COMPLETED &&
+        refundTrxId
+      ) {
         return { providerRefundId: refundTrxId };
       }
-      throw failure(
-        answer.statusCode,
-        `bkash refused the refund: ${answer.statusMessage ?? answer.statusCode ?? "no reason given"}`
+      throw new PaymentError(
+        "provider_error",
+        `bkash answered the refund with status ${answer.body.refundTransactionStatus ?? "(none)"}. Check the refund in the bKash merchant portal before you try again.`,
+        { providerCode: "refund_incomplete", retryable: false }
       );
     },
 
@@ -363,28 +405,25 @@ export async function runBkashToken(
       app_secret: required(env, "BKASH_APP_SECRET"),
       refresh_token: record.refreshToken,
     });
-    if (refreshed) {
-      await store.set(key, toRecord(refreshed, now));
+    if (refreshed.ok) {
+      await store.set(key, toRecord(refreshed.body, now));
       return "refreshed";
     }
   }
 
-  const granted = await callToken(env, GRANT_PATH, {
-    app_key: required(env, "BKASH_APP_KEY"),
-    app_secret: required(env, "BKASH_APP_SECRET"),
-  });
-  if (!granted) {
+  const granted = await grant(env);
+  if (!granted.ok) {
     // Not retryable: a retry would spend another of the hour's two calls on the same
     // refusal. The next tick is 15 minutes away, and the message dead-letters where an
     // operator reads it.
     throw new PaymentError(
       "provider_error",
-      "bkash refused to grant a token. Check the four BKASH_* credentials, and see the module skill for what a rate-limit block looks like.",
-      { providerCode: "token_refused", retryable: false }
+      `bkash refused to grant a token. Check the four BKASH_* credentials, and see the module skill for what a rate-limit block looks like: ${granted.message || granted.code}`,
+      { providerCode: granted.code || "token_refused", retryable: false }
     );
   }
 
-  await store.set(key, toRecord(granted, now));
+  await store.set(key, toRecord(granted.body, now));
   return "granted";
 }
 
@@ -441,44 +480,48 @@ async function currentToken(env: PaymentEnv, store: KvClient): Promise<string> {
     ttlSeconds: GRANT_MARKER_TTL_SECONDS,
   });
 
-  const granted = await callToken(env, GRANT_PATH, {
-    app_key: required(env, "BKASH_APP_KEY"),
-    app_secret: required(env, "BKASH_APP_SECRET"),
-  });
-  if (!granted) {
+  const granted = await grant(env);
+  if (!granted.ok) {
     throw new PaymentError(
       "provider_error",
-      "bkash has no usable token and the grant was refused. The scheduled token job retries every 15 minutes.",
-      { providerCode: "token_refused", retryable: true }
+      `bkash has no usable token and the grant was refused. The scheduled token job retries every 15 minutes: ${granted.message || granted.code}`,
+      { providerCode: granted.code || "token_refused", retryable: true }
     );
   }
 
-  await store.set(key, toRecord(granted, new Date()));
-  return granted.id_token ?? "";
+  await store.set(key, toRecord(granted.body, new Date()));
+  return granted.body.id_token ?? "";
+}
+
+function grant(env: PaymentEnv): Promise<Answer<TokenResponse>> {
+  return callToken(env, GRANT_PATH, {
+    app_key: required(env, "BKASH_APP_KEY"),
+    app_secret: required(env, "BKASH_APP_SECRET"),
+  });
 }
 
 /**
- * One token call, answering `undefined` for a refusal rather than throwing. A transport
- * failure still throws, because "could not ask" is not "was refused".
+ * One token call. An answer without an `id_token` is a refusal even when bKash sent no code,
+ * because a stored empty token would fail every request until it expired.
  */
 async function callToken(
   env: PaymentEnv,
   path: string,
   body: Record<string, string>
-): Promise<TokenResponse | undefined> {
-  const answer = await postJson<TokenResponse>(env, path, body, "token", {
+): Promise<Answer<TokenResponse>> {
+  const answer = await call<TokenResponse>(env, path, body, "token", {
     password: required(env, "BKASH_PASSWORD"),
     username: required(env, "BKASH_USERNAME"),
   });
-  if (answer.statusCode === OK_STATUS && answer.id_token) {
-    return answer;
+  if (answer.ok && !answer.body.id_token) {
+    return { code: "no_token", message: "no id_token", ok: false };
   }
-  return undefined;
+  return answer;
 }
 
 function toRecord(answer: TokenResponse, now: Date): TokenRecord {
-  // bKash has answered `expires_in` as both a number and a string. An unreadable one falls
-  // back to the documented 3600.
+  // The field table types `expires_in` as a string and the sample sends a number. An
+  // unreadable one falls back to the documented 3600.
   const seconds = Number(answer.expires_in);
   const life = Number.isFinite(seconds) && seconds > 0 ? seconds : 3600;
   return {
@@ -498,7 +541,7 @@ function tokenKey(store: KvClient): string {
 /**
  * The browser coming back from the hosted page. `status=success` is a hint that `execute`
  * is worth calling, never a statement that money moved. A cancel or a failure is checked
- * against `payment/status` first, so a payment bKash completed is never cancelled.
+ * against `query/payment` first, so a payment bKash completed is never cancelled.
  */
 async function handleReturn(
   env: PaymentEnv,
@@ -524,6 +567,16 @@ async function handleReturn(
       `The bkash return for payment "${id}" names a paymentID this payment was not created with.`
     );
   }
+  // A cross-check, not evidence: the algorithm is unpublished, so an absent signature passes
+  // and the outcome still comes from bKash's own answer.
+  const signature = query.get("signature")?.trim();
+  const expected = payment.providerData?.signature;
+  if (signature && typeof expected === "string" && signature !== expected) {
+    throw new PaymentError(
+      "callback_invalid",
+      `The bkash return for payment "${id}" carries a signature this payment was not created with.`
+    );
+  }
 
   // Already settled, e.g. by the webhook or a second return. Nothing to ask bKash.
   if (payment.status !== "pending") {
@@ -534,7 +587,7 @@ async function handleReturn(
   const answer =
     status === "success"
       ? await settle(env, paymentId, headers)
-      : await queryStatus(env, paymentId, headers);
+      : await queryPayment(env, paymentId, headers);
 
   let outcome = outcomeFor(payment, answer);
   if (!outcome && status === "cancel") {
@@ -547,8 +600,8 @@ async function handleReturn(
 
 /**
  * The notification bKash posts, treated as a bare hint. One identifier is read off the body,
- * and the outcome comes from a `payment/status` call this file makes. A forged POST costs
- * one API call and grants nothing.
+ * and the outcome comes from a `query/payment` call this file makes. A forged POST costs one
+ * API call and grants nothing.
  */
 async function handleWebhook(
   env: PaymentEnv,
@@ -570,17 +623,17 @@ async function handleWebhook(
     return { kind: "ignored" };
   }
 
-  const answer = await queryStatus(
+  const answer = await queryPayment(
     env,
     paymentId,
     authHeaders(env, await currentToken(env, store))
   );
   // A notification naming a payment bKash does not recognise is a forgery or a stale replay.
-  if (answer.statusCode !== OK_STATUS) {
+  if (!answer.ok) {
     return { kind: "ignored" };
   }
 
-  const payment = await ctx.payment(answer.merchantInvoiceNumber?.trim() ?? "");
+  const payment = await ctx.payment(invoiceOf(answer.body) ?? "");
   if (
     !payment ||
     payment.provider !== PROVIDER_NAME ||
@@ -615,39 +668,51 @@ function land(payment: Payment, outcome?: PaymentOutcome): CallbackResult {
 
 /**
  * What a payment is worth, from the strongest source that answers. `execute` first, because
- * it settles an authorized payment. Any code it does not map (`2062`, "already completed",
- * is the expected one) falls through to `payment/status`. Not reaching bKash throws rather
- * than settling anything.
+ * it settles an authorized payment. Any code it does not map (`2062`, `2068` and `2117`, the
+ * "already completed" answers, are the expected ones) falls through to `query/payment`. So
+ * does no answer at all, which is the step bKash's own flow prescribes. Not reaching
+ * `query/payment` either throws rather than settling anything.
  */
 async function settle(
   env: PaymentEnv,
   paymentId: string,
   headers: Record<string, string>
-): Promise<PaymentResponse> {
-  const executed = await postJson<PaymentResponse>(
-    env,
-    EXECUTE_PATH,
-    { paymentID: paymentId },
-    "execute",
-    headers
-  );
-  const code = executed.statusCode?.trim() ?? "";
-  if (code === OK_STATUS || code === CANCELLED || isDeclined(code)) {
+): Promise<Answer<PaymentResponse>> {
+  let executed: Answer<PaymentResponse>;
+  try {
+    executed = await call<PaymentResponse>(
+      env,
+      EXECUTE_PATH,
+      { paymentId },
+      "execute",
+      headers
+    );
+  } catch (error) {
+    if (!noAnswer(error)) {
+      throw error;
+    }
+    return await queryPayment(env, paymentId, headers);
+  }
+  if (
+    executed.ok ||
+    executed.code === CANCELLED ||
+    DECLINED_CODES.has(executed.code)
+  ) {
     return executed;
   }
-  return await queryStatus(env, paymentId, headers);
+  return await queryPayment(env, paymentId, headers);
 }
 
-function queryStatus(
+function queryPayment(
   env: PaymentEnv,
   paymentId: string,
   headers: Record<string, string>
-): Promise<PaymentResponse> {
-  return postJson<PaymentResponse>(
+): Promise<Answer<PaymentResponse>> {
+  return call<PaymentResponse>(
     env,
-    STATUS_PATH,
-    { paymentID: paymentId },
-    "status",
+    QUERY_PATH,
+    { paymentId },
+    "query",
     headers
   );
 }
@@ -662,56 +727,56 @@ function queryStatus(
  */
 function outcomeFor(
   payment: Payment,
-  body: PaymentResponse
+  answer: Answer<PaymentResponse>
 ): PaymentOutcome | undefined {
-  const code = body.statusCode?.trim() ?? "";
-  const trxId = body.trxID?.trim() ?? "";
+  if (!answer.ok) {
+    if (answer.code === CANCELLED) {
+      return { paymentId: payment.id, status: "cancelled" };
+    }
+    if (DECLINED_CODES.has(answer.code)) {
+      return {
+        paymentId: payment.id,
+        providerData: {
+          declineCode: answer.code,
+          declineMessage: answer.message || null,
+        },
+        status: "failed",
+      };
+    }
+    throw failure(answer, "bkash could not report the payment");
+  }
 
-  if (code === OK_STATUS && body.transactionStatus?.trim() === COMPLETED) {
-    const mismatch = mismatchIn(payment, body);
-    if (mismatch) {
-      throw new PaymentError(
-        "provider_error",
-        `bkash reported a completed payment for "${payment.id}" but ${mismatch}. The payment stays pending for a person to reconcile.`,
-        { providerCode: "mismatch", retryable: false }
-      );
-    }
-    if (!trxId) {
-      throw new PaymentError(
-        "provider_error",
-        "bkash reported a completed payment with no trxID.",
-        { providerCode: "no_trx_id", retryable: false }
-      );
-    }
-    return {
-      paymentId: payment.id,
-      providerData: {
-        customerMsisdn: body.customerMsisdn ?? null,
-        paymentExecuteTime: body.paymentExecuteTime ?? null,
-      },
-      settledAmount: minor(body.amount),
-      status: "successful",
-      transactionId: trxId,
-      transactionIdNormalized: trxId.toUpperCase(),
-    };
-  }
-  if (code === CANCELLED) {
-    return { paymentId: payment.id, status: "cancelled" };
-  }
-  if (isDeclined(code)) {
-    return {
-      paymentId: payment.id,
-      providerData: { declineCode: code },
-      status: "failed",
-    };
-  }
-  if (code === OK_STATUS) {
+  const { body } = answer;
+  if (body.transactionStatus?.trim() !== COMPLETED) {
     return undefined;
   }
-  throw failure(
-    code,
-    `bkash answered a status this provider does not recognise: ${code || "(none)"}`
-  );
+  const mismatch = mismatchIn(payment, body);
+  if (mismatch) {
+    throw new PaymentError(
+      "provider_error",
+      `bkash reported a completed payment for "${payment.id}" but ${mismatch}. The payment stays pending for a person to reconcile.`,
+      { providerCode: "mismatch", retryable: false }
+    );
+  }
+  const trxId = body.trxId?.trim() ?? "";
+  if (!trxId) {
+    throw new PaymentError(
+      "provider_error",
+      "bkash reported a completed payment with no trxId.",
+      { providerCode: "no_trx_id", retryable: false }
+    );
+  }
+  return {
+    paymentId: payment.id,
+    providerData: {
+      payerAccount: body.payerAccount ?? null,
+      paymentExecuteTime: body.paymentExecuteTime ?? null,
+    },
+    settledAmount: minor(body.amount),
+    status: "successful",
+    transactionId: trxId,
+    transactionIdNormalized: trxId.toUpperCase(),
+  };
 }
 
 /**
@@ -719,7 +784,7 @@ function outcomeFor(
  * minor units, because bKash writes `499.00`, `499.0` and `499` for the same figure.
  */
 function mismatchIn(payment: Payment, body: PaymentResponse): string | null {
-  const invoice = body.merchantInvoiceNumber?.trim();
+  const invoice = invoiceOf(body);
   if (invoice !== undefined && invoice !== field(payment.id)) {
     return `it names invoice ${invoice}`;
   }
@@ -734,83 +799,179 @@ function mismatchIn(payment: Payment, body: PaymentResponse): string | null {
   return null;
 }
 
-// --- the bKash status codes this file maps -----------------------------------------------
-
-/** The payer cancelled on bKash's own page. */
-const CANCELLED = "2069";
-
-/**
- * Codes that mean the wallet refused: insufficient balance, the PIN and OTP failures. Kept
- * apart from the unknown case: a code this file does not recognise is a gap in this list,
- * not a failed payment.
- */
-const DECLINED_CODES = new Set([
-  "2023",
-  "2011",
-  "2014",
-  "2015",
-  "2010",
-  "2018",
-  "2059",
-]);
-
-/** A credential bKash refused, as opposed to one this project never set. */
-const INVALID_CREDENTIAL_CODES = new Set(["2001", "2002", "2003"]);
-
-/** bKash is down or is blocking this app key. Worth another go, later. */
-const RETRYABLE_CODES = new Set(["503", "2056", "2074"]);
-
-function isDeclined(code: string | undefined): boolean {
-  return DECLINED_CODES.has(code?.trim() ?? "");
+function invoiceOf(body: PaymentResponse): string | undefined {
+  return (body.merchantInvoiceNumber ?? body.merchantInvoice)?.trim();
 }
 
 /**
- * One bKash code as a `PaymentError`, the raw code kept in `providerCode`. Anything
- * unrecognised is `provider_error` and not retryable: repeating a call bKash answered with a
- * code nobody has read is how a second payment gets taken.
+ * A refund call that got no answer may still have moved money. `refund/payment/status` lists
+ * every refund on the transaction, so the sum says which: this refund landed, nothing shows
+ * yet, or something a person must look at. The list may lag behind a refund in progress, and
+ * refunds made in the merchant portal break the sum, so neither of the last two is retried.
  */
-function failure(code: string | undefined, message: string): PaymentError {
-  const raw = code?.trim() ?? "";
-  if (DECLINED_CODES.has(raw)) {
+async function reconcileRefund(
+  env: PaymentEnv,
+  payment: Payment,
+  input: RefundInput,
+  headers: Record<string, string>,
+  original: PaymentError
+): Promise<RefundResult> {
+  const unknown = (cause: unknown) =>
+    new PaymentError(
+      "provider_error",
+      `The bkash refund for payment "${payment.id}" got no answer and its outcome is unknown. Check the transaction in the bKash merchant portal before you refund again.`,
+      { cause, providerCode: "refund_unknown", retryable: false }
+    );
+
+  let status: Answer<RefundStatusResponse>;
+  try {
+    status = await call<RefundStatusResponse>(
+      env,
+      REFUND_STATUS_PATH,
+      {
+        paymentId: storedPaymentId(payment) ?? "",
+        trxId: payment.transactionId?.trim() ?? "",
+      },
+      "refund status",
+      headers
+    );
+  } catch (error) {
+    throw unknown(error);
+  }
+  if (!status.ok) {
+    throw unknown(original);
+  }
+
+  const done = (status.body.refundTransactions ?? []).filter(
+    (refund) => refund.refundTransactionStatus?.trim() === COMPLETED
+  );
+  const total = done.reduce(
+    (sum, refund) => sum + minor(refund.refundAmount),
+    0
+  );
+
+  if (total === payment.refundedAmount + input.amount) {
+    const [newest] = done.toSorted((a, b) =>
+      (b.completedTime ?? "").localeCompare(a.completedTime ?? "")
+    );
+    return { providerRefundId: newest?.refundTrxId?.trim() || null };
+  }
+  if (total === payment.refundedAmount) {
+    throw new PaymentError(
+      "provider_error",
+      `The bkash refund for payment "${payment.id}" got no answer, and bKash lists no matching refund yet. bKash's refund list can lag behind a refund in progress: wait a minute and check the transaction in the bKash merchant portal before you refund again.`,
+      { cause: original, providerCode: "refund_not_found", retryable: false }
+    );
+  }
+  throw unknown(original);
+}
+
+// --- the bKash codes this file maps ------------------------------------------------------
+
+/** bKash's "Transaction has already been cancelled". */
+const CANCELLED = "2069";
+
+/**
+ * Codes that mean the payer's wallet refused: a wrong wallet, PIN or OTP, an expired step,
+ * no balance, or an account that may not pay. Kept apart from the unknown case: a code this
+ * file does not recognise is a gap in this list, not a failed payment.
+ */
+const DECLINED_CODES = new Set([
+  "2009",
+  "2010",
+  "2011",
+  "2013",
+  "2014",
+  "2015",
+  "2016",
+  "2017",
+  "2018",
+  "2019",
+  "2023",
+  "2037",
+  "2038",
+  "2043",
+  "2045",
+  "2057",
+  "2058",
+  "2059",
+]);
+
+/** Refund refusals: too much, already reversed, no such transaction, no permission. */
+const REFUND_REFUSED_CODES = new Set(["2026", "2028", "2034", "2035", "2042"]);
+
+/** The request this file built was malformed. A bug here, or a field bKash tightened. */
+const INVALID_REQUEST_CODES = new Set([
+  "2004",
+  "2005",
+  "2006",
+  "2007",
+  "2008",
+  "2025",
+  "2031",
+  "2048",
+  "2049",
+  "2063",
+  "2065",
+]);
+
+/** bKash is under maintenance. Worth another go, later. */
+const RETRYABLE_CODES = new Set(["503"]);
+
+/**
+ * One bKash refusal as a `PaymentError`, the raw code kept in `providerCode` and bKash's own
+ * message at the end of the text. Anything unrecognised is `provider_error` and not
+ * retryable: repeating a call bKash answered with a code nobody has read is how a second
+ * payment gets taken.
+ */
+function failure(
+  refusal: { code: string; message: string },
+  context: string
+): PaymentError {
+  const { code } = refusal;
+  const message = `${context}: ${refusal.message || code || "no reason given"}`;
+  if (DECLINED_CODES.has(code) || REFUND_REFUSED_CODES.has(code)) {
     return new PaymentError("declined", message, {
-      providerCode: raw,
+      providerCode: code,
       retryable: false,
     });
   }
-  if (INVALID_CREDENTIAL_CODES.has(raw)) {
-    return new PaymentError(
-      "invalid_request",
-      `${message}. Check BKASH_APP_KEY and BKASH_APP_SECRET, and that they belong to the host BKASH_MODE selects.`,
-      { providerCode: raw, retryable: false }
-    );
-  }
-  if (RETRYABLE_CODES.has(raw)) {
-    return new PaymentError("provider_error", message, {
-      providerCode: raw,
-      retryable: true,
+  if (INVALID_REQUEST_CODES.has(code)) {
+    return new PaymentError("invalid_request", message, {
+      providerCode: code,
+      retryable: false,
     });
   }
   return new PaymentError("provider_error", message, {
-    providerCode: raw || "no_status",
-    retryable: false,
+    providerCode: code || "no_code",
+    retryable: RETRYABLE_CODES.has(code),
   });
+}
+
+/** Whether a thrown error means bKash may never have seen the request, or never answered it. */
+function noAnswer(error: unknown): error is PaymentError {
+  return error instanceof PaymentError && error.retryable;
 }
 
 // --- the wire ----------------------------------------------------------------------------
 
 /**
- * One request against bKash, as JSON. Every transport failure throws `provider_error` with
- * `retryable: true`. A refusal bKash meant arrives as a 200 with a non-`0000` `statusCode`,
- * and the caller reads that.
+ * One request against bKash, as JSON, with the 30-second timeout. The body is read before
+ * the HTTP status is judged, because the specification does not say which status an error
+ * answer comes with, and an `externalCode` on a 4xx is the only reason anyone gets.
+ *
+ * A refusal answers `{ ok: false }`. Not reaching bKash, a timeout, and a 5xx or 429 without
+ * a code throw `provider_error` with `retryable: true`.
  */
-async function postJson<Body>(
+async function call<Body>(
   env: PaymentEnv,
   path: string,
   body: Record<string, string>,
   what: string,
   headers: Record<string, string>
-): Promise<Body> {
+): Promise<Answer<Body>> {
   let response: Response;
+  let payload: string;
   try {
     response = await fetch(`${hostOf(env)}${path}`, {
       body: JSON.stringify(body),
@@ -820,32 +981,88 @@ async function postJson<Body>(
         ...headers,
       },
       method: "POST",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+    payload = await response.text();
   } catch (error) {
+    const timedOut = error instanceof Error && error.name === "TimeoutError";
     throw new PaymentError(
       "provider_error",
-      `bkash: the ${what} request did not complete`,
-      { cause: error, providerCode: "unreachable", retryable: true }
+      timedOut
+        ? `bkash did not answer the ${what} request within ${String(TIMEOUT_MS / 1000)} seconds`
+        : `bkash: the ${what} request did not complete`,
+      {
+        cause: error,
+        providerCode: timedOut ? "timeout" : "unreachable",
+        retryable: true,
+      }
     );
   }
 
-  const payload = await response.text();
+  const parsed = parseObject(payload);
+  if (parsed) {
+    const refusal = refusalIn(parsed);
+    if (refusal) {
+      return { ok: false, ...refusal };
+    }
+  }
   if (!response.ok) {
+    const { status } = response;
     throw new PaymentError(
       "provider_error",
-      `bkash answered HTTP ${String(response.status)} to the ${what} request`,
-      { providerCode: `http_${String(response.status)}`, retryable: true }
+      `bkash answered HTTP ${String(status)} to the ${what} request`,
+      {
+        providerCode: `http_${String(status)}`,
+        retryable: status >= 500 || status === 429,
+      }
     );
   }
-  try {
-    return JSON.parse(payload) as Body;
-  } catch (error) {
+  if (!parsed) {
     throw new PaymentError(
       "provider_error",
       `bkash answered the ${what} request with something that is not JSON`,
-      { cause: error, providerCode: "unreadable", retryable: true }
+      { providerCode: "unreadable", retryable: true }
     );
   }
+  return { body: parsed as Body, ok: true };
+}
+
+/**
+ * The code and message an answer refuses with, or null. V2 refuses with `externalCode`. A
+ * `statusCode` other than `0000` is read too, so a host that answers in the older shape
+ * cannot have a refusal settled as a success.
+ */
+function refusalIn(
+  body: Record<string, unknown>
+): { code: string; message: string } | null {
+  const external = stringOf(body.externalCode);
+  const status = stringOf(body.statusCode);
+  const code = external || (status && status !== "0000" ? status : "");
+  if (!code) {
+    return null;
+  }
+  return {
+    code,
+    message: stringOf(body.errorMessageEn) || stringOf(body.statusMessage),
+  };
+}
+
+function parseObject(payload: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(payload);
+    return value && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function stringOf(value: unknown): string {
+  if (typeof value === "string") {
+    return value.trim();
+  }
+  return typeof value === "number" ? String(value) : "";
 }
 
 /** Every call but the token calls carries these two. */
@@ -870,22 +1087,25 @@ async function readJsonBody(
   }
 }
 
-/** The `paymentID` a notification names, directly or inside SNS's `Message` string. */
+/** The payment id a notification names, directly or inside SNS's `Message` string. */
 function notifiedPaymentId(body: Record<string, string>): string {
-  const direct = body.paymentID?.trim();
+  const direct = idIn(body);
   if (direct) {
     return direct;
   }
   try {
     const inner: unknown = JSON.parse(body.Message ?? "");
     if (inner && typeof inner === "object") {
-      const record = inner as Record<string, string>;
-      return record.paymentID?.trim() ?? record.paymentId?.trim() ?? "";
+      return idIn(inner as Record<string, string>);
     }
   } catch {
     // Not JSON, or no `Message` at all.
   }
   return "";
+}
+
+function idIn(record: Record<string, string>): string {
+  return (record.paymentId ?? record.paymentID)?.trim() ?? "";
 }
 
 /** Hosts a `SubscribeURL` may point at. Anything else is not fetched. */
@@ -913,7 +1133,10 @@ async function confirmSubscription(url: string | undefined): Promise<void> {
     return;
   }
   try {
-    await fetch(url, { method: "GET" });
+    await fetch(url, {
+      method: "GET",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
   } catch {
     // bKash re-sends the confirmation.
   }
@@ -970,8 +1193,13 @@ function hostOf(env: PaymentEnv): string {
   return text(env, "BKASH_MODE") === "live" ? LIVE_URL : SANDBOX_URL;
 }
 
+/**
+ * The bKash payment id kept on the row. A row created through the beta API holds it as
+ * `paymentID`; reading both keeps that row's return and refund working.
+ */
 function storedPaymentId(payment: Payment): string | undefined {
-  const value = payment.providerData?.paymentID;
+  const value =
+    payment.providerData?.paymentId ?? payment.providerData?.paymentID;
   return typeof value === "string" ? value : undefined;
 }
 

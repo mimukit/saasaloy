@@ -35,7 +35,7 @@ export const bkashEnvPreset = definePreset({
       .string()
       .default("sandbox")
       .describe(
-        "`live` selects https://tokenized.pay.bka.sh. Anything else selects the sandbox."
+        "`live` selects https://tokenized.pay.bka.sh/v2. Anything else selects the sandbox."
       ),
   },
   // Required only while PAYMENT_PROVIDER lists bkash: the value is a comma list, and a key

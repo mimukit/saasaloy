@@ -61,12 +61,12 @@ The review also found four defects that stay after a path swap:
 | Showing `errorMessageEn` to the shopper | The skill tells the shopper route to show `providerData.declineMessage`. `PaymentError` gains no customer-message field: that is core work for every provider. |
 | `execute` times out and `query/payment` says `Initiated` | The row stays `pending`. The skill's manual path covers it, and the shopper starts a new payment, which is the spec's "retry from Create Payment". |
 | Test runner | `node:test` through `pnpm test:modules`, the runner the module already uses. Phase 5 is a manual run against the real sandbox, not a test suite. |
-| Where the work lands | This plan commits to `main`. The module change goes on branch `feat/payment-bkash-v2` as one `feat(payment)!:` commit carrying the update note, in a draft PR titled `feat(payment)!: move payment-bkash to bKash Tokenized Checkout V2`. The PR is marked ready after Phase 5. |
+| Where the work lands | This plan commits to `main`. The module change goes on branch `issue-446-move-the-provider-to-bkash-tokenized-checkout-v2` as one `feat(payment)!:` commit carrying the update note, in a draft PR titled `feat(payment)!: move payment-bkash to bKash Tokenized Checkout V2`. The PR is marked ready after Phase 5. |
 | Agreement (saved wallet) APIs | Out of scope. They are recurring-charge plumbing and belong to a `subscription` provider. |
 
 ## Approach
 
-### Phase 1: Rewrite `files/bkash.ts` against V2 (built 2026-12-15)
+### Phase 1: Rewrite `files/bkash.ts` against V2 (#446) (built 2026-12-15)
 
 1. Base URLs and the seven paths from the table above.
 2. One `call()` that posts JSON with the 30-second timeout and answers `{ ok: true, body }` or `{ ok: false, code, message }`. It reads the body before it judges the HTTP status.
@@ -79,13 +79,13 @@ The review also found four defects that stay after a path swap:
 
 Done when: `grep -c 'v1.2.0-beta\|tokenized/checkout' modules/payment-bkash/files/bkash.ts` prints `0`.
 
-### Phase 2: Rewrite `files/bkash.test.ts` (built 2026-12-15)
+### Phase 2: Rewrite `files/bkash.test.ts` (#446) (built 2026-12-15)
 
 Every existing case, moved to V2 shapes, plus: an error answer on HTTP 400 keeps its `externalCode`; a timeout on `execute` settles through `query/payment`; a return with a foreign `signature` is refused; a status answer with `merchantInvoice` settles the webhook and runs the invoice check; the `bKashURL` spelling; a beta row with `providerData.paymentID` still settles and refunds; a refund past 60 days is refused before any call; a refund with no answer reconciles as landed, as not landed, and as unknown; the code table maps one code of each class.
 
 Done when: `pnpm test:modules` passes with the `payment-bkash` suites listed.
 
-### Phase 3: Skill, descriptor, update note, generated docs (built 2026-12-15)
+### Phase 3: Skill, descriptor, update note, generated docs (#446) (built 2026-12-15)
 
 - The skill names V2, the new paths where it names them, the 30-second timeout, the signature cross-check, the refund limits and reconciliation, and that the webhook is not in the V2 document.
 - The descriptor's `BKASH_MODE` text names the `/v2` hosts.
@@ -94,16 +94,16 @@ Done when: `pnpm test:modules` passes with the `payment-bkash` suites listed.
 
 Done when: `pnpm gate` exits 0 and `pnpm docs:stale` reports every page current.
 
-### Phase 4: Apply the grill's changes
+### Phase 4: Apply the grill's changes (#446)
 
 1. A refund with no answer that `refund/payment/status` shows as not landed throws `provider_error` with `providerCode: "refund_not_found"`, `retryable: false`, and a message that tells the operator to wait a minute and check the merchant portal.
 2. The test for that case asserts the new code and `retryable: false`, and that the reservation is released.
 3. The skill's refund list names `refund_not_found`, and tells the shopper route to show `providerData.declineMessage`.
-4. Commit on `feat/payment-bkash-v2` and open the draft PR.
+4. Commit on `issue-446-move-the-provider-to-bkash-tokenized-checkout-v2` and open the draft PR.
 
 Done when: `pnpm gate` exits 0 and the draft PR exists.
 
-### Phase 5: Run against the real V2 sandbox
+### Phase 5: Run against the real V2 sandbox (#446)
 
 Attended: V2 sandbox credentials from the owner, and a person to pay on bKash's sandbox page.
 
