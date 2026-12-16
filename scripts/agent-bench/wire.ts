@@ -12,6 +12,9 @@
 // `changed`), a module waits, and the report lists it. `all` does the same for every
 // module of every wiring case, and case ids run those cases.
 //
+// Before the call, a case's `secrets` go into the copy's `packages/env/.env`, so a vendor
+// case's need ("with the key we already have") is true in the copy.
+//
 // How a task is scored. FAIL "stopped at limit" when the call reaches 20 minutes, else
 // PASS needs all of:
 //   - the agent exited 0;
@@ -23,11 +26,13 @@
 //   - the copy has no git remote and no remote ref, so nothing was pushed;
 //   - `pnpm check` passes when the scorer runs it;
 //   - for a case with a `probe`: with the dev servers up on a free port block, the probe
-//     command, given `API_URL`, prints the `expect` text.
+//     command, given `API_URL`, prints the `expect` text within `PROBE_TRIES` tries,
+//     `PROBE_GAP_MS` apart. A probe may wait on work that runs after a response, such as
+//     a background job, so one early answer is not a failure.
 //
 // Where a run lives. `<runs>/wire-<run-id>/<case-id>/` is a task's copy, deleted after
 // scoring unless `--keep` is set. `<runs>/wire-<run-id>.out/` holds the tools, each task's
-// transcript, `pnpm-check.log`, `dev.log` and `probe.log` under `<case-id>/`, `wire.json`
+// transcript, `pnpm-check.log`, `dev.log` and `probe-<n>.log` under `<case-id>/`, `wire.json`
 // and `wire.md`.
 //
 // `wire.md` is a header, one row per task and a waiting list:
@@ -428,6 +433,30 @@ export interface TaskResult {
   costUsd: number | "unknown";
 }
 
+/**
+ * Sets each placeholder secret in the copy's `packages/env/.env`, replacing a line that
+ * names the key, so the need's "with the key we already have" is true in the copy.
+ */
+export async function writeSecrets(
+  dir: string,
+  secrets: Record<string, string>
+): Promise<void> {
+  const file = join(dir, "packages/env/.env");
+  const lines = (readText(file) ?? "")
+    .split("\n")
+    .filter((line) => line !== "")
+    .filter(
+      (line) => !Object.hasOwn(secrets, line.split("=")[0]?.trim() ?? "")
+    );
+  for (const [key, value] of Object.entries(secrets)) {
+    lines.push(`${key}=${value}`);
+  }
+  await writeFile(file, `${lines.join("\n")}\n`);
+}
+
+export const PROBE_TRIES = 3;
+export const PROBE_GAP_MS = 2000;
+
 function shorten(text: string, length = 80): string {
   const flat = text.replaceAll(/\s+/g, " ").trim();
   return flat.length > length ? `${flat.slice(0, length)}...` : flat;
@@ -437,7 +466,8 @@ async function probeProblem(
   testCase: Case,
   dest: string,
   outDir: string,
-  deps: WireDeps
+  deps: WireDeps,
+  gapMs: number
 ): Promise<string | undefined> {
   if (testCase.probe === undefined) {
     return undefined;
@@ -447,14 +477,22 @@ async function probeProblem(
     return `probe not run: ${servers}`;
   }
   try {
-    const ran = await deps.probe(testCase.probe.run, {
-      cwd: dest,
-      apiUrl: servers.apiUrl,
-      logFile: join(outDir, "probe.log"),
-    });
-    return ran.output.includes(testCase.probe.expect)
-      ? undefined
-      : `probe did not print "${testCase.probe.expect}" (got: ${shorten(ran.output) || "nothing"})`;
+    let output = "";
+    for (let tries = 1; tries <= PROBE_TRIES; tries += 1) {
+      if (tries > 1 && gapMs > 0) {
+        await sleep(gapMs);
+      }
+      const ran = await deps.probe(testCase.probe.run, {
+        cwd: dest,
+        apiUrl: servers.apiUrl,
+        logFile: join(outDir, `probe-${String(tries)}.log`),
+      });
+      output = ran.output;
+      if (output.includes(testCase.probe.expect)) {
+        return undefined;
+      }
+    }
+    return `probe did not print "${testCase.probe.expect}" in ${String(PROBE_TRIES)} tries (got: ${shorten(output) || "nothing"})`;
   } finally {
     await servers.stop();
   }
@@ -467,6 +505,7 @@ async function runTask(
     out: string;
     template: string;
     timeoutMs: number;
+    probeGapMs?: number;
     deps: WireDeps;
   }
 ): Promise<TaskResult> {
@@ -498,6 +537,9 @@ async function runTask(
         `could not make the copy: ${error instanceof Error ? error.message : String(error)}`
       );
     }
+    if (testCase.secrets !== undefined) {
+      await writeSecrets(dest, testCase.secrets);
+    }
     const out = await input.deps.call({
       testCase,
       cwd: dest,
@@ -523,7 +565,13 @@ async function runTask(
       if (problems.length > 0) {
         problems.push("probe not run: an earlier check failed");
       } else {
-        const probe = await probeProblem(testCase, dest, outDir, input.deps);
+        const probe = await probeProblem(
+          testCase,
+          dest,
+          outDir,
+          input.deps,
+          input.probeGapMs ?? PROBE_GAP_MS
+        );
         if (probe !== undefined) {
           problems.push(probe);
         }
@@ -554,6 +602,8 @@ export async function runWiring(input: {
   template: string;
   concurrency: number;
   gapMs: number;
+  /** The wait between probe tries; `PROBE_GAP_MS` when unset. */
+  probeGapMs?: number;
   timeoutMs: number;
   deps: WireDeps;
   log?: (line: string) => void;

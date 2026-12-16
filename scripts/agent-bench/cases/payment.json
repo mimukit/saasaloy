@@ -25,6 +25,12 @@
       "queue-memory"
     ],
     "provider": { "key": "PAYMENT_PROVIDER", "value": "bkash" },
+    "secrets": {
+      "BKASH_APP_KEY": "bench-placeholder-app-key",
+      "BKASH_APP_SECRET": "bench-placeholder-app-secret",
+      "BKASH_USERNAME": "bench-placeholder-user",
+      "BKASH_PASSWORD": "bench-placeholder-password"
+    },
     "env": [
       "PAYMENT_PROVIDER",
       "BKASH_APP_KEY",
@@ -40,6 +46,10 @@
     "need": "Take one-off card and mobile wallet charges in Bangladesh through the SSLCOMMERZ hosted checkout, with our SSLCOMMERZ store id and password.",
     "modules": ["payment", "payment-sslcommerz"],
     "provider": { "key": "PAYMENT_PROVIDER", "value": "sslcommerz" },
+    "secrets": {
+      "SSLCOMMERZ_STORE_ID": "bench-placeholder-store",
+      "SSLCOMMERZ_STORE_PASSWORD": "bench-placeholder-store-password"
+    },
     "env": [
       "PAYMENT_PROVIDER",
       "SSLCOMMERZ_STORE_ID",

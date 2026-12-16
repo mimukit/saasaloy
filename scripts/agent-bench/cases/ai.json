@@ -16,6 +16,7 @@
     "modules": ["ai", "ai-gateway"],
     "allowed": ["ai-sdk"],
     "provider": { "key": "AI_PROVIDER", "value": "gateway" },
+    "secrets": { "AI_GATEWAY_API_KEY": "sk-or-v1-bench-placeholder" },
     "env": ["AI_PROVIDER", "AI_GATEWAY_URL", "AI_GATEWAY_API_KEY"]
   }
 ]

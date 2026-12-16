@@ -22,6 +22,10 @@
     "need": "Keep cached lookups under a key in our Upstash Redis database, which other projects share, so every key needs a prefix of its own.",
     "modules": ["kv", "kv-upstash"],
     "provider": { "key": "KV_PROVIDER", "value": "upstash" },
+    "secrets": {
+      "UPSTASH_REDIS_REST_URL": "https://bench-placeholder.upstash.io",
+      "UPSTASH_REDIS_REST_TOKEN": "bench-placeholder-upstash-token"
+    },
     "env": [
       "KV_PROVIDER",
       "UPSTASH_REDIS_REST_URL",

@@ -26,6 +26,12 @@ export interface Case {
    */
   allowed?: string[];
   provider?: { key: string; value: string };
+  /**
+   * Placeholder values for the vendor secrets the need says the owner already has. The
+   * wiring stage writes them into the copy's `packages/env/.env` before the call, and the
+   * selection stage never does, because the keys would give its answer away.
+   */
+  secrets?: Record<string, string>;
   /** Required env keys only: a key in a descriptor's `envOptional` is not expected. */
   env: string[];
   probe?: Probe;
@@ -168,6 +174,19 @@ function shapeProblems(where: string, value: unknown): string[] {
   if (record.allowed !== undefined && !isStringList(record.allowed)) {
     problems.push(`${where}: "allowed" must be a list of module names`);
   }
+  if (
+    record.secrets !== undefined &&
+    (typeof record.secrets !== "object" ||
+      record.secrets === null ||
+      Array.isArray(record.secrets) ||
+      !Object.values(record.secrets).every(
+        (secret) => typeof secret === "string" && secret !== ""
+      ))
+  ) {
+    problems.push(
+      `${where}: "secrets" must map env keys to non-empty placeholder values`
+    );
+  }
   if (!isStringList(record.env)) {
     problems.push(`${where}: "env" must be a list of env keys`);
   }
@@ -207,6 +226,7 @@ function shapeProblems(where: string, value: unknown): string[] {
     "modules",
     "allowed",
     "provider",
+    "secrets",
     "env",
     "probe",
   ]);
@@ -294,6 +314,13 @@ function caseProblems(
     problems.push(
       `${where}: the provider key ${testCase.provider.key} is missing from "env"`
     );
+  }
+  for (const key of Object.keys(testCase.secrets ?? {})) {
+    if (!testCase.env.includes(key) || key === testCase.provider?.key) {
+      problems.push(
+        `${where}: secret "${key}" is not one of the case's env keys other than the provider key`
+      );
+    }
   }
   // The agent learns the route and the text only from the need, so both must be in it.
   if (

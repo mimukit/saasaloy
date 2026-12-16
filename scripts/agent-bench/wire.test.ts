@@ -31,6 +31,7 @@ import {
   selectionLabel,
   staticProblems,
   tellsToSet,
+  writeSecrets,
   wiredModules,
 } from "./wire.ts";
 import type { TaskResult, WireDeps } from "./wire.ts";
@@ -454,17 +455,19 @@ describe("runWiring with the fake agent", () => {
   // Each task id picks the fake agent's behaviour and what the probe answers.
   const tasks: Record<
     string,
-    { env: Record<string, string>; probe?: string; remote?: boolean }
+    { env: Record<string, string>; probe?: string[]; remote?: boolean }
   > = {
-    wired: { env: wired, probe: "files ok" },
+    wired: { env: wired, probe: ["files ok"] },
     "skip-add": { env: { ...wired, FAKE_AGENT_WIRE: "skip" } },
     "red-check": { env: { ...wired, FAKE_AGENT_BREAK: "1" } },
-    "failed-probe": { env: wired, probe: "404 Not Found" },
+    "failed-probe": { env: wired, probe: ["404 Not Found"] },
+    "late-probe": { env: wired, probe: ["files pending", "files ok"] },
     "at-limit": { env: { ...wired, FAKE_AGENT_SLEEP_MS: "20000" } },
-    pushed: { env: wired, probe: "files ok", remote: true },
+    pushed: { env: wired, probe: ["files ok"], remote: true },
   };
   const removed: string[] = [];
   const stopped: string[] = [];
+  const probeTries: Record<string, number> = {};
 
   const deps: WireDeps = {
     makeCopy: async (dest, testCase) => {
@@ -522,7 +525,11 @@ describe("runWiring with the fake agent", () => {
     }),
     probe: async (command, { apiUrl, logFile }) => {
       assert.equal(command, STORAGE_LOCAL.probe?.run);
-      const output = tasks[apiUrl.split("/").at(-1) ?? ""]?.probe ?? "";
+      const id = apiUrl.split("/").at(-1) ?? "";
+      const tries = (probeTries[id] ?? 0) + 1;
+      probeTries[id] = tries;
+      const answers = tasks[id]?.probe ?? [""];
+      const output = answers[Math.min(tries, answers.length) - 1] ?? "";
       writeFileSync(logFile, output);
       return { code: 0, output, timedOut: false };
     },
@@ -532,7 +539,7 @@ describe("runWiring with the fake agent", () => {
     },
   };
 
-  it("passes a wired task and fails a skipped add, a red check, a failed probe, the limit and a remote", async () => {
+  it("passes a wired task and a probe that answers late, and fails a skipped add, a red check, a failed probe, the limit and a remote", async () => {
     const template = readFileSync(WIRE_PROMPT_FILE, "utf-8");
     const results = await runWiring({
       tasks: Object.keys(tasks).map((id) => ({
@@ -544,6 +551,7 @@ describe("runWiring with the fake agent", () => {
       template,
       concurrency: 2,
       gapMs: 0,
+      probeGapMs: 0,
       timeoutMs: 3000,
       deps,
     });
@@ -564,7 +572,12 @@ describe("runWiring with the fake agent", () => {
         [
           "failed-probe",
           "FAIL",
-          'probe did not print "files ok" (got: 404 Not Found)',
+          'probe did not print "files ok" in 3 tries (got: 404 Not Found)',
+        ],
+        [
+          "late-probe",
+          "PASS",
+          'static checks, pnpm check and probe "files ok"',
         ],
         ["at-limit", "FAIL", "stopped at limit"],
         [
@@ -578,13 +591,18 @@ describe("runWiring with the fake agent", () => {
     assert.equal(wiredResult?.turns, 2);
     assert.equal(wiredResult?.costUsd, 0.01);
     assert.deepEqual(wiredResult?.modules, ["storage", "storage-memory"]);
-    assert.equal(results[4]?.turns, "unknown");
-    assert.equal(removed.length, 6);
+    assert.equal(results[5]?.turns, "unknown");
+    assert.equal(removed.length, 7);
+    assert.deepEqual(probeTries, {
+      "failed-probe": 3,
+      "late-probe": 2,
+      wired: 1,
+    });
     assert.deepEqual(
       stopped
         .map((path) => path.split("/").at(-1) ?? "")
         .toSorted((a, b) => a.localeCompare(b)),
-      ["failed-probe", "wired"]
+      ["failed-probe", "late-probe", "wired"]
     );
     const seen = JSON.parse(
       readFileSync(
@@ -642,6 +660,20 @@ describe("runWiring with the fake agent", () => {
     assert.equal(
       tellsToSet("EMAIL_PROVIDER=console", "EMAIL_PROVIDER", "resend"),
       false
+    );
+  });
+
+  it("writes a case's secrets into packages/env/.env, replacing a line that names the key", async () => {
+    const copy = join(dir, "secrets");
+    mkdirSync(join(copy, "packages/env"), { recursive: true });
+    writeFileSync(
+      join(copy, "packages/env/.env"),
+      "EMAIL_PROVIDER=console\nRESEND_API_KEY=\n"
+    );
+    await writeSecrets(copy, { RESEND_API_KEY: "re_x", OTHER: "y" });
+    assert.equal(
+      readFileSync(join(copy, "packages/env/.env"), "utf-8"),
+      "EMAIL_PROVIDER=console\nRESEND_API_KEY=re_x\nOTHER=y\n"
     );
   });
 
