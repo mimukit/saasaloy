@@ -15,7 +15,7 @@
 //                       asks to confirm before writing. `--yes` (or a non-TTY) skips
 //                       the prompts and applies every eligible bump.
 //   pnpm deps:check   → read-only drift report that exits non-zero on actionable drift
-//                       (this script with --check) — the CI gate, not the daily command.
+//                       (this script with --check); the scheduled `modules` workflow runs it.
 //   --dry-run         → print the report and the "would update" preview, then stop. Never
 //                       opens the picker and never writes — a pure preview of a default apply.
 //

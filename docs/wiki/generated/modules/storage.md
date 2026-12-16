@@ -291,7 +291,7 @@ If a new provider would need more than one file and a registration patch, the co
 
 #### Known gaps
 
-- There is no `saasaloy migrate storage`. Swapping providers copies bytes by hand, and no migration is promised (ADR 0035).
+- There is no `saasaloy migrate storage`. Swapping providers copies bytes by hand, and no migration is promised (ADR 0037).
 
 #### Removal
 

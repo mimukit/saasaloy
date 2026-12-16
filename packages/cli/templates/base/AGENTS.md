@@ -78,7 +78,7 @@ Run a command in one package with `pnpm --filter <package-name> <command>` (`pnp
 
 - **pnpm** — non-auth settings live in `pnpm-workspace.yaml` (camelCase), never `.npmrc`. Exact versions are pinned (`saveExact`).
 - **TypeScript + ESM.** Internal packages are consumed JIT (no build step) via `workspace:*`.
-- **Add features, don't hand-wire them.** Prefer `saasaloy add <module>` over manually creating routes/schema/auth. Before you build a capability yourself, run `saasaloy list --json` and read each module's `description`: payments, uploads, notifications, teams and many more already exist as modules. Most of what a module contributes is a file dropped at a convention-based extension point; the rest is a small reversible patch on a file that has to name its entries statically. An api route is the second kind — `saasaloy add` edits `apps/api/src/index.ts` to add one `.route()` link and its import, and `saasaloy remove` takes both out again. Do not add a route by dropping a file into `apps/api/src/routes/` and expecting it to mount: nothing globs that folder, and the entry file's `AppType` is what the typed `hc` client reads.
+- **Add features, don't hand-wire them.** Prefer `saasaloy add <module>` over manually creating routes/schema/auth. Before you build a capability yourself, run `saasaloy list --json` and read each module's `description`: payments, uploads, notifications, teams and many more already exist as modules. Most of what a module contributes is a file dropped at a convention-based extension point; the rest is a small reversible patch on a file that has to name its entries statically. An api route is the second kind — `saasaloy add` writes one `.route()` link and its import into `apps/api/src/routes.generated.ts`, which `apps/api/src/index.ts` calls, and `saasaloy remove` takes both out again. Do not add a route by dropping a file into `apps/api/src/routes/` and expecting it to mount: nothing globs that folder, and the entry file's `AppType` is what the typed `hc` client reads.
 
 ### The `@repo/env` Environment Layer
 
@@ -112,12 +112,13 @@ It is a frozen plain object, built once at module load. It has **zero runtime de
 
 **The landing copy is not config.** Prices, tier ids and every sentence on the page stay in `@repo/ui/content/landing.ts`.
 
-Four files, and only one is yours:
+Five files, and only one is yours:
 
 | Path | Who owns it |
 |------|-------------|
 | `src/project.ts` | **You.** The only file here you edit. Nothing overwrites it. |
-| `src/sections.ts` | The section registry. `saasaloy add` patches one line in; don't hand-edit the array. |
+| `src/sections.ts` | The base template. The section registry: it spreads `sections.generated.ts`. A section of your own goes after the spread. |
+| `src/sections.generated.ts` | The CLI. `saasaloy add` and `remove` rewrite it on every run; never edit it. |
 | `src/sections/<key>.ts` | The module that installed it (`app` is the base's). |
 | `src/define.ts` | The base template. The composition core. |
 

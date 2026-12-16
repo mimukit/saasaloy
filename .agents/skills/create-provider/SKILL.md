@@ -551,7 +551,7 @@ out of the descriptor's `files` list so it never ships. `queue-memory` and `kv-m
 **Interface:** `SubscriptionProvider` in `packages/subscription/src/provider.ts`. `subscription-stripe` is the
 vendor flavour, `subscription-console` is the local one, and the capability's runbook is
 `modules/subscription/skills/saasaloy-subscription/SKILL.md`. Read
-[ADR 0034](../../../docs/adr/adr-0034-subscription-tables-are-a-projection-of-the-vendors-record-2026-09-08.md)
+[ADR 0034](../../../docs/adr/0034-adr-billing-tables-are-a-projection-of-the-vendors-record-2026-09-08.md)
 before you start: it is what makes a payment capability take providers even though the project owns
 the table.
 

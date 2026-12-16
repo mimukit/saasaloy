@@ -99,7 +99,6 @@ The module ships the table once:
 | `packages/validators/src/waitlist.ts` | validators' one-file-per-feature rule — `@repo/validators/waitlist` |
 | `packages/ui/src/blocks/waitlist.tsx` | ui's blocks folder — one file, one component export, same as every base block |
 | `apps/web/src/components/WaitlistForm.tsx` | the app's own island — supplies the block's `onSubmit` |
-| `apps/web/src/types/waitlist-env.d.ts` | ambient `ImportMetaEnv` augmentation (see below) |
 
 **The block is presentational and the app supplies the behaviour.** `Waitlist` renders the panel,
 owns the form's own state, and takes a required `onSubmit`. It imports React and three ui
@@ -224,18 +223,7 @@ same value. Widen the accepted input by editing that file, not the route.
 
 #### `PUBLIC_API_URL`
 
-`WaitlistForm.tsx` builds a typed client, `hc<AppType>(import.meta.env.PUBLIC_API_URL ??
-"http://localhost:4000")`, and calls `api.waitlist.$post({ json: { email } })`. The fallback matches
-the api Worker's pinned local dev port — `:4000`, fixed with `strictPort` in `vite.config.ts` and
-`dev.port` in `wrangler.jsonc` so it can't drift — so a fresh project needs **no env var in dev**.
-Set `PUBLIC_API_URL` at web build time once the api Worker has a real (non-localhost) URL — e.g. its
-deployed `*.workers.dev` address or a custom domain.
-
-`waitlist-env.d.ts` augments the bundler's `ImportMetaEnv` with `PUBLIC_API_URL` so the read
-typechecks. It's a global ambient `interface` in its own file — TypeScript merges same-named
-interfaces across files, so a future feature can add its own env var the same way without
-touching this one. It sits in `apps/web` rather than `packages/ui`, because the env read sits there
-too — the block takes a function and never looks at `import.meta.env`.
+`WaitlistForm.tsx` builds a typed client, `hc<AppType>(webEnv().PUBLIC_API_URL)`, and calls `api.waitlist.$post({ json: { email } })`. The base template's `apps/web/src/env.ts` declares and validates `PUBLIC_API_URL`, so the read typechecks and needs no ambient declaration. There is no fallback: an unset key fails the web build and names the key, so a production bundle never calls `http://localhost:4000`. In dev, `pnpm env:setup` (through `pnpm dev:ports`) writes the api's local origin into `apps/web/.env.local`. For production, set `PUBLIC_API_URL` to the api Worker's real URL, such as its `*.workers.dev` address or a custom domain. The env read sits in `apps/web` and not in `packages/ui`, because the block takes a function and never reads `import.meta.env`.
 
 #### Duplicate submissions are a success, not an error
 
