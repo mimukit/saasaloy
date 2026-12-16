@@ -242,8 +242,8 @@ describe("growaloy: success", () => {
     assert.deepEqual(Object.keys(calls[0].body).toSorted(), ["body", "to"]);
   });
 
-  it("passes a body of exactly 1600 UTF-16 units, emoji included", async () => {
-    await growaloy().send(ENV, message({ body: "😀".repeat(800) }));
+  it("passes a body of exactly 1600 code points, emoji included", async () => {
+    await growaloy().send(ENV, message({ body: "😀".repeat(1600) }));
     assert.equal(calls.length, 1);
   });
 });
@@ -276,9 +276,9 @@ describe("growaloy: refused before any request", () => {
       "message_too_long",
     ],
     [
-      "a body of 1601 UTF-16 units with emoji",
+      "a body of 1601 code points with emoji",
       ENV,
-      { body: `${"😀".repeat(800)}a` },
+      { body: "😀".repeat(1601) },
       "message_too_long",
     ],
     [

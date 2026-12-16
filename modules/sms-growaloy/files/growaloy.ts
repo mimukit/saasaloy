@@ -36,8 +36,8 @@ const REQUEST_TIMEOUT_MS = 15_000;
 const MAX_RECIPIENTS = 1000;
 const MAX_KEY_LENGTH = 128;
 /**
- * Counted in UTF-16 units (`body.length`), the same as Growaloy's count or stricter. If the
- * gateway counts code points, an emoji body between the two counts is refused here only.
+ * Counted in code points, as Growaloy counts it: a live probe on 2026-12-16 took 1600 emoji
+ * (3200 UTF-16 units) and refused 1601. `body.length` would refuse valid emoji bodies.
  */
 const MAX_BODY_LENGTH = 1600;
 
@@ -106,10 +106,11 @@ export function growaloy(): SmsProvider {
         );
       }
 
-      if (message.body.length > MAX_BODY_LENGTH) {
+      const bodyLength = [...message.body].length;
+      if (bodyLength > MAX_BODY_LENGTH) {
         throw new SmsError(
           "message_too_long",
-          `growaloy: the body has ${message.body.length} characters. Growaloy takes at ` +
+          `growaloy: the body has ${bodyLength} characters. Growaloy takes at ` +
             `most ${MAX_BODY_LENGTH}.`
         );
       }

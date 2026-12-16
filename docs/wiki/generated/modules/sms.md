@@ -450,7 +450,7 @@ What this provider does differently:
 - **The retry rule depends on your key.** A timeout (15 seconds), a network error, a 5xx and an unreadable 2xx or 5xx body are `provider_error` with `retryable: true` only when you passed `idempotencyKey`; without one they are `retryable: false`. A 429 is `rate_limited`, retryable either way, because Growaloy sent and charged nothing. A refused redirect and every 4xx are never retryable.
 - **A replay is checked.** A repeated key answers with the first send's messages and charges nothing, and Growaloy does not read the new body or numbers. When the answer's body or recipients differ from the request, the provider throws `invalid_message` naming the key, so a reused key never hides a new message.
 - **Opted-out numbers.** Growaloy lists numbers that opted out in `skipped`; they get nothing and cost nothing. When every recipient is skipped, the send raises `opted_out` with `providerCode: "skipped"`. When only some are, the send succeeds and the skipped numbers get nothing.
-- **Limits.** At most 1000 recipients per send and a body of at most 1600 characters, counted in UTF-16 units (an emoji counts as two). Over the recipient cap the provider raises `invalid_message`, over the body cap `message_too_long`, and over 128 characters in the key `invalid_message`, all before any request. Put a larger broadcast on the `queue` capability.
+- **Limits.** At most 1000 recipients per send and a body of at most 1600 characters, counted in code points as Growaloy counts them (an emoji counts as one). Over the recipient cap the provider raises `invalid_message`, over the body cap `message_too_long`, and over 128 characters in the key `invalid_message`, all before any request. Put a larger broadcast on the `queue` capability.
 - **One charge per batch.** When the wallet cannot pay for every recipient, Growaloy sends nothing and the provider raises `account_error` with `providerCode: "insufficient_balance"`. After a top-up, the same call with the same key goes through.
 - **Bangladesh only.** Every recipient must be `+880` followed by ten digits. Any other number raises `invalid_number` before the request.
 
@@ -485,7 +485,7 @@ than marketing ones.** If you are unsure which one you're sending, you're sendin
 
 `sms-bulksmsdhaka` raises `rate_limited`, from the gateway's `RATE_LIMITED` and `FLOOD_LIMIT` codes. Only `RATE_LIMITED` is retryable.
 
-`sms-growaloy` raises `message_too_long` for a body over 1600 characters, and `opted_out` when every recipient is skipped. Its UTF-16 count is the same as Growaloy's or stricter; a live probe of the vendor's count is still owed.
+`sms-growaloy` raises `message_too_long` for a body over 1600 characters, and `opted_out` when every recipient is skipped. A live probe on 2026-12-16 showed that Growaloy counts code points (1600 emoji pass, 1601 fail), and the provider counts the same way.
 
 `sms-khudebarta` exercises two contracts that `sms-console` could not. It requires a sender, so it raises `invalid_message` when `from` is missing. It has an account to fail, so `account_error` now has a source: a bad key, an empty balance, an unapproved sender id or a blocked account.
 
