@@ -124,7 +124,7 @@ modules/sms-growaloy/
 
 Rejected: a provider-made UUID with no core change. It ships with no core change, but it leaves Growaloy's main benefit unused and every timeout stays unsafe to retry. Rejected: one request per recipient, which costs one subrequest per number and hides nothing that the batch answer does not already report per recipient.
 
-### Phase 1: account and key check
+### Phase 1: account and key check (#450)
 
 Attended: the owner's Growaloy organization and an API key with `messages:write`.
 
@@ -136,7 +136,7 @@ Attended: the owner's Growaloy organization and an API key with `messages:write`
 
 Done when: this plan holds the five recorded answers, they match the shapes in "The vendor contract" or the plan names each difference, and the "Body cap" row names the count Growaloy uses.
 
-### Phase 2: idempotency key in the core
+### Phase 2: idempotency key in the core (#450)
 
 - `SmsMessage.idempotencyKey?: string` in `modules/sms/files/src/provider.ts`, with a JSDoc: what it is for, make it from the event (`otp-<attempt>-<n>`, `order-<id>-shipped`), a new key per new message, and a provider without vendor support ignores it.
 - Rewrite the `RETRYABLE_CODES` comment to state the new rule from Design decisions.
@@ -147,7 +147,7 @@ Done when: this plan holds the five recorded answers, they match the shapes in "
 
 Done when: `pnpm test:modules` passes with the new core tests, and the existing provider tests pass with no change.
 
-### Phase 3: descriptor and env preset
+### Phase 3: descriptor and env preset (#450)
 
 - `registry-item.json` copied from `sms-bulksmsdhaka`: `dependsOn: ["sms"]`, `needs: ["vendor-account"]`, `stage: "scale"`, the two `files`, the two `entries` rows, `envVars` descriptions in the house style (what it is, where to get it, where it is read, what breaks when it is wrong), `envRequiredWhen`, `envOptional: ["GROWALOY_API_URL"]`.
 - `files/env.ts`: `growaloyEnvPreset` with `requiredWhen`, and `growaloyEnv()`.
@@ -155,7 +155,7 @@ Done when: `pnpm test:modules` passes with the new core tests, and the existing 
 
 Done when: `scripts/env-presets.test.ts` and `scripts/provider-selection.test.ts` pass with the new descriptor, and `files/env.test.ts` passes.
 
-### Phase 4: the provider and its test
+### Phase 4: the provider and its test (#450)
 
 `files/growaloy.ts`, one export `growaloy(): SmsProvider`, as Design decisions sets out: key check, recipient-count check, body-length check, idempotency-key length check, `+880` guard over every recipient, one POST with the Bearer and `Idempotency-Key` headers, timeout and refused redirect, success detection, error map, first message id returned.
 
@@ -175,7 +175,7 @@ Done when: `scripts/env-presets.test.ts` and `scripts/provider-selection.test.ts
 
 Done when: `pnpm test:modules` runs the new test and it passes.
 
-### Phase 5: docs and listings
+### Phase 5: docs and listings (#450)
 
 - `modules/sms/skills/saasaloy-sms/SKILL.md`: the description line, the provider table row, a "Growaloy (Bangladesh)" section (key with `messages:write`, KYC before a real send, the dry run in `curl` to check a key, `SMS_PROVIDER`, no sender), the idempotency key in "Send from a route" with an OTP example, the new retry rule, the opted-out note, the 1000-recipient and 1600-character limits, troubleshooting lines for `unauthorized`, `forbidden`, `insufficient_balance` and `verification_required`, the "Not proven yet" update for `message_too_long`, and the `remove sms` note.
 - `SMS_PROVIDER` description in `modules/sms/registry-item.json` and in `modules/sms/files/src/env-preset.ts`.
@@ -184,7 +184,7 @@ Done when: `pnpm test:modules` runs the new test and it passes.
 
 Done when: `pnpm docs:check` shows no difference and the module catalog test passes.
 
-### Phase 6: idempotency keys in `auth-phone` and `ecommerce`
+### Phase 6: idempotency keys in `auth-phone` and `ecommerce` (#450)
 
 - `modules/ecommerce/files/api/lib/ecommerce/order-flow.ts`, `notifyBuyer`: pass `idempotencyKey: \`order-${order.id}-${status}\`` to `send()`. No retry.
 - `modules/auth-phone/files/auth/phone.ts`, `sendLoginCode`: one `crypto.randomUUID()` per call, passed as the key, and one retry on a retryable `provider_error`, as Design decisions sets out. One `sms_messages` row per call.
@@ -193,7 +193,7 @@ Done when: `pnpm docs:check` shows no difference and the module catalog test pas
 
 Done when: `pnpm scaffold:check --modules=auth-phone,ecommerce,sms-growaloy` passes, which runs the new `*.vitest.ts` cases in a scaffolded project, and a send through `sms-console` from both callers still works with no change the user can see.
 
-### Phase 7: install and live verification
+### Phase 7: install and live verification (#450)
 
 Attended: the organization's KYC approval by Growaloy, and wallet balance for a few messages. This phase blocks the merge.
 
