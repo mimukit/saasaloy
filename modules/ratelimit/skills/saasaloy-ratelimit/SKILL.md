@@ -98,6 +98,30 @@ rateLimit({
 
 It is api's standard error envelope, so a client parses one body for every failure. `Retry-After` is always present and always a whole number of seconds, never `0`. A provider that reports `resetAt` gives the real wait; one that does not gets the policy's period, which is the longest the caller could have to wait.
 
+## Testing a limited route
+
+Pin the clock in every test that counts requests up to a refusal. `kv-memory` counts a fixed window that starts on a clock boundary: a 60-second policy restarts its count at every whole minute. A test on the real clock that sends six requests against a limit of five fails when the requests cross a boundary, because the sixth lands in a new window and passes. The failure is rare and never repeats on a rerun, so it reads as a flaky test.
+
+Fake `Date` only, so database and network calls keep real timers. Set it to the middle of the current window, so a session or token the test creates is not already expired:
+
+```ts
+import { afterEach, beforeEach, vi } from "vitest";
+
+const PERIOD_MS = 60_000; // the policy's periodSeconds × 1000
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const windowStart = Math.floor(Date.now() / PERIOD_MS) * PERIOD_MS;
+  vi.setSystemTime(windowStart + PERIOD_MS / 2);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+```
+
+To test that the count restarts, move the clock past the window with `vi.setSystemTime`. Never `sleep` until the window ends. `kv-memory` keeps its counts for the whole test file, so give each test its own key, such as its own client address.
+
 ## When it lets everything through
 
 Work down this list:
