@@ -44,7 +44,10 @@ const at = (...corners: [number, number][]) => points(...corners.flat());
 const GROUND = 8.8;
 const LOT = 2;
 /** A lot's corner, by its column and row on the 3 x 3 plan. */
-const lot = (a: number, b: number) => [0.6 + 2.8 * a, 0.6 + 2.8 * b];
+const lot = (a: number, b: number): [number, number] => [
+  0.6 + 2.8 * a,
+  0.6 + 2.8 * b,
+];
 
 /**
  * The buildings, back to front: the lot, the height in units, and the step it rises on.

@@ -309,9 +309,12 @@ export default defineConfig({
     // sets `env: { browser: true }` and nothing else, so Node globals have to be
     // added rather than un-applied. These two paths are also exactly what the
     // type-aware `pnpm lint` pass targets — see `lint:types` in package.json.
+    // `import/no-cycle` matches the template's rule, which the overrides above already
+    // apply to the shipped files.
     {
       files: ["packages/cli/src/**", "scripts/**"],
       env: { browser: false, node: true },
+      rules: { "import/no-cycle": ["error", { ignoreTypes: true }] },
     },
 
     // --- Cloudflare Workers surfaces ---------------------------------------
