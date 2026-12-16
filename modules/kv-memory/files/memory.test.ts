@@ -26,6 +26,10 @@ function client(): KvClient {
   return defineKv({ policies: [STRICT], providers: [provider] }).create(ENV);
 }
 
+// Mid-window for every period: on the real clock a run that crosses a period boundary
+// restarts the count and the refusal never comes.
+const MID_WINDOW = Date.UTC(2026, 0, 1, 0, 0, 30);
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
@@ -147,7 +151,8 @@ describe("memory kv provider", () => {
     );
   });
 
-  it("counts a fixed window in consume, and reports remaining and resetAt", async () => {
+  it("counts a fixed window in consume, and reports remaining and resetAt", async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: MID_WINDOW });
     const store = client();
     const before = Date.now();
 
@@ -171,7 +176,8 @@ describe("memory kv provider", () => {
     assert.equal(fourth.remaining, 0);
   });
 
-  it("gives each key its own budget", async () => {
+  it("gives each key its own budget", async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: MID_WINDOW });
     const store = client();
     for (let index = 0; index < 3; index += 1) {
       await store.consume({ key: "1.2.3.4", policy: "strict" });

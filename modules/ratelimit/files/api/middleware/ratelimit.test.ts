@@ -13,7 +13,7 @@
 
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
-import { beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
 
 const KV_CORE = new URL("../../../../kv/files/src/index.ts", import.meta.url)
   .href;
@@ -95,8 +95,17 @@ async function request(middleware, c) {
   return { reached, response: answer ?? c.res };
 }
 
+// Mid-window for the 10-second policy: on the real clock eleven requests that cross a
+// period boundary restart the count and the 429 never comes.
+const MID_WINDOW = Date.UTC(2026, 0, 1, 0, 0, 5);
+
 beforeEach(() => {
   store.reset();
+  mock.timers.enable({ apis: ["Date"], now: MID_WINDOW });
+});
+
+afterEach(() => {
+  mock.timers.reset();
 });
 
 describe("rateLimit middleware", () => {
