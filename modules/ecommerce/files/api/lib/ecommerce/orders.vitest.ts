@@ -1,3 +1,4 @@
+import type { Db } from "@repo/db/client";
 import { setVariantPrice } from "@repo/db/repositories/ecommerce/catalog";
 import {
   cancelExpiredOrders,
@@ -8,8 +9,11 @@ import {
 import { availableFor } from "@repo/db/repositories/ecommerce/stock";
 import { ORDER_STATUSES } from "@repo/ecommerce";
 import { testDatabase } from "@repo/db/testing";
+import { sms } from "@repo/sms";
+import type { ResolvedSmsMessage } from "@repo/sms";
 import { describe, expect, it } from "vitest";
 import { makeVariant, makeZone, orderInput } from "./fixtures";
+import { notifyBuyer } from "./order-flow";
 
 // Orders (plan 0106, "Orders" and grill Q2): an order copies its catalog lines and totals,
 // takes its number from the sequence, records every move as an event, and refuses any
@@ -213,5 +217,45 @@ describe("a product not for sale", () => {
         orderInput(zoneId, [{ quantity: 1, variantId }], { currency: "USD" })
       )
     ).rejects.toMatchObject({ code: "not_for_sale" });
+  });
+});
+
+// The order SMS carries an idempotency key (plan 0140, Phase 6). A recording provider is
+// registered after the generated spread, the way a project adds its own provider, so the
+// test reads the key with no vendor and whatever provider the project installed.
+const recorded: ResolvedSmsMessage[] = [];
+if (!sms.providers.some((provider) => provider.name === "test-recorder")) {
+  sms.providers.push({
+    name: "test-recorder",
+    send: async (_env, message) => {
+      recorded.push(message);
+      return { messageId: `test-${recorded.length}` };
+    },
+  });
+}
+
+describe(notifyBuyer, () => {
+  it("passes order-<order.id>-<status> as the key, the same on a repeat", async () => {
+    const { db, env } = database;
+    const { variantId } = await makeVariant(db, { onHand: 5 });
+    const zoneId = await makeZone(db);
+    const order = await createOrder(
+      db,
+      orderInput(zoneId, [{ quantity: 1, variantId }])
+    );
+    const smsEnv = { ...env, SMS_PROVIDER: "test-recorder" };
+    // The test client is the open transaction; `notifyBuyer` only writes through it.
+    const client = db as unknown as Db;
+    recorded.length = 0;
+
+    await notifyBuyer(client, smsEnv, order, "confirmed");
+    await notifyBuyer(client, smsEnv, order, "confirmed");
+    await notifyBuyer(client, smsEnv, order, "shipped");
+
+    expect(recorded.map((message) => message.idempotencyKey)).toStrictEqual([
+      `order-${order.id}-confirmed`,
+      `order-${order.id}-confirmed`,
+      `order-${order.id}-shipped`,
+    ]);
   });
 });

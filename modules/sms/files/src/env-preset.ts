@@ -21,7 +21,7 @@ export const smsPreset = definePreset({
       .string()
       .min(1)
       .describe(
-        "Which installed provider sends: console, khudebarta, whiteinfobd or bulksmsdhaka. Always required — there is no default."
+        "Which installed provider sends: console, khudebarta, whiteinfobd, bulksmsdhaka or growaloy. Always required — there is no default."
       ),
     SMS_FROM: z
       .string()

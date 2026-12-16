@@ -435,6 +435,7 @@ export const landing = {
           "sms-khudebarta",
           "sms-whiteinfobd",
           "sms-bulksmsdhaka",
+          "sms-growaloy",
           "sms-console",
           "logger-console",
         ],

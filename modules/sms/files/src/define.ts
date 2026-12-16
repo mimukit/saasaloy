@@ -145,6 +145,18 @@ function resolve(env: SmsEnv, message: SmsMessage): ResolvedSmsMessage {
     );
   }
 
+  // Rejected, never trimmed: a blank key is a caller bug, and a vendor that trims would see
+  // no key at all. No length cap here, because the cap is each vendor's (ADR 0078).
+  if (
+    message.idempotencyKey !== undefined &&
+    message.idempotencyKey.trim() === ""
+  ) {
+    throw new SmsError(
+      "invalid_message",
+      "Empty idempotencyKey: leave it out, or name the event this message reports."
+    );
+  }
+
   // `from` is passed through exactly as given, including when it resolves to `undefined`:
   // a provider routing through a pool assigns the sender itself, and one that needs a
   // sender raises `invalid_message` from its own `send()`. See `provider.ts`.

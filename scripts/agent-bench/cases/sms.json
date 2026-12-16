@@ -16,6 +16,14 @@
     "env": ["SMS_PROVIDER", "BULKSMSDHAKA_API_KEY"]
   },
   {
+    "id": "text-growaloy",
+    "need": "Text one-time codes to Bangladeshi phone numbers through the Growaloy gateway, with the API key from our organization there.",
+    "modules": ["sms", "sms-growaloy"],
+    "provider": { "key": "SMS_PROVIDER", "value": "growaloy" },
+    "secrets": { "GROWALOY_API_KEY": "bench-placeholder-growaloy-key" },
+    "env": ["SMS_PROVIDER", "GROWALOY_API_KEY"]
+  },
+  {
     "id": "text-khudebarta",
     "need": "Text one-time codes to Bangladeshi phone numbers through the Khudebarta gateway, with the key and secret from our account there.",
     "modules": ["sms", "sms-khudebarta"],

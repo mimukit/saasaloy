@@ -92,7 +92,7 @@ shipped   -> delivered   staff; the COD cash is confirmed on its own
 shipped   -> returned    staff, or the listener on a COD reject delivery_refused / delivery_failed
 ```
 
-The order number comes from the `order_numbers` sequence, from 1001, shown with `orderNumberPrefix` (`ORD-1001`). The buyer gets one SMS on `confirmed` and one on `shipped`, through `sms`, when the config switches are on.
+The order number comes from the `order_numbers` sequence, from 1001, shown with `orderNumberPrefix` (`ORD-1001`). The buyer gets one SMS on `confirmed` and one on `shipped`, through `sms`, when the config switches are on. Each send carries the idempotency key `order-<order.id>-<status>` (ADR 0078), so a repeated move to the same status sends one SMS under a provider that reads the key, such as `sms-growaloy`. The key uses the order id, never the order number, which is a per-deployment serial and collides when two deployments share one SMS vendor account. `notifyBuyer` does not retry.
 
 ## Checkout and the payment listener
 

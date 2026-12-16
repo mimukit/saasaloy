@@ -42,6 +42,7 @@ This module declares no environment variables.
 Files:
 - `@auth/phone-rules.ts`
 - `@auth/phone.ts`
+- `@api/lib/auth-phone/send-login-code.test.ts`
 - `@auth/plugins/phone-number.ts`
 - `@auth/plugins/phone-account.ts`
 - `@config/sections/auth-phone.ts`
@@ -179,6 +180,7 @@ The body flag is not a security check: anyone may send it. It exists so the sign
 These hold on better-auth 1.7.7. Check them again after a Better Auth upgrade, because `check-reset-code` and the login codes screen read the rows directly.
 
 - Better Auth writes the code to `verifications` before it calls the sender. A failed send leaves a live row and a `failed` `sms_messages` row.
+- `sendLoginCode()` sends one idempotency key per call, a `crypto.randomUUID()` and never the code (ADR 0078). On a `provider_error` with `retryable: true` it sends once more with the same key and no delay, so under `sms-growaloy` a timeout texts the person once. It never retries `rate_limited` or a non-retryable error. It writes one `sms_messages` row per call: `sent` when either try succeeds, `failed` only when the retry fails too. The worst case holds the request for two provider timeouts.
 - The row value is `<code>:<wrong tries>`. A wrong try deletes the row and writes it again with the same code and expiry and one more try.
 - A right code deletes every row for its identifier.
 - Every lookup deletes every expired row in the table.

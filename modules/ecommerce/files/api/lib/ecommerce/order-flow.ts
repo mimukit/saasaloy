@@ -283,7 +283,14 @@ export async function notifyBuyer(
     try {
       const sender = createSms(env);
       ({ provider } = sender);
-      const { messageId } = await sender.send({ body, to: order.contactPhone });
+      // `order.id`, never the order number: the number is a per-deployment serial, and two
+      // deployments that share one SMS vendor account would collide on it. A status is entered
+      // once, so a repeated move to it sends one SMS under a provider that reads the key.
+      const { messageId } = await sender.send({
+        body,
+        idempotencyKey: `order-${order.id}-${status}`,
+        to: order.contactPhone,
+      });
       await logSms(client, {
         ...entry,
         provider,
