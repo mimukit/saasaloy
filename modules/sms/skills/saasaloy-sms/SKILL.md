@@ -1,6 +1,6 @@
 ---
 name: saasaloy-sms
-description: Runbook for the sms capability — a provider-agnostic text sender in packages/sms with per-provider modules (sms-console for development, sms-khudebarta, sms-whiteinfobd and sms-bulksmsdhaka for Bangladesh). Use when sending an SMS from a route, authoring an SMS template, choosing or switching SMS_PROVIDER, estimating what a body costs in segments, writing a custom SMS provider, logging a send to the sms_messages table, counting sends for a send limit, reading the admin SMS log, or working out what consent and STOP handling the project still owes.
+description: Runbook for the sms capability — a provider-agnostic text sender in packages/sms with per-provider modules (sms-console for development, sms-khudebarta, sms-whiteinfobd, sms-bulksmsdhaka and sms-growaloy for Bangladesh). Use when sending an SMS from a route, passing an idempotency key so a retry sends once, authoring an SMS template, choosing or switching SMS_PROVIDER, estimating what a body costs in segments, writing a custom SMS provider, logging a send to the sms_messages table, counting sends for a send limit, reading the admin SMS log, or working out what consent and STOP handling the project still owes.
 ---
 
 # sms — provider-agnostic texting from `packages/sms`
@@ -8,7 +8,7 @@ description: Runbook for the sms capability — a provider-agnostic text sender 
 `packages/sms` (`@repo/sms`) is the capability core: a template convention, a segment
 estimator, and a **provider registry**. It has **zero runtime dependencies** and knows nothing
 about any particular SMS service. Each provider ships as its own module — `sms-console` (dev)
-`sms-khudebarta`, `sms-whiteinfobd` and `sms-bulksmsdhaka` (Bangladesh) today — dropping one file into `src/providers/` and registering itself in the array in
+`sms-khudebarta`, `sms-whiteinfobd`, `sms-bulksmsdhaka` and `sms-growaloy` (Bangladesh) today — dropping one file into `src/providers/` and registering itself in the array in
 `src/index.ts`.
 
 Callers import `@repo/sms`, call `createSms(env)`, and never learn which provider is active.
@@ -53,6 +53,32 @@ before a provider is reached. It does **not** normalize: turning `(415) 555-0123
 a ~145 kB phone-number library and a default country this package can't know. Normalize at your
 edge — a form, a signup handler — and store E.164.
 
+### Idempotency key: make a retry send once
+
+`idempotencyKey` is optional on every send. It names the send, so a vendor that deduplicates on it sends and charges once however many times the same call is retried (ADR 0078). Today `sms-growaloy` is the only provider whose vendor reads it; every other provider ignores it, so passing one is always safe.
+
+- **Make it from the event**, such as `order-<order.id>-shipped`, or one `crypto.randomUUID()` per login-code request. Make a new key for every new message: a reused key can make the vendor answer with the first message and send nothing new. `sms-growaloy` notices that and throws `invalid_message`.
+- **Never put an OTP code, or a hash of one, in the key.** A 6-digit code has 10^6 values, so a hash is easy to reverse, and a key can appear in logs and error text.
+- **An empty or whitespace-only key** raises `invalid_message` before the provider is called. The core does not trim the key and sets no length cap; `sms-growaloy` caps it at 128 characters.
+
+```ts
+// One key per code request. A retry of the same request reuses it, so the person gets one SMS.
+const key = crypto.randomUUID();
+const message = { to: user.phone, ...verificationCode(props), idempotencyKey: key };
+try {
+  await texts.send(message);
+} catch (error) {
+  // `retryable` on provider_error is true only when the vendor deduplicates on the key you sent.
+  if (error instanceof SmsError && error.code === "provider_error" && error.retryable) {
+    await texts.send(message); // same key: a message the first try already sent is not sent again
+  } else {
+    throw error;
+  }
+}
+```
+
+Do not retry `rate_limited` at once: `SmsError` carries no `Retry-After`, and an immediate retry gets the same answer.
+
 ### Awaiting vs. `waitUntil` — decide per message
 
 The package **never retries**, deliberately: a retry loop inside a request handler holds the
@@ -89,7 +115,7 @@ carrying its payload — nobody has a second copy of a one-time code — so a si
 
 | Var | What | Required |
 |---|---|---|
-| `SMS_PROVIDER` | Which registered provider sends: `console`, `khudebarta`, `whiteinfobd`, `bulksmsdhaka`, … | **Always**, even with one provider installed |
+| `SMS_PROVIDER` | Which registered provider sends: `console`, `khudebarta`, `whiteinfobd`, `bulksmsdhaka`, `growaloy`, … | **Always**, even with one provider installed |
 | `SMS_FROM` | Default sender — an E.164 number, a short code, or an alphanumeric id | Only if your provider needs one |
 
 `SMS_PROVIDER` has **no default** on purpose. A default would mean a production deploy can
@@ -188,6 +214,7 @@ numbers that legitimately disagree is worse than one estimate whose name says it
 | `sms-khudebarta` | `khudebarta` | a Khudebarta account, an API key and secret, a registered sender id | `KHUDEBARTA_API_KEY`, `KHUDEBARTA_SECRET_KEY`, optional `KHUDEBARTA_API_URL`; sends to Bangladeshi (`+880`) numbers only |
 | `sms-whiteinfobd` | `whiteinfobd` | a White Info BD account, an API key, a whitelisted caller IP, an approved sender id | `WHITEINFOBD_API_KEY`, optional `WHITEINFOBD_API_URL`; sends to Bangladeshi (`+880`) numbers only |
 | `sms-bulksmsdhaka` | `bulksmsdhaka` | a Bulk SMS Dhaka account, an API key, an approved sender id or non-masking `1234` | `BULKSMSDHAKA_API_KEY`, optional `BULKSMSDHAKA_API_URL`; sends to Bangladeshi (`+880`) numbers only |
+| `sms-growaloy` | `growaloy` | a Growaloy organization approved by Growaloy's verification (KYC), an API key with `messages:write`, wallet balance | `GROWALOY_API_KEY`, optional `GROWALOY_API_URL`; sends to Bangladeshi (`+880`) numbers only; honors `idempotencyKey`; no sender |
 
 Installing another provider is the same command again (`saasaloy add sms-<provider>`). Each provider adds its own row to the `sms.providers` table, so several can be registered at once and `SMS_PROVIDER` picks between them per environment.
 
@@ -298,6 +325,43 @@ What this provider does differently:
 
 Delivery reports, the balance API, the bulk and dynamic endpoints, and the gateway's `Retry-After` header are not wired up. `messageId` is the gateway's `message_id` for the first recipient, as a string.
 
+### Growaloy (Bangladesh)
+
+`sms-growaloy` sends through [Growaloy](https://growaloy.com/), a Bangladeshi SMS gateway, with one HTTPS `POST` to `/v1/messages` that carries the whole recipient list. The API key goes in an `Authorization: Bearer` header and the idempotency key in an `Idempotency-Key` header. It adds no npm dependency and no binding. The vendor's own guide for agents is <https://growaloy.com/docs/sms/agent.md>.
+
+Setup:
+
+1. Create a Growaloy organization and finish its verification (KYC). Until Growaloy approves it, every real send fails with `account_error` and `providerCode: "verification_required"`; only a dry run works.
+2. Create an API key in the app at Settings > API keys. Give it the `messages:write` scope only: the provider reads nothing, so it needs no `messages:read` or `wallets:read`.
+3. Check the key costs nothing with a dry run:
+
+   ```sh
+   curl -sS https://api.growaloy.com/v1/messages \
+     -H "Authorization: Bearer $GROWALOY_API_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{"to":["+8801712345678"],"body":"test","dryRun":true}'
+   ```
+
+   A good key answers with `wouldPassVerification`. A 401 `unauthorized` means a wrong key, and a 403 `forbidden` means the key lacks `messages:write`.
+4. Run `saasaloy add sms-growaloy`.
+5. Put `GROWALOY_API_KEY` in `packages/env/.env` for local work (`saasaloy env` prompts for it, `pnpm env:setup` distributes it), and set it with `wrangler secret put` for a deployed Worker. The env check requires it only while `SMS_PROVIDER=growaloy`, so it may stay blank while you develop on `console`.
+6. Set `SMS_PROVIDER=growaloy`. Keep wallet balance: a send the wallet cannot pay for sends nothing.
+
+Leave `GROWALOY_API_URL` unset unless you send through a test host. It is the host only and defaults to `https://api.growaloy.com`; the provider appends `/v1/messages`. The provider sends the Bearer key to whatever host it names.
+
+What this provider does differently:
+
+- **No sender.** Growaloy picks the route and the sender. The provider ignores `from` and `SMS_FROM`, so `SMS_FROM` can stay set for another installed provider.
+- **Every send carries an idempotency key.** Growaloy refuses a real send without one. With no `idempotencyKey` from the caller, the provider sends a random UUID, so the send works, but a retry cannot repeat that key. Pass your own key to make a retry safe; see "Idempotency key" above.
+- **The retry rule depends on your key.** A timeout (15 seconds), a network error, a 5xx and an unreadable 2xx or 5xx body are `provider_error` with `retryable: true` only when you passed `idempotencyKey`; without one they are `retryable: false`. A 429 is `rate_limited`, retryable either way, because Growaloy sent and charged nothing. A refused redirect and every 4xx are never retryable.
+- **A replay is checked.** A repeated key answers with the first send's messages and charges nothing, and Growaloy does not read the new body or numbers. When the answer's body or recipients differ from the request, the provider throws `invalid_message` naming the key, so a reused key never hides a new message.
+- **Opted-out numbers.** Growaloy lists numbers that opted out in `skipped`; they get nothing and cost nothing. When every recipient is skipped, the send raises `opted_out` with `providerCode: "skipped"`. When only some are, the send succeeds and the skipped numbers get nothing.
+- **Limits.** At most 1000 recipients per send and a body of at most 1600 characters, counted in UTF-16 units (an emoji counts as two). Over the recipient cap the provider raises `invalid_message`, over the body cap `message_too_long`, and over 128 characters in the key `invalid_message`, all before any request. Put a larger broadcast on the `queue` capability.
+- **One charge per batch.** When the wallet cannot pay for every recipient, Growaloy sends nothing and the provider raises `account_error` with `providerCode: "insufficient_balance"`. After a top-up, the same call with the same key goes through.
+- **Bangladesh only.** Every recipient must be `+880` followed by ten digits. Any other number raises `invalid_number` before the request.
+
+`providerCode` carries Growaloy's `error.code` verbatim, or the HTTP status when no code is readable. `messageId` is the `id` of the first message in the answer, and a replay returns the first send's id. Delivery status, the message retry endpoint, contacts, campaigns and the wallet balance are not wired up.
+
 ## Compliance: what the provider handles and what you owe
 
 This is legal exposure, not a feature gap, so it is spelled out rather than left to be discovered.
@@ -327,14 +391,15 @@ than marketing ones.** If you are unsure which one you're sending, you're sendin
 
 `sms-bulksmsdhaka` raises `rate_limited`, from the gateway's `RATE_LIMITED` and `FLOOD_LIMIT` codes. Only `RATE_LIMITED` is retryable.
 
+`sms-growaloy` raises `message_too_long` for a body over 1600 characters, and `opted_out` when every recipient is skipped. Its UTF-16 count is the same as Growaloy's or stricter; a live probe of the vendor's count is still owed.
+
 `sms-khudebarta` exercises two contracts that `sms-console` could not. It requires a sender, so it raises `invalid_message` when `from` is missing. It has an account to fail, so `account_error` now has a source: a bad key, an empty balance, an unapproved sender id or a blocked account.
 
-Two error codes still ship as *contracts*, not as tested behavior, because no installed provider raises them. Neither Khudebarta, White Info BD nor Bulk SMS Dhaka publishes an equivalent for any of them.
+One error code still ships as a *contract*, not as tested behavior, because no installed provider raises it. No shipped vendor publishes an equivalent.
 
 - **`unroutable`**: no shipped provider tells a well-formed number with no route apart from an invalid one.
-- **`message_too_long`**: no shipped provider has a cap.
 
-They are shaped against Twilio's real API rather than guessed at. Treat them as designed but unexercised: if you write a provider and one of them fits badly, say so rather than working around it.
+It is shaped against Twilio's real API rather than guessed at. Treat it as designed but unexercised: if you write a provider and it fits badly, say so rather than working around it.
 
 ## Writing a custom provider in your own project
 
@@ -348,11 +413,15 @@ in `@repo/email`, and it is the one thing a provider copied from that skill gets
   never have left and a duplicate email is a minor annoyance.
 - **The same timeout on SMS may already have been accepted and billed.** A retry buzzes the
   person's phone a second time, charges you twice, and — for a one-time code — issues a second code
-  that invalidates the one they are already typing. Twilio's message-create has no idempotency key,
-  so the caller can't make the retry safe either.
+  that invalidates the one they are already typing. Most vendors, Twilio's message-create
+  included, take no idempotency key, so the caller can't make the retry safe either.
 - So: **an ambiguous failure is `retryable: false`, and a timeout is explicitly non-retryable.**
   `retryable: true` is only for failures where the provider positively confirmed it did **not**
   accept the message — a 429, or a 5xx.
+- **One exception (ADR 0078).** When your vendor deduplicates on a key, and you sent the caller's own
+  `idempotencyKey` to it, an ambiguous failure (a timeout, a network error, a 5xx, an unreadable
+  body) may be `retryable: true`: a retry with the same key returns the first send. A key your
+  provider made up itself does not count, because the caller's retry cannot repeat it.
 - **The core enforces this.** `SmsError` accepts `retryable: true` on `rate_limited` and
   `provider_error` only, and silently drops it on any other code. It does not throw: replacing your
   real failure with a second error about the error constructor would be worse. Don't rely on the
@@ -504,11 +573,11 @@ With `admin` and `database` installed, `sms` adds an **SMS** row to the admin na
 
 ## Removal
 
-Remove the providers first. `sms-console`, `sms-khudebarta`, `sms-whiteinfobd` and `sms-bulksmsdhaka` depend on `sms`, so `remove sms` refuses while any of them is installed. `--force` overrides the refusal, and it leaves the provider broken.
+Remove the providers first. `sms-console`, `sms-khudebarta`, `sms-whiteinfobd`, `sms-bulksmsdhaka` and `sms-growaloy` depend on `sms`, so `remove sms` refuses while any of them is installed. `--force` overrides the refusal, and it leaves the provider broken.
 
 `saasaloy remove sms-<provider>` deletes the provider file, and the render without the module drops its row from `providers.generated.ts`.
 
-`saasaloy remove sms` then deletes the `packages/sms` workspace (`index.ts`, `define.ts`, `provider.ts`, `segments.ts`, `mask-codes.ts`, `templates/verification-code.ts`, `env-preset.ts`) and drops the `api.envPresets` row that adds the sms preset to `apps/api/src/env.generated.ts`. The same run takes the `@repo/sms` line out of `apps/api/package.json`, because the render without the module has no such line. Run `pnpm install` afterwards. A file you edited by hand since `add` stays on disk, untracked, with one line in the report. `remove` does not edit `packages/env/.env`, so delete the `SMS_PROVIDER`, `SMS_FROM` and any provider secret such as `KHUDEBARTA_API_KEY`, `WHITEINFOBD_API_KEY` or `BULKSMSDHAKA_API_KEY` lines by hand.
+`saasaloy remove sms` then deletes the `packages/sms` workspace (`index.ts`, `define.ts`, `provider.ts`, `segments.ts`, `mask-codes.ts`, `templates/verification-code.ts`, `env-preset.ts`) and drops the `api.envPresets` row that adds the sms preset to `apps/api/src/env.generated.ts`. The same run takes the `@repo/sms` line out of `apps/api/package.json`, because the render without the module has no such line. Run `pnpm install` afterwards. A file you edited by hand since `add` stays on disk, untracked, with one line in the report. `remove` does not edit `packages/env/.env`, so delete the `SMS_PROVIDER`, `SMS_FROM` and any provider secret such as `KHUDEBARTA_API_KEY`, `WHITEINFOBD_API_KEY`, `BULKSMSDHAKA_API_KEY` or `GROWALOY_API_KEY` lines by hand.
 
 The `sms_messages` table, its repository and seed slice, and the admin screen leave with `sms`. The deployed table survives: run `pnpm --filter @repo/db db:generate` and review the drop migration before you apply it.
 
@@ -530,6 +599,12 @@ Every route or job that imports `@repo/sms` stops compiling. Search for the impo
 - `SmsError("account_error")` with `providerCode` `"IP_NOT_ALLOWED"`. The Bulk SMS Dhaka account has IP whitelisting on, and the caller's IP is not listed. Turn the whitelist off, or route through a fixed-IP relay as "IP whitelist" describes.
 - `SmsError("account_error")` with `providerCode` `"SENDER_NOT_APPROVED"`. `SMS_FROM` names a sender id Bulk SMS Dhaka has not approved for the account. Wait for the approval, or set `SMS_FROM=1234` to send non-masking.
 - `SmsError("rate_limited")` with `providerCode` `"FLOOD_LIMIT"` and `retryable: false`. The number got three messages from the account in the last ten minutes. Tell the person to wait; a retry now fails again.
+- `SmsError("provider_error")` before any request, from `sms-growaloy`. `GROWALOY_API_KEY` is unset. Set it in `packages/env/.env` and run `pnpm env:setup`, or use `wrangler secret put` for a deployed Worker.
+- `SmsError("account_error")` with `providerCode` `"unauthorized"`. The Growaloy key is wrong, expired or deleted. Create a new one at Settings > API keys.
+- `SmsError("account_error")` with `providerCode` `"forbidden"`. The Growaloy key lacks the `messages:write` scope. Create a key with that scope.
+- `SmsError("account_error")` with `providerCode` `"insufficient_balance"`. The Growaloy wallet cannot pay for the whole batch, so nothing was sent. Top up, then send again with the same key.
+- `SmsError("account_error")` with `providerCode` `"verification_required"`. Growaloy has not approved the organization's verification (KYC) yet. Only a dry run works until it does.
+- `SmsError("invalid_message")` with `idempotency key <key> was used for a different message`, from `sms-growaloy`. The caller reused a key for a new body or new numbers. Make a new key for every new message.
 - `SmsError("provider_error")` with `<provider>: send failed`. The provider threw a raw error. The core wraps it with `retryable: false`, because the gateway may already have accepted and billed the message. Do not retry it blindly.
 - `retryable` is true only for codes in the core's retryable set. A provider cannot mark any other code retryable. Branch on `code`, never on the message.
 
@@ -539,8 +614,8 @@ Every route or job that imports `@repo/sms` stops compiling. Search for the impo
 - **Only `packages/sms` talks to a provider's SDK or endpoint.** Everything else imports
   `@repo/sms` (ADR 0020).
 - **`SMS_PROVIDER` never gets a default**, in code or in an example.
-- **No retry inside the package**, and no retry in a caller on an ambiguous failure. Retry belongs
-  to a queue, and only on `retryable`.
+- **No retry inside the package.** A caller retries only on `retryable`, and on an ambiguous
+  failure only with the same `idempotencyKey` it sent the first time (ADR 0078).
 - **Never truncate a body to fit a segment.** Measure it, tell someone, and send what you were
   given.
 - **Templates stay plain functions** returning `{ body }` — no rendering framework, and no

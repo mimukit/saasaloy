@@ -319,6 +319,7 @@ describe("the real registry", () => {
       "queue-memory",
       "sms-bulksmsdhaka",
       "sms-console",
+      "sms-growaloy",
       "sms-khudebarta",
       "sms-whiteinfobd",
       "storage-cloudflare",
