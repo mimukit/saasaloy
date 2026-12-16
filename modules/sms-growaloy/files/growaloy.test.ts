@@ -475,6 +475,31 @@ describe("growaloy: ambiguous failures", () => {
     assert.equal(error.retryable, true);
   });
 
+  it("keeps a body read that fails mid-stream retryable only with a caller key", async () => {
+    const cut = () => {
+      globalThis.fetch = (() =>
+        Promise.resolve(
+          new Response(
+            new ReadableStream({
+              pull(controller) {
+                controller.error(new DOMException("timed out", "TimeoutError"));
+              },
+            }),
+            { status: 201 }
+          )
+        )) as typeof fetch;
+    };
+
+    cut();
+    const keyed = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
+    assert.equal(keyed.code, "provider_error");
+    assert.equal(keyed.retryable, true);
+
+    cut();
+    const unkeyed = await sendError(ENV, message());
+    assert.equal(unkeyed.retryable, false);
+  });
+
   it("names the status and the first 200 characters of an unreadable body", async () => {
     rawReply(`<html>\n  <body>${"x".repeat(500)}</body>\n</html>`, 502);
     const error = await sendError(ENV, message());

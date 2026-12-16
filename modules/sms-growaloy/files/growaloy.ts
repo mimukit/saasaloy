@@ -171,7 +171,21 @@ export function growaloy(): SmsProvider {
       }
 
       // Read the text first, so a body that is not JSON can still name itself in the error.
-      const text = await response.text();
+      // The timeout also covers this read, and a body cut off mid-read may hide a sent message.
+      let text: string;
+      try {
+        text = await response.text();
+      } catch (error) {
+        throw new SmsError(
+          "provider_error",
+          `growaloy: the response body could not be read (HTTP ${response.status})`,
+          {
+            cause: error,
+            providerCode: String(response.status),
+            retryable: ambiguousRetryable,
+          }
+        );
+      }
       let body: GrowaloyResponse;
       try {
         body = JSON.parse(text) as GrowaloyResponse;
