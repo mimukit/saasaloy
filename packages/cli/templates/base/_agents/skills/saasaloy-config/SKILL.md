@@ -40,12 +40,13 @@ Everything on the landing page, prices and tier ids included, lives in
 the facts more than one workspace reads: the product name, the locale, the legal paths, and
 whatever an installed module's section adds.
 
-## The four files
+## The five files
 
 | Path | Who owns it |
 |------|-------------|
 | `src/project.ts` | **You.** The only file here you are expected to edit. Nothing overwrites it. |
-| `src/sections.ts` | The registry. `saasaloy add` patches one line into it; do not hand-edit the array. |
+| `src/sections.ts` | The base template. The registry: it spreads `sections.generated.ts`. A section of your own goes after the spread. |
+| `src/sections.generated.ts` | The CLI. `saasaloy add` and `remove` rewrite it on every run; never edit it. |
 | `src/sections/<key>.ts` | The module that installed it (`app` belongs to the base template). |
 | `src/define.ts` | The base template. The composition core. |
 
@@ -110,7 +111,7 @@ Four rules:
 ## When an override does not take effect
 
 1. **The section is not installed.** `config.shop` only exists once `saasaloy add shop`
-   has patched `src/sections.ts`. Check the array.
+   has written its row into `src/sections.generated.ts`. Check that file.
 2. **You edited a section file, not `project.ts`.** A module-owned section file may be
    rewritten by `saasaloy update`. Move the edit to `project.ts`.
 3. **You expected a deep merge.** One level below the section is the whole rule; a nested

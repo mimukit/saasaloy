@@ -184,7 +184,7 @@ function strictKey(c: Context, budget: string, who: string): string {
 
 /** Log the 429 a sign-in budget answers. Runs first, so it sees both budgets. */
 const logRateLimited = createMiddleware<GuardEnv>(async (c, next) => {
-  // oxlint-disable-next-line node/callback-return
+  // oxlint-disable-next-line node/callback-return -- Hono's `next` runs the downstream handler; it is not a Node callback
   await next();
   if (c.res.status === 429) {
     logResult(c, "rate_limited", await requestedPhone(c.req.raw));

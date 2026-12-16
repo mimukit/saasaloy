@@ -53,6 +53,7 @@ Files:
 - `@api/routes/tenant.ts`
 - `@api/routes/projects.ts`
 - `@api/routes/projects.test.ts`
+- `@api/routes/tenant-scoping.test.ts`
 - `@db/seed/slices/projects.ts`
 - `@db/column-classes/projects.ts`
 - `@auth/permissions.ts`

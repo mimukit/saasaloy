@@ -4,7 +4,7 @@
 
 ## Status
 
-accepted. Renames the capability [ADR 0034](adr-0034-billing-tables-are-a-projection-of-the-vendors-record-2026-09-08.md) describes; its reasoning still holds under the new name. Withdraws two ADRs that only exist on unmerged branches and were never accepted: `0039-adr-billing-owns-a-provider-callback-surface-and-a-manual-renewal-mode` (PR #169) and `0040-adr-a-payment-method-with-no-api-is-a-billing-provider` (PR #170). Keeps the third, `0040-adr-a-provider-may-depend-on-a-capability-and-own-a-scheduled-job` (PR #171), as an idea to carry into the `payment-bkash` provider under a new number.
+accepted. Renames the capability [ADR 0034](0034-adr-billing-tables-are-a-projection-of-the-vendors-record-2026-09-08.md) describes; its reasoning still holds under the new name. Withdraws two ADRs that only exist on unmerged branches and were never accepted: `0039-adr-billing-owns-a-provider-callback-surface-and-a-manual-renewal-mode` (PR #169) and `0040-adr-a-payment-method-with-no-api-is-a-billing-provider` (PR #170). Keeps the third, `0040-adr-a-provider-may-depend-on-a-capability-and-own-a-scheduled-job` (PR #171), as an idea to carry into the `payment-bkash` provider under a new number.
 
 ## Two capabilities, split by what the contract tracks
 

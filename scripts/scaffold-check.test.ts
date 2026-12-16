@@ -14,7 +14,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { MVP_MODULES, dbSetupArgs, parseArgs } from "./scaffold-check.ts";
+import type { ModuleEntry } from "./release-smoke.ts";
+import {
+  MVP_MODULES,
+  StepError,
+  dbSetupArgs,
+  parseArgs,
+  plannedProjects,
+  withDependencies,
+} from "./scaffold-check.ts";
 
 /** The two `scale` modules the build adds for `agent`'s key sign-in (plan 0110). */
 const AGENT_KEY_MODULES = ["api-keys", "api-keys-user"] as const;
@@ -70,16 +78,105 @@ describe("dbSetupArgs", () => {
   });
 });
 
+const DEFAULTS = {
+  all: false,
+  keep: false,
+  list: false,
+  modules: undefined,
+  project: undefined,
+  unknown: [],
+};
+
 describe("parseArgs", () => {
   it("defaults to deleting the scaffold after a green run", () => {
-    assert.deepEqual(parseArgs([]), { keep: false, unknown: [] });
+    assert.deepEqual(parseArgs([]), DEFAULTS);
   });
 
   it("accepts --keep", () => {
-    assert.deepEqual(parseArgs(["--keep"]), { keep: true, unknown: [] });
+    assert.deepEqual(parseArgs(["--keep"]), { ...DEFAULTS, keep: true });
   });
 
   it("reports an unknown flag", () => {
-    assert.deepEqual(parseArgs(["--kep"]), { keep: false, unknown: ["--kep"] });
+    assert.deepEqual(parseArgs(["--kep"]), { ...DEFAULTS, unknown: ["--kep"] });
+  });
+
+  it("reads --all, --list, --project and a --modules list", () => {
+    assert.deepEqual(
+      parseArgs(["--all", "--list", "--project=full", "--modules=ai, kv,"]),
+      {
+        ...DEFAULTS,
+        all: true,
+        list: true,
+        modules: ["ai", "kv"],
+        project: "full",
+      }
+    );
+  });
+
+  it("reports a --project with no name", () => {
+    assert.deepEqual(parseArgs(["--project="]), {
+      ...DEFAULTS,
+      unknown: ["--project="],
+    });
+  });
+});
+
+const free = (name: string, more: Partial<ModuleEntry> = {}): ModuleEntry => ({
+  conflictsWith: [],
+  name,
+  ...more,
+});
+
+describe("withDependencies", () => {
+  const registry = [
+    free("api"),
+    free("auth", { dependsOn: ["api", "database"] }),
+    free("database", { requiresOneOf: ["database-postgres"] }),
+    free("database-postgres"),
+    free("kv"),
+  ];
+
+  it("adds what the named modules depend on and the first answer to a requiresOneOf", () => {
+    assert.deepEqual(
+      withDependencies(registry, ["auth"]).map((entry) => entry.name),
+      ["api", "auth", "database", "database-postgres"]
+    );
+  });
+
+  it("refuses a module the registry does not hold", () => {
+    assert.throws(() => withDependencies(registry, ["nope"]), StepError);
+  });
+});
+
+describe("plannedProjects", () => {
+  const registry = [
+    free("api"),
+    free("a", { conflictsWith: ["b"] }),
+    free("b", { conflictsWith: ["a"] }),
+  ];
+  const none = { all: false, modules: undefined, project: undefined };
+
+  it("plans the one MVP project by default", () => {
+    assert.deepEqual(plannedProjects(registry, none), [
+      { modules: [...MVP_MODULES], name: "mvp" },
+    ]);
+  });
+
+  it("puts conflicting modules in separate projects under --all", () => {
+    assert.deepEqual(
+      plannedProjects(registry, { ...none, all: true }).map((p) => p.name),
+      ["full-a", "full-b"]
+    );
+  });
+
+  it("cuts the plan to the --project named, and refuses a name it did not plan", () => {
+    assert.deepEqual(
+      plannedProjects(registry, { ...none, all: true, project: "full-b" }),
+      [{ modules: ["b", "api"], name: "full-b" }]
+    );
+    assert.throws(
+      () => plannedProjects(registry, { ...none, all: true, project: "x" }),
+      StepError
+    );
   });
 });

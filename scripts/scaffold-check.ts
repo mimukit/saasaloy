@@ -17,6 +17,13 @@
 //      filling each key with no default the way the build skill does;
 //   5. `pnpm check`: typecheck, lint, test and build.
 //
+// With `--all` it checks every module in `modules/` instead, in the projects
+// `fullScaffolds()` plans: modules that conflict land in separate projects. The scheduled
+// `modules` workflow runs one project per matrix job, named by `--project=<name>`, and
+// reads the names from `--list`. `--modules=a,b` plans the projects for the named modules
+// and what they depend on, for a run limited to a few. A module's shipped `*.vitest.ts`
+// files reach the project because testing is on, and its `pnpm check` runs them.
+//
 // The database is Postgres. With `SCAFFOLD_DATABASE_SERVER` set to a connection string
 // with CREATEDB rights, `db:setup --server` creates the project's database on that server;
 // CI sets it to its `postgres:18` service container. Unset or empty, `db:setup` starts the
@@ -27,21 +34,26 @@
 // `.dev/scaffold-check/`, and a green run deletes it unless `--keep` is passed. A red run
 // keeps it, so the failure can be read in place.
 //
-// Imports nothing but node: builtins, the smoke script's env helpers and the e2e script's
-// `DATABASE_URL` writer. Node 24 strips the
+// Imports nothing but node: builtins, the smoke script's env helpers and project planner,
+// and the e2e script's `DATABASE_URL` writer. Node 24 strips the
 // types, so there is no build step; `pnpm typecheck` checks it via tsconfig.scripts.json.
 
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
-import { localEnvValue, missingEnvKeys } from "./release-smoke.ts";
+import {
+  fullScaffolds,
+  localEnvValue,
+  missingEnvKeys,
+  readModules,
+} from "./release-smoke.ts";
+import type { FullScaffold, ModuleEntry } from "./release-smoke.ts";
 import { withDatabaseUrl } from "./verify-e2e.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const scratch = join(root, ".dev/scaffold-check");
 const projectName = "mvp";
-const projectDir = join(scratch, projectName);
 const registryDir = join(root, "modules");
 const cliBin = join(root, "packages/cli/dist/index.js");
 
@@ -79,9 +91,20 @@ const INSTALL = ["install", "--no-frozen-lockfile"] as const;
 export interface CheckOptions {
   /** Leave `.dev/scaffold-check/` in place after a green run. */
   keep: boolean;
+  /** Check every module in `modules/`, not only `MVP_MODULES`. */
+  all: boolean;
+  /** Check the named modules and their dependencies, from `--modules=a,b`. */
+  modules: string[] | undefined;
+  /** Check this one planned project, from `--project=<name>`. */
+  project: string | undefined;
+  /** Print the planned project names as a JSON array and stop. */
+  list: boolean;
   /** Flags and positionals this script does not accept. */
   unknown: string[];
 }
+
+/** One project this script scaffolds, and the modules it adds. */
+export type Project = FullScaffold;
 
 /**
  * The `db:setup` arguments for a `SCAFFOLD_DATABASE_SERVER` value: `--server` when it names
@@ -108,10 +131,105 @@ export async function pointAtServer(
 
 /** Split this script's argv. Exported for its own test. */
 export function parseArgs(argv: string[]): CheckOptions {
-  return {
-    keep: argv.includes("--keep"),
-    unknown: argv.filter((arg) => arg !== "--keep"),
+  const options: CheckOptions = {
+    all: false,
+    keep: false,
+    list: false,
+    modules: undefined,
+    project: undefined,
+    unknown: [],
   };
+  for (const arg of argv) {
+    if (arg === "--keep") {
+      options.keep = true;
+    } else if (arg === "--all") {
+      options.all = true;
+    } else if (arg === "--list") {
+      options.list = true;
+    } else if (arg.startsWith("--modules=")) {
+      options.modules = arg
+        .slice("--modules=".length)
+        .split(",")
+        .map((name) => name.trim())
+        .filter((name) => name !== "");
+    } else if (arg.startsWith("--project=") && arg.length > 10) {
+      options.project = arg.slice("--project=".length);
+    } else {
+      options.unknown.push(arg);
+    }
+  }
+  return options;
+}
+
+/**
+ * The named modules with every module they depend on. A `requiresOneOf` nothing in the
+ * set answers takes its first option, because `add --yes` refuses it unanswered.
+ * Exported for its own test.
+ */
+export function withDependencies(
+  registry: readonly ModuleEntry[],
+  named: readonly string[]
+): ModuleEntry[] {
+  const entries = new Map(registry.map((entry) => [entry.name, entry]));
+  const unknown = named.filter((name) => !entries.has(name));
+  if (unknown.length > 0) {
+    throw new StepError(`unknown module(s): ${unknown.join(", ")}`);
+  }
+  const picked = new Set<string>();
+  const visit = (name: string): void => {
+    if (picked.has(name)) {
+      return;
+    }
+    picked.add(name);
+    for (const dependency of entries.get(name)?.dependsOn ?? []) {
+      visit(dependency);
+    }
+  };
+  for (const name of named) {
+    visit(name);
+  }
+  let size = -1;
+  while (size !== picked.size) {
+    size = picked.size;
+    for (const name of picked) {
+      const options = entries.get(name)?.requiresOneOf ?? [];
+      const first = options[0];
+      if (first !== undefined && !options.some((o) => picked.has(o))) {
+        visit(first);
+      }
+    }
+  }
+  return registry.filter((entry) => picked.has(entry.name));
+}
+
+/**
+ * The projects a run checks: the one MVP project by default, every module with `--all`,
+ * or the named modules with `--modules`, cut to one project by `--project`. Exported for
+ * its own test.
+ */
+export function plannedProjects(
+  registry: readonly ModuleEntry[],
+  options: Pick<CheckOptions, "all" | "modules" | "project">
+): Project[] {
+  let projects: Project[];
+  if (options.modules !== undefined && options.modules.length > 0) {
+    projects = fullScaffolds(withDependencies(registry, options.modules));
+  } else if (options.all) {
+    projects = fullScaffolds(registry);
+  } else {
+    projects = [{ modules: [...MVP_MODULES], name: projectName }];
+  }
+  if (options.project === undefined) {
+    return projects;
+  }
+  const project = projects.find((entry) => entry.name === options.project);
+  if (project === undefined) {
+    throw new StepError(
+      `no planned project is named ${options.project}`,
+      `planned: ${projects.map((entry) => entry.name).join(", ")}`
+    );
+  }
+  return [project];
 }
 
 function step(message: string): void {
@@ -134,9 +252,9 @@ function fail(message: string, ...detail: string[]): never {
   for (const line of detail) {
     console.error(`  ${line}`);
   }
-  if (existsSync(projectDir)) {
+  if (existsSync(scratch)) {
     console.error(
-      `scaffold-check: the project is kept in ${relative(root, projectDir)}.`
+      `scaffold-check: the projects are kept in ${relative(root, scratch)}.`
     );
   }
   process.exit(1);
@@ -219,16 +337,17 @@ export function buildCli(): void {
 
 /**
  * Steps 2 to 4 short of the database: `saasaloy init <name>` in `parent`, `add` of
- * `MVP_MODULES`, install and `db:generate`. Returns the project's folder.
+ * `modules`, install and `db:generate`. Returns the project's folder.
  */
 export function scaffoldProject(
   parent: string,
   name: string,
-  env: NodeJS.ProcessEnv
+  env: NodeJS.ProcessEnv,
+  modules: readonly string[] = MVP_MODULES
 ): string {
   const dir = join(parent, name);
   run("node", ["init", name, "--yes", TESTING_FLAG], parent, env);
-  run("node", ["add", ...MVP_MODULES, "--yes"], dir, env);
+  run("node", ["add", ...modules, "--yes"], dir, env);
   run("pnpm", INSTALL, dir, env);
   run("pnpm", ["--filter", "@repo/db", "db:generate"], dir, env);
   return dir;
@@ -241,39 +360,63 @@ export function registryEnv(
   return { ...env, SAASALOY_REGISTRY_DIR: registryDir };
 }
 
-async function check(options: CheckOptions): Promise<void> {
+/**
+ * Scaffold one project and run its `pnpm check`. Without a server, each project's
+ * `db:setup` starts its own compose container on port 5432, so a green project stops its
+ * container before the next one starts.
+ */
+async function checkProject(
+  project: Project,
+  env: NodeJS.ProcessEnv,
+  keep: boolean
+): Promise<void> {
   const started = Date.now();
+  const dir = scaffoldProject(scratch, project.name, env, project.modules);
+  const server = process.env.SCAFFOLD_DATABASE_SERVER;
+  const setupArgs = dbSetupArgs(server);
+  if (server !== undefined && setupArgs.length > 0) {
+    step("pointing DATABASE_URL in apps/api/.env at SCAFFOLD_DATABASE_SERVER");
+    await pointAtServer(dir, server);
+  }
+  run("pnpm", ["db:setup", ...setupArgs], dir);
+  await setupEnv(dir, env);
+  run("pnpm", ["check"], dir);
+
+  if (!keep) {
+    if (setupArgs.length === 0) {
+      run("docker", ["compose", "down", "-v"], dir);
+    }
+    await rm(dir, { force: true, recursive: true });
+  } else if (setupArgs.length === 0) {
+    run("docker", ["compose", "stop"], dir);
+    step(
+      `the Postgres container of ${project.name} is stopped; \`docker compose down -v\` in ${relative(root, dir)} deletes it.`
+    );
+  }
+  const seconds = Math.round((Date.now() - started) / 1000);
+  step(
+    `${project.name}: a fresh scaffold with ${String(project.modules.length)} modules on database-postgres passes \`pnpm check\` (${String(seconds)}s).`
+  );
+}
+
+async function check(options: CheckOptions): Promise<void> {
+  const projects = plannedProjects(await readModules(registryDir), options);
+  if (options.list) {
+    console.log(JSON.stringify(projects.map((project) => project.name)));
+    return;
+  }
   const env = registryEnv();
 
   buildCli();
 
   await rm(scratch, { force: true, recursive: true });
   await mkdir(scratch, { recursive: true });
-  scaffoldProject(scratch, projectName, env);
-  const server = process.env.SCAFFOLD_DATABASE_SERVER;
-  const setupArgs = dbSetupArgs(server);
-  if (server !== undefined && setupArgs.length > 0) {
-    step("pointing DATABASE_URL in apps/api/.env at SCAFFOLD_DATABASE_SERVER");
-    await pointAtServer(projectDir, server);
+  for (const project of projects) {
+    await checkProject(project, env, options.keep);
   }
-  run("pnpm", ["db:setup", ...setupArgs], projectDir);
-  await setupEnv(projectDir, env);
-  run("pnpm", ["check"], projectDir);
-
   if (!options.keep) {
-    if (setupArgs.length === 0) {
-      run("docker", ["compose", "down", "-v"], projectDir);
-    }
     await rm(scratch, { force: true, recursive: true });
-  } else if (setupArgs.length === 0) {
-    step(
-      `the Postgres container keeps running; \`docker compose down -v\` in ${relative(root, projectDir)} stops it.`
-    );
   }
-  const seconds = Math.round((Date.now() - started) / 1000);
-  step(
-    `a fresh scaffold with ${String(MVP_MODULES.length)} modules on database-postgres passes \`pnpm check\` (${String(seconds)}s).`
-  );
 }
 
 async function main(): Promise<void> {
@@ -281,7 +424,7 @@ async function main(): Promise<void> {
   if (options.unknown.length > 0) {
     fail(
       `unknown argument(s): ${options.unknown.join(", ")}`,
-      "usage: pnpm scaffold:check [--keep]"
+      "usage: pnpm scaffold:check [--keep] [--all | --modules=a,b] [--project=<name>] [--list]"
     );
   }
   try {

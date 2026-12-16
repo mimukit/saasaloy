@@ -58,6 +58,7 @@ Files:
 - `@api/routes/subscription.ts`
 - `@api/subscription-store.ts`
 - `@api/subscription-store.test.ts`
+- `@api/routes/subscription.test.ts`
 - `@config/sections/subscription.ts`
 - `@api/middleware/require-feature.ts`
 - `@admin/routes/subscription.tsx`

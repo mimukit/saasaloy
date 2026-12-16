@@ -103,6 +103,7 @@ Files:
 - `@api/lib/ecommerce/fixtures.ts`
 - `@api/lib/ecommerce/admin-data.test.ts`
 - `@api/routes/ecommerce.test.ts`
+- `@api/routes/ecommerce-scoping.test.ts`
 - `@api/routes/ecommerce-payments.test.ts`
 - `@api/routes/ecommerce-storefront.test.ts`
 - `@api/routes/admin-ecommerce.test.ts`

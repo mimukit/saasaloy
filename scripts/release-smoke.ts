@@ -845,8 +845,11 @@ function runQuiet(
   });
 }
 
-/** Every module in the local registry, with the modules each one conflicts with. */
-async function readModules(registryDir: string): Promise<ModuleEntry[]> {
+/**
+ * Every module in the local registry, with the modules each one conflicts with. Exported
+ * for `scaffold-check.ts`, which plans the same projects.
+ */
+export async function readModules(registryDir: string): Promise<ModuleEntry[]> {
   const entries: ModuleEntry[] = [];
   for (const dirent of await readdir(registryDir, { withFileTypes: true })) {
     if (!dirent.isDirectory()) {

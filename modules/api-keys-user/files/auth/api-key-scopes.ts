@@ -17,7 +17,7 @@
 // `metadata: { scope: { cards: ["read"] } }` passes it.
 //
 // Removing a pair later stops new keys from carrying it. It does not shrink a key that
-// already holds it: a key's scope is a snapshot taken at issue time (ADR 0036). Revoke
+// already holds it: a key's scope is a snapshot taken at issue time (ADR 0075). Revoke
 // and reissue those keys.
 //
 // Keep this file free of imports. The Agents page in `apps/app` (from the `agent` module)

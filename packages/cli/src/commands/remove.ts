@@ -36,7 +36,7 @@ import { DESCRIPTIONS } from "./descriptions.js";
 //
 // A file the module wrote and the project never changed is deleted. A file the project
 // changed stays, untracked, with one report line, because the CLI never deletes a file it
-// did not write (ADR 0034). A file both still render merges three ways. The clean-tree
+// did not write (ADR 0076). A file both still render merges three ways. The clean-tree
 // rule: the run refuses only when it must merge or delete a file with uncommitted
 // changes; `--force` overrides it.
 

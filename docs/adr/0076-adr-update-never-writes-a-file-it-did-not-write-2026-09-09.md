@@ -1,4 +1,6 @@
-# 0034 — `update` never writes a file it did not write
+# 0076 — `update` never writes a file it did not write
+
+> Renumbered from 0034 to 0076 on 2026-12-08. Two records shared 0034, and the billing record was written first. A document dated before that day cites this record as ADR 0034.
 
 `saasaloy update` may overwrite a managed file only when the CLI itself wrote the bytes the manifest records, and only when the template does not hand that file to the project. Everything else routes to the merge plan. Settled after `saasaloy update` destroyed about 1,229 lines of committed work in a downstream project (`docs/plans/0054-plan-update-base-safety-2026-09-09.md`).
 

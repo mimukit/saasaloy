@@ -95,7 +95,7 @@ export function maintenance(options: MaintenanceOptions): MiddlewareHandler {
 
   return async function maintenanceMiddleware(c: Context, next: Next) {
     if (isBypassPath(c.req.path, bypassPaths)) {
-      // oxlint-disable-next-line node/callback-return
+      // oxlint-disable-next-line node/callback-return -- Hono's `next` runs the downstream handler; it is not a Node callback
       await next();
       return;
     }
@@ -104,13 +104,13 @@ export function maintenance(options: MaintenanceOptions): MiddlewareHandler {
     try {
       closed = await flags(c).flag(MAINTENANCE_KEY);
     } catch {
-      // oxlint-disable-next-line node/callback-return
+      // oxlint-disable-next-line node/callback-return -- Hono's `next` runs the downstream handler; it is not a Node callback
       await next();
       return;
     }
 
     if (!closed || (await isAdmin(c))) {
-      // oxlint-disable-next-line node/callback-return
+      // oxlint-disable-next-line node/callback-return -- Hono's `next` runs the downstream handler; it is not a Node callback
       await next();
       return;
     }

@@ -44,6 +44,7 @@ Files:
 - `@db/schema/api-keys.ts`
 - `@auth/plugins/api-key.ts`
 - `@auth/resolvers/api-key.ts`
+- `@api/routes/api-keys.test.ts`
 - `@admin/routes/api-keys.tsx`
 - `@admin/components/api-key-workspace.tsx`
 - `@db/seed/slices/api-keys.ts`

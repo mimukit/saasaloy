@@ -46,7 +46,7 @@ A `remove` is a render without the module. The CLI renders the project from the 
 modules/<name>/
   registry-item.json     # name, type, description, stage, needs[], requires{}, dependsOn[], dependencies[], files[], envVars{}, patches, tables[], entries[], scaffolds[], agent{}
   files/                 # template files, copied to alias (or scaffold-root) targets in the consumer project
-  skills/saasaloy-<name>/  # Claude skill folder (SKILL.md), copied verbatim into .claude/skills/saasaloy-<name>/
+  skills/saasaloy-<name>/  # agent skill folder (SKILL.md), written to .agents/skills/saasaloy-<name>/ with a .claude/skills/ symlink
 ```
 
 `saasaloy new module <name>` writes that skeleton (Step 2). Do not hand-write it: the CLI
@@ -126,7 +126,7 @@ Use this annotated feature example (waitlist) as the field reference:
     }
   ],
   "agent": {                                  // AI context this module contributes (see Step 4)
-    "skills": ["skills/saasaloy-waitlist"]    //   skill folder(s) copied into .claude/skills/ by `add`
+    "skills": ["skills/saasaloy-waitlist"]    //   skill folder(s) written to .agents/skills/ by `add`
   }
 }
 ```
@@ -255,8 +255,8 @@ Field notes:
   | `when` | Write this row only while the condition holds, the same `when` as on a file or a patch: `{ "installed": ["command"] }`. |
 
   A row that repeats the identity of an earlier row in the same table is written once: the same `call`, the same route `path`, the same nav `area` and `to`, or an equal `objects` entry. A remove is a render without the module, so the row leaves the generated file and its import goes with it. A descriptor that holds `tables` or `entries` sets `requires.saasaloy` to `>=0.10.0`, the first CLI that reads them.
-- **`agent.skills[]`** — skill folder(s) under this module (`skills/saasaloy-<name>`) copied into
-  the consumer's `.claude/skills/saasaloy-<name>/` by `add` (see Step 4). Module skills are
+- **`agent.skills[]`** — skill folder(s) under this module (`skills/saasaloy-<name>`) written into
+  the consumer's `.agents/skills/saasaloy-<name>/` by `add`, with a `.claude/skills/` symlink (see Step 4). Module skills are
   **always `saasaloy-`-prefixed** so they can't collide with the user's own installed skills.
 - **Capability modules additionally carry `scaffolds`** — the new workspace(s) they create
   (e.g. `api` scaffolds `apps/api`; `database` scaffolds `packages/db`). Each entry describes a
@@ -281,12 +281,7 @@ Field notes:
   what *features* use). A capability's own initial files (the entry, its first route) ship **in the
   scaffold**, so a capability's `files[]` is typically empty.
 
-  A scaffolded `package.json` **must declare a `clean` script**, or `pnpm clean` in the consumer
-  project silently skips the workspace and leaves its build output behind. Use `rimraf` (exact-pinned
-  in that workspace's `devDependencies` like any other dep), never `rm -rf` — it doesn't exist on
-  Windows. Pass `-g` when an argument is a glob. Delete only what the workspace *generates* — never
-  committed artifacts such as Drizzle migrations — and leave `node_modules` / `.turbo` alone; the
-  template's root `clean` removes those repo-wide after Turborepo finishes.
+  A scaffolded `package.json` **must declare a `clean` script** backed by an exact-pinned `rimraf`, never `rm -rf`. The rule and its reasons are in [The `clean` script of a scaffolded workspace](../../../CONTRIBUTING.md#the-clean-script-of-a-scaffolded-workspace).
 
   ```jsonc
   "scripts": { "clean": "rimraf -g dist .wrangler \"*.tsbuildinfo\"" },
@@ -359,7 +354,7 @@ file where a capability already auto-discovers it.
 
 Only when a change is genuinely structural — and no convention exists for it — use a **small, tested AST patch** in `patches`: a KV binding in `wrangler.jsonc`, a column on another module's Drizzle table, a `db:generate` command in the app's `package.json`. A plugin in Better Auth's array is a table row (`auth.plugins`), not a patch. That's the 10%, not the spine. If you reach for a patch to edit another *module's* file, stop — add or use a convention instead.
 
-**Registering a route is not optional.** `apps/api` used to glob `routes/*.ts`, so a drop was enough; it no longer does. Every route is one `.route()` link in a single chain, because `hc<AppType>` reads its paths, inputs and response shapes off `typeof app`, and a glob gives that type nothing to carry. So a route module drops its handler file **and** adds one row to `entries`. The drop on its own leaves a file nothing imports. ADR 0028 records the trade.
+**Registering a route is not optional.** `apps/api` used to glob `routes/*.ts`, so a drop was enough; it no longer does. Every route is one `.route()` link in a single chain, because `hc<AppType>` reads its paths, inputs and response shapes off `typeof app`, and a glob gives that type nothing to carry. So a route module drops its handler file **and** adds one row to `entries`. The drop on its own leaves a file nothing imports. ADR 0028 records why routes chain; the `entries` row and the generated table file come from ADR 0067 and plan 0116, Phase 7 (see "Registration table" in CONTEXT.md).
 
 The CLI writes the chain into `apps/api/src/routes.generated.ts`, and `apps/api/src/index.ts` does `const app = apiRoutes(base)`. A remove is a render without the module, so the link and its import leave the generated file. An owner adds a route of their own after the generated ones: `apiRoutes(base).route("/reports", reports)`. Two rules for the descriptor:
 
@@ -372,14 +367,14 @@ A module carries the AI guidance for the capability it adds the same convention-
 routes and schema: **by shipping a self-contained skill folder, never by editing a shared agent
 file.** Step 2's scaffold writes `modules/<name>/skills/saasaloy-<name>/SKILL.md` as a stub and
 lists it in `agent.skills[]`; replace its `TODO`s with the real runbook. At
-`add` time the applier **copies** that folder verbatim into the consumer's
-`.claude/skills/saasaloy-<name>/` and records it in `.saasaloy/manifest.json`, so `remove` deletes
-exactly what was copied.
+`add` time the render **writes** that folder verbatim into the consumer's
+`.agents/skills/saasaloy-<name>/`, points `.claude/skills/saasaloy-<name>` at it with a symlink, and
+records both in `.saasaloy/manifest.json`, so `remove` deletes exactly what was written (ADR 0015).
 
 **Skill names are always `saasaloy-`-prefixed.** A module's skill folder, and the `name:` in its
 `SKILL.md` frontmatter, both take the form `saasaloy-<module>` (the `api` module ships
 `skills/saasaloy-api/` with `name: saasaloy-api`). The prefix namespaces every module skill so it
-lands in the consumer's `.claude/skills/` without colliding with a user's own installed skills — a
+lands in the consumer's `.agents/skills/` without colliding with a user's own installed skills — a
 generated project may have dozens of module skills alongside the user's, and a bare `api` or
 `subscription` is exactly the kind of name a user might already have. Keep the folder name and the
 frontmatter `name` identical and prefixed. (See ADR 0014.)
@@ -416,28 +411,23 @@ pipeline; see build-spec §2.13.)
 ## Step 5 — Sanity-check against the update story
 
 Every file a module writes becomes **manifest-tracked** in the consumer's `.saasaloy/manifest.json`
-(path + content hash), with **no in-file markers**. On update (`saasaloy add <mod> --diff`) the
-tool hashes each managed file: an untouched file is a clean overwrite; a hand-edited (drifted)
-file routes to the AI-merge path instead of being clobbered. Author with this in mind:
+(path + content hash), with **no in-file markers**. On `saasaloy update` (preview with `--diff`)
+the engine compares each managed file with the bytes it wrote: an untouched file is a clean
+overwrite, and a hand-edited file merges three ways instead of being clobbered (ADR 0066). Author with this in mind:
 
 - Keep dropped files **self-contained wiring** the user won't need to hand-edit — that's exactly
   what makes copy-in updates land cleanly.
 - Don't emit sentinel comments (`// saasaloy:managed`) — tracking is the manifest's job.
 - A schema change implies a migration downstream; note it in your module's skill.
-- **Name every table in plural snake_case** and export it under the camelCase plural:
-  `featureFlagOverrides` on `feature_flag_overrides`, `waitlistEntries` on `waitlist_entries`.
-  Columns stay singular, and an index starts with its table name. A Better Auth plugin table
-  follows the rule too: the adapter runs with `usePlural: true` and asks for `<model>s`, so a
-  plugin with `modelName: "X"` needs the export `Xs`. `scripts/table-names.test.ts` checks all of
-  it (ADR 0038).
+- **Name every table in plural snake_case** and export it under the camelCase plural. `scripts/table-names.test.ts` checks it. The full rule, including the Better Auth `usePlural` trap, is the `## Table names` section of `modules/database/skills/saasaloy-database/SKILL.md` (ADR 0038).
 
 ## Conventions to honor
 
 - **Feature modules never AST-patch another module's internals.** Extend via the
-  convention-based drop points instead: a table into `packages/db/schema/`, a UI component
+  convention-based drop points instead: a table into `packages/db/src/schema/` (the `@db/schema/` alias), a UI component
   into `apps/web`. Only genuinely structural edits (a KV binding, a Better Auth plugin) use
   small, tested AST patches.
-- **A route is the exception: drop the handler, then register it with an `api.routes` row in `entries`.** The generated `apps/api/src/routes.generated.ts` names every route statically so `AppType` carries them; nothing globs `routes/` (ADR 0028).
+- **A route is the exception: drop the handler, then register it with an `api.routes` row in `entries`.** The generated `apps/api/src/routes.generated.ts` names every route statically so `AppType` carries them; nothing globs `routes/` (ADR 0028 for the chain, ADR 0067 for the generated table).
 - **A registration goes in `entries`, never in a file the owner keeps.** The owning module declares the table in `tables`, the CLI writes it as a `<name>.generated.ts` file, and the file the owner keeps spreads it.
 - **UI ships as a `@ui/blocks/` block, and the owner places it.** No module puts itself on a page,
   and no applier edits one. A module with such a file ships a skill whose `## Wire-up` section
@@ -446,7 +436,7 @@ file routes to the AI-merge path instead of being clobbered. Author with this in
   imports an api package, an http client or `import.meta.env`. The module ships the app-side island
   that supplies it under `@web/components/`.
 - **Contribute agent context by shipping a skill folder**, not editing shared ones: an
-  `agent.skills[]` folder is copied into the consumer's `.claude/skills/` by `add`. Modules
+  `agent.skills[]` folder is written into the consumer's `.agents/skills/` by `add`, with a `.claude/skills/` symlink. Modules
   never append to the committed `AGENTS.md`/`CLAUDE.md`.
 - **Name every module skill `saasaloy-<module>`** — folder and frontmatter `name` alike — so it
   can't collide with a user's own installed skills (ADR 0014).

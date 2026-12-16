@@ -969,7 +969,7 @@ function adrPage(root: string): string {
       const status =
         /^## Status\s*\n+([A-Za-z]+)/m.exec(text)?.[1]?.toLowerCase() ??
         "not stated";
-      const number = /^(?:adr-)?(\d+)/.exec(file)?.[1] ?? "";
+      const number = /^(\d+)/.exec(file)?.[1] ?? "";
       return [number, `[${cell(title)}](../../adr/${file})`, status];
     });
   return `${[

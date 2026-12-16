@@ -35,39 +35,37 @@ reviews:
         These are the CLI's clack-based command surfaces. Review against `add.ts`,
         which is the reference implementation every other command mirrors.
 
-        - Do NOT request unit tests for files in this directory. By deliberate repo
-          convention only `src/lib/` is unit-tested; command behaviour is covered by
-          the manual QA plans in `docs/qa/`. There are zero test files here and that
-          is intended, not an oversight.
+        - A command's pure parsing and planning logic has a sibling `*.test.ts`
+          (11 commands carry one today). Ask for a test when a change adds such
+          logic; do not ask for one on thin clack prompt or output code, which the
+          manual QA plans in `docs/qa/` cover.
         - Unknown flags must be rejected strictly, before any disk access, with a
-          usage line and exit 1.
-        - Any command that mutates project state must persist `saasaloy.json`,
-          `saasaloy-lock.json`, and `.saasaloy/manifest.json` inside a `try/finally`,
-          so a mid-run failure still leaves the ledger reflecting what actually
-          happened on disk. Flag a mutation path that can exit without persisting.
+          usage line and exit 2 (`EXIT_REFUSED`, `lib/exit.ts`).
+        - A command that mutates project state goes through `engine/apply.ts`, which
+          backs up each file, writes `.saasaloy/journal.json` first, and writes
+          `.saasaloy/manifest.json` and `saasaloy-lock.json` last (ADR 0066). Flag
+          a command that writes project files outside that path.
         - Error and cancellation UX goes through clack `cancel`/`note`, matching
           `add.ts`. Flag bare `console.log`/`process.exit` in the interactive path.
         - Destructive operations must be previewable via `--dry-run` and `--diff`,
           and both must write nothing.
 
-    - path: "packages/cli/src/lib/**"
+    - path: "packages/cli/src/{lib,engine}/**"
       instructions: |
-        This is the CLI engine. Pure decision logic is split from execution: a
-        `buildXPlan()` that only reads and classifies, and an `executeXPlan()` that
-        performs the writes. `applier.ts` and `remover.ts` are deliberate mirrors of
-        each other — a change to one usually implies a change to the other.
+        This is the CLI engine. `engine/render.ts` turns the requested modules into
+        a map from path to bytes and reads no disk and no network. `engine/apply.ts`
+        compares the old render, the new render and the disk, and does every write
+        (ADR 0066). `add`, `remove`, `update` and `init` are all one apply.
 
-        - Expect a sibling `*.test.ts` for pure decision logic (plan builders,
-          classifiers, resolvers, graph walks). Do NOT demand tests for thin IO or
-          presentation wrappers — `logger.ts`, `tui.ts`, `diff.ts`, `fs-utils.ts`,
-          `project.ts`, `resolve.ts`, `scaffold.ts`, `schema.ts`, `manifest.ts`, and
-          `saasaloy-config.ts` are intentionally untested.
-        - Plan builders must stay pure: no writes, no network. The CLI's remove path
-          is offline by construction, deriving entirely from the three local state
-          files. Flag any descriptor refetch or network call introduced here.
-        - Never silently overwrite or delete user-modified ("drifted") content. Drift
-          is detected by re-hashing against the manifest and must be surfaced, not
-          resolved unilaterally.
+        - Expect a sibling `*.test.ts` for pure decision logic (render, merge, file
+          classes, resolvers, graph walks). Do NOT demand tests for thin IO or
+          presentation wrappers such as `lib/logger.ts`.
+        - `render` must stay pure: no writes, no network. A payload comes from the
+          user cache, which fetches a cold entry (ADR 0068); flag any other network
+          call introduced here.
+        - Never silently overwrite or delete owner-edited content. A file whose bytes
+          differ from what the engine wrote merges three ways or stays on disk with
+          one line in the report (ADRs 0034, 0066, 0067).
         - Directory pruning must stop at the first non-empty ancestor and must never
           walk past the project root.
 
@@ -136,8 +134,11 @@ reviews:
         - Every prop optional, with its default in this file. Scalar copy defaults inline
           in the parameter destructuring; a list or object takes a named `const` at the
           top of the file instead of being wedged into the signature.
-        - Never accept a component or a function as a prop — Astro serializes island
-          props, so icons and renderers must live inside the block.
+        - A block that Astro mounts directly never takes a component or a function
+          prop, because Astro serializes island props; icons and renderers live
+          inside the block. A block that sends something takes a function prop and
+          is rendered by an app-side React island, which passes the function
+          (ADR 0030).
         - Semantic kebab-case filenames (`feature-grid.tsx`), never shadcn's registry
           `{category}-{NN}` numbering.
         - Static by default. Flag a client directive on a block with no state; when one

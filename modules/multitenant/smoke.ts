@@ -1,6 +1,5 @@
 // Smoke checks for multitenant (#187), run by `pnpm play:smoke` against a seeded
-// playground. They carry over the read-only half of scripts/qa-tenant-scoping.sh; the
-// half that creates organizations by slug needs an empty database and stays there.
+// playground. They only read what the seed holds, so a second run needs no reset.
 import { pick } from "../../scripts/smoke.ts";
 import type { Session, SmokeScript } from "../../scripts/smoke.ts";
 

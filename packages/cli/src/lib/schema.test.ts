@@ -1,3 +1,4 @@
+import { existsSync, readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -79,6 +80,40 @@ function conditionalItem(
     ],
   };
 }
+
+const MODULES_DIR = fileURLToPath(
+  new URL("../../../../modules/", import.meta.url)
+);
+
+const MODULE_NAMES = readdirSync(MODULES_DIR, { withFileTypes: true })
+  .filter(
+    (entry) =>
+      entry.isDirectory() &&
+      existsSync(`${MODULES_DIR}${entry.name}/registry-item.json`)
+  )
+  .map((entry) => entry.name)
+  .toSorted();
+
+// `add` validates a descriptor only when a project installs it, so a module no test
+// installs could ship a descriptor the current schema refuses and nothing here would fail.
+describe("every module descriptor in modules/", () => {
+  it("finds the registry", () => {
+    expect(MODULE_NAMES.length).toBeGreaterThan(0);
+  });
+
+  it.each(MODULE_NAMES)(
+    "%s validates against registry-item.schema.json",
+    async (name) => {
+      const item = JSON.parse(
+        await readFile(`${MODULES_DIR}${name}/registry-item.json`, "utf-8")
+      ) as { name?: unknown };
+      const result = await validateRegistryItem(item);
+      expect(result.errors).toStrictEqual([]);
+      expect(result.valid).toBeTruthy();
+      expect(item.name).toBe(name);
+    }
+  );
+});
 
 // `onlyWith` is retired (ADR 0065). Both file-entry shapes, top-level `files[]` and
 // `scaffolds[].files[]`, set `additionalProperties: false`, so a descriptor of the running

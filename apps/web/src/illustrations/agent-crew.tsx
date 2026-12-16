@@ -97,6 +97,14 @@ const MODULES = ["auth", "email", "waitlist"];
 const laneStart = (k: number) => 24 + k * 6;
 /** Each lane's track; its cards sit `CARD_TOP` below it. */
 const LANE_Y = [202, 264, 326];
+/** Lane `k`'s entry in a per-lane list; a lane past the list is a drawing bug. */
+function nth<T>(list: readonly T[], k: number): T {
+  const item = list[k];
+  if (item === undefined) {
+    throw new RangeError(`No lane ${k}`);
+  }
+  return item;
+}
 const CARD_TOP = 8;
 const CARD_H = 44;
 
@@ -104,9 +112,8 @@ const CARD_H = 44;
 const CARDS_LEFT = 116;
 const CARD_GAP = 13;
 const CARD_W = (RIGHT - CARDS_LEFT - 2 * CARD_GAP) / 3;
-const [SKILL, EDIT, CHECK] = [0, 1, 2].map(
-  (index) => CARDS_LEFT + index * (CARD_W + CARD_GAP)
-);
+const card = (index: number) => CARDS_LEFT + index * (CARD_W + CARD_GAP);
+const [SKILL, EDIT, CHECK] = [card(0), card(1), card(2)];
 const stop = (left: number) => left + CARD_W / 2;
 
 /** The meter's share after each read: two project files, then three skills. */
@@ -140,8 +147,8 @@ const LANE_STATUS: [string, number, number][] = [
 
 /** One module agent's lane. A plain function, for the same reason as `call`. */
 function lane(t: Timeline, k: number) {
-  const name = MODULES[k];
-  const y = LANE_Y[k];
+  const name = nth(MODULES, k);
+  const y = nth(LANE_Y, k);
   const cardY = y + CARD_TOP;
   const at = (offset: number) => laneStart(k) + offset;
   const checkStop = stop(CHECK);
@@ -150,7 +157,8 @@ function lane(t: Timeline, k: number) {
     (stop(left) - CARDS_LEFT) / (checkStop - CARDS_LEFT);
   const nameY = cardY + CARD_H / 2;
   // The tree line from the start row, or the lane above, to the middle of this lane's name.
-  const branch = (index: number) => LANE_Y[index] + CARD_TOP + CARD_H / 2 - 6;
+  const branch = (index: number) =>
+    nth(LANE_Y, index) + CARD_TOP + CARD_H / 2 - 6;
   const fromY = k === 0 ? ROW.start + 8 : branch(k - 1);
 
   const marker = t.add(`${name}-marker`, [
@@ -279,10 +287,12 @@ function lane(t: Timeline, k: number) {
         <Label x={10} y={16} size={10}>
           edit
         </Label>
-        {[
-          [44, 30],
-          [26, 56],
-        ].map(([a, b], line) => (
+        {(
+          [
+            [44, 30],
+            [26, 56],
+          ] as const
+        ).map(([a, b], line) => (
           <g
             key={line}
             className={t.typing(

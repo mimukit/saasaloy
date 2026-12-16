@@ -1,4 +1,6 @@
-# 0023 — Generated projects ship a lint and commit-hook toolchain
+# 0035 — Generated projects ship a lint and commit-hook toolchain
+
+> Renumbered from 0023 to 0035 on 2026-12-08. Five records once shared 0023, and this one kept the old number in its title after its file moved to 0035. A document dated before 2026-12-08 may cite it as ADR 0023.
 
 The base template ships a working linter, formatter and commit-hook stack: `oxlint.config.mjs`, `prettier.config.js`, `stylelint.config.js`, `.prettierignore`, `commitlint.config.js`, `lint-staged.config.js` and `_husky/` (copied out as `.husky/`), plus `lint` / `lint:types` / `lint:code` / `lint:css` / `lint:fix` / `format` / `format:check` / `prepare` scripts and fourteen exact-pinned devDependencies. The tool repo runs the same stack over its own source, the base template, and every module's shipped files. Settled while grilling the linter-adoption plan; see [`docs/plans/0027-plan-linter-adoption-2026-08-08.md`](../plans/0027-plan-linter-adoption-2026-08-08.md).
 

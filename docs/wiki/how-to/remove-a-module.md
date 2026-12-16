@@ -53,7 +53,7 @@ The other two say that the removal cancels nothing at the payment provider, and 
 
 ## Files you changed
 
-The engine never deletes a file whose bytes differ from what it wrote ([ADR 0034](../../adr/0034-adr-update-never-writes-a-file-it-did-not-write-2026-09-09.md)). For each file the module wrote:
+The engine never deletes a file whose bytes differ from what it wrote ([ADR 0076](../../adr/0076-adr-update-never-writes-a-file-it-did-not-write-2026-09-09.md)). For each file the module wrote:
 
 - **Unchanged:** deleted.
 - **Changed by you:** kept on disk, dropped from the manifest, and listed with one report line under "Kept, no longer tracked". It is yours now. Delete it by hand when nothing imports it.

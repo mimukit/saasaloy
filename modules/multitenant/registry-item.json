@@ -54,6 +54,11 @@
       "when": { "testing": true }
     },
     {
+      "path": "files/api/routes/tenant-scoping.vitest.ts",
+      "target": "@api/routes/tenant-scoping.test.ts",
+      "when": { "testing": true }
+    },
+    {
       "path": "files/db/seed/projects.ts",
       "target": "@db/seed/slices/projects.ts"
     },

@@ -20,6 +20,38 @@ This repository is a monorepo.
 
 Run `pnpm gate`. It runs `lint`, `typecheck`, `test`, `verify:content`, `verify:pins`, `docs:check` and `badges:check`, the same scripts in the same order as the `gate` job in `.github/workflows/ci.yml`, and stops at the first failure. `scripts/release-preflight.test.ts` fails when the root `gate` script and the CI job disagree. The `scaffold` job is not part of it; `pnpm scaffold:check` runs that one.
 
+## Repository conventions
+
+These sections hold the reasons behind the short rules in [`AGENTS.md`](AGENTS.md).
+
+### Writing at the repo root with `@root`
+
+A scaffold registers the alias as `"aliases": {"@root": "."}`, and a `files[]` entry targets `@root/<name>`. `resolveTarget` drops the `.`, so the path stays `compose.yaml` and not `./compose.yaml`. Use it only for a file that a developer runs by hand from the repo root. `compose.yaml` is the case it was added for (issue #152), because people type `docker compose up -d` with no `-f`. A file that any workspace can hold belongs in that workspace. The root has one namespace and no prefix to keep two modules apart, so two modules that write the same root file collide at plan time.
+
+### The `clean` script of a scaffolded workspace
+
+Any `package.json` under `packages/cli/templates/base/` or `modules/*/files/` declares `"clean"` backed by an exact-pinned `rimraf` devDependency, never `rm -rf`, which does not exist on Windows. Without it, `pnpm clean` in the project skips the workspace and leaves its build output behind. Pass `-g` when an argument is a glob. A workspace cleans only what it generates (`dist`, `.astro`, `.wrangler`, `*.tsbuildinfo`), never a committed artifact such as a Drizzle migration. The template's root `clean` removes `node_modules` and `.turbo` for the whole project, after `turbo run clean` finishes. The rule that ships into a project is in the template's `AGENTS.md`.
+
+### Generated docs and the wikimap
+
+`docs/wiki/generated/` holds the module catalog, one page for each module, the environment variable reference, the CLI reference, the glossary and the ADR index. `scripts/docs-generate.ts` writes it from `modules/*/registry-item.json`, the module skills, `packages/cli/src/commands/`, `CONTEXT.md` and `docs/adr/`. A descriptor, command or ADR change runs `pnpm docs:generate`. Never edit a generated file by hand: CI runs `pnpm docs:check` and fails on any difference.
+
+A path listed under `documents:` in `docs/wiki/.wikimap.yaml` is covered by that page. A change to a covered path checks the covering pages in the same PR and runs `pnpm docs:stale`. Use the `docs: none` PR label only when no page needs a change.
+
+`scripts/docs-names.ts` checks that the hand-written wiki pages and the agent instructions (`AGENTS.md`, this file, `llms.txt`, the repo skills, the template's `AGENTS.md` and skills, and the module skills) name only commands, flags, modules, env vars and repo paths that exist. `pnpm test:scripts` runs it. A false positive takes a reasoned line in one of its allowlists.
+
+### Serial numbers in `docs/`
+
+Every `docs/` artifact is named `NNNN-<type>-<slug>-YYYY-MM-DD.md`. `NNNN` is a four-digit serial in creation order. Each directory (`docs/plans/`, `docs/qa/`, and so on) keeps its own count from `0001`, and a serial is never reused. Assign the next serial: list the target directory and add one to its highest serial. `docs/adr/` is the exception: an ADR keeps its decision number at the front, because other ADRs cite it. `docs/wiki/` is for readers and has no serials.
+
+### Code comments
+
+A comment says why, never what. Write a comment only for a reason the code cannot show: an ordering constraint, a vendor quirk, a security limit, or a workaround and its cause. Do not restate the code or a type, record history ("was", "now", "changed in"), or describe how another file or module behaves. That last kind goes stale when the other file changes, and it forces an edit in a file the change never touched. Keep a short JSDoc on a public contract under `packages/cli/templates/base/**` and `modules/*/files/**`, because it ships into a project whose agents read it with no other context. One line is the norm. A block longer than three lines needs a reason that a name, a type or a test cannot carry. Clean up old comments in their own PR, not in a feature PR.
+
+### UI mockups come first
+
+Phase 1 of every plan that changes UI is a mockup, and the owner approves its screenshots in the planning session. The plan records the approval and the round it settled on. A change after approval goes through a new mockup round, not into fixes after the PR opens. Issue #191 took nine visual fixes after PR #194 opened, because its approved mockup did not cover the navbar over the hero, the toggle states or the card heights.
+
 ## The public site's dev port
 
 `pnpm dev` starts the public site (`apps/web`) on port 3000 in the main checkout. A linked worktree takes its own port from 10000 to 19999 instead, so two worktrees can run the site at once. Run `wtports` in the worktree before the first `pnpm dev`: it reads `.devports.json`, hashes the repository, the service and the branch into a port, and writes `DEV_PORT` into a marked block in `apps/web/.env.local`. `apps/web/astro.config.mjs` reads `DEV_PORT` from that file, and a `DEV_PORT` in the shell wins over it. `wtports list` shows the port of every worktree, and `wtports clean` removes the block. Astro also allows one `astro dev` per folder, so a second `pnpm dev` in the same worktree stops with "Another astro dev server is already running". Stop the first one with `pnpm --filter @saasaloy/web exec astro dev stop`, or press Ctrl-C in its terminal. A service you add to the dev setup gets an entry in `.devports.json` in the same change.
@@ -149,13 +181,7 @@ repo that installs modules rather than hosting them. The `create-module` skill r
 the skeleton and keeps the judgment: which tier, which conventions, and how thin a vertical slice can
 be. One scaffolder, not two.
 
-A module that ships a table names it in plural snake_case, and exports it under the camelCase
-plural: `featureFlagOverrides` on `feature_flag_overrides`. That covers Better Auth plugin tables
-too. The adapter runs with `usePlural: true` and finds a table by its export key, so a singular key
-type-checks and then fails every auth call. A plugin with a custom `modelName: "X"` needs the export
-`Xs`. `pnpm test:scripts` runs `scripts/table-names.test.ts`, which checks every
-`modules/*/files/db/schema/*.ts` file. The rule and its reasons are in
-[ADR 0038](docs/adr/0038-adr-table-names-are-plural-snake-case-2026-09-12.md).
+A module that ships a table names it in plural snake_case and exports it under the camelCase plural. `pnpm test:scripts` runs `scripts/table-names.test.ts` over every `modules/*/files/db/schema/*.ts` file. The rule, including the Better Auth `usePlural` trap, lives in the `## Table names` section of [`modules/database/skills/saasaloy-database/SKILL.md`](modules/database/skills/saasaloy-database/SKILL.md), and its reasons in [ADR 0038](docs/adr/0038-adr-table-names-are-plural-snake-case-2026-09-12.md).
 
 ### Checking a descriptor you wrote
 
@@ -356,7 +382,7 @@ deliberate convention here (`func-style`, `no-inline-comments`, `no-await-in-loo
 correctness rule is in it, and none should be.** `no-control-regex` is the worked example:
 it is a Possible Problems rule, it fires in exactly two places, and it is suppressed at
 those two lines rather than in the block. Re-tightening one is a code change, not a
-config change — see [ADR 0023](docs/adr/0035-adr-generated-projects-ship-a-lint-and-hook-toolchain-2026-08-09.md).
+config change — see [ADR 0035](docs/adr/0035-adr-generated-projects-ship-a-lint-and-hook-toolchain-2026-08-09.md).
 
 ### Commit hooks
 
@@ -394,15 +420,16 @@ and the module descriptors (`modules/*/registry-item.json`). They aren't pnpm wo
 ```sh
 pnpm deps:update    # interactive: grouped report → pick which bumps → confirm → write exact versions
 pnpm deps:verify    # re-scaffold .dev/playground, install, build, verify-css + typecheck the generated project
-pnpm deps:check     # read-only CI gate: report drift, exit non-zero when deps:update would change something
+pnpm deps:check     # read-only drift report; the scheduled `modules` workflow runs it, exit non-zero when deps:update would change something
 ```
 
 `deps:update` is the day-to-day command. In a terminal it shows a semver-grouped, color-coded report
 (cross-major bumps like `astro 5 → 7` get their own section), then a **group picker**: within-major
 bumps come **pre-checked**, majors are listed **unchecked**, and you tick the ones you want. After a
 confirm it writes the selected **exact** pins and stops — it never commits. The recommended flow is
-**`deps:update` → review the diff → `deps:verify` → commit**. `deps:check` is the read-only gate for
-CI/pre-push hooks, not the interactive path.
+**`deps:update` → review the diff → `deps:verify` → commit**. `deps:check` is the read-only drift
+report that the scheduled `modules` workflow (`.github/workflows/modules.yml`, nightly and manual)
+runs; it is not the interactive path, and no PR gate runs it.
 
 **Three dependency sites per descriptor.** A `registry-item.json` parks a version in three places,
 and all three are scanned: `dependencies[]`, `devDependencies[]`, and the `range` of every
@@ -451,7 +478,7 @@ repo's own workspace deps (root, `packages/cli`) stay on `pnpm outdated` / `pnpm
 | Script | What it does |
 | --- | --- |
 | `pnpm deps:update` | interactive select-and-confirm; writes exact pins (`--yes`, `--allow-major`, `--dry-run`) |
-| `pnpm deps:check` | read-only gate; non-zero exit iff a default `deps:update` would change something |
+| `pnpm deps:check` | read-only drift report, run by the scheduled `modules` workflow; non-zero exit iff a default `deps:update` would change something |
 | `pnpm deps:verify` | `verify-pins` → `play:init` (which runs `git init` and installs) → build → lint → `verify-css` → typecheck the generated project (post-update gate) |
 | `pnpm verify:a11y` | axe, overflow, reduced-motion, skip-link, island and metadata checks over the built playground at four widths in both themes (by hand, and nightly in `smoke.yml`) |
 | `pnpm verify:e2e` | scaffolds a clean playground with the `e2e` module and runs its Playwright suite against the running apps on Postgres (by hand, and in `e2e.yml` on a path filter) |

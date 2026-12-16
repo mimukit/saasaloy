@@ -10,7 +10,7 @@ Work in a clone of `mimukit/saasaloy` and follow the `create-module` skill. Repl
 saasaloy new module my-module --type saasaloy:feature --depends-on api
 ```
 
-To confirm success, run `saasaloy doctor modules/my-module`. It exits 0 when the descriptor is valid. Before the PR, run the seven scripts that [Submitting](#submitting) names.
+To confirm success, run `saasaloy doctor modules/my-module`. It exits 0 when the descriptor is valid. Before the PR, run the scripts that [Submitting](#submitting) names.
 
 ## Read these first
 
@@ -102,7 +102,7 @@ Test the removal side too. `saasaloy remove` renders the project again without t
 
 ## Submitting
 
-Open a pull request against `main` the same as any other change. A GitHub Actions gate runs on every push and pull request, and it runs the same seven scripts you run locally, in this order: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm verify:content`, `pnpm verify:pins`, `pnpm docs:check` and `pnpm badges:check`. `pnpm deps:verify` is deliberately left out of it. A green local tree is a green CI run, so run `pnpm gate`, which runs the seven in the same order, before you push. A new module changes the module count that `badges:check` compares, so run `pnpm docs:generate`, which also writes `apps/web/public/badges.json`, and commit that file with the module.
+Open a pull request against `main` the same as any other change. A GitHub Actions gate runs on every push and pull request, and it runs the same seven scripts you run locally, in this order: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm verify:content`, `pnpm verify:pins`, `pnpm docs:check` and `pnpm badges:check`. `pnpm deps:verify` is deliberately left out of it. A green local tree is a green CI run, so run `pnpm gate`, which runs the seven in the same order, before you push. Beside the gate, the `cli-integration` job runs `pnpm test:matrix` and the CLI end-to-end suite, and the `scaffold` job checks a fresh project. The `modules` workflow runs nightly and by hand: it adds every module to a scaffolded project, runs each project's `pnpm check`, and runs `pnpm deps:check`. A new module changes the module count that `badges:check` compares, so run `pnpm docs:generate`, which also writes `apps/web/public/badges.json`, and commit that file with the module.
 
 The CLI reads the default registry at the tag of its own version. `saasaloy list @main` and a local checkout can show modules before the next release. saasaloy.com reads `modules/` at the tag of the latest npm release too, so a new module's page appears there only at the next release ([ADR 0071](../../adr/0071-adr-the-site-deploys-from-main-with-content-from-the-release-tag-2026-11-25.md)). See [ADR 0062](../../adr/0062-adr-the-default-registry-reads-the-release-tag-of-the-cli-2026-11-17.md) and the [runbook for a bad descriptor on `main`](../runbooks/bad-descriptor-on-main.md).
 

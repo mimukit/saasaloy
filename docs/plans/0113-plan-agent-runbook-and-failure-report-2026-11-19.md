@@ -21,7 +21,7 @@ Target: no number. The build checks the runbook pointer with tests. The maintain
 | Decision | Resolution |
 |----------|-----------|
 | Where the current runbook comes from | A new command prints a base skill bundled in the CLI's npm package (`templates/` already ships in `files`). It needs no network, and it matches the running version exactly. A raw GitHub URL at the tag needs the network and a fetch tool. An `update --runbook` flag cannot serve `saasaloy-report` to a project that does not have it. |
-| The command's name | `saasaloy skill [<name>] [--json]`. With no name it lists the bundled base skills. `runbook` fits only the update skill, and `help <skill>` mixes CLI help with agent instructions. This is public CLI surface, so ADR 0064 records it. |
+| The command's name | `saasaloy skill [<name>] [--json]`. With no name it lists the bundled base skills. `runbook` fits only the update skill, and `help <skill>` mixes CLI help with agent instructions. This is public CLI surface, so ADR 0077 records it. |
 | Scope of `saasaloy skill` | Base skills only, read from `templates/base/_agents/skills/`. Module skills already arrive with their module through `add` and `update`, and a registry fetch would add a network path. |
 | How an old project learns of the command | The CLI output names it, because an old skill cannot. The merge plan header names `saasaloy skill saasaloy-update`, and the failure hint names `saasaloy skill saasaloy-report`. |
 | When the merge plan header line prints | On every run. When the project's copy of `saasaloy-update/SKILL.md` had different bytes from the bundled one when the run started, the line adds "differs from this project's copy". It says "differs", not "is older", because an owner edit also makes the copies differ. `update` reads the copy before the apply, because the agent read that copy and the run may replace it (owner decision on PR #361). |
@@ -69,7 +69,7 @@ Done when: `gh label list --repo mimukit/saasaloy --search via-agent` prints the
 - `saasaloy skill` with no name lists each bundled base skill with the `description` from its frontmatter. `--json` prints that list as one document.
 - An unknown name exits `2` and lists the known names. Nothing goes to stdout except the skill text or the JSON.
 - Add `skill.test.ts`: it prints a known skill byte for byte, lists every folder in the template, refuses an unknown name with exit `2`, and keeps stdout clean.
-- Write ADR 0064, "The running CLI serves its own base skills", with the decisions on the name, the scope and the two pointers.
+- Write ADR 0077, "The running CLI serves its own base skills", with the decisions on the name, the scope and the two pointers.
 
 Done when: `node packages/cli/dist/index.js skill saasaloy-update` run in `.dev` prints the template skill, `skill nope` exits `2`, `pnpm --filter saasaloy test` passes, and `docs/adr/0064-*.md` exists.
 

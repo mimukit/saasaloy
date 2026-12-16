@@ -27,10 +27,10 @@ export function fnv1a32(input: string): number {
     // different hash, and a different hash reshuffles every subject in every rollout.
     // oxlint-disable-next-line no-bitwise
     hash ^= character.codePointAt(0) ?? 0;
-    // oxlint-disable-next-line no-bitwise
+    // oxlint-disable-next-line no-bitwise -- the FNV-1a multiply, kept unsigned as above
     hash = Math.imul(hash, FNV_PRIME) >>> 0;
   }
-  // oxlint-disable-next-line no-bitwise
+  // oxlint-disable-next-line no-bitwise -- the same unsigned 32-bit result as above
   return hash >>> 0;
 }
 

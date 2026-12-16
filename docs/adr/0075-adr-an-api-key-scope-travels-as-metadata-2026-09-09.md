@@ -1,4 +1,6 @@
-# 0036: An API-key scope travels as `metadata.scope`
+# 0075: An API-key scope travels as `metadata.scope`
+
+> Renumbered from 0036 to 0075 on 2026-12-08. Two records shared 0036. A document dated before that day cites this record as ADR 0036.
 
 `@better-auth/api-key` 1.7.2 refuses `permissions` on any request that carries a `Request` or headers, throwing `SERVER_ONLY_PROPERTY` from the `isClientRequest` check on `/api-key/create`. The `/api-keys` screen is a browser, so it can never set that field. The requested scope therefore travels as `metadata.scope`, which the plugin lets a client set, and `permissions.defaultPermissions` reads it back off the body and writes it to the `permissions` column after `apiKeyScopeGuard()` has checked it against the creator's own statements.
 

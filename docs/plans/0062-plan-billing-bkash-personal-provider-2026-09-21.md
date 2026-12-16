@@ -19,7 +19,7 @@ Success means a project runs `saasaloy add billing-bkash-personal`, sets `BILLIN
 ### Prerequisites
 
 - **Issue [#156](https://github.com/mimukit/saasaloy/issues/156) Phase 1 is a hard prerequisite.** It adds `BillingProvider.renewal: "manual"`, the `provider` column on `billing_subscriptions`, the daily renewal-due job, `PlanConfig.price`, the `renewal_due` notification and `POST /billing/renew`. This plan needs all six and re-specifies none of them. It does not need `handleCallback`: there is no callback.
-- **Issue [#147](https://github.com/mimukit/saasaloy/issues/147) is a soft prerequisite.** `docs/plans/0059-plan-bangladesh-mobile-schema-2026-09-21.md` adds `bangladeshMobile` at `@repo/validators/phone`, normalizing to `+8801XXXXXXXXX`. The sender-number field uses it. If #147 has not landed, Phase 2 declares the same rule inline in the provider file and a follow-up swaps it, rather than blocking.
+- **Issue [#147](https://github.com/mimukit/saasaloy/issues/147) is a soft prerequisite.** `docs/plans/0135-plan-bangladesh-mobile-schema-2026-09-21.md` adds `bangladeshMobile` at `@repo/validators/phone`, normalizing to `+8801XXXXXXXXX`. The sender-number field uses it. If #147 has not landed, Phase 2 declares the same rule inline in the provider file and a follow-up swaps it, rather than blocking.
 
 ## Design decisions (settled)
 

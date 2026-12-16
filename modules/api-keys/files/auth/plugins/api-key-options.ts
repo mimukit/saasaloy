@@ -97,7 +97,7 @@ export const API_KEY_OPTIONS = {
  * either. In organization mode a guard there would also read the wrong organization: the
  * update body has no `organizationId` field, so it would fall back to the caller's active
  * organization rather than the key's. A scope is a snapshot at issue time — revoke and
- * re-issue (ADR 0036).
+ * re-issue (ADR 0075).
  *
  * `get`, `list` and `delete` write no scope.
  */
