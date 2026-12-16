@@ -1,6 +1,6 @@
 import { config } from "@repo/config";
 import { logSms } from "@repo/db/repositories/sms-messages";
-import { createSms } from "@repo/sms";
+import { createSms, SmsError } from "@repo/sms";
 import type { SmsEnv } from "@repo/sms";
 import { maskCodes } from "@repo/sms/mask-codes";
 import { verificationCode } from "@repo/sms/templates/verification-code";
@@ -52,6 +52,11 @@ const TEMPLATES: Record<LoginCodeReason, string> = {
  * failed send writes a `failed` row and throws again, so the customer sees an error
  * rather than waiting for a text that never comes. The row's error text goes through
  * `maskCodes()`, because a provider may echo the body back in it.
+ *
+ * Each call sends one idempotency key, a UUID and never the code (ADR 0078). A
+ * `provider_error` that is `retryable` is sent once more with the same key, so a timeout
+ * under a provider that deduplicates on the key texts the person once. `rate_limited` is
+ * not retried: an immediate retry gets the same answer. One row per call either way.
  */
 export async function sendLoginCode(
   env: SmsEnv,
@@ -66,16 +71,34 @@ export async function sendLoginCode(
     template: TEMPLATES[reason],
     toPhone: phone,
   };
+  const message = {
+    idempotencyKey: crypto.randomUUID(),
+    to: phone,
+    ...verificationCode({
+      appName: config.app.name,
+      code,
+      expiresInMinutes: Math.ceil(config["auth-phone"].codeTtlSeconds / 60),
+    }),
+  };
   try {
-    const { messageId } = await sender.send({
-      to: phone,
-      ...verificationCode({
-        appName: config.app.name,
-        code,
-        expiresInMinutes: Math.ceil(config["auth-phone"].codeTtlSeconds / 60),
-      }),
+    let result;
+    try {
+      result = await sender.send(message);
+    } catch (error) {
+      if (
+        !(error instanceof SmsError) ||
+        error.code !== "provider_error" ||
+        !error.retryable
+      ) {
+        throw error;
+      }
+      result = await sender.send(message);
+    }
+    await logSms(authDb, {
+      ...entry,
+      providerRef: result.messageId,
+      status: "sent",
     });
-    await logSms(authDb, { ...entry, providerRef: messageId, status: "sent" });
   } catch (error) {
     await logSms(authDb, {
       ...entry,

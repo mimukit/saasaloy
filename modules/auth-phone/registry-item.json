@@ -186,6 +186,13 @@
       "target": "@auth/phone.ts"
     },
     {
+      "path": "files/api/lib/auth-phone/send-login-code.vitest.ts",
+      "target": "@api/lib/auth-phone/send-login-code.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/auth/plugins/phone-number.ts",
       "target": "@auth/plugins/phone-number.ts"
     },
