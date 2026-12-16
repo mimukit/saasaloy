@@ -525,6 +525,14 @@
       }
     },
     {
+      "path": "files/api/routes/ecommerce-scoping.vitest.ts",
+      "target": "@api/routes/ecommerce-scoping.test.ts",
+      "when": {
+        "testing": true,
+        "installed": ["payment-manual", "payment-console"]
+      }
+    },
+    {
       "path": "files/api/routes/ecommerce-payments.vitest.ts",
       "target": "@api/routes/ecommerce-payments.test.ts",
       "when": {

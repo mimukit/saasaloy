@@ -22,6 +22,11 @@
       "target": "@auth/access.ts"
     },
     {
+      "path": "files/api/routes/teams.vitest.ts",
+      "target": "@api/routes/teams.test.ts",
+      "when": { "testing": true }
+    },
+    {
       "path": "files/auth/plugins/organization.ts",
       "target": "@auth/plugins/organization.ts"
     },

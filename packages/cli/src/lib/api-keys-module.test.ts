@@ -131,6 +131,11 @@ describe("the api-keys-organization owner", () => {
         target: "@auth/resolvers/api-key.ts",
       },
       {
+        path: "files/api/routes/api-keys.vitest.ts",
+        target: "@api/routes/api-keys.test.ts",
+        when: { testing: true },
+      },
+      {
         path: "files/admin/routes/api-keys.tsx",
         target: "@admin/routes/api-keys.tsx",
       },
@@ -202,6 +207,11 @@ describe("the api-keys-user owner", () => {
         target: "@auth/api-key-rules.ts",
       },
       { path: "files/auth/caller.ts", target: "@auth/caller.ts" },
+      {
+        path: "files/api/routes/api-keys.vitest.ts",
+        target: "@api/routes/api-keys.test.ts",
+        when: { testing: true },
+      },
       {
         path: "files/db/seed/api-keys.ts",
         target: "@db/seed/slices/api-keys.ts",

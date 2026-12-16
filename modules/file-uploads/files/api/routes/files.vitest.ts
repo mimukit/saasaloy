@@ -1,5 +1,8 @@
+import { sessions } from "@repo/db/schema/auth";
+import { storageObjects } from "@repo/db/schema/file-uploads";
 import { testDatabase } from "@repo/db/testing";
 import { env as workerEnv } from "cloudflare:workers";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import app from "../index";
 
@@ -16,6 +19,13 @@ import app from "../index";
 // `node --test` over `*.test.ts`, does not collect it. The descriptor renames it.
 
 const database = testDatabase();
+
+async function statusOf(
+  pending: Promise<Response> | Response
+): Promise<number> {
+  const res = await pending;
+  return res.status;
+}
 
 const ORIGIN = { origin: "http://localhost:3000" };
 
@@ -166,6 +176,91 @@ describe("two users with no organization", () => {
 
     expect(res.status).toBe(200);
     await expect(res.text()).resolves.toBe("hello world");
+  });
+});
+
+describe("with no session", () => {
+  it("refuses the list, an upload, a download link and a delete", async () => {
+    const member = await signIn("member@example.test");
+    const mine = await upload(member, "private");
+    const anonymous = [
+      await call("/files", ""),
+      await call("/files/uploads", "", {
+        body: JSON.stringify({
+          contentType: "text/plain",
+          filename: "a.txt",
+          size: 1,
+          visibility: "private",
+        }),
+        method: "POST",
+      }),
+      await call(`/files/${mine.id}/download`, ""),
+      await call(`/files/${mine.id}`, "", { method: "DELETE" }),
+    ];
+    expect(anonymous.map((res) => res.status)).toStrictEqual([
+      401, 401, 401, 401,
+    ]);
+    await expect(listedIds(member)).resolves.toStrictEqual([mine.id]);
+  });
+
+  it("does not serve a private object by its key", async () => {
+    const member = await signIn("member@example.test");
+    const mine = await upload(member, "private");
+
+    const res = await app.request(`/files/public/${mine.key}`, {}, env());
+
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("two organizations", () => {
+  /**
+   * Put the caller's session in organization `tenantId`. The column belongs to `auth`, so
+   * this needs no organization module, and `resolveTenant` reads nothing else.
+   */
+  async function activate(cookie: string, tenantId: string) {
+    const [, signed = ""] = cookie.split("=");
+    const [token] = decodeURIComponent(signed).split(".");
+    await database.db
+      .update(sessions)
+      .set({ activeOrganizationId: tenantId })
+      .where(eq(sessions.token, token ?? ""));
+  }
+
+  async function objectIn(tenantId: string): Promise<string> {
+    const id = crypto.randomUUID();
+    await database.db.insert(storageObjects).values({
+      contentType: "text/plain",
+      id,
+      key: `t/${tenantId}/private/${id}/notes.txt`,
+      ownerId: "someone-else",
+      provider: "memory",
+      size: 11,
+      status: "ready",
+      tenantId,
+      visibility: "private",
+    });
+    return id;
+  }
+
+  it("lists, links and deletes only the active organization's objects", async () => {
+    const member = await signIn("member@example.test");
+    await activate(member, "tenant-a");
+    const ours = await objectIn("tenant-a");
+    const theirs = await objectIn("tenant-b");
+
+    await expect(listedIds(member)).resolves.toStrictEqual([ours]);
+    await expect(
+      statusOf(call(`/files/${theirs}/download`, member))
+    ).resolves.toBe(404);
+    await expect(
+      statusOf(call(`/files/${theirs}`, member, { method: "DELETE" }))
+    ).resolves.toBe(404);
+    const [row] = await database.db
+      .select()
+      .from(storageObjects)
+      .where(eq(storageObjects.id, theirs));
+    expect(row?.status).toBe("ready");
   });
 });
 

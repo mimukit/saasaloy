@@ -45,6 +45,7 @@ Files:
 - `@auth/api-key-scopes.ts`
 - `@auth/api-key-rules.ts`
 - `@auth/caller.ts`
+- `@api/routes/api-keys.test.ts`
 - `@db/seed/slices/api-keys.ts`
 - `@db/column-classes/api-keys.ts`
 - `@app/routes/api-keys.tsx`

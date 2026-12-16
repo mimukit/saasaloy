@@ -18,10 +18,10 @@ True for the whole plan. Do this once, before Scenario 1.
 - Two organizations. Call them A and B. `u1` and `u3` belong to A. `u2` belongs to B.
 - No feature flag gates any of this. `saasaloy add api-keys` installs the whole chain.
 
-Start the api on a clean database:
+Reset the playground database, then start the api:
 
 ```sh
-bash scripts/qa-tenant-scoping-serve.sh
+node scripts/playground.ts restore --db && pnpm -C .dev/playground/apps/api dev --port 4000
 ```
 
 Start the admin SPA in a second terminal:
@@ -131,7 +131,7 @@ Priority legend: 🔴 Critical · 🟡 Normal · 🟢 Low
 **Reset.** Run after every case above, before moving to Scenario 2.
 
 ```sh
-bash scripts/qa-tenant-scoping-serve.sh
+node scripts/playground.ts restore --db && pnpm -C .dev/playground/apps/api dev --port 4000
 ```
 
 ## Scenario 2: signed in as the owner of A, one role assigned
@@ -234,7 +234,7 @@ bash scripts/qa-tenant-scoping-serve.sh
 **Reset.** Run after every case above.
 
 ```sh
-bash scripts/qa-tenant-scoping-serve.sh
+node scripts/playground.ts restore --db && pnpm -C .dev/playground/apps/api dev --port 4000
 ```
 
 ## Automated verification (by AI agent)
@@ -254,6 +254,8 @@ pnpm test:modules
 ```sh
 bash scripts/qa-tenant-scoping-serve.sh && DRIVER=d1 bash scripts/qa-tenant-scoping.sh
 ```
+
+The two scripts above are gone. The real-Postgres route tests that `multitenant`, `teams`, `api-keys-organization` and `api-keys-user` ship (`tenant-scoping.test.ts`, `teams.test.ts`, `api-keys.test.ts`) now check every criterion they checked, inside a scaffolded project's `pnpm test`.
 
 ```sh
 node packages/cli/dist/index.js init .dev/pg --force --no-install && cp scripts/saasaloy-shim.sh .dev/pg/saasaloy && chmod +x .dev/pg/saasaloy

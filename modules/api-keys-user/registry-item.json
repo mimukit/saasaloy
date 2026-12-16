@@ -35,6 +35,11 @@
       "target": "@auth/caller.ts"
     },
     {
+      "path": "files/api/routes/api-keys.vitest.ts",
+      "target": "@api/routes/api-keys.test.ts",
+      "when": { "testing": true }
+    },
+    {
       "path": "files/db/seed/api-keys.ts",
       "target": "@db/seed/slices/api-keys.ts"
     },

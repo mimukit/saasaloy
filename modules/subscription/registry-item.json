@@ -156,6 +156,11 @@
       "when": { "testing": true }
     },
     {
+      "path": "files/api/routes/subscription.vitest.ts",
+      "target": "@api/routes/subscription.test.ts",
+      "when": { "testing": true }
+    },
+    {
       "path": "files/config/subscription.ts",
       "target": "@config/sections/subscription.ts"
     },

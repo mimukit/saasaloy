@@ -42,6 +42,7 @@ This module declares no environment variables.
 Files:
 - `@db/schema/teams.ts`
 - `@auth/access.ts`
+- `@api/routes/teams.test.ts`
 - `@auth/plugins/organization.ts`
 - `@auth/plugins/organization-client.ts`
 - `@auth/permission-rules.ts`
