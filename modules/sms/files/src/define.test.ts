@@ -128,6 +128,53 @@ describe("defineSms: recipient and body checks", () => {
   });
 });
 
+describe("defineSms: idempotency key", () => {
+  it("hands the provider the key unchanged, spaces included", async () => {
+    const { provider, sent } = recorder("console");
+    await clientFor(provider).send({
+      to: "+14155550123",
+      body: "Hi",
+      idempotencyKey: " order-42-shipped ",
+    });
+    assert.equal(sent[0]?.idempotencyKey, " order-42-shipped ");
+  });
+
+  it("leaves an absent key absent", async () => {
+    const { provider, sent } = recorder("console");
+    await clientFor(provider).send({ to: "+14155550123", body: "Hi" });
+    assert.equal("idempotencyKey" in (sent[0] ?? {}), false);
+  });
+
+  it("sets no length cap of its own", async () => {
+    const { provider, sent } = recorder("console");
+    const key = "k".repeat(500);
+    await clientFor(provider).send({
+      to: "+14155550123",
+      body: "Hi",
+      idempotencyKey: key,
+    });
+    assert.equal(sent[0]?.idempotencyKey, key);
+  });
+
+  for (const [label, key] of [
+    ["an empty key", ""],
+    ["a whitespace-only key", " \t\n "],
+  ] as const) {
+    it(`rejects ${label} as invalid_message, before the provider is called`, async () => {
+      const { provider, sent } = recorder("console");
+      await assert.rejects(
+        clientFor(provider).send({
+          to: "+14155550123",
+          body: "Hi",
+          idempotencyKey: key,
+        }),
+        isInvalidMessage
+      );
+      assert.equal(sent.length, 0);
+    });
+  }
+});
+
 describe("defineSms: a raw provider throw", () => {
   it("reaches the caller as provider_error with retryable false", async () => {
     const cause = new TypeError("fetch failed");

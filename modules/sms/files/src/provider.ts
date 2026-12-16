@@ -33,6 +33,21 @@ export interface SmsMessage {
    * of the four. Whether this value is acceptable is the provider's question to answer.
    */
   from?: string;
+  /**
+   * Names this send, so a vendor that deduplicates on it sends and charges once however
+   * many times the same call is retried. Optional: a provider whose vendor takes no key
+   * ignores it, and one that needs a key makes its own.
+   *
+   * Make it from the event the message reports, such as `otp-<attempt id>` or
+   * `order-<id>-shipped`, and make a new one for every new message. A reused key can make
+   * the vendor answer with the first message and send nothing new. **Never put an OTP code,
+   * or a hash of one, in the key:** a 6-digit code has 10^6 values, so a hash is easy to
+   * reverse, and a key can appear in logs.
+   *
+   * The core passes it unchanged. It rejects an empty or whitespace-only key as
+   * `invalid_message` and sets no length cap, because the cap is the vendor's.
+   */
+  idempotencyKey?: string;
 }
 
 /**
@@ -135,14 +150,19 @@ export interface SmsErrorOptions {
  *
  * A retried email is a duplicate in an inbox. A retried SMS is a second buzz on someone's
  * phone, a second charge, and — for the one-time codes this capability mostly carries — a
- * second code that invalidates the first one the person is already typing. Twilio's
- * message-create has no idempotency key, so a caller cannot make the retry safe.
+ * second code that invalidates the first one the person is already typing.
  *
  * That inverts email's rule: there, an ambiguous failure (a timeout, a dropped connection)
  * is retryable because the request may never have left. Here an ambiguous failure may
- * already have been accepted and billed, so it is **not** retryable. `retryable: true` is
- * reserved for failures where the provider positively confirmed it did not accept the
- * message — it rate-limited the request, or it answered with a server error.
+ * already have been accepted and billed, so by default it is **not** retryable.
+ * `retryable: true` is reserved for failures where the provider positively confirmed it did
+ * not accept the message — it rate-limited the request, or it answered with a server error.
+ *
+ * One exception (ADR 0078): a provider may mark an ambiguous failure (a timeout, a network
+ * error, a 5xx, an unreadable body) `retryable: true` only when it sent the caller's own
+ * `idempotencyKey` to a vendor that deduplicates on it. A retry with the same key then
+ * returns the first send and charges nothing. A key the provider made up itself gives no
+ * such safety, because the caller's retry cannot repeat it.
  */
 const RETRYABLE_CODES: ReadonlySet<SmsErrorCode> = new Set<SmsErrorCode>([
   "rate_limited",
