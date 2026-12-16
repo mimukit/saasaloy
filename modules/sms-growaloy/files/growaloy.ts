@@ -177,13 +177,19 @@ export function growaloy(): SmsProvider {
         body = JSON.parse(text) as GrowaloyResponse;
       } catch (error) {
         const extract = text.replaceAll(/\s+/g, " ").trim().slice(0, 200);
+        const { status } = response;
+        // A 2xx or 5xx with an unreadable body may hide a sent message, so it is ambiguous. A
+        // 4xx answered the request and refused it, so a repeat gets the same answer.
         throw new SmsError(
-          "provider_error",
-          `growaloy: unreadable response (HTTP ${response.status}): ${extract === "" ? "(empty body)" : extract}`,
+          status === 429 ? "rate_limited" : "provider_error",
+          `growaloy: unreadable response (HTTP ${status}): ${extract === "" ? "(empty body)" : extract}`,
           {
             cause: error,
-            providerCode: String(response.status),
-            retryable: ambiguousRetryable,
+            providerCode: String(status),
+            retryable:
+              status === 429 ||
+              (ambiguousRetryable &&
+                (status >= 500 || (status >= 200 && status < 300))),
           }
         );
       }

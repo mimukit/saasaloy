@@ -460,6 +460,21 @@ describe("growaloy: ambiguous failures", () => {
     });
   }
 
+  it("does not retry an unreadable 4xx body, even with a caller key", async () => {
+    rawReply("<html>Not Found</html>", 404);
+    const error = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
+    assert.equal(error.code, "provider_error");
+    assert.equal(error.retryable, false);
+    assert.equal(error.providerCode, "404");
+  });
+
+  it("treats an unreadable 429 as rate_limited", async () => {
+    rawReply("Too Many Requests", 429);
+    const error = await sendError(ENV, message());
+    assert.equal(error.code, "rate_limited");
+    assert.equal(error.retryable, true);
+  });
+
   it("names the status and the first 200 characters of an unreadable body", async () => {
     rawReply(`<html>\n  <body>${"x".repeat(500)}</body>\n</html>`, 502);
     const error = await sendError(ENV, message());
