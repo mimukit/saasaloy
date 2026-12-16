@@ -29,7 +29,7 @@ Priority legend: 🔴 Critical · 🟡 Normal · 🟢 Low
 | TC-1.1 | 1: The Phase 1 probes, no project | A dry run with the key passes | 🔴 Critical |
 | TC-1.2 | 1: The Phase 1 probes, no project | A real send before KYC answers 403 `verification_required` | 🔴 Critical |
 | TC-1.3 | 1: The Phase 1 probes, no project | A wrong key answers 401 `unauthorized` | 🟡 Normal |
-| TC-1.4 | 1: The Phase 1 probes, no project | The 1600 cap counts UTF-16 units or code points | 🔴 Critical |
+| TC-1.4 | 1: The Phase 1 probes, no project | The 1600 cap counts code points, as the provider does | 🔴 Critical |
 | TC-2.1 | 2: Playground on `wrangler dev`, before KYC | A send gives `account_error` `verification_required` | 🔴 Critical |
 | TC-3.1 | 3: Deployed Worker, after KYC | An English SMS arrives and returns a `messageId` | 🔴 Critical |
 | TC-3.2 | 3: Deployed Worker, after KYC | A Bangla SMS arrives readable | 🔴 Critical |
@@ -67,12 +67,12 @@ Priority legend: 🔴 Critical · 🟡 Normal · 🟢 Low
 **Expected:** HTTP 401 with `error.code` `unauthorized`.
 - [ ] Pass
 
-### 🔴 TC-1.4: The 1600 cap counts UTF-16 units or code points
+### 🔴 TC-1.4: The 1600 cap counts code points, as the provider does
 **Steps:**
 1. Run a dry run whose body is 801 emoji (1602 UTF-16 units, 801 code points). Build it with `python3 -c 'import json;print(json.dumps({"to":["+8801XXXXXXXXX"],"body":"😀"*801,"dryRun":True}))'` and pass it with `-d @-`.
 2. Run a dry run whose body is 1601 ASCII characters (`"a"*1601`).
 
-**Expected:** Step 2 answers 400 `invalid_input`. Step 1 answers 400 when Growaloy counts UTF-16 units, and 2xx when it counts code points. Record which one in the plan's "Body cap" row. If Growaloy counts code points, the provider must switch to `[...body].length` before merge (open problem in the PR).
+**Expected:** Step 2 answers 400 `invalid_input`. Step 1 answers 2xx, because Growaloy counts code points (probed on 2026-12-16). A body of 1601 emoji answers 400.
 - [ ] Pass
 
 ## Scenario 2: Playground on `wrangler dev`, before KYC
@@ -196,6 +196,18 @@ Results:
 - ❌ C24 · `pnpm scaffold:check` for the three modules plus the four local providers → 625 of 626 api tests pass, `auth-phone.test.ts`, `admin-login-codes.test.ts` and `auth-phone-guards.test.ts` included, which send through `sms-console`. One test fails: `src/routes/files.test.ts > two organizations > lists, links and deletes only the active organization's objects` (expected the active organization's object, received none). This branch changes no storage or files code; the failure is claimed pre-existing and the acceptance check verifies it on `main`. The issue's literal `--modules=auth-phone,ecommerce,sms-growaloy` installs no local kv, payment, sms or storage provider while `.env` selects them, so 43 api tests answer 500 there before they reach this change.
 - ✅ C25 · in the scaffolded project, `add` wrote `growaloy()` into `packages/sms/src/providers.generated.ts` and `growaloyEnv()` into `packages/sms/src/env-preset.generated.ts`, and `GROWALOY_API_KEY` with its `@required-when` comment into `packages/env/.env.example`; a second `add sms-growaloy --yes` answers "already installed" and leaves `git status` empty
 - ✅ C31 · `pnpm gate` exits 0 at `5fbd0397` (lint, typecheck, test, verify:content, verify:pins, docs:check, badges:check). The fix commit `f63f0270` changes only `modules/sms-growaloy/files/growaloy.ts` and its test; at `f63f0270`, `pnpm typecheck` exits 0, oxlint over `modules/sms-growaloy` exits 0, and the module's tests pass 65 of 65
+
+Live results (2026-12-16, by the AI agent with the owner's key; the details are in plan 0140, "Live results"):
+- ✅ TC-1.1 · a dry run with the key answers 200 with `wouldPassVerification: true`.
+- ➖ TC-1.2 and TC-2.1 · not run: the organization was already KYC-approved, so a real send goes out. The unit tests cover the `verification_required` mapping.
+- ✅ TC-1.3 · a wrong key answers 401 `unauthorized`.
+- ✅ TC-1.4 · Growaloy counts code points: 1600 emoji pass and 1601 fail. The provider used `body.length` and refused valid bodies of 801 to 1600 emoji, so it now counts `[...body].length`. `growaloy.test.ts` passes 65 of 65 with the new count.
+- ✅ TC-3.1 and TC-3.2 · an English (GSM-7) and a Bangla (UCS-2) send each return a `messageId`, and Growaloy reports both `sent`. The provider ran in Node from the scaffolded project; no Worker was deployed. The owner still confirms that both messages arrived and that the Bangla text is readable.
+- ✅ TC-3.3 · the same key returns the same `messageId`, and the wallet stays at 9965 after the replay. The same key with a different body throws `invalid_message`.
+- ✅ TC-3.4 · a wrong key throws `account_error` with `providerCode: "unauthorized"`.
+- ✅ TC-4.1 · `POST /auth/phone-number/send-otp` on the api Worker (`vite dev`, `workerd`) answers 200 and writes one `sent` row with provider `growaloy`.
+- ✅ TC-4.2 · `notifyBuyer` sends one SMS for a new `confirmed` order; a second move returns the same `providerRef`, and the wallet goes down only once. It ran as a throwaway test in the scaffolded project, not through the admin UI.
+- ❌ C24 again after the code-point fix: the same 625 of 626 result and the same `files.test.ts` failure.
 
 ## Not covered
 - Delivery status, the message retry endpoint, contacts, campaigns and the wallet balance: non-goals of plan 0140.

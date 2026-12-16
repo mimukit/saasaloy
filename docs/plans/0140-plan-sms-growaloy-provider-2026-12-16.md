@@ -76,9 +76,9 @@ A real send checks the key, the scope, the input, the idempotency key, then the 
 | Key scope | The SKILL tells the owner to give the key `messages:write` only. The provider reads nothing, so `messages:read` and `wallets:read` are not needed. |
 | Sender | Growaloy has no sender field. The provider ignores `message.from` and `SMS_FROM` (grill Q2), and the SKILL says so. A provider swap must not break a caller that sets a sender, and `SMS_FROM` can stay set for another installed provider. |
 | Geographic scope | **Bangladesh only.** Every recipient must match `^\+880\d{10}$`, the same guard and the same comment pointing at `modules/validators/files/src/phone.ts` as the other Bangladeshi providers. All recipients are checked before the request. The provider sends the core's E.164 value as is. |
-| Body cap | A body over 1600 UTF-16 units (`body.length`) raises `message_too_long` before any request (grill Q1). This count is the same as Growaloy's or stricter. Phase 1 probes which count Growaloy uses; if it counts code points, the provider switches to `[...body].length` and the plan records the probe. This is the first shipped provider that raises `message_too_long`, so the SKILL's "Not proven yet" section loses that entry. |
+| Body cap | A body over 1600 code points (`[...body].length`) raises `message_too_long` before any request. Grill Q1 chose UTF-16 units (`body.length`) as the same count or stricter; the Phase 1 probe on 2026-12-16 showed that Growaloy counts code points (1600 emoji pass, 1601 fail), so the provider uses the plan's recorded fallback. A UTF-16 count would refuse valid bodies of 801 to 1600 emoji. This is the first shipped provider that raises `message_too_long`, so the SKILL's "Not proven yet" section loses that entry. |
 | `invalid_input` | A 400 `invalid_input` after the provider's guards pass is `provider_error`, not retryable (grill Q5). It means the docs and the provider disagree, and `invalid_message` is the core's code for a caller's mistake. |
-| Success detection | HTTP 200 or 201 with a JSON `messages` array. `replayed: true` is a success. Anything else in a 2xx is `provider_error`, not retryable. |
+| Success detection | HTTP 200 or 201 with a JSON `messages` array. `replayed: true` is a success. A readable 2xx without a `messages` array is `provider_error`, not retryable. A 2xx whose body cannot be read is `provider_error`, retryable with a caller key and not retryable without one, as the error map says: the send may have gone out, and a retry with the same key returns the first send and charges nothing (settled 2026-12-16, PR #451). |
 | `messageId` | The first entry of `messages[]`, its `id`. A replay returns the first request's id, so a retried send returns the same `messageId`. |
 | Opted-out recipients | `messages` empty and `skipped` not empty raises `opted_out`, not retryable, `providerCode: "skipped"`. A partial skip is a success; the SKILL says skipped numbers get nothing. |
 | `providerCode` | The vendor's `error.code`, verbatim. For a response with no readable code, the HTTP status as a string. |
@@ -171,7 +171,7 @@ Done when: `scripts/env-presets.test.ts` and `scripts/provider-selection.test.ts
 - A non-`+880` recipient anywhere in `to`, a body of 1601 characters, 1001 recipients, a key of 129 characters and a missing API key each throw before any request.
 - `message.from` and `SMS_FROM` never reach the request.
 - A `replayed: true` answer with the same body and recipients returns the first id. A replay with a different body, a recipient that was not sent, or a sent recipient missing from both `messages` and `skipped` throws `invalid_message`, not retryable.
-- A body of 1600 UTF-16 units passes, and 1601 units throws `message_too_long`, emoji included (or the code-point count, if Phase 1 found it).
+- A body of 1600 code points passes, and 1601 throws `message_too_long`, emoji included (Phase 1 found the code-point count).
 
 Done when: `pnpm test:modules` runs the new test and it passes.
 
@@ -207,11 +207,49 @@ Attended: the organization's KYC approval by Growaloy, and wallet balance for a 
 
 Done when: the repo's done-gate passes, the deployed Worker send returns a `messageId`, the repeated send with the same key returns the same `messageId` with one charge on the wallet, the Bangla message arrives readable, and the wrong-key send gives `providerCode: "unauthorized"`.
 
+## Live results
+
+Recorded on 2026-12-16 with an API key of the owner's organization (scopes `messages:write`, `messages:read`, `wallets:read`), KYC already approved, a wallet of 10000 paisa and one test number. The key and the number are left out.
+
+**Phase 1.** Every probe was a dry run, because the organization was already approved and a real send charges the wallet. The real sends are in Phase 7.
+
+| Probe | Answer |
+|---|---|
+| Dry run, valid key, 14 ASCII characters | 200 `{"dryRun":true,"balanceAfter":9965,"cost":35,"recipients":1,"segments":1,"skipped":[],"wouldPassVerification":true}` |
+| Dry run, wrong key | 401 `{"error":{"code":"unauthorized","message":"invalid api key"}}` |
+| Dry run, 1600 ASCII | 200, 11 segments, cost 385 |
+| Dry run, 1601 ASCII | 400 `{"error":{"code":"invalid_input","message":"body: Too big: expected string to have <=1600 characters"}}` |
+| Dry run, 800 and 801 emoji | 200 both, 25 segments, cost 875 |
+| Dry run, 1600 emoji (3200 UTF-16 units) | 200, 49 segments, cost 1715 |
+| Dry run, 1601 emoji | 400 `invalid_input`, the same message as 1601 ASCII |
+| Dry run, 1600 and 1601 Bangla characters | 200 and 400 |
+| Dry run, 70 and 71 Bangla characters | 1 segment (cost 35) and 2 segments (cost 70) |
+| Send with `to: ["123"]` | 400 `{"error":{"code":"invalid_input","message":"to: Invalid input"}}` |
+
+Differences from "The vendor contract":
+
+- The dry run answers 200, not 201, and its shape is `dryRun`, `balanceAfter`, `cost`, `recipients`, `segments`, `skipped` and `wouldPassVerification`. The provider never sends a dry run, so nothing changes.
+- The 1600 cap counts code points. The "Body cap" row now says so, and the provider counts the same way.
+- The 403 `verification_required` body was not recorded, because the organization was already approved. The unit tests cover the mapping.
+
+**Phase 7.** The provider ran from the scaffolded project of `pnpm scaffold:check --modules=auth-phone,ecommerce,sms-growaloy,sms-console,kv-memory,payment-console,storage-memory --keep`, with `SMS_PROVIDER=growaloy`. The login code went through the api Worker on `vite dev`, which runs `workerd`. No Worker was deployed to Cloudflare.
+
+| Step | Answer |
+|---|---|
+| English send with an `idempotencyKey` | `messageId` `7e01cfed-3e60-4369-bfbd-375c7aadd169`, GSM-7, 1 segment, wallet 10000 to 9965 |
+| The same send again, same key | the same `messageId`, wallet stays at 9965 |
+| Same key, a different body | `invalid_message`, `providerCode: "replayed"`, "growaloy: idempotency key … was used for a different message" |
+| Bangla send with an `idempotencyKey` | `messageId` `dae7e856-7c11-4841-8fc4-f265ab465037`, UCS-2, 1 segment, wallet 9965 to 9930 |
+| Status 20 seconds later (`GET /v1/messages/{id}`) | both `sent` |
+| Wrong key | `account_error`, `providerCode: "unauthorized"`, `retryable: false` |
+| `POST /auth/phone-number/send-otp` on the Worker | 200, one `sms_messages` row: `login_code`, `growaloy`, `sent`, `providerRef` `6e76a2a8-6772-45af-820d-59bbefcb79c2` |
+| `notifyBuyer` on a new order, `confirmed` twice | two `sent` rows with the same `providerRef`; the wallet goes down on the first move only |
+
 ## Open questions
 
-The grill on 2026-12-16 settled every open point: the character count for the cap (Q1), the sender (Q2), the key fallback (Q3), the replay check (Q4, Q11), the `invalid_input` mapping (Q5), the ADR scope (Q6), the callers (Q10, Q14, Q15) and the publish step (Q13). Phase 1 can still change one point:
+The grill on 2026-12-16 settled every open point: the character count for the cap (Q1), the sender (Q2), the key fallback (Q3), the replay check (Q4, Q11), the `invalid_input` mapping (Q5), the ADR scope (Q6), the callers (Q10, Q14, Q15) and the publish step (Q13). The Phase 1 probe settled the last point:
 
-- **Character count.** If the Phase 1 probe shows that Growaloy counts code points, the provider switches its count before Phase 4 is built. This is a recorded fallback, not a re-grill.
+- **Character count.** Settled by the Phase 1 probe on 2026-12-16: Growaloy counts code points, and the provider counts the same way.
 
 ## Non-goals
 
