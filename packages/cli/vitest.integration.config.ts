@@ -7,8 +7,7 @@ import { defineConfig } from "vitest/config";
 //   test/matrix/  derives every module pair from `modules/` — grows with the registry
 //
 // Both are slower than a unit test and neither should hold up `pnpm test`. They run as
-// `pnpm test:e2e` and `pnpm test:matrix`; the workflows that schedule them belong to
-// 0017-plan-ship-the-cli-2026-08-01.md.
+// `pnpm test:e2e` and `pnpm test:matrix`.
 export default defineConfig({
   test: {
     environment: "node",

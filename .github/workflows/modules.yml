@@ -1,0 +1,144 @@
+# Every module in `modules/`, each inside a scaffolded project, on a timer.
+#
+# ci.yml's `scaffold` job checks only the modules an agent's build adds first
+# (`MVP_MODULES` in scripts/scaffold-check.ts). A module outside that set meets a real
+# project's type-aware lint, typecheck and its own shipped tests only here and in the
+# release smoke. `scaffold-check.ts --all` plans the projects with the smoke's
+# `fullScaffolds()`, so modules that conflict land in separate projects, and the `plan`
+# job hands their names to a matrix, one project per job. Each project runs `pnpm check`
+# with testing on, so the `*.vitest.ts` files of the modules it holds run as its tests.
+# `scripts/modules-workflow.test.ts` fails when a module directory is in no project.
+#
+# It runs on a schedule, not on a push, for the reason smoke.yml gives: each project
+# installs from the npm registry, and a registry outage must not turn an unrelated push
+# red. `deps:check` reads the registry too, so it runs here as well.
+name: modules
+
+on:
+  schedule:
+    # 03:47 UTC daily: off the hour, because GitHub delays jobs queued on the hour, and
+    # clear of smoke.yml's 06:17 run.
+    - cron: "47 3 * * *"
+  workflow_dispatch:
+    inputs:
+      modules:
+        description: "Comma-separated module names to check with their dependencies. Empty checks every module."
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  group: modules-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      projects: ${{ steps.plan.outputs.projects }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The input goes through the environment, never into the script text, so a value
+      # with shell syntax in it stays a value.
+      - id: plan
+        env:
+          MODULES: ${{ inputs.modules }}
+        run: |
+          if [ -n "$MODULES" ]; then
+            projects=$(node scripts/scaffold-check.ts --list "--modules=$MODULES")
+          else
+            projects=$(node scripts/scaffold-check.ts --list --all)
+          fi
+          echo "projects=$projects" >> "$GITHUB_OUTPUT"
+
+  project:
+    name: ${{ matrix.project }}
+    needs: plan
+    runs-on: ubuntu-latest
+    # A project with every module installs, typechecks, lints, tests and builds about
+    # sixty modules' worth of files.
+    timeout-minutes: 60
+    strategy:
+      # Every project reports, so one run names every module that fails.
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.plan.outputs.projects) }}
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            packages/cli/templates/base/**/package.json
+            modules/*/registry-item.json
+            modules/*/files/**/package.json
+
+      - run: pnpm install --frozen-lockfile
+
+      - env:
+          MODULES: ${{ inputs.modules }}
+          PROJECT: ${{ matrix.project }}
+          SCAFFOLD_DATABASE_SERVER: postgres://postgres:postgres@127.0.0.1:5432/postgres
+        run: |
+          if [ -n "$MODULES" ]; then
+            node scripts/scaffold-check.ts "--modules=$MODULES" "--project=$PROJECT"
+          else
+            node scripts/scaffold-check.ts --all "--project=$PROJECT"
+          fi
+
+  # The template's and the module descriptors' pinned dependencies against the npm
+  # registry. Read-only: it reports a stale pin and changes nothing.
+  deps:
+    name: deps
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The check resolves each pinned action through the GitHub API, and the anonymous
+      # rate limit is 60 requests an hour for the runner's shared address.
+      - run: pnpm deps:check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
