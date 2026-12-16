@@ -59,7 +59,7 @@ Three smaller changes follow: the descriptor format, the shape of a feature, and
 
 `add`, `update` and `remove` are three engines, and each one edits the project in place. Each engine holds its own copy of the rules for a tracked file. Refactor survey 0003 counts five spellings of one question: may the tool overwrite this file? Surveys 0002 and 0003 both crown a candidate that joins these copies. A manifest record carries six optional flags (`adopted`, `from`, `when`, `seed`, `mergedWith`, `deleted`), and four engines read them.
 
-`update` does not merge. The CLI collects the base, the incoming file and the file on disk, then writes a Markdown merge plan. A person or an agent does the merge. ADR 0034 records the incident that shaped these rules: an update destroyed about 1,229 lines of committed work.
+`update` does not merge. The CLI collects the base, the incoming file and the file on disk, then writes a Markdown merge plan. A person or an agent does the merge. ADR 0076 records the incident that shaped these rules: an update destroyed about 1,229 lines of committed work.
 
 A patch is an AST edit with a hand-written inverse. 84 of the 216 patches (the two `package.json` kinds) have no inverse, so `remove` leaves them in place. Research 0003 reports that array patches append in install order, so the result depends on install history.
 

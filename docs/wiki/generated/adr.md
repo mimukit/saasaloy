@@ -41,7 +41,7 @@
 | 0031 | [Re-running `add` is the recovery for a partial apply](../../adr/0031-adr-re-run-is-recovery-for-a-partial-add-2026-09-03.md) | accepted |
 | 0032 | [The base carries provenance and updates through the module path](../../adr/0032-adr-the-base-carries-provenance-and-updates-through-the-module-path-2026-09-06.md) | accepted |
 | 0033 | [Transient-state capabilities take providers](../../adr/0033-adr-transient-state-capabilities-take-providers-2026-09-08.md) | accepted |
-| 0034 | [`update` never writes a file it did not write](../../adr/0034-adr-update-never-writes-a-file-it-did-not-write-2026-09-09.md) | accepted |
+| 0034 | [Billing tables are a projection of the vendor's record](../../adr/0034-adr-billing-tables-are-a-projection-of-the-vendors-record-2026-09-08.md) | accepted |
 | 0035 | [Generated projects ship a lint and commit-hook toolchain](../../adr/0035-adr-generated-projects-ship-a-lint-and-hook-toolchain-2026-08-09.md) | accepted |
 | 0036 | [React Email is an opt-in render engine, rendered at request time](../../adr/0036-adr-react-email-is-an-opt-in-render-engine-2026-09-03.md) | accepted |
 | 0037 | [An alternate implementation that adds one file is a provider](../../adr/0037-adr-an-alternate-implementation-that-adds-one-file-is-a-provider-2026-09-08.md) | accepted |
@@ -72,7 +72,6 @@
 | 0062 | [The default registry reads the release tag of the CLI that runs](../../adr/0062-adr-the-default-registry-reads-the-release-tag-of-the-cli-2026-11-17.md) | accepted |
 | 0063 | [Routes declare themselves for agents in api with hono-openapi, and MCP runs them in process](../../adr/0063-adr-routes-declare-for-agents-in-api-and-mcp-runs-them-in-process-2026-11-18.md) | accepted |
 | 0064 | [The CLI publishes from a tag-started, approved workflow with npm trusted publishing](../../adr/0064-adr-the-cli-publishes-from-a-tag-started-approved-oidc-workflow-2026-11-19.md) | accepted |
-| 0064 | [The running CLI serves its own base skills](../../adr/0064-adr-the-running-cli-serves-its-own-base-skills-2026-11-19.md) | accepted |
 | 0065 | [Postgres is the only SQL dialect](../../adr/0065-adr-postgres-is-the-only-sql-dialect-2026-11-20.md) | accepted |
 | 0066 | [One render and a three-way merge replace the add, update and remove engines](../../adr/0066-adr-one-render-and-a-three-way-merge-replace-the-add-update-and-remove-engines-2026-11-20.md) | accepted |
 | 0067 | [A rendered file is generated, merged or written once](../../adr/0067-adr-a-rendered-file-is-generated-merged-or-written-once-2026-11-20.md) | accepted |
@@ -83,5 +82,6 @@
 | 0072 | [AI frameworks are drivers, model vendors are providers, and the core contract is `LanguageModelV4`](../../adr/0072-adr-ai-frameworks-are-drivers-model-vendors-are-providers-2026-11-28.md) | accepted |
 | 0073 | [The CLI release runs in a dispatched, approved workflow](../../adr/0073-adr-the-cli-release-runs-in-a-dispatched-approved-workflow-2026-12-07.md) | accepted |
 | 0074 | [A release reads selection, wiring and spine results from the agent benchmark](../../adr/0074-adr-a-release-reads-selection-wiring-and-spine-results-from-the-agent-benchmark-2026-12-08.md) | accepted |
-| 0034 | [Billing tables are a projection of the vendor's record](../../adr/adr-0034-billing-tables-are-a-projection-of-the-vendors-record-2026-09-08.md) | accepted |
-| 0036 | [An API-key scope travels as `metadata.scope`](../../adr/adr-0036-an-api-key-scope-travels-as-metadata-2026-09-09.md) | accepted |
+| 0075 | [An API-key scope travels as `metadata.scope`](../../adr/0075-adr-an-api-key-scope-travels-as-metadata-2026-09-09.md) | accepted |
+| 0076 | [`update` never writes a file it did not write](../../adr/0076-adr-update-never-writes-a-file-it-did-not-write-2026-09-09.md) | accepted |
+| 0077 | [The running CLI serves its own base skills](../../adr/0077-adr-the-running-cli-serves-its-own-base-skills-2026-11-19.md) | accepted |

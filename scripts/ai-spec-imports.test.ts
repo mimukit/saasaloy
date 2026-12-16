@@ -6,91 +6,20 @@
 // The AI SDK runtime itself (`ai`, `@ai-sdk/react`) belongs to the `ai-sdk` driver alone.
 
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { sourceFiles, sourceImports } from "./source-imports.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const SPEC = String.raw`["']@ai-sdk/provider(?:/[^"']*)?["']`;
-const SOURCE = /\.(?:[cm]?[jt]s|tsx|jsx)$/;
+const SPEC = /^@ai-sdk\/provider(?:\/.*)?$/;
 
 /** One problem per value import of the spec package, as `line: statement`. */
 function valueImports(text: string): string[] {
-  const source = withoutComments(text);
-  const problems: string[] = [];
-  const statements = new RegExp(
-    String.raw`^[ \t]*(import|export)\s+([^;]*?)\s*from\s*${SPEC}`,
-    "gm"
-  );
-  for (const match of source.matchAll(statements)) {
-    const clause = (match[2] ?? "").trim();
-    if (!typeOnly(clause)) {
-      problems.push(statement(source, match.index, match[0]));
-    }
-  }
-  const bare = new RegExp(
-    String.raw`^[ \t]*import\s*${SPEC}|\bimport\s*\(\s*${SPEC}|\brequire\s*\(\s*${SPEC}`,
-    "gm"
-  );
-  for (const match of source.matchAll(bare)) {
-    problems.push(statement(source, match.index, match[0]));
-  }
-  return problems;
-}
-
-/**
- * The source with each comment blanked and its line breaks kept, so a comment that names
- * the package is not read as an import and a reported line number stays true.
- */
-function withoutComments(source: string): string {
-  const blank = (comment: string) => comment.replaceAll(/[^\n]/g, " ");
-  return source
-    .replaceAll(/\/\*[\s\S]*?\*\//g, blank)
-    .replaceAll(
-      /(^|[^:"'`\\])(\/\/[^\n]*)/g,
-      (_match, before: string, comment: string) => `${before}${blank(comment)}`
-    );
-}
-
-/** `type X`, `type { A }`, or `{ type A, type B }`: nothing in it is loaded at runtime. */
-function typeOnly(clause: string): boolean {
-  if (/^type\b/.test(clause)) {
-    return true;
-  }
-  const braces = /^\{([^}]*)\}$/.exec(clause);
-  if (!braces) {
-    return false;
-  }
-  const names = (braces[1] ?? "")
-    .split(",")
-    .map((name) => name.trim())
-    .filter((name) => name !== "");
-  return names.length > 0 && names.every((name) => /^type\s/.test(name));
-}
-
-function statement(source: string, index: number, text: string): string {
-  const line = source.slice(0, index).split("\n").length;
-  return `${line}: ${text.replaceAll(/\s+/g, " ")}`;
-}
-
-/** Every source file under `dir`, skipping installed packages. */
-function sourceFiles(dir: string): string[] {
-  if (!existsSync(dir)) {
-    return [];
-  }
-  const found: string[] = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name !== "node_modules") {
-        found.push(...sourceFiles(path));
-      }
-    } else if (SOURCE.test(entry.name)) {
-      found.push(path);
-    }
-  }
-  return found;
+  return sourceImports(text)
+    .filter((found) => SPEC.test(found.specifier) && !found.typeOnly)
+    .map((found) => found.where);
 }
 
 function shippedRoots(): string[] {
@@ -188,15 +117,9 @@ describe("what a project receives imports @ai-sdk/provider as types only", () =>
 
 /** One problem per import of the AI SDK runtime (`ai`, `ai/*`, `@ai-sdk/react`), types included. */
 function runtimeImports(text: string): string[] {
-  const source = withoutComments(text);
-  const name = String.raw`["'](?:ai(?:/[^"']*)?|@ai-sdk/react)["']`;
-  const pattern = new RegExp(
-    String.raw`^[ \t]*(?:import|export)\s+[^;]*?\s*from\s*${name}|^[ \t]*import\s*${name}|\bimport\s*\(\s*${name}|\brequire\s*\(\s*${name}`,
-    "gm"
-  );
-  return [...source.matchAll(pattern)].map((match) =>
-    statement(source, match.index, match[0])
-  );
+  return sourceImports(text)
+    .filter((found) => /^(?:ai(?:\/.*)?|@ai-sdk\/react)$/.test(found.specifier))
+    .map((found) => found.where);
 }
 
 describe("only the ai-sdk driver imports the AI SDK runtime", () => {

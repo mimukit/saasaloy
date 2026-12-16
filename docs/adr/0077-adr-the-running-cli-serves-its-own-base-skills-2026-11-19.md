@@ -1,4 +1,6 @@
-# 0064: The running CLI serves its own base skills
+# 0077: The running CLI serves its own base skills
+
+> Renumbered from 0064 to 0077 on 2026-12-08. Two records shared 0064, and the publish record was written first. A document dated before that day cites this record as ADR 0064.
 
 A project holds the base skills of the CLI that last wrote its base. The `saasaloy-update` skill at `.agents/skills/saasaloy-update/SKILL.md` is the runbook for `saasaloy update`, yet the project's copy changes only during the update it describes, so an agent reads steps written for an older CLI and then runs a newer one whose flags and exit codes can differ. A base skill added in a later release has the same problem: a project made before it shipped does not have it until a base update succeeds, which is the moment it is least needed. Settled in the grill of plan [0113](../plans/0113-plan-agent-runbook-and-failure-report-2026-11-19.md), decisions "Where the current runbook comes from", "The command's name", "Scope of `saasaloy skill`" and "How an old project learns of the command" (issue [#359](https://github.com/mimukit/saasaloy/issues/359)).
 

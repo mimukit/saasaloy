@@ -89,7 +89,7 @@ const failures = await persistLedger({ root, manifest, config, lock });
 
 ### Why it is deeper
 
-A caller today must know the record shape, the `adopted` rule, the dedupe rule and the save-ordering rule, and must reproduce all four correctly. After the change a caller supplies facts and the ledger owns the invariants. The interface shrinks to six mutations and one persist call, and the behaviour behind it is the whole bookkeeping contract of ADR 0006, ADR 0031 and ADR 0034.
+A caller today must know the record shape, the `adopted` rule, the dedupe rule and the save-ordering rule, and must reproduce all four correctly. After the change a caller supplies facts and the ledger owns the invariants. The interface shrinks to six mutations and one persist call, and the behaviour behind it is the whole bookkeeping contract of ADR 0006, ADR 0031 and ADR 0076.
 
 ```mermaid
 flowchart TB
@@ -136,11 +136,11 @@ Callers changed: 7. `doctor.checkPartialInstalls` reads the manifest and is unaf
 
 ### Delivery
 
-One pull request carries both halves. It needs no new ADR. The body cites ADR 0006, ADR 0031 and ADR 0034 as the rules it concentrates, and it names the one behaviour change: `remove` no longer lets a save throw mask the apply error, and all three saves run on every exit.
+One pull request carries both halves. It needs no new ADR. The body cites ADR 0006, ADR 0031 and ADR 0076 as the rules it concentrates, and it names the one behaviour change: `remove` no longer lets a save throw mask the apply error, and all three saves run on every exit.
 
 ### Constraints
 
-ADR 0006 (manifest hash tracking), ADR 0019 (patches stay a flat recorded array), ADR 0031 (a re-run recovers a partial add) and ADR 0034 (update never writes a file it did not write) all stay in force. The ledger enforces them. Issue #49 settled the failure model for `add` and is closed; this proposal extends that model to `update` and `remove` and adds no transactionality.
+ADR 0006 (manifest hash tracking), ADR 0019 (patches stay a flat recorded array), ADR 0031 (a re-run recovers a partial add) and ADR 0076 (update never writes a file it did not write) all stay in force. The ledger enforces them. Issue #49 settled the failure model for `add` and is closed; this proposal extends that model to `update` and `remove` and adds no transactionality.
 
 The main implementation risk is the behaviour change in `remove` on a failed save. Today a throw from `saveManifest` inside the `finally` masks the original apply error and skips the config and lock. After the change the apply error wins and all three saves run, which is the `add` behaviour.
 
@@ -164,7 +164,7 @@ One `packages/cli/src/lib/tracked-file.ts` owning `classifyAgainstManifest(disk,
 
 ### Why it is deeper
 
-The manifest-ownership gate of ADR 0034 and the `adopted` rule become one decision with one test, and the three vocabularies stay where the commands need them.
+The manifest-ownership gate of ADR 0076 and the `adopted` rule become one decision with one test, and the three vocabularies stay where the commands need them.
 
 ### Gate verdicts
 
@@ -174,7 +174,7 @@ Interface as test surface passes. The verdict is a pure function of disk content
 
 ### Blast radius
 
-`lib/applier.ts`, `lib/updater.ts`, `lib/remover.ts`, new `lib/tracked-file.ts`. Callers changed: 6, the build and execute pair in each engine. ADR 0006, ADR 0031 and ADR 0034 are constraints, not reversals.
+`lib/applier.ts`, `lib/updater.ts`, `lib/remover.ts`, new `lib/tracked-file.ts`. Callers changed: 6, the build and execute pair in each engine. ADR 0006, ADR 0031 and ADR 0076 are constraints, not reversals.
 
 ## 3. A refusal travels as a code, not a message string
 
@@ -220,7 +220,7 @@ Interface as test surface passes. Each allow path becomes an argument to a pure 
 
 ### Blast radius
 
-`plugins/api-key.ts`, new `api-key-rules.ts` with its test, one `files[]` entry in the descriptor. Callers changed: 0. ADR 0036 stays, the scope still travels as `metadata.scope`. Whether a fail-open path is a defect is a separate question for the owner; this proposal only makes it visible to a test.
+`plugins/api-key.ts`, new `api-key-rules.ts` with its test, one `files[]` entry in the descriptor. Callers changed: 0. ADR 0075 stays, the scope still travels as `metadata.scope`. Whether a fail-open path is a defect is a separate question for the owner; this proposal only makes it visible to a test.
 
 ## 5. One confirm-or-refuse gate for add, update and remove
 
@@ -288,7 +288,7 @@ Interface as test surface passes. `tui.test.ts` already asserts the behaviour; t
 
 ## 9. One plan and result renderer for the three commands
 
-`add.ts:154-302`, `update.ts:188-350` and `remove.ts:98-204` each hold label maps, a diff renderer capped at the same 60 lines, and a plan summary. The closing sentence `${n} file(s) to apply, ${m} needing merge` is computed by two unrelated filters in add and update. A shared `FileOutcome` vocabulary plus one `lib/plan-report.ts` makes the plan wording assertable from a fixture. Deletion test passes (the three blocks collapse, and each command absorbs one `note(renderPlan(plan))`). Test surface passes (the renderer is pure over a plan struct). Blast radius: 6 files, 3 callers. Moderate because the three vocabularies genuinely differ, so the work is reconciling the shape, and it reaches three library modules. ADR 0034 requires the `drift` and `conflict` verdicts to stay distinguishable.
+`add.ts:154-302`, `update.ts:188-350` and `remove.ts:98-204` each hold label maps, a diff renderer capped at the same 60 lines, and a plan summary. The closing sentence `${n} file(s) to apply, ${m} needing merge` is computed by two unrelated filters in add and update. A shared `FileOutcome` vocabulary plus one `lib/plan-report.ts` makes the plan wording assertable from a fixture. Deletion test passes (the three blocks collapse, and each command absorbs one `note(renderPlan(plan))`). Test surface passes (the renderer is pure over a plan struct). Blast radius: 6 files, 3 callers. Moderate because the three vocabularies genuinely differ, so the work is reconciling the shape, and it reaches three library modules. ADR 0076 requires the `drift` and `conflict` verdicts to stay distinguishable.
 
 ## 10. Derive the descriptor types from the schema
 

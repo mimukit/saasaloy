@@ -171,7 +171,7 @@ cd .dev/qa-proj && SAASALOY_REGISTRY_DIR=/nonexistent/reg node ../../packages/cl
 - ✅ C3 · `skill` lists 11 skills, one per template folder, each with its description; `--json` parses as one document with keys `schemaVersion` and `skills` (11 entries)
 - ✅ C4 · `skill nope` exits 2, stdout is 0 bytes, stderr lists the 11 known names
 - ✅ C5 · `--help` shows `skill    print a base skill bundled with this CLI, or list them`; the picker reads the same registry (`cli.test.ts` "offers one option per registry entry, in registry order")
-- ✅ C6 · `docs/adr/0064-adr-the-running-cli-serves-its-own-base-skills-2026-11-19.md` exists
+- ✅ C6 · `docs/adr/0077-adr-the-running-cli-serves-its-own-base-skills-2026-11-19.md` exists
 - ✅ C7 · `merge-plan.test.ts` "names the CLI version and `saasaloy skill saasaloy-update` under the title", and `update.test.ts` checks line 2 of a real run
 - ✅ C8 · `merge-plan.test.ts` "says the bundled runbook differs from this project's copy when the bytes differ"; `update.test.ts` "says the runbook differs when the project's saasaloy-update skill has other bytes", "says the runbook differs when this run replaces an older copy" and "compares the project's runbook with the bundled one rendered for the project"
 - ✅ C9 · `cli.test.ts` "prints the failure and then the hint on stderr after an unhandled error"; `update.test.ts` "prints the report hint after the plan fails to apply"

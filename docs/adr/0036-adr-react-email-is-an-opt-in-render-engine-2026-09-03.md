@@ -1,4 +1,6 @@
-# 0031 — React Email is an opt-in render engine, rendered at request time
+# 0036 — React Email is an opt-in render engine, rendered at request time
+
+> Renumbered from 0031 to 0036 on 2026-12-08. Two records shared 0031, and this one kept the old number in its title after its file moved to 0036. A document dated before 2026-12-08 may cite it as ADR 0031.
 
 `0020-plan-email-capability-module-2026-08-04.md` ruled React Email out in one line: "`react-dom/server` in the api Worker is bundle weight every project pays for". The premise was right and the conclusion was scoped to a registry that had no way to say "only if you ask for it". Saasaloy's registry does say that. So the objection is answered by the shape of the module rather than by rejecting the library: **React Email ships as a separate opt-in feature module, `email-react`, which scaffolds `packages/email-react`.** A project that never runs `saasaloy add email-react` gets exactly the `packages/email` it got before — zero runtime dependencies, no React, no change to the tagged-template idiom, and no change to any provider.
 

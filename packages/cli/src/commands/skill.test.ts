@@ -32,7 +32,7 @@ import {
   runSkill,
 } from "./skill.js";
 
-// `saasaloy skill [<name>]` (#359, ADR 0064) prints a base skill from the running CLI's
+// `saasaloy skill [<name>]` (#359, ADR 0077) prints a base skill from the running CLI's
 // own package, so stdout is the contract: the skill's bytes exactly as `init` writes
 // them, the list, or one JSON document. Everything else goes to stderr.
 

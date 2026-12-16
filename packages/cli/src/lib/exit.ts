@@ -97,7 +97,7 @@ export function formatFailure(error: unknown): string {
 }
 
 /**
- * The one stderr line that sends an agent to the report runbook (#359, ADR 0064). It
+ * The one stderr line that sends an agent to the report runbook (#359, ADR 0077). It
  * prints in two places only: after an error escapes `main`, and after `update` fails to
  * apply its plan. Not on every exit 1, because exit 1 also means "you cancelled"; never
  * after exit 2 or 3, which are expected outcomes; and never under `--json`, whose stdout

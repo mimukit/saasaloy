@@ -75,7 +75,7 @@ Priority legend: 🔴 Critical · 🟡 Normal · 🟢 Low
      - "Current" shows on the theme in use, in place of a keycap
      - the footer shows Move, Run, Esc Close and All shortcuts; below 640 px only Move and Run
      - the palette sits near the top, and is never stuck to the bottom on a phone
-     - screenshot: `/tmp/qakit/0080-qa-command-palette-2026-10-24/admin-dark-1280-palette.png` · `admin-light-1280-palette.png` · `admin-dark-360-palette.png` · `admin-light-360-palette.png`
+     - screenshot: `/tmp/qakit/0142-qa-command-palette-2026-10-24/admin-dark-1280-palette.png` · `admin-light-1280-palette.png` · `admin-dark-360-palette.png` · `admin-light-360-palette.png`
    - [ ] The filtered list and the empty result read correctly
      - "usr" shows Go to Users with the matched letters semibold and underlined
      - the empty copy reads `No commands match “zzqxv”` and suggests a page name
@@ -156,7 +156,7 @@ Priority legend: 🔴 Critical · 🟡 Normal · 🟢 Low
    - [ ] The palette, the filtered list and the empty result match the mockup in light and dark
      - Home declares no page commands, so the list starts at Navigation
      - "thme" lists the three theme rows
-     - screenshot: `/tmp/qakit/0080-qa-command-palette-2026-10-24/app-light-1280-palette.png` · `app-dark-1280-palette.png` · `app-light-360-palette.png` · `app-dark-360-palette.png` · `app-light-1280-filtered.png` · `app-dark-1280-empty.png`
+     - screenshot: `/tmp/qakit/0142-qa-command-palette-2026-10-24/app-light-1280-palette.png` · `app-dark-1280-palette.png` · `app-light-360-palette.png` · `app-dark-360-palette.png` · `app-light-1280-filtered.png` · `app-dark-1280-empty.png`
    - [ ] The `?` sheet and the trigger match the mockup
      - screenshot: `app-light-1280-help.png` · `app-dark-360-help.png` · `app-light-1280-closed.png` · `app-light-360-closed.png`
 
@@ -199,7 +199,7 @@ pnpm deps:check
 - ✅ Commit `767ee3dc` holds only `scripts/update-deps.ts` and `scripts/update-deps.test.ts`.
 
 ### Browser checks
-_Driven with `playwright-core` 1.64 headless Chromium (Linux, so keycaps read Ctrl) against `http://localhost:3001` and `http://localhost:3002` at `dce4c594`. Every check below ran again after the fix round and again after the review fixes. Screenshots in `/tmp/qakit/0080-qa-command-palette-2026-10-24/`._
+_Driven with `playwright-core` 1.64 headless Chromium (Linux, so keycaps read Ctrl) against `http://localhost:3001` and `http://localhost:3002` at `dce4c594`. Every check below ran again after the fix round and again after the review fixes. Screenshots in `/tmp/qakit/0142-qa-command-palette-2026-10-24/`._
 
 Admin, at 1280 px and at 360 px unless one width is named:
 

@@ -23,7 +23,7 @@ One `saasaloy update` run rewrites files nobody expected it to touch:
 
 ## Why
 
-Two causes, both fixed in the CLI ([ADR 0034](../../adr/0034-adr-update-never-writes-a-file-it-did-not-write-2026-09-09.md)).
+Two causes, both fixed in the CLI ([ADR 0076](../../adr/0076-adr-update-never-writes-a-file-it-did-not-write-2026-09-09.md)).
 
 A project with no base record was **adopted**: every base file was recorded at the hash it had on disk, edits and all. The next run read that hash as proof the file was untouched template output and overwrote it.
 
@@ -59,7 +59,7 @@ If the run happened before backups shipped and the work was never committed, git
 
 ## Stop it happening again
 
-Upgrade the CLI. From 0.2.0, the release carrying ADR 0034:
+Upgrade the CLI. From 0.2.0, the release carrying ADR 0076:
 
 - a file you edited is merged three ways, never overwritten, and where both sides changed the same lines the file gets conflict markers (from 0.10.0, [ADR 0066](../../adr/0066-adr-one-render-and-a-three-way-merge-replace-the-add-update-and-remove-engines-2026-11-20.md));
 - the files the template hands over are written once and stay yours ([ADR 0067](../../adr/0067-adr-a-rendered-file-is-generated-merged-or-written-once-2026-11-20.md));

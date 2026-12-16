@@ -53,7 +53,7 @@ Reuses: the `EmailTemplate<Props>` type and `safeUrl` from `modules/email/files/
 
 #### Measured result (2026-09-03)
 
-The decision is recorded in [ADR 0031](../adr/0036-adr-react-email-is-an-opt-in-render-engine-2026-09-03.md), which carries the same numbers.
+The decision is recorded in [ADR 0036](../adr/0036-adr-react-email-is-an-opt-in-render-engine-2026-09-03.md), which carries the same numbers.
 
 Taken in `.dev/playground` with `email`, `email-console` and `email-react` installed, on `wrangler 4.127.1`, with `wrangler deploy --dry-run --outdir` then `gzip -c <outdir>/index.js | wc -c`. One api route, differing only in which `welcome` it imports.
 

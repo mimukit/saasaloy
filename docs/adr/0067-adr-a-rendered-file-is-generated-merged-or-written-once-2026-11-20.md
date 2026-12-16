@@ -8,7 +8,7 @@ Three exceptions are `merged` although the declaration names them. `saasaloy.jso
 
 ## Status
 
-accepted. Amends [ADR 0060](0060-adr-a-module-file-may-be-a-seed-written-once-2026-11-04.md): a module seed is a `once` file, and the base's `seedFiles` and `ownedFiles` take the same class. Amends the `ownedFiles` half of [ADR 0034](0034-adr-update-never-writes-a-file-it-did-not-write-2026-09-09.md): an owned file that exists no longer goes to a merge on each upstream change.
+accepted. Amends [ADR 0060](0060-adr-a-module-file-may-be-a-seed-written-once-2026-11-04.md): a module seed is a `once` file, and the base's `seedFiles` and `ownedFiles` take the same class. Amends the `ownedFiles` half of [ADR 0076](0076-adr-update-never-writes-a-file-it-did-not-write-2026-09-09.md): an owned file that exists no longer goes to a merge on each upstream change.
 
 ## Considered Options
 
@@ -27,4 +27,4 @@ accepted. Amends [ADR 0060](0060-adr-a-module-file-may-be-a-seed-written-once-20
 
 ## References
 
-Issue [#365](https://github.com/mimukit/saasaloy/issues/365). Plan: [`0116-plan-render-and-merge-engine-2026-11-20.md`](../plans/0116-plan-render-and-merge-engine-2026-11-20.md), "File classes" and the re-grill rows. Research: [`0013-research-three-way-merge-replay-2026-11-20.md`](../research/0013-research-three-way-merge-replay-2026-11-20.md). Prior: [ADR 0034](0034-adr-update-never-writes-a-file-it-did-not-write-2026-09-09.md), [ADR 0060](0060-adr-a-module-file-may-be-a-seed-written-once-2026-11-04.md), [ADR 0066](0066-adr-one-render-and-a-three-way-merge-replace-the-add-update-and-remove-engines-2026-11-20.md). Code: `packages/cli/src/engine/classes.ts`, `packages/cli/templates/base/_saasaloy-base.json`.
+Issue [#365](https://github.com/mimukit/saasaloy/issues/365). Plan: [`0116-plan-render-and-merge-engine-2026-11-20.md`](../plans/0116-plan-render-and-merge-engine-2026-11-20.md), "File classes" and the re-grill rows. Research: [`0013-research-three-way-merge-replay-2026-11-20.md`](../research/0013-research-three-way-merge-replay-2026-11-20.md). Prior: [ADR 0076](0076-adr-update-never-writes-a-file-it-did-not-write-2026-09-09.md), [ADR 0060](0060-adr-a-module-file-may-be-a-seed-written-once-2026-11-04.md), [ADR 0066](0066-adr-one-render-and-a-three-way-merge-replace-the-add-update-and-remove-engines-2026-11-20.md). Code: `packages/cli/src/engine/classes.ts`, `packages/cli/templates/base/_saasaloy-base.json`.

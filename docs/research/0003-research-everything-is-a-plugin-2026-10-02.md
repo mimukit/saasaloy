@@ -158,7 +158,7 @@ Discussion #5636 (a community scan that rated 94.7% of 590 plugins High or Criti
 
 The first is spatial. A module depends on a contract key, not on a module name. Then `api` needs "a logger provider", and any provider satisfies it. A driver switch keeps its dependents, because they depend on `database.driver`, not on `database-d1`. ADR 0054's `when` already gives optional entries a declared form. Contract keys would let it name a capability in place of a module.
 
-The second is temporal. Every edit has an inverse, a test proves it, and the result does not depend on install order. `remove` and `update` then become safe by construction, not by care. The stakes are known: ADR 0034 records an `update` incident that "destroyed about 1,229 lines of committed work".
+The second is temporal. Every edit has an inverse, a test proves it, and the result does not depend on install order. `remove` and `update` then become safe by construction, not by care. The stakes are known: ADR 0076 records an `update` incident that "destroyed about 1,229 lines of committed work".
 
 The third is a core with no privileged knowledge. The CLI never learns a module name, and the base never learns a provider name. The CLI moved the other way this month, and each new hard-coded path is a place where a new module needs a CLI change.
 

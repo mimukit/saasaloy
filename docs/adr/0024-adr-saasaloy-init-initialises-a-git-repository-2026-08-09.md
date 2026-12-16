@@ -20,4 +20,4 @@ accepted
 - **This is a CLI product decision on its own axis.** It fixes a linting prerequisite, but it also fixes Turborepo cache invalidation and Tailwind over-scanning, which nobody would think to look for inside a record about linting — which is why it is its own ADR.
 
 ## References
-Issue [#71](https://github.com/mimukit/saasaloy/issues/71), Phase 5. Plan: [`0027-plan-linter-adoption-2026-08-08.md`](../plans/0027-plan-linter-adoption-2026-08-08.md). Manual QA: [`docs/qa/0024-qa-init-git-init-2026-08-09.md`](../qa/0024-qa-init-git-init-2026-08-09.md). Sibling record: [ADR 0023](0035-adr-generated-projects-ship-a-lint-and-hook-toolchain-2026-08-09.md).
+Issue [#71](https://github.com/mimukit/saasaloy/issues/71), Phase 5. Plan: [`0027-plan-linter-adoption-2026-08-08.md`](../plans/0027-plan-linter-adoption-2026-08-08.md). Manual QA: [`docs/qa/0024-qa-init-git-init-2026-08-09.md`](../qa/0024-qa-init-git-init-2026-08-09.md). Sibling record: [ADR 0035](0035-adr-generated-projects-ship-a-lint-and-hook-toolchain-2026-08-09.md).

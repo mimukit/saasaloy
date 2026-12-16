@@ -145,7 +145,7 @@ describe("packages/cli/.release-it.js", () => {
     ]);
     // release-it fills `${version}`; the string here is its placeholder.
     assert.deepEqual(config.default.hooks["after:release"], [
-      // oxlint-disable-next-line no-template-curly-in-string
+      // oxlint-disable-next-line no-template-curly-in-string -- release-it fills the placeholder, as above
       "pnpm -w run release:deploy v${version}",
     ]);
   });

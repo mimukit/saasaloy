@@ -20,7 +20,7 @@ import type { CommandHelp } from "../lib/usage.js";
 import { printCommandHelp, wantsHelp } from "../lib/usage.js";
 import { DESCRIPTIONS } from "./descriptions.js";
 
-// `saasaloy skill [<name>] [--json]` (#359, ADR 0064). A project holds the base skills of
+// `saasaloy skill [<name>] [--json]` (#359, ADR 0077). A project holds the base skills of
 // the CLI that last wrote its base, so an agent reading `.agents/skills/saasaloy-update`
 // can follow steps an older CLI wrote while it runs a newer one. This command prints the
 // base skill bundled in the running CLI's own npm package: no network, and the text

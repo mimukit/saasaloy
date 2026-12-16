@@ -95,7 +95,7 @@ export function rateLimit(options: RateLimitOptions): MiddlewareHandler {
       return refuse(c, retryAfterSeconds(result, policy));
     }
 
-    // oxlint-disable-next-line node/callback-return
+    // oxlint-disable-next-line node/callback-return -- Hono's `next` runs the downstream handler; it is not a Node callback
     await next();
 
     // Set after the route answered, so the headers land on the response it built.

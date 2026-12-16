@@ -109,7 +109,7 @@ The CLI asks one question about every file it tracks: given the bytes on disk an
 | Site | What it reads | Rule |
 | --- | --- | --- |
 | `applier.ts:512-565` `classify` | disk, `managed.hash` | hash equal means `overwrite`, else `drift`; no record means `conflict` |
-| `updater.ts:1145-1167` `classifyUpdate` (private) | disk, base, theirs, hash, `adopted`, `mergedWith`, `projectOwned` | eight-way matrix; any of the three flags sends an existing file to `drift` (ADR 0034) |
+| `updater.ts:1145-1167` `classifyUpdate` (private) | disk, base, theirs, hash, `adopted`, `mergedWith`, `projectOwned` | eight-way matrix; any of the three flags sends an existing file to `drift` (ADR 0076) |
 | `updater.ts:896-908` removal side | the same three flags, then `classifyTrackedFile` | the three-flag rule written a second time |
 | `remover.ts:42-50` `classifyTrackedFile` | disk, hash | hash only |
 | `doctor.ts:1289-1301` `checkBase` | disk, hash | hash only, with its own root-manifest version exception beside `keepRootVersion` in `updater.ts:1013` |
@@ -192,7 +192,7 @@ New `packages/cli/src/lib/tracked-file.ts` and its test. Edits to `lib/applier.t
 
 ### Constraints and timing
 
-ADR 0034 (update never writes a file it did not write) and ADR 0006 (manifest hash tracking) constrain the verdict and are not reversed. ADR 0031 is untouched. Extending the three-flag rule to `add` and `remove` is a new decision and needs a line in the plan.
+ADR 0076 (update never writes a file it did not write) and ADR 0006 (manifest hash tracking) constrain the verdict and are not reversed. ADR 0031 is untouched. Extending the three-flag rule to `add` and `remove` is a new decision and needs a line in the plan.
 
 PR #319 and PR #325 both rewrite the functions this candidate concentrates. Start the work after both merge, and fold `deleted` and `seed` into the verdict as its first two additions. Starting earlier forces both PRs to rebase over a moved rule.
 
@@ -238,7 +238,7 @@ Interface as test surface passes. `gatherIncoming` takes a `remote` factory and 
 
 ### Blast radius
 
-`commands/update.ts`, new `lib/update-incoming.ts`, `commands/update.test.ts` (cases at `:269-470` can become unit tests). ADR 0044 and ADR 0034 stay true. PR #319 changes `update.ts` by more than 3,000 lines across the PR; start after it merges.
+`commands/update.ts`, new `lib/update-incoming.ts`, `commands/update.test.ts` (cases at `:269-470` can become unit tests). ADR 0044 and ADR 0076 stay true. PR #319 changes `update.ts` by more than 3,000 lines across the PR; start after it merges.
 
 ## 4. One lock source for `update`, `outdated`, `env` and backfill
 
@@ -338,7 +338,7 @@ What an applied run records about update notes sits in three closures in `comman
 
 **14. `plugin-array` takes a list of export names.** ADR 0050 runs two auth instances, so every feature plugin needs one descriptor record per instance: `teams` has 6 records for 3 registrations, `api-keys` 6 for 3, `billing-stripe` 2 for 1. Commit `f4dc646e` fixed a plugin that was missing from one instance. Shape: `exportName` accepts `["auth", "adminAuth"]`. Deletion test passes (the "both audiences" rule sits once in the patch engine). Test surface passes (apply one record, assert two arrays). Blast: the CLI patch code, the schema, the remover inverse, three descriptors, and a `requires.saasaloy` floor. The agent did not read the patch code, so the cost on the CLI side is an estimate.
 
-**15. A pure rules file for the organization api-key guard.** `api-keys-organization/files/auth/plugins/api-key.ts:127-170` is the privilege gate on key issue, with five silent allow arms and no test. Its sibling `api-keys-user` already has `api-key-rules.ts` and a test. Deletion test passes (five arms in one tested function). Test surface passes (each arm is an argument). Blast: that file, a new rules file and test, one descriptor entry. ADR 0036 and ADR 0055 constrain it. Cold code, but it is the one untested permission decision the survey found.
+**15. A pure rules file for the organization api-key guard.** `api-keys-organization/files/auth/plugins/api-key.ts:127-170` is the privilege gate on key issue, with five silent allow arms and no test. Its sibling `api-keys-user` already has `api-key-rules.ts` and a test. Deletion test passes (five arms in one tested function). Test surface passes (each arm is an argument). Blast: that file, a new rules file and test, one descriptor entry. ADR 0075 and ADR 0055 constrain it. Cold code, but it is the one untested permission decision the survey found.
 
 **16. One enumerator of shipped modules for the scripts.** Nine scripts and guard tests each read `modules/*` their own way, with three different filters for "is this a module" (`env-presets.test.ts:72-93`, `test-file-gates.test.ts:30-43`, `seed-slices.test.ts`, `table-names.test.ts:31-37`, `skills.test.ts:106-111`, `config-shim.ts:49`, `release-smoke.ts:649-680`, `update-deps.ts:306-345`, `apps/web/src/lib/module-catalog.test.ts:222-229`). Each redeclares a local descriptor type. 0002 dropped a shared `readdir`; the count has since grown from three to nine, and the unit proposed here is a payload enumerator, `shippedModules()` and `shippedEntries(module)` in `scripts/lib/shipped.ts`. Deletion test passes (the rule for what a module ships sits in one place). Test surface passes (a fixture registry). Blast: ten files. Plan 0107 adds more guard tests, each of which would otherwise add a tenth copy.
 
@@ -406,7 +406,7 @@ This survey wrote one file, this one, and touched no source file.
 
 1. Merge #319 and #325 first. Give one of them a new ADR number.
 2. Turn candidate 1 into a phased plan with `/plankit docs/refactor/0003-refactor-full-project-2026-11-11.md`. One phase per safe intermediate state: the pure verdict and its table test; then the remover and doctor; then the applier; then the updater; then `deleted` and `seed`.
-3. Put the open decision in that plan: do `add` and `remove` honour `adopted`, `mergedWith` and `projectOwned`? Record the answer with `/domainkit` if it amends ADR 0034.
+3. Put the open decision in that plan: do `add` and `remove` honour `adopted`, `mergedWith` and `projectOwned`? Record the answer with `/domainkit` if it amends ADR 0076.
 4. Send the plan to `/grillkit`, then to `/implementkit`.
 5. Candidate 2 needs no plan. It can go straight to an issue.
 6. Candidates 16 and 19 fit Phase 3 of plan 0107 and can be added there.

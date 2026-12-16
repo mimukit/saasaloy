@@ -4,7 +4,7 @@ A generated project deployed with gates, an order and a `deploy-*` tag (ADR 0048
 
 ## Status
 
-accepted. Builds on [ADR 0048](0048-adr-production-deploy-is-gated-ordered-and-tagged-2026-10-23.md), which stays as it is: every deploy gate still runs, and the `deploy-*` tag still records what went live. Amends [ADR 0034](0034-adr-update-never-writes-a-file-it-did-not-write-2026-09-09.md) for one key in one file: the root `package.json` `version`.
+accepted. Builds on [ADR 0048](0048-adr-production-deploy-is-gated-ordered-and-tagged-2026-10-23.md), which stays as it is: every deploy gate still runs, and the `deploy-*` tag still records what went live. Amends [ADR 0076](0076-adr-update-never-writes-a-file-it-did-not-write-2026-09-09.md) for one key in one file: the root `package.json` `version`.
 
 ## The shape
 
@@ -38,4 +38,4 @@ accepted. Builds on [ADR 0048](0048-adr-production-deploy-is-gated-ordered-and-t
 
 ## References
 
-Issue #236. Plan: `docs/plans/0078-plan-release-step-before-deploy-2026-10-23.md`. Proof: `brainaloylabs/primeshopr#87`. Builds on ADR 0048, amends ADR 0034, and follows ADR 0020 for the pins.
+Issue #236. Plan: `docs/plans/0078-plan-release-step-before-deploy-2026-10-23.md`. Proof: `brainaloylabs/primeshopr#87`. Builds on ADR 0048, amends ADR 0076, and follows ADR 0020 for the pins.

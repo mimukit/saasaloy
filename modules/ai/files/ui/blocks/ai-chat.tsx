@@ -155,7 +155,7 @@ export function AiChat({
     if (node) {
       node.scrollTop = node.scrollHeight;
     }
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the list names what grows the transcript, as above
   }, [messages, status, error]);
 
   function send(text: string) {
