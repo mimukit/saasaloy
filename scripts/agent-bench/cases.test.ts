@@ -162,6 +162,30 @@ describe("coverageProblems", () => {
     ]);
   });
 
+  it("reports a secret outside the case's env keys, the provider key as a secret and an empty value", () => {
+    const problems = coverageProblems({
+      cases: [
+        ...FIXTURE_CASES,
+        fixtureCase({
+          env: ["STORAGE_PROVIDER"],
+          id: "secret-keys",
+          modules: ["storage", "storage-memory"],
+          need: "Keep small files in memory.",
+          provider: { key: "STORAGE_PROVIDER", value: "memory" },
+          secrets: { OTHER_KEY: "x", STORAGE_PROVIDER: "memory" },
+        }),
+        fixtureCase({ id: "empty-secret", secrets: { KEY: "" } }),
+      ],
+      golden: [],
+      modules: FIXTURE_MODULES,
+    });
+    assert.deepEqual(problems, [
+      'fixture.json [secret-keys]: secret "OTHER_KEY" is not one of the case\'s env keys other than the provider key',
+      'fixture.json [secret-keys]: secret "STORAGE_PROVIDER" is not one of the case\'s env keys other than the provider key',
+      'fixture.json [empty-secret]: "secrets" must map env keys to non-empty placeholder values',
+    ]);
+  });
+
   it("reports a need that names an expected module", () => {
     const problems = coverageProblems({
       cases: [

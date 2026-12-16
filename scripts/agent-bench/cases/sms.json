@@ -12,6 +12,7 @@
     "need": "Text one-time codes to Bangladeshi phone numbers through the BulkSMSDhaka gateway, with the key from our account there.",
     "modules": ["sms", "sms-bulksmsdhaka"],
     "provider": { "key": "SMS_PROVIDER", "value": "bulksmsdhaka" },
+    "secrets": { "BULKSMSDHAKA_API_KEY": "bench-placeholder-bulksmsdhaka-key" },
     "env": ["SMS_PROVIDER", "BULKSMSDHAKA_API_KEY"]
   },
   {
@@ -19,6 +20,10 @@
     "need": "Text one-time codes to Bangladeshi phone numbers through the Khudebarta gateway, with the key and secret from our account there.",
     "modules": ["sms", "sms-khudebarta"],
     "provider": { "key": "SMS_PROVIDER", "value": "khudebarta" },
+    "secrets": {
+      "KHUDEBARTA_API_KEY": "bench-placeholder-khudebarta-key",
+      "KHUDEBARTA_SECRET_KEY": "bench-placeholder-khudebarta-secret"
+    },
     "env": ["SMS_PROVIDER", "KHUDEBARTA_API_KEY", "KHUDEBARTA_SECRET_KEY"]
   },
   {
@@ -34,6 +39,7 @@
       "kv-upstash"
     ],
     "provider": { "key": "SMS_PROVIDER", "value": "whiteinfobd" },
+    "secrets": { "WHITEINFOBD_API_KEY": "bench-placeholder-whiteinfobd-key" },
     "env": ["SMS_PROVIDER", "WHITEINFOBD_API_KEY"]
   }
 ]

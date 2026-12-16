@@ -18,6 +18,10 @@
     "modules": ["subscription", "subscription-stripe", "queue", "queue-memory"],
     "allowed": ["teams"],
     "provider": { "key": "SUBSCRIPTION_PROVIDER", "value": "stripe" },
+    "secrets": {
+      "STRIPE_SECRET_KEY": "sk_test_bench-placeholder",
+      "STRIPE_WEBHOOK_SECRET": "whsec_bench-placeholder"
+    },
     "env": [
       "SUBSCRIPTION_PROVIDER",
       "STRIPE_SECRET_KEY",
