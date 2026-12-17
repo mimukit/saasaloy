@@ -69,6 +69,12 @@ export function ProductImages({ product }: { product: Product }) {
         break;
       }
     }
+    const added = position - product.images.length;
+    if (added > 0) {
+      notify.success(
+        added === 1 ? "1 image added" : `${String(added)} images added`
+      );
+    }
     setPending([]);
     setBusy(false);
   }

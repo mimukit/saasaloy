@@ -43,8 +43,13 @@ export function CodeInputCard({
   resendSeconds: number;
   /** Called with the code. Resolve to a message to show it, or to `undefined`. */
   onSubmit: (code: string) => Promise<string | undefined>;
-  /** Send a new code. Resolve to a message when it did not go, and the clock stays at 0. */
-  onResend: () => Promise<string | undefined>;
+  /**
+   * Send a new code. Resolve to `undefined` when it went: the clock restarts and a line
+   * says so. Resolve to a message when it did not go, or to `null` when nothing was sent
+   * and there is nothing to say, such as while another request runs. In both the clock
+   * stays at 0.
+   */
+  onResend: () => Promise<string | null | undefined>;
   /** Back to the number step. */
   onBack: () => void;
   title?: string;
@@ -56,6 +61,8 @@ export function CodeInputCard({
   // The message for the last code checked or the last resend. An edit hides it.
   const [answer, setAnswer] = useState<string | null>(null);
   const [incomplete, setIncomplete] = useState(false);
+  // True after a resend that went, until the next check or resend.
+  const [resent, setResent] = useState(false);
   const [remaining, setRemaining] = useState(resendSeconds);
   const fieldId = useId();
 
@@ -99,6 +106,7 @@ export function CodeInputCard({
     }
     setIncomplete(false);
     setAnswer(null);
+    setResent(false);
     void check(code);
   }
 
@@ -106,7 +114,8 @@ export function CodeInputCard({
     setResending(true);
     setAnswer(null);
     setIncomplete(false);
-    let result: string | undefined;
+    setResent(false);
+    let result: string | null | undefined;
     try {
       result = await onResend();
     } catch (error) {
@@ -117,7 +126,8 @@ export function CodeInputCard({
     if (result === undefined || result === "") {
       setCode("");
       setRemaining(resendSeconds);
-    } else {
+      setResent(true);
+    } else if (result !== null) {
       setAnswer(result);
     }
   }
@@ -179,6 +189,11 @@ export function CodeInputCard({
             )}
           </FieldDescription>
         </Field>
+        {resent && message === null ? (
+          <p role="status" className="text-muted-foreground text-sm">
+            We sent a new code to {sentTo}.
+          </p>
+        ) : null}
         <AuthAlert error={message} />
         <Button type="submit" size="lg" loading={pending} className="mt-1">
           {submitLabel}

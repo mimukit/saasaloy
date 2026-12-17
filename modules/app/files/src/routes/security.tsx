@@ -224,7 +224,10 @@ function SessionsCard() {
         throw new Error(error.message ?? "The api refused the sign-out.");
       }
     },
-    onSuccess: refresh,
+    onSuccess: async () => {
+      await refresh();
+      notify.success("Session signed out");
+    },
     onError: (error) => {
       notify.error("The session was not signed out", {
         description: error.message,

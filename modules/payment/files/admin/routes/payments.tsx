@@ -1152,8 +1152,15 @@ function Payments() {
         await lostRace(input.id);
       }
     },
-    onSuccess: async (next) => {
+    onSuccess: async (next, input) => {
       await Promise.all([settle(next), refreshCount()]);
+      const { payment } = next;
+      notify.success(
+        input.action === "confirm" ? "Payment confirmed" : "Payment rejected",
+        {
+          description: `The payment of ${money(payment.amount, payment.currency)} is now ${STATUS_LABEL[payment.status]}.`,
+        }
+      );
     },
   });
 
@@ -1172,7 +1179,13 @@ function Payments() {
       }
       return body;
     },
-    onSuccess: settle,
+    onSuccess: async (next, input) => {
+      await settle(next);
+      const { payment } = next;
+      notify.success("Refund recorded", {
+        description: `${money(input.amount, payment.currency)} went back. The payment of ${money(payment.amount, payment.currency)} is still ${STATUS_LABEL[payment.status]}.`,
+      });
+    },
   });
 
   // Bulk COD confirm: one review call per payment, in order, so each writes its own event
