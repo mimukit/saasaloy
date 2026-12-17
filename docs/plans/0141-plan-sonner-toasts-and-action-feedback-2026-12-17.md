@@ -51,13 +51,13 @@ Swap the toast in one phase across the whole repo, behind `notify`, then fix the
 
 Rejected: keep the Base UI toast and add `notify` over it. It is a smaller change, but it ties the toast to Base UI, which is what the owner wants to remove.
 
-### Phase 1: Approve the toast look
+### Phase 1: Approve the toast look (#452)
 
 The grill on 2026-12-17 settled this phase: see the `Mockup approved` row. Nothing is left to build.
 
 Done when: this plan has a Design decisions row that names the approved mockup round and its date.
 
-### Phase 2: Sonner behind `notify`, the shell toast removed
+### Phase 2: Sonner behind `notify`, the shell toast removed (#452)
 
 - Add `packages/cli/templates/base/packages/ui/src/lib/notify.ts` and its unit test.
 - Add the import-rule script test in `scripts/`: only `sonner.tsx` and `notify.ts` import `sonner`, and nothing imports `components/shell/toast`.
@@ -72,7 +72,7 @@ Done when: this plan has a Design decisions row that names the approved mockup r
 
 Done when: the toasts in the playground match the approved mockup in light and dark, with the countdown line on error toasts only; the profile save in `app` shows a Sonner success toast, and a failed members remove in `admin` shows a Sonner error toast, in the playground; `grep -rn "components/shell/toast" modules packages` prints nothing; the import-rule test passes; and the repo's done-gate passes.
 
-### Phase 3: Failure feedback
+### Phase 3: Failure feedback (#452)
 
 - Shop sign-out: make `signOut()` in `ecommerce/files/web/lib/shop-auth.ts:201` return whether it worked. `Checkout.tsx:464` and `SignInGate.tsx:63` reload on success and show an inline `ErrorLine` on failure.
 - Palette sign-out: `app/files/src/components/commands.ts:117`, `app-shell.tsx:144` and `admin/files/src/components/commands.ts:30` call `notify.error` when `signOut()` fails. The account menu keeps its inline error.
@@ -85,7 +85,7 @@ Done when: the toasts in the playground match the approved mockup in light and d
 
 Done when: each control above shows its failure message when the action fails in the playground (block the API route or deny clipboard access), and the repo's done-gate passes.
 
-### Phase 4: Success feedback and small gaps
+### Phase 4: Success feedback and small gaps (#452)
 
 - Resend code: `auth-phone/files/ui/blocks/auth/code-input.tsx:113` and `ecommerce/files/web/components/shop/PhoneStep.tsx:182` show an inline `role="status"` line: "We sent a new code to {phone}."
 - Busy gate: `useRequestGate.run` in `auth-phone/files/app/lib/phone-auth.ts:145` returns `"busy"` when a request is in flight. `phone/sign-up.tsx` and `phone/reset.tsx` treat `"busy"` as "still waiting", not as success.
@@ -96,7 +96,7 @@ Done when: each control above shows its failure message when the action fails in
 
 Done when: each control above shows its success message in the playground; a second resend tap during a request does not reset the countdown; and the repo's done-gate passes.
 
-### Phase 5: saasaloy.com copy failures
+### Phase 5: saasaloy.com copy failures (#452)
 
 `apps/web` ships with the docs site deploy at release, not with the template, so this phase stands alone.
 
