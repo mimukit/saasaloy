@@ -31,6 +31,7 @@ import {
   shopPaths,
 } from "@web/lib/shop";
 import {
+  SIGN_OUT_FAILED,
   currentBuyer,
   signOut,
   toPhone,
@@ -434,6 +435,7 @@ function ContactRow({
   onSignedOut: () => void;
 }) {
   const [asking, setAsking] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
   const shown =
     contact.kind === "phone" ? phoneText(contact.phone) : contact.email;
   return (
@@ -462,7 +464,14 @@ function ContactRow({
               type="button"
               variant="outline"
               onClick={() => {
-                void signOut().then(onSignedOut);
+                setSignOutError(null);
+                void signOut().then((signedOut) => {
+                  if (signedOut) {
+                    onSignedOut();
+                  } else {
+                    setSignOutError(SIGN_OUT_FAILED);
+                  }
+                });
               }}
             >
               Sign out
@@ -472,11 +481,13 @@ function ContactRow({
               variant="ghost"
               onClick={() => {
                 setAsking(false);
+                setSignOutError(null);
               }}
             >
               Keep {contact.kind === "phone" ? "this number" : "this account"}
             </Button>
           </span>
+          <ErrorLine message={signOutError} />
         </span>
       )}
     </FoldedRow>

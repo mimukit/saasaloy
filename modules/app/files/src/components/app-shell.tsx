@@ -12,6 +12,7 @@ import {
 import { SettingsLayout } from "@repo/ui/containers/shell/settings-layout";
 import { ShellLayout } from "@repo/ui/containers/shell/shell-layout";
 import type { ShellLinkProps } from "@repo/ui/containers/shell/shell-nav";
+import { notify } from "@repo/ui/lib/notify";
 import { useCommands } from "@repo/ui/lib/shell/commands";
 import { initialsOf } from "@repo/ui/lib/shell/initials";
 import { recordIcon } from "@repo/ui/lib/shell/record-icon";
@@ -26,7 +27,7 @@ import { NAV_COUNTS } from "@app/components/nav-counts";
 import { SEARCH_SOURCES } from "@app/components/search-sources";
 import { SETTINGS, settingsFor } from "@app/components/settings";
 import { shellExtensions } from "@app/components/shell-extensions";
-import { useSignOut } from "@app/components/use-sign-out";
+import { SIGN_OUT_FAILED, useSignOut } from "@app/components/use-sign-out";
 import { API_CREDENTIALS } from "@app/lib/api";
 import { apiBaseUrl } from "@app/lib/auth";
 import type { AppSession } from "@app/lib/auth";
@@ -134,15 +135,23 @@ function useNavCounts(): Record<string, number | undefined> {
  * above that provider and register nothing. With no `command` module installed, no
  * provider is mounted and the call does nothing.
  */
-function AppCommands({ signOut }: { signOut: () => Promise<void> }) {
+function AppCommands({ signOut }: { signOut: () => Promise<boolean> }) {
   const navigate = useNavigate();
   useCommands(
     appCommands({
       navigate: (to) => {
         void navigate({ to });
       },
+      // The palette closes on run, so the account menu's inline error is out of sight:
+      // a failure shows as a toast instead.
       signOut: () => {
-        void signOut();
+        void signOut().then((signedOut) => {
+          if (!signedOut) {
+            notify.error("Could not sign out", {
+              description: SIGN_OUT_FAILED,
+            });
+          }
+        });
       },
       setTheme: (theme) => {
         applyThemeChoice(theme);

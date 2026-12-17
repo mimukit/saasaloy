@@ -13,7 +13,7 @@ import {
   RefreshCwIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
 import { DataTable } from "@repo/ui/blocks/shell/data-table";
@@ -1177,10 +1177,13 @@ function Payments() {
 
   // Bulk COD confirm: one review call per payment, in order, so each writes its own event
   // and audit row exactly as a single confirm does. A payment someone else decided first
-  // answers 409 and is counted, not retried.
+  // answers 409 and is counted, not retried. `bulkConfirmed` counts outside the mutation
+  // function, so a run that throws part way (the api went unreachable) still says how far
+  // it got.
+  const bulkConfirmed = useRef(0);
   const bulk = useMutation({
     mutationFn: async (ids: readonly string[]) => {
-      let confirmed = 0;
+      bulkConfirmed.current = 0;
       const failed: string[] = [];
       for (const id of ids) {
         const res = await api.admin.payment.payments[":id"].review.$post({
@@ -1188,16 +1191,26 @@ function Payments() {
           param: { id },
         });
         if (res.status === 200) {
-          confirmed += 1;
+          bulkConfirmed.current += 1;
         } else {
           failed.push(id);
         }
       }
-      return { confirmed, failed };
+      return { confirmed: bulkConfirmed.current, failed };
     },
-    onSuccess: async ({ confirmed, failed }) => {
+    onError: (_error, ids) => {
+      const confirmed = bulkConfirmed.current;
+      notify.error("The bulk confirm stopped", {
+        description: `${String(confirmed)} of ${String(ids.length)} cash payments were confirmed before the error. The list shows their current status.`,
+      });
+    },
+    // Either way some rows may have changed, so the list and the count reload, and the
+    // selection clears because a confirmed row is no longer pending.
+    onSettled: async () => {
       setChecked(new Set());
       await Promise.all([refresh(), refreshCount()]);
+    },
+    onSuccess: ({ confirmed, failed }) => {
       const title =
         confirmed === 1
           ? "1 cash payment confirmed"

@@ -198,13 +198,22 @@ export async function setBuyerName(name: string): Promise<void> {
   }
 }
 
-export async function signOut(): Promise<void> {
+/**
+ * Sign the buyer out. Resolves `true` when the api cleared the session and `false` when the
+ * call failed, so the caller keeps the page and says so: a reload would show the buyer
+ * still signed in, with no reason given.
+ */
+export async function signOut(): Promise<boolean> {
   try {
-    await auth.signOut();
+    const { error } = await auth.signOut();
+    return !error;
   } catch {
-    // Signed out already, or the api is down: the page reloads either way.
+    return false;
   }
 }
+
+/** The inline line a failed sign-out shows beside its button. */
+export const SIGN_OUT_FAILED = "Could not sign out. Try again.";
 
 /** The words for a refusal. */
 export function answerText(answer: PhoneAnswer): string {

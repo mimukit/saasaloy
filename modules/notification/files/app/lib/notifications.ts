@@ -119,7 +119,7 @@ export function useMarkAllRead() {
  *
  * The mark is sent first and the navigation does not wait for it. The mutation lives on
  * the app's QueryClient, so it finishes after the route changes and its invalidation
- * still lands. A row that is already read sends nothing. `rows` is the payload list the
+ * still lands, and so does the toast a failed mark raises. A row that is already read sends nothing. `rows` is the payload list the
  * items were made from, because only the payload carries `href`.
  */
 export function useOpenNotification(
@@ -136,6 +136,12 @@ export function useOpenNotification(
       if (!response.ok) {
         throw new Error(`The api answered ${response.status}.`);
       }
+    },
+    // The page has moved on by then, so the row's dot is out of sight: say it in a toast.
+    onError: (error) => {
+      notify.error("Could not mark the notification read", {
+        description: error.message,
+      });
     },
     onSettled: invalidate,
   });

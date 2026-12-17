@@ -13,6 +13,7 @@ import {
 import { SettingsLayout } from "@repo/ui/containers/shell/settings-layout";
 import { ShellLayout } from "@repo/ui/containers/shell/shell-layout";
 import type { ShellLinkProps } from "@repo/ui/containers/shell/shell-nav";
+import { notify } from "@repo/ui/lib/notify";
 import { attentionRows } from "@repo/ui/lib/shell/attention";
 import type { AttentionSource } from "@repo/ui/lib/shell/attention";
 import { useCommands } from "@repo/ui/lib/shell/commands";
@@ -31,7 +32,7 @@ import { SEARCH_SOURCES } from "@admin/components/search-sources";
 import type { PageTrailStep } from "@admin/components/page-trail";
 import { SETTINGS, settingsFor } from "@admin/components/settings";
 import { shellExtensions } from "@admin/components/shell-extensions";
-import { useSignOut } from "@admin/components/sign-out-button";
+import { SIGN_OUT_FAILED, useSignOut } from "@admin/components/sign-out-button";
 import { rootWrappers } from "@admin/extend/root";
 import type { AdminSession } from "@admin/lib/auth";
 import { API_CREDENTIALS, API_HEADERS } from "@admin/lib/api";
@@ -190,7 +191,7 @@ function useNavCounts(): Record<string, number | undefined> {
  * above that provider and register nothing. With no `command` module installed, no
  * provider is mounted and the call does nothing.
  */
-function AdminCommands({ signOut }: { signOut: () => Promise<void> }) {
+function AdminCommands({ signOut }: { signOut: () => Promise<boolean> }) {
   const navigate = useNavigate();
   useCommands(
     adminCommands({
@@ -199,8 +200,16 @@ function AdminCommands({ signOut }: { signOut: () => Promise<void> }) {
       navigate: (to) => {
         void navigate({ to: to as LinkProps["to"] });
       },
+      // The palette closes on run, so the account menu's inline error is out of sight:
+      // a failure shows as a toast instead.
       signOut: () => {
-        void signOut();
+        void signOut().then((signedOut) => {
+          if (!signedOut) {
+            notify.error("Could not sign out", {
+              description: SIGN_OUT_FAILED,
+            });
+          }
+        });
       },
       setTheme: (theme) => {
         applyThemeChoice(theme);

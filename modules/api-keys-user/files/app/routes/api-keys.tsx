@@ -35,6 +35,7 @@ import { Field, FieldLabel } from "@repo/ui/components/shell/field";
 import { Input } from "@repo/ui/components/shell/input";
 import { Label } from "@repo/ui/components/shell/label";
 import { Skeleton } from "@repo/ui/components/shell/skeleton";
+import { copyText } from "@repo/ui/lib/clipboard";
 import { notify } from "@repo/ui/lib/notify";
 import { PageBody } from "@repo/ui/containers/shell/page-body";
 
@@ -274,9 +275,15 @@ function IssuedBanner({
           variant="outline"
           size="sm"
           onClick={() => {
-            void navigator.clipboard.writeText(secret).then(() => {
-              notify.success("Key copied");
-            });
+            copyText(secret)
+              .then(() => {
+                notify.success("Key copied");
+              })
+              .catch(() => {
+                notify.error("Copy failed", {
+                  description: "Select the text and copy it by hand.",
+                });
+              });
           }}
         >
           <CopyIcon />

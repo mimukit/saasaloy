@@ -129,6 +129,8 @@ Every order belongs to a user. Checkout and the order pages use `auth-phone`'s c
 
 The order pages are session only; there is no order link token.
 
+`signOut()` in `shop-auth.ts` resolves `true` when the api cleared the session and `false` when the call failed. Checkout's contact row and `SignInGate.tsx` reload on `true`. On `false` they keep the page and show `SIGN_OUT_FAILED` ("Could not sign out. Try again.") in an inline `ErrorLine`, because the storefront mounts no toaster.
+
 ### Web and api on one parent domain
 
 The session cookie must reach both `apps/web` and the api. In production put them on one parent domain, such as `shop.x.com` and `api.x.com`. `packages/auth/src/auth.ts` then sets `crossSubDomainCookies` with the domain from `COOKIE_DOMAIN`, or the one derived from `BETTER_AUTH_URL`. On two unrelated domains the code step succeeds and the next call is still signed out. Add the web origin to `CORS_ORIGINS` as well.

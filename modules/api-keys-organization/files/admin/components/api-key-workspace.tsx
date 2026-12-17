@@ -56,9 +56,9 @@ import { Input } from "@repo/ui/components/shell/input";
 import { Label } from "@repo/ui/components/shell/label";
 import { Spinner } from "@repo/ui/components/shell/spinner";
 import { StatusPill } from "@repo/ui/components/shell/status-pill";
-import { notify } from "@repo/ui/lib/notify";
 import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 import { copyText } from "@repo/ui/lib/clipboard";
+import { notify } from "@repo/ui/lib/notify";
 
 import { auth } from "@admin/lib/auth";
 
@@ -589,12 +589,15 @@ export function ApiKeyWorkspace({
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  // The rejection is deliberately swallowed. A browser that refuses
-                  // clipboard access still leaves the key selectable in the box,
-                  // and an error toast here would say nothing the operator can act on.
-                  copyText(issued).catch(() => {
-                    // nothing to tell the operator; the key is on screen.
-                  });
+                  copyText(issued)
+                    .then(() => {
+                      notify.success("Key copied");
+                    })
+                    .catch(() => {
+                      notify.error("Copy failed", {
+                        description: "Select the text and copy it by hand.",
+                      });
+                    });
                 }}
               >
                 Copy

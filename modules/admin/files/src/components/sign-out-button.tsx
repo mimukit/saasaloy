@@ -17,14 +17,19 @@ import { auth, forgetSession } from "@admin/lib/auth";
 // It is a hook rather than only a button because the sidebar renders sign-out as a menu item.
 // A menu's own item element carries the roving focus and the keyboard handling, so a button
 // smuggled inside it would be unreachable by keyboard.
+/** What a failed sign-out says, in the account menu and in the palette's toast. */
+export const SIGN_OUT_FAILED =
+  "Could not reach the api, so you are still signed in. Try again.";
+
 export function useSignOut() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function signOut() {
+  async function signOut(): Promise<boolean> {
     setPending(true);
     setError(null);
+    let signedOut = true;
     try {
       await auth.signOut();
       forgetSession();
@@ -34,15 +39,17 @@ export function useSignOut() {
       // `signOut()` rejects rather than resolving with an error when the request never
       // reaches the api. Say so: the session is still live, and a silent no-op on a
       // sign-out button reads like the click was lost.
-      setError(
-        "Could not reach the api, so you are still signed in. Try again."
-      );
+      signedOut = false;
+      setError(SIGN_OUT_FAILED);
     }
 
     // Not a `finally` block: the React Compiler cannot lower one, so it bails out of the
     // whole component. The `catch` above is unconditional and nothing returns early, so
     // control always reaches here.
     setPending(false);
+    // `false` lets a caller with no place for `error`, such as the command palette, report
+    // the failure on its own.
+    return signedOut;
   }
 
   return { pending, error, signOut };

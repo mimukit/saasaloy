@@ -62,7 +62,7 @@ The `saasaloy-shell` skill lists the whole set and how a page composes it.
 
 **Restart the dev server after an install while `pnpm dev` runs.** Vite 8 caches a failed import until the server restarts, and its watcher ignores `node_modules`. So a block that imports a package before `pnpm --filter @repo/ui add <package>` keeps failing with `Failed to resolve import` on every reload. `apps/admin`, `apps/app` and `apps/api` restart themselves when `pnpm-lock.yaml` changes (`restartOnLockfile()` from `@repo/tooling/vite`). `apps/web` does not, so stop `pnpm dev` and start it again.
 
-**Plain `http` on a remote host is not a secure context.** A dev server reached at `http://<DEV_HOST>:<port>` has no `crypto.randomUUID` and no `navigator.clipboard`. Browser code makes an id with `randomId()` from `@repo/ui/lib/random-id`, and copies text with `copyText()` from `@repo/ui/lib/clipboard`, which falls back to `execCommand` and rejects when both paths fail.
+**Plain `http` on a remote host is not a secure context.** A dev server reached at `http://<DEV_HOST>:<port>` has no `crypto.randomUUID` and no `navigator.clipboard`. Browser code makes an id with `randomId()` from `@repo/ui/lib/random-id`, and copies text with `copyText()` from `@repo/ui/lib/clipboard`, which falls back to `execCommand` and rejects when both paths fail. A copy button reports that rejection with `notify.error("Copy failed", { description: "Select the text and copy it by hand." })`, because the text is still on screen to select.
 
 ## Primitives and presets
 
