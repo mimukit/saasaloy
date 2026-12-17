@@ -18,7 +18,7 @@ import { PageHeader } from "@repo/ui/blocks/shell/page-header";
 import { Avatar, AvatarFallback } from "@repo/ui/components/shell/avatar";
 import { Button } from "@repo/ui/components/shell/button";
 import { StatusPill } from "@repo/ui/components/shell/status-pill";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 import { errors } from "@repo/ui/content/errors";
 import { initialsOf } from "@repo/ui/lib/shell/initials";
@@ -165,17 +165,13 @@ function Teams() {
       }
     },
     onSuccess: async () => {
-      toastManager.add({
-        type: "success",
-        title: "Active organization changed",
+      notify.success("Active organization changed", {
         description: "Member and invitation actions now use this organization.",
       });
       await refreshOrganizations();
     },
     onError: (error) => {
-      toastManager.add({
-        type: "error",
-        title: "The organization did not switch",
+      notify.error("The organization did not switch", {
         description: error.message,
       });
     },

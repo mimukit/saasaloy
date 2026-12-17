@@ -37,6 +37,8 @@ export const agent = {
         "Add this to ~/.codex/config.toml, then set the variable to a key from the list below.",
     },
     copied: "Copied",
+    copyFailed: "Copy failed",
+    copyFailedHint: "Select the text and copy it by hand.",
   },
 
   keys: {

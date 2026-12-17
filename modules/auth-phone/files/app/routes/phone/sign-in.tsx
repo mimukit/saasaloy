@@ -55,7 +55,7 @@ function PhoneSignInScreen() {
         auth.signIn.phoneNumber({ phoneNumber: phone, password }, fetchOptions)
       )
     );
-    if (failure === undefined) {
+    if (failure === undefined || failure === "busy") {
       return undefined;
     }
     if (failure !== null) {

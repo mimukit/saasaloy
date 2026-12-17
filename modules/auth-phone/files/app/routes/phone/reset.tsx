@@ -70,7 +70,7 @@ function PhoneResetScreen() {
       return typedPhoneProblem();
     }
     const failure = await sendCode(phone);
-    if (failure === undefined) {
+    if (failure === undefined || failure === "busy") {
       return undefined;
     }
     if (failure !== null) {
@@ -104,7 +104,7 @@ function PhoneResetScreen() {
       );
       return { reset: null, signIn };
     });
-    if (outcome === undefined) {
+    if (outcome === undefined || outcome === "busy") {
       return undefined;
     }
     if (outcome.reset) {
@@ -148,7 +148,7 @@ function PhoneResetScreen() {
               })
             )
           );
-          if (failure === undefined) {
+          if (failure === undefined || failure === "busy") {
             return undefined;
           }
           if (failure !== null) {
@@ -160,7 +160,12 @@ function PhoneResetScreen() {
         }}
         onResend={async () => {
           const failure = await sendCode(phone);
-          return failure === null || failure === undefined
+          // "busy": another request is in flight, so no code went and the clock stays.
+          // `undefined`: the customer left this step, so the answer has no screen to change.
+          if (failure === undefined || failure === "busy") {
+            return null;
+          }
+          return failure === null
             ? undefined
             : phoneResultText(failure.result, failure.retryAfter);
         }}

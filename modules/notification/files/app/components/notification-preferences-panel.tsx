@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { NotificationPreferences } from "@repo/ui/blocks/notification/notification-preferences";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 
 import { api } from "@app/lib/api";
 import { NOTIFICATIONS_KEY } from "@app/lib/notifications";
@@ -46,10 +46,8 @@ export function NotificationPreferencesPanel() {
       if (previous !== undefined) {
         queryClient.setQueryData(PREFERENCES_KEY, previous);
       }
-      toastManager.add({
+      notify.error("Could not save your preference", {
         description: error.message,
-        title: "Could not save your preference",
-        type: "error",
       });
     },
     onMutate: async ({ id, enabled }) => {

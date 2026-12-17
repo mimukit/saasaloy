@@ -262,7 +262,7 @@ const SHIPPED_AREAS = [
 
 Keep the `as const`. It is what holds every `to` at a literal type the router can check, so a nav entry naming a route that does not exist fails `pnpm typecheck` instead of 404-ing in the browser. The shell in `@repo/ui` reads the entries through structural types with `to: string`; the one cast from that string back to a route lives in `AppShell`'s link component.
 
-Every row becomes a "Go to <label>" command in `src/components/commands.ts`, next to sign out and the three theme choices. `AppShell` declares them in the `global` scope, and a page declares its own with `useCommands(commands, { scope: "route", label })`, as `src/routes/users.tsx` does for its filters. They do nothing until the `command` module is installed; see "Declare a screen's commands" in the `saasaloy-shell` skill. `src/components/shell-extensions.ts` is the list a module such as `command` adds itself to, through an `admin.shellExtensions` row in `shell-extensions.generated.ts`; an extension of your own goes after the spread.
+Every row becomes a "Go to <label>" command in `src/components/commands.ts`, next to sign out and the three theme choices. `signOut` from `useSignOut()` in `components/sign-out-button.tsx` resolves `false` when the api call fails: the account menu shows the hook's `error` inline, and the palette, which closes on run, shows the same words in a `notify.error` toast. `AppShell` declares them in the `global` scope, and a page declares its own with `useCommands(commands, { scope: "route", label })`, as `src/routes/users.tsx` does for its filters. They do nothing until the `command` module is installed; see "Declare a screen's commands" in the `saasaloy-shell` skill. `src/components/shell-extensions.ts` is the list a module such as `command` adds itself to, through an `admin.shellExtensions` row in `shell-extensions.generated.ts`; an extension of your own goes after the spread.
 
 `nav.ts` holds the data and the rules that read it, and nothing else, so its rules stay unit-testable without React. Read an optional count through the `navCount(entry)` helper rather than `entry.count`.
 
@@ -380,7 +380,7 @@ A source that fails drops only its own group from the palette, with no error. Ad
 The `shell` module writes the UI kit this app uses into `packages/ui/src/{components,blocks,containers,lib}/shell/`, and admin code uses nothing else. The `saasaloy-shell` skill lists every primitive and block, their props, the `DataTable` column shape and the lint rule. Two admin-only facts sit here:
 
 - `ShellLayout` keeps its `subtitle` prop at the default, `"Admin"`, the line under the product name.
-- The router's defaults render the shell `ErrorState` and `PageSkeleton`, and `__root.tsx` mounts the toast provider for `toastManager` from `components/shell/toast`.
+- The router's defaults render the shell `ErrorState` and `PageSkeleton`, and `__root.tsx` mounts the Sonner `<Toaster position="bottom-right" />` from `@repo/ui/components/sonner` once, beside both branches. A page raises a toast with `notify` from `@repo/ui/lib/notify`.
 
 #### The users screen, end to end
 
@@ -552,7 +552,7 @@ Some module files take a project's own code through a seed file under `src/exten
 
 | Seed file | Shipped by | Read by | What goes in it |
 | --- | --- | --- | --- |
-| `src/extend/root.tsx` | `admin` | `src/components/app-shell.tsx` | `rootWrappers`, components that take `children`. AppShell renders `ShellLayout` inside each one, the first entry outermost, so the sidebar, the header and every page can read what a wrapper provides. They render inside the toast provider and only for a signed-in admin, never on `/login` or the access-denied screen. |
+| `src/extend/root.tsx` | `admin` | `src/components/app-shell.tsx` | `rootWrappers`, components that take `children`. AppShell renders `ShellLayout` inside each one, the first entry outermost, so the sidebar, the header and every page can read what a wrapper provides. They render only for a signed-in admin, never on `/login` or the access-denied screen. |
 | `src/extend/payments.ts` | `payment` | `src/routes/payments.tsx` | `paymentsSearchExtension`, a zod object shape. `payments.tsx` spreads it into its `validateSearch` schema, so a key added here is typed on `Route.useSearch()` and on every link to `/payments`. |
 
 A search key such as `payment: z.string().optional().catch(undefined)` keeps a malformed value in a pasted link from failing the screen. A key does nothing by itself: read it with `Route.useSearch()` in the screen, and that edit is the one change left in the managed file.
@@ -633,9 +633,9 @@ The dashboard at `/` has no loader. It renders the shell `Dashboard` block from 
 
 #### Theme and font
 
-**The admin app carries its own theme file.** This module writes `packages/ui/src/styles/admin.css`, beside the web app's `brand.css`. It imports the shared `globals.css`, which owns Tailwind's entrypoint, the `@source` globs and the base layer and holds no token values. `admin.css` then imports the `shell` module's `shell.css` and declares the `dark` custom variant, this app's `:root` and `.dark` values, and its own `@theme inline` colour mapping and radius scale. The variant and the mapping repeat `brand.css`'s on purpose: each theme file holds its own, so a shadcn preset aimed at `brand.css` never reaches this app.
+**The admin app carries its own theme file.** This module writes `packages/ui/src/styles/admin.css`, beside the web app's `brand.css`. It imports the shared `globals.css`, which owns Tailwind's entrypoint, the `@source` globs and the base layer and holds no token values. `admin.css` then imports the `shell` module's `shell.css` and the base template's `toast.css`, and declares the `dark` custom variant, this app's `:root` and `.dark` values, and its own `@theme inline` colour mapping and radius scale. The variant and the mapping repeat `brand.css`'s on purpose: each theme file holds its own, so a shadcn preset aimed at `brand.css` never reaches this app.
 
-That `shell.css` import is load-bearing. It holds the `@source` line for `components/shell/`, the colour mapping for the status tokens, and the skeleton and toast motion. Drop it and every shell primitive renders unstyled with no error. See the `saasaloy-shell` skill.
+That `shell.css` import is load-bearing. It holds the `@source` line for `components/shell/`, the colour mapping for the status tokens, and the skeleton motion. Drop it and every shell primitive renders unstyled with no error. See the `saasaloy-shell` skill.
 
 `src/main.tsx` imports `@repo/ui/styles/admin.css` and the Inter font package, and nothing else. That import needs the `"./styles/*": "./src/styles/*"` export in `packages/ui/package.json`, which the base template ships from the theme split onward. A project made before the split lacks it, and the admin build then fails to resolve `@repo/ui/styles/admin.css`. Run `saasaloy update` for the base and follow the steps in [Finish the theme split](https://github.com/mimukit/saasaloy/blob/main/docs/wiki/runbooks/finish-the-theme-split.md) first. **No route imports a stylesheet.** Two Tailwind entrypoints in one bundle means two copies of the base layer and a token set whose winner depends on import order.
 
@@ -742,7 +742,7 @@ files.
 - **Admin code imports the shell set only.** `@repo/ui/components/shell/*`, `blocks/shell/*` and `containers/shell/*`; the lint rule fails a base primitive.
 - **A block takes plain props and callbacks.** Nothing in `@repo/ui` imports `@repo/api`, `hono/client`, `@admin/lib/api`, a router, or reads `import.meta.env`.
 - **`@tanstack/react-table` is imported by `data-table.tsx` and by nothing else.** A route that imports a `ColumnDef` has skipped the wrapper the next screen depends on.
-- **Every mutation reports through a toast**, a destructive one confirms in an `AlertDialog` first, and a create flow opens in a `Dialog`.
+- **Every mutation reports through a toast** (`notify` from `@repo/ui/lib/notify`), a destructive one confirms in an `AlertDialog` first, and a create flow opens in a `Dialog`.
 - **`NAV_AREAS` stays `as const`.** That literal type is what turns a nav entry for a missing route
   into a typecheck failure instead of a 404.
 - **One theme file, `@repo/ui/styles/admin.css`, imported once from `src/main.tsx`.** A second Tailwind

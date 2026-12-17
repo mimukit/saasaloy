@@ -12,7 +12,7 @@ description: Runbook for the app capability — the customer SPA at apps/app on 
 | Path | What it is |
 |---|---|
 | `apps/app/` | the SPA: `vite.config.ts` (`DEV_PORT`, fallback 3002, `strictPort`), `wrangler.jsonc` (assets only), `src/env.ts` |
-| `apps/app/src/routes/__root.tsx` | the one guard: no session sends the visitor to `/sign-in?redirect=…` |
+| `apps/app/src/routes/__root.tsx` | the one guard: no session sends the visitor to `/sign-in?redirect=…`; it also mounts the one Sonner `<Toaster />`, so every screen raises a toast with `notify` from `@repo/ui/lib/notify` |
 | `apps/app/src/routes/sign-in.tsx`, `sign-up.tsx` | the `auth` module's `SignInCard` and `SignUpCard`, with the calls to the client instance |
 | `apps/app/src/routes/index.tsx` | the home screen: the shell `Dashboard` block (greeting, search box, count chips, quick actions) |
 | `apps/app/src/routes/settings.tsx`, `profile.tsx`, `security.tsx` | `/settings` redirects to the first settings page; Profile (`/profile`) edits the name; Security (`/security`) changes the password and lists the active sessions |
@@ -42,7 +42,7 @@ Drop `src/routes/<screen>.tsx` with a `createFileRoute` whose id matches the fil
 
 A screen an anonymous visitor must open, such as a second sign-in screen, needs a row in `AUTH_SCREENS` in `src/lib/redirect.ts`. The root guard lets an anonymous visitor in on those paths and sends a signed-in one to `/`, and `resolveDestination()` never returns to one. A module adds its row to the `app.authScreens` table (`"entry": { "path": "/phone/sign-in" }`), as `auth-phone` does, and the CLI writes it into `src/lib/redirect.generated.ts`. A row of your own goes after the spread in `redirect.ts`, never in the generated file.
 
-Then put it in the sidebar: add a row to `NAV_AREAS` in `src/components/nav.ts`. The `to` is checked against the route tree, so a typo fails `pnpm typecheck`. A row takes an optional `shortcut`, `G` then a letter written as `"G P"`; pick the letter by hand and keep it unique, because the tool repo's `commands.test.ts` fails on two rows with one shortcut. A row also takes an optional `quickAction` that puts it on the dashboard; see [The dashboard](#the-dashboard). A page a person uses to configure the account, not to do daily work, goes in Settings instead; see [Add a settings page](#add-a-settings-page). Every row becomes a "Go to <label>" command in `src/components/commands.ts`, which `AppShell` declares next to sign out and the three theme choices. A screen declares its own with `useCommands(commands, { scope: "route", label })`. They do nothing until the `command` module is installed, which appends itself to `src/components/shell-extensions.ts`.
+Then put it in the sidebar: add a row to `NAV_AREAS` in `src/components/nav.ts`. The `to` is checked against the route tree, so a typo fails `pnpm typecheck`. A row takes an optional `shortcut`, `G` then a letter written as `"G P"`; pick the letter by hand and keep it unique, because the tool repo's `commands.test.ts` fails on two rows with one shortcut. A row also takes an optional `quickAction` that puts it on the dashboard; see [The dashboard](#the-dashboard). A page a person uses to configure the account, not to do daily work, goes in Settings instead; see [Add a settings page](#add-a-settings-page). Every row becomes a "Go to <label>" command in `src/components/commands.ts`, which `AppShell` declares next to sign out and the three theme choices. `signOut` from `useSignOut()` resolves `false` when the api call fails: the account menu shows the hook's `error` inline, and the palette, which closes on run, shows the same words in a `notify.error` toast. A screen declares its own with `useCommands(commands, { scope: "route", label })`. They do nothing until the `command` module is installed, which appends itself to `src/components/shell-extensions.ts`.
 
 ```ts
 {
@@ -224,8 +224,8 @@ import { Field, FieldError, FieldLabel } from "@repo/ui/components/shell/field";
 import { Form } from "@repo/ui/components/shell/form";
 import { Input } from "@repo/ui/components/shell/input";
 import { Textarea } from "@repo/ui/components/shell/textarea";
-import { toastManager } from "@repo/ui/components/shell/toast";
 import { PageBody } from "@repo/ui/containers/shell/page-body";
+import { notify } from "@repo/ui/lib/notify";
 
 import { api } from "@app/lib/api";
 
@@ -245,11 +245,11 @@ function NewProject() {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["projects"] });
-      toastManager.add({ type: "success", title: "Project created" });
+      notify.success("Project created");
       await navigate({ to: "/projects" });
     },
     onError: (error) => {
-      toastManager.add({ type: "error", title: "The project was not created", description: error.message });
+      notify.error("The project was not created", { description: error.message });
     },
   });
 

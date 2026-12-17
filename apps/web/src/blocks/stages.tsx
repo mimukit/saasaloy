@@ -117,7 +117,10 @@ export function Stages({
                         {names[stage.id]}
                         {newTabHint(stage.href)}
                       </a>
-                      <code className="bg-secondary text-secondary-foreground px-1.5 py-0.5 font-mono text-xs">
+                      <code
+                        data-copy-source=""
+                        className="bg-secondary text-secondary-foreground px-1.5 py-0.5 font-mono text-xs"
+                      >
                         {stage.command}
                       </code>
                       <CompactCopy

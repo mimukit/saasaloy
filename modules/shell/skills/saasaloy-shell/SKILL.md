@@ -16,7 +16,7 @@ It holds **no auth logic and no router**. Each app reads its own session and rou
 | `containers/shell/` | `ShellLayout`, `ShellSidebar`, `ShellNav` types, `PageFrame`, `PageLayout`, `PageBody`, `SettingsLayout` |
 | `lib/shell/` | `withLiveCounts`, `useMediaQuery`, the segmented-control variants, `attentionRows`, `groupRows`, `updatedLabel`, the command contract and the key-hint context (`commands.ts`), the sidebar's hint split (`shortcut-hints.ts`), the extension seam (`extensions.ts`), the dashboard rules (`chipText` and `dashboardChips` in `nav-counts.ts`, `quick-actions.ts`, `greeting.ts`), the record search contract (`record-search.ts`), and the app glue both signed-in apps share: `initialsOf` (`initials.ts`), `resolveDestination` and `toInternalPath` (`destination.ts`), `recordIcon` (`record-icon.ts`) and `onRestoredPage` (`restored-page.ts`) |
 | `assets/shell/` | `brand-mark-light.svg` and `brand-mark-dark.svg` (replace both with your own mark, see [The brand mark](#the-brand-mark)) and `assets.d.ts` |
-| `styles/shell.css` | the `@source` line for the primitives, the status and sort tokens with defaults, the skeleton and toast motion |
+| `styles/shell.css` | the `@source` line for the primitives, the status and sort tokens with defaults, the skeleton motion |
 
 It also adds `@tanstack/react-table` to `packages/ui/package.json`, for `DataTable` alone.
 
@@ -68,7 +68,7 @@ A new signed-in app is a Vite SPA like `apps/admin` or `apps/app`. Four steps pu
    | `extensions?` | the app's `shellExtensions` list; see [Shell extensions](#shell-extensions) |
    | `attention?` | a node rendered last in the header, after the extension headers; the admin passes an `AttentionMenu` (see [The attention menu](#the-attention-menu)) |
 
-4. **Wrap the routes** in `PageFrame` in the root route, and set the router's `defaultPendingComponent` to `PageSkeleton` and `defaultErrorComponent` to `RouteError` from `components/shell/route-error`, which renders `ErrorState` with a retry. Mount the toast provider from `components/shell/toast` once.
+4. **Wrap the routes** in `PageFrame` in the root route, and set the router's `defaultPendingComponent` to `PageSkeleton` and `defaultErrorComponent` to `RouteError` from `components/shell/route-error`, which renders `ErrorState` with a retry. Mount `<Toaster position="bottom-right" />` from `@repo/ui/components/sonner` once, beside the branches, so a toast outlives a sign-in or a sign-out.
 
 The guard stays in the app's root `beforeLoad`. The shell renders whatever the app hands it and never checks a session.
 
@@ -166,7 +166,7 @@ The palette can list records, such as a user or an order, above the commands. Th
 
 This module writes the whole UI kit of the signed-in apps into `packages/ui/src/`, and their code uses nothing else:
 
-- **`components/shell/`** holds the primitives: 41 components adapted from coss ui on Base UI, plus `StatusPill`, the date pickers, `OverflowTooltip` and `PasswordInput` (see [Dates, overflow and passwords](#dates-overflow-and-passwords)). Alert, alert dialog, autocomplete, avatar, badge, breadcrumb, button, card, checkbox, collapsible, combobox, command, dialog, empty, field, fieldset, form, group, input, input group, kbd, label, menu, meter, popover, radio group, scroll area, select, separator, sheet, sidebar, skeleton, spinner, switch, table, tabs, textarea, toast, toggle, toggle group and tooltip. The names are coss's: `*Popup` and `*Panel` for the parts shadcn calls `*Content`, `Menu*` for the dropdown menu, and a `render` prop instead of `asChild`. A few shadcn aliases (`DialogContent`, `DropdownMenu*`, `TabsTrigger`) are exported too. `NOTICE.md` in the folder carries the MIT notice the copy needs; keep it there.
+- **`components/shell/`** holds the primitives: 41 components adapted from coss ui on Base UI, plus `StatusPill`, the date pickers, `OverflowTooltip` and `PasswordInput` (see [Dates, overflow and passwords](#dates-overflow-and-passwords)). Alert, alert dialog, autocomplete, avatar, badge, breadcrumb, button, card, checkbox, collapsible, combobox, command, dialog, empty, field, fieldset, form, group, input, input group, kbd, label, menu, meter, popover, radio group, scroll area, select, separator, sheet, sidebar, skeleton, spinner, switch, table, tabs, textarea, toggle, toggle group and tooltip. There is no shell toast: a toast is the base template's Sonner `Toaster`, raised through `notify` (see below). The names are coss's: `*Popup` and `*Panel` for the parts shadcn calls `*Content`, `Menu*` for the dropdown menu, and a `render` prop instead of `asChild`. A few shadcn aliases (`DialogContent`, `DropdownMenu*`, `TabsTrigger`) are exported too. `NOTICE.md` in the folder carries the MIT notice the copy needs; keep it there.
 - **`blocks/shell/`** holds the page blocks below, plus `AttentionMenu`, `BrandMark`, `ThemeMenuItem` and `ErrorState`. `ThemeMenuItem` (in `theme-toggle.tsx`) and `ErrorState` are the shell twins of the base blocks; the theme control is a row in the sidebar's account menu, not a header button.
 - **`containers/shell/`** holds `ShellLayout`, `ShellSidebar`, `PageFrame`, `PageLayout` and `PageBody`.
 - **`lib/shell/`** holds the helpers the primitives and blocks use, and **`assets/shell/`** holds the brand mark pair.
@@ -215,7 +215,7 @@ Below `md` the same rows render as a `<ul>` of cards, so a list has no sideways 
 - **The count.** `count` renders beside the title in tabular figures and stays out of the heading text; `0` renders, `undefined` does not. With `total` set and `count` below it, the header reads "3 of 6". Pass `countLabel={(count, total) => ...}` to say it in other words, such as "3 of 6 orders" or another language.
 - **`badges`** sit after the title and outside the heading, for a copy button or a `StatusPill`.
 - **The status line.** `status` is the second line, which the page builds, usually links to the queues that follow from the page's state. It replaces `description` when both are set. A page with neither keeps no second line. The line wraps, so a long link is never cut.
-- **`updated`, not a Refresh button.** Pass `updated={{ at: query.dataUpdatedAt, refreshing: query.isFetching, onRefresh: () => query.refetch(), words }}`. The header ends the status line with "Updated 12s ago" as a button that refetches, and redraws it every 5 seconds. `at: 0` shows nothing. `words` holds `justNow`, `seconds`, `minutes`, `hours` (with `{n}` where the number goes), `refreshing` and `refresh`, from the app's content. Do not add a separate Refresh button to `actions`.
+- **`updated`, not a Refresh button.** Pass `updated={{ at: query.dataUpdatedAt, refreshing: query.isFetching, onRefresh: () => query.refetch(), words }}`. The header ends the status line with "Updated 12s ago" as a button that refetches, and redraws it every 5 seconds. `at: 0` shows nothing. When a refetch fails, pass its message as `error` (`query.isRefetchError ? query.error.message : null`): the header shows it beside the button with `role="alert"`, and the page keeps its last data. `words` holds `justNow`, `seconds`, `minutes`, `hours` (with `{n}` where the number goes), `refreshing` and `refresh`, from the app's content. Do not add a separate Refresh button to `actions`.
 - **`actions`** hold the page-level buttons, such as New. The title block has a 12rem basis and the actions row wraps, so on a phone the actions move under the title and the `h1` stays visible.
 
 ## The attention menu
@@ -252,7 +252,7 @@ To use your own mark, replace the two SVG files and keep their names and their s
 
 ## Build a page
 
-Inside a page, build every control from the primitive set: `Field` with `FieldLabel` and `Input`, `Select` or `Checkbox` in a form; `Switch` for an on/off setting; `Dialog` for a create flow; `AlertDialog` before a revoke, a delete or a cancel; and `toastManager.add({ type, title, description })` from `components/shell/toast` for the result of every mutation. Each app mounts the toast provider once in its `__root.tsx`.
+Inside a page, build every control from the primitive set: `Field` with `FieldLabel` and `Input`, `Select` or `Checkbox` in a form; `Switch` for an on/off setting; `Dialog` for a create flow; `AlertDialog` before a revoke, a delete or a cancel; and `notify.success(title, { description })` or `notify.error(title, { description })` from `@repo/ui/lib/notify` for the result of every mutation (`notify.info` and `notify.warning` exist too). Never import `sonner` in a page: only `components/sonner.tsx` and `lib/notify.ts` may, and a Saasaloy script test fails on any other import. Each app mounts the `Toaster` once in its `__root.tsx`. An error toast stays 8 seconds, has a close button and shows a red line along its bottom edge that empties as the time runs out; the others stay 4 seconds. Pass `duration` in milliseconds to change either.
 
 ## Declare a screen's commands
 
@@ -331,7 +331,7 @@ An extension is `{ id, Provider, header? }`. `Provider` wraps the whole layout, 
 - `--success`, `--warning` and `--info`, each with a `-foreground` text tone, and `--destructive-foreground`. A pair is a fill tone and the darker text on an 8 % tint of it, never a contrast colour for a solid fill.
 - `--status-ok`, `--status-warn`, `--status-bad` and `--status-open`, each with a `-foreground`: `StatusPill`'s tones. The first three copy the pairs by default. They are names of their own so a theme preset, which sets `--destructive` with another meaning, never repaints a status.
 - `--accent-sort`: `DataTable`'s active sort header, one indicator at a time.
-- `--animate-skeleton` and the four `--animate-toast-*` animations, with their keyframes.
+- `--animate-skeleton`, with its keyframes. The toast's look (the icon chip, the close button, the error countdown line) is in the base template's `toast.css`, which `admin.css` and `app.css` import after `shell.css`.
 
 The defaults are the neutral values of the approved `app` mockup: Tailwind's emerald, amber and blue at the steps the base theme uses for its red, and neutral greys for `status-open` and `accent-sort`. They sit in `:where(:root)` and `:where(.dark)`, at zero specificity, so a theme file's values and an app's own `:root` and `.dark` blocks always win. `admin.css` replaces each one with its measured backoffice value.
 

@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 
 import { config } from "@repo/config";
 import type { NotificationItem } from "@repo/ui/blocks/notification/notification-menu";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 import { relativeTime } from "@repo/ui/lib/notification/format";
 
 import { api } from "@app/lib/api";
@@ -106,10 +106,8 @@ export function useMarkAllRead() {
       return response.json();
     },
     onError: (error) => {
-      toastManager.add({
+      notify.error("Could not mark your notifications read", {
         description: error.message,
-        title: "Could not mark your notifications read",
-        type: "error",
       });
     },
     onSettled: invalidate,
@@ -121,7 +119,7 @@ export function useMarkAllRead() {
  *
  * The mark is sent first and the navigation does not wait for it. The mutation lives on
  * the app's QueryClient, so it finishes after the route changes and its invalidation
- * still lands. A row that is already read sends nothing. `rows` is the payload list the
+ * still lands, and so does the toast a failed mark raises. A row that is already read sends nothing. `rows` is the payload list the
  * items were made from, because only the payload carries `href`.
  */
 export function useOpenNotification(
@@ -138,6 +136,12 @@ export function useOpenNotification(
       if (!response.ok) {
         throw new Error(`The api answered ${response.status}.`);
       }
+    },
+    // The page has moved on by then, so the row's dot is out of sight: say it in a toast.
+    onError: (error) => {
+      notify.error("Could not mark the notification read", {
+        description: error.message,
+      });
     },
     onSettled: invalidate,
   });

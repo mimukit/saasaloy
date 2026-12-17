@@ -1,4 +1,9 @@
-import { CheckIcon, CopyIcon, SparkleIcon } from "lucide-react";
+import {
+  CheckIcon,
+  CopyIcon,
+  SparkleIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 
 import { ui } from "@web/content/landing";
@@ -12,8 +17,9 @@ import { cn } from "@web/lib/utils";
 //
 // Static HTML, no island. The group ships with `hidden`, so a reader without JavaScript
 // sees the command and no dead control; the inline script in ../pages/index.astro shows
-// it and copies each button's `data-copy-text`. The rest and copied labels share one
-// grid cell, so the button keeps its width when it flips.
+// it and copies each button's `data-copy-text`. The rest, copied and failed labels share
+// one grid cell, so the button keeps its width when it flips. On a refused clipboard the
+// script selects the group's `data-copy-source` text, the command shown beside it.
 
 export interface CompactCopyProps {
   /** The module the prompt adds and the button names. */
@@ -46,7 +52,7 @@ function CopyButton({
     >
       <span
         aria-hidden="true"
-        className="inline-flex items-center gap-1.5 [grid-area:1/1] group-data-copied:invisible"
+        className="inline-flex items-center gap-1.5 [grid-area:1/1] group-data-copied:invisible group-data-failed:invisible"
       >
         {icon}
         {children}
@@ -57,6 +63,13 @@ function CopyButton({
       >
         <CheckIcon className="size-3.5" />
         {ui.commandField.copied}
+      </span>
+      <span
+        aria-hidden="true"
+        className="invisible inline-flex items-center gap-1.5 [grid-area:1/1] group-data-failed:visible"
+      >
+        <TriangleAlertIcon className="size-3.5" />
+        {ui.commandField.failed}
       </span>
     </button>
   );

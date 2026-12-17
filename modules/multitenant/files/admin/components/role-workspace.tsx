@@ -57,7 +57,7 @@ import {
   TabsPanel,
   TabsTab,
 } from "@repo/ui/components/shell/tabs";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 
 import {
@@ -285,9 +285,7 @@ export function RoleWorkspace({
       }
     },
     onSuccess: async () => {
-      toastManager.add({
-        type: "success",
-        title: "Role created",
+      notify.success("Role created", {
         description: `${newRoleName.trim()} can now be assigned to a member.`,
       });
       setNewRoleName("");
@@ -296,11 +294,7 @@ export function RoleWorkspace({
       await refreshRoles();
     },
     onError: (error) => {
-      toastManager.add({
-        type: "error",
-        title: "The role was not created",
-        description: error.message,
-      });
+      notify.error("The role was not created", { description: error.message });
     },
   });
 
@@ -316,18 +310,14 @@ export function RoleWorkspace({
       }
     },
     onSuccess: async (_data, roleName) => {
-      toastManager.add({
-        type: "success",
-        title: "Permissions saved",
+      notify.success("Permissions saved", {
         description: `${roleName} takes the new permissions on the next request.`,
       });
       setEditing(null);
       await refreshRoles();
     },
     onError: (error) => {
-      toastManager.add({
-        type: "error",
-        title: "The permissions were not saved",
+      notify.error("The permissions were not saved", {
         description: error.message,
       });
     },
@@ -344,9 +334,7 @@ export function RoleWorkspace({
       }
     },
     onSuccess: async (_data, roleName) => {
-      toastManager.add({
-        type: "success",
-        title: "Role deleted",
+      notify.success("Role deleted", {
         description: `${roleName} is gone from this organization.`,
       });
       // The row is about to leave the table, so its panel closes with it.
@@ -355,11 +343,7 @@ export function RoleWorkspace({
       await refreshRoles();
     },
     onError: (error) => {
-      toastManager.add({
-        type: "error",
-        title: "The role was not deleted",
-        description: error.message,
-      });
+      notify.error("The role was not deleted", { description: error.message });
     },
   });
 
@@ -381,19 +365,13 @@ export function RoleWorkspace({
       }
     },
     onSuccess: async (_data, { role }) => {
-      toastManager.add({
-        type: "success",
-        title: "Role changed",
+      notify.success("Role changed", {
         description: `The member now holds ${role}.`,
       });
       await queryClient.invalidateQueries({ queryKey: membersQuery.queryKey });
     },
     onError: (error) => {
-      toastManager.add({
-        type: "error",
-        title: "The role was not changed",
-        description: error.message,
-      });
+      notify.error("The role was not changed", { description: error.message });
     },
   });
 

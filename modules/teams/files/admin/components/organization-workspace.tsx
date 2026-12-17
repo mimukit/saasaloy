@@ -21,7 +21,7 @@ import { Button } from "@repo/ui/components/shell/button";
 import { Field, FieldLabel } from "@repo/ui/components/shell/field";
 import { Input } from "@repo/ui/components/shell/input";
 import { Skeleton } from "@repo/ui/components/shell/skeleton";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 import { copyText } from "@repo/ui/lib/clipboard";
 
 import { auth } from "@admin/lib/auth";
@@ -120,9 +120,7 @@ export function OrganizationWorkspace({
       return result.data;
     },
     onSuccess: async (invitation) => {
-      toastManager.add({
-        type: "success",
-        title: "Invitation issued",
+      notify.success("Invitation issued", {
         description: `Copy the Invitation ID for ${email}.`,
       });
       setEmail("");
@@ -133,9 +131,7 @@ export function OrganizationWorkspace({
       });
     },
     onError: (error) => {
-      toastManager.add({
-        type: "error",
-        title: "The invitation was not issued",
+      notify.error("The invitation was not issued", {
         description: error.message,
       });
     },
@@ -152,14 +148,12 @@ export function OrganizationWorkspace({
       }
     },
     onSuccess: async () => {
-      toastManager.add({ type: "success", title: "Member removed" });
+      notify.success("Member removed");
       setMemberToRemove(null);
       await queryClient.invalidateQueries({ queryKey: membersQuery.queryKey });
     },
     onError: (error) => {
-      toastManager.add({
-        type: "error",
-        title: "The member was not removed",
+      notify.error("The member was not removed", {
         description: error.message,
       });
     },
@@ -175,16 +169,14 @@ export function OrganizationWorkspace({
       }
     },
     onSuccess: async () => {
-      toastManager.add({ type: "success", title: "Invitation revoked" });
+      notify.success("Invitation revoked");
       setInvitationToRevoke(null);
       await queryClient.invalidateQueries({
         queryKey: invitationsQuery.queryKey,
       });
     },
     onError: (error) => {
-      toastManager.add({
-        type: "error",
-        title: "The invitation was not revoked",
+      notify.error("The invitation was not revoked", {
         description: error.message,
       });
     },

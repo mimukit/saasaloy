@@ -11,7 +11,7 @@ import {
   FieldLabel,
 } from "@repo/ui/components/shell/field";
 import { Input } from "@repo/ui/components/shell/input";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 import { PageBody } from "@repo/ui/containers/shell/page-body";
 import { initialsOf } from "@repo/ui/lib/shell/initials";
 
@@ -45,12 +45,10 @@ function Profile() {
       // The sidebar and the header read the cached session, so drop it and load it again.
       forgetSession();
       await router.invalidate();
-      toastManager.add({ type: "success", title: "Profile saved" });
+      notify.success("Profile saved");
     },
     onError: (error) => {
-      toastManager.add({
-        type: "error",
-        title: "Your profile was not saved",
+      notify.error("Your profile was not saved", {
         description: error.message,
       });
     },
@@ -67,7 +65,7 @@ function Profile() {
           onSubmit={(event) => {
             event.preventDefault();
             if (trimmed === "") {
-              toastManager.add({ type: "error", title: "Enter a name" });
+              notify.error("Enter a name");
               return;
             }
             save.mutate(trimmed);

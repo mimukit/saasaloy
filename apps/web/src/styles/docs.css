@@ -529,6 +529,33 @@
   transition: background-color 0.15s var(--ease-out-soft);
 }
 
+/* The rest, copied and failed labels share one grid cell, so the button keeps the width of
+   the widest and the swap never moves it. Hidden labels drop out of the accessible name. */
+.docs-copy[data-copy-state] {
+  display: grid;
+}
+
+.docs-copy > [data-copy-label] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.docs-copy > [data-copy-label] svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex-shrink: 0;
+}
+
+.docs-copy[data-copy-state="rest"] > [data-copy-label="rest"],
+.docs-copy[data-copy-state="copied"] > [data-copy-label="copied"],
+.docs-copy[data-copy-state="failed"] > [data-copy-label="failed"] {
+  visibility: visible;
+}
+
 .docs-copy:hover {
   background-color: color-mix(in oklab, var(--primary) 85%, var(--foreground));
 }

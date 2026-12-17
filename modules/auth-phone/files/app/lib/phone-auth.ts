@@ -133,17 +133,20 @@ export function phoneAlert(
 
 /**
  * One request at a time, and no late answer after the screen moved on. `run()` refuses a
- * second task while one is in flight, and resolves to `undefined` when `move()` ran
- * during the task: the customer took another step, and the old answer must not replace
- * it. Call `move()` on every step change the customer makes.
+ * second task while one is in flight and resolves to `"busy"`: nothing was sent, so a
+ * caller treats it as "still waiting", never as success. It resolves to `undefined` when
+ * `move()` ran during the task: the customer took another step, and the old answer must
+ * not replace it. Call `move()` on every step change the customer makes.
  */
 export function useRequestGate() {
   const busy = useRef(false);
   const revision = useRef(0);
 
-  async function run<T>(task: () => Promise<T>): Promise<T | undefined> {
+  async function run<T>(
+    task: () => Promise<T>
+  ): Promise<T | "busy" | undefined> {
     if (busy.current) {
-      return undefined;
+      return "busy";
     }
     busy.current = true;
     const request = ++revision.current;

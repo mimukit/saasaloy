@@ -10,6 +10,7 @@ import type { ErrorComponentProps } from "@tanstack/react-router";
 import { ErrorState } from "@repo/ui/blocks/shell/error-state";
 import { FileUploads } from "@repo/ui/blocks/file-uploads";
 import type { FileRow } from "@repo/ui/blocks/file-uploads";
+import { notify } from "@repo/ui/lib/notify";
 
 import { api } from "@admin/lib/api";
 
@@ -66,8 +67,12 @@ function Files() {
   // question.
   const write = useMutation({
     mutationFn: (input: Write) => send(input),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: filesQuery.queryKey }),
+    onSuccess: (_result, input) => {
+      if (input.kind === "delete") {
+        notify.success("File deleted");
+      }
+      return queryClient.invalidateQueries({ queryKey: filesQuery.queryKey });
+    },
   });
 
   return (

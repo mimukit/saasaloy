@@ -13,7 +13,7 @@ import {
   RefreshCwIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
 import { DataTable } from "@repo/ui/blocks/shell/data-table";
@@ -50,7 +50,7 @@ import { Checkbox } from "@repo/ui/components/shell/checkbox";
 import { StatusPill } from "@repo/ui/components/shell/status-pill";
 import type { StatusTone } from "@repo/ui/components/shell/status-pill";
 import { Textarea } from "@repo/ui/components/shell/textarea";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 
 import { paymentsSearchExtension } from "@admin/extend/payments";
@@ -1112,14 +1112,12 @@ function Payments() {
     setDialog(null);
     await Promise.all([refresh(), refreshCount()]);
     const now = queryClient.getQueryData(paymentQuery(id).queryKey);
-    toastManager.add({
+    notify.info("Someone else reviewed this payment first.", {
       description:
         now === undefined
           ? "The list shows its current status."
           : `It is now ${STATUS_LABEL[now.payment.status]}. The list shows its current status.`,
-      timeout: 8000,
-      title: "Someone else reviewed this payment first.",
-      type: "info",
+      duration: 8000,
     });
   };
 
@@ -1154,8 +1152,15 @@ function Payments() {
         await lostRace(input.id);
       }
     },
-    onSuccess: async (next) => {
+    onSuccess: async (next, input) => {
       await Promise.all([settle(next), refreshCount()]);
+      const { payment } = next;
+      notify.success(
+        input.action === "confirm" ? "Payment confirmed" : "Payment rejected",
+        {
+          description: `The payment of ${money(payment.amount, payment.currency)} is now ${STATUS_LABEL[payment.status]}.`,
+        }
+      );
     },
   });
 
@@ -1174,15 +1179,24 @@ function Payments() {
       }
       return body;
     },
-    onSuccess: settle,
+    onSuccess: async (next, input) => {
+      await settle(next);
+      const { payment } = next;
+      notify.success("Refund recorded", {
+        description: `${money(input.amount, payment.currency)} went back. The payment of ${money(payment.amount, payment.currency)} is still ${STATUS_LABEL[payment.status]}.`,
+      });
+    },
   });
 
   // Bulk COD confirm: one review call per payment, in order, so each writes its own event
   // and audit row exactly as a single confirm does. A payment someone else decided first
-  // answers 409 and is counted, not retried.
+  // answers 409 and is counted, not retried. `bulkConfirmed` counts outside the mutation
+  // function, so a run that throws part way (the api went unreachable) still says how far
+  // it got.
+  const bulkConfirmed = useRef(0);
   const bulk = useMutation({
     mutationFn: async (ids: readonly string[]) => {
-      let confirmed = 0;
+      bulkConfirmed.current = 0;
       const failed: string[] = [];
       for (const id of ids) {
         const res = await api.admin.payment.payments[":id"].review.$post({
@@ -1190,27 +1204,37 @@ function Payments() {
           param: { id },
         });
         if (res.status === 200) {
-          confirmed += 1;
+          bulkConfirmed.current += 1;
         } else {
           failed.push(id);
         }
       }
-      return { confirmed, failed };
+      return { confirmed: bulkConfirmed.current, failed };
     },
-    onSuccess: async ({ confirmed, failed }) => {
+    onError: (_error, ids) => {
+      const confirmed = bulkConfirmed.current;
+      notify.error("The bulk confirm stopped", {
+        description: `${String(confirmed)} of ${String(ids.length)} cash payments were confirmed before the error. The list shows their current status.`,
+      });
+    },
+    // Either way some rows may have changed, so the list and the count reload, and the
+    // selection clears because a confirmed row is no longer pending.
+    onSettled: async () => {
       setChecked(new Set());
       await Promise.all([refresh(), refreshCount()]);
-      toastManager.add({
-        description:
-          failed.length === 0
-            ? undefined
-            : `${String(failed.length)} could not be confirmed. The list shows their current status.`,
-        title:
-          confirmed === 1
-            ? "1 cash payment confirmed"
-            : `${String(confirmed)} cash payments confirmed`,
-        type: failed.length === 0 ? "success" : "error",
-      });
+    },
+    onSuccess: ({ confirmed, failed }) => {
+      const title =
+        confirmed === 1
+          ? "1 cash payment confirmed"
+          : `${String(confirmed)} cash payments confirmed`;
+      if (failed.length === 0) {
+        notify.success(title);
+      } else {
+        notify.error(title, {
+          description: `${String(failed.length)} could not be confirmed. The list shows their current status.`,
+        });
+      }
     },
   });
 

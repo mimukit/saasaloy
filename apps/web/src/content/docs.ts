@@ -66,6 +66,8 @@ export const docsUi = {
   copy: {
     label: "Copy",
     copied: "Copied",
+    failed: "Failed",
     announcement: "Copied to the clipboard.",
+    failedAnnouncement: "Copy failed. Select the text and copy it by hand.",
   },
 } as const;

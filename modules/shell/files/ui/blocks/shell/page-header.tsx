@@ -23,7 +23,8 @@ import { cn } from "@repo/ui/lib/utils";
 //
 // The second line says the state of the page. `status` is a line the page builds, usually
 // links to the queues that follow from it, and `updated` ends it with "Updated 12s ago" as
-// a button that refetches. A page with neither keeps the older fixed `description`.
+// a button that refetches. When that refetch fails, `updated.error` says so beside the
+// button. A page with neither keeps the older fixed `description`.
 
 /** The count beside the title, grouped as the project's locale writes it: 1,284. */
 const COUNT_FORMAT = new Intl.NumberFormat(config.app.locale);
@@ -35,6 +36,11 @@ export interface PageHeaderUpdated {
   refreshing: boolean;
   onRefresh: () => void;
   words: UpdatedWords & { refreshing: string; refresh: string };
+  /**
+   * Why the last refresh failed, shown beside the button, or `null`. The page keeps its
+   * last data, so the time on the button still says how old it is.
+   */
+  error?: string | null;
 }
 
 /** The current time, redrawn every `UPDATED_TICK_MS`. */
@@ -53,24 +59,31 @@ function useNow(): number {
 
 function Updated({ updated }: { updated: PageHeaderUpdated }) {
   const now = useNow();
-  const { at, refreshing, onRefresh, words } = updated;
+  const { at, refreshing, onRefresh, words, error } = updated;
   if (at === 0) {
     return null;
   }
   return (
-    <button
-      type="button"
-      onClick={onRefresh}
-      disabled={refreshing}
-      title={words.refresh}
-      className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex shrink-0 items-center gap-1.5 rounded-sm outline-none focus-visible:ring-2 disabled:cursor-default"
-    >
-      {refreshing ? words.refreshing : updatedLabel(at, now, words)}
-      <RefreshCwIcon
-        aria-hidden="true"
-        className={cn("size-3.5", refreshing && "animate-spin")}
-      />
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={onRefresh}
+        disabled={refreshing}
+        title={words.refresh}
+        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex shrink-0 items-center gap-1.5 rounded-sm outline-none focus-visible:ring-2 disabled:cursor-default"
+      >
+        {refreshing ? words.refreshing : updatedLabel(at, now, words)}
+        <RefreshCwIcon
+          aria-hidden="true"
+          className={cn("size-3.5", refreshing && "animate-spin")}
+        />
+      </button>
+      {(error ?? "") === "" ? null : (
+        <span role="alert" className="text-destructive-foreground min-w-0">
+          {error}
+        </span>
+      )}
+    </>
   );
 }
 

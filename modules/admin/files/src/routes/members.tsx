@@ -61,7 +61,7 @@ import {
 } from "@repo/ui/components/shell/select";
 import { StatusPill } from "@repo/ui/components/shell/status-pill";
 import { Tabs, TabsList, TabsTab } from "@repo/ui/components/shell/tabs";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 import { errors } from "@repo/ui/content/errors";
 import { useCommands } from "@repo/ui/lib/shell/commands";
@@ -944,12 +944,12 @@ function Members() {
 
   const done = async (title: string) => {
     setDialog(null);
-    toastManager.add({ title, type: "success" });
+    notify.success(title);
     await refresh();
   };
 
   const fail = (title: string, error: Error) => {
-    toastManager.add({ description: error.message, title, type: "error" });
+    notify.error(title, { description: error.message });
   };
 
   const remove = useMutation({

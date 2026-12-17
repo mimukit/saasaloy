@@ -42,7 +42,7 @@ import {
   MenuPopup,
   MenuTrigger,
 } from "@repo/ui/components/shell/menu";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 import { PageBody } from "@repo/ui/containers/shell/page-body";
 import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 
@@ -184,17 +184,13 @@ function OrderPage() {
       setDialog(null);
       setRejecting(null);
       setRefunding(null);
-      toastManager.add({ title, type: "success" });
+      notify.success(title);
       await refreshShop(queryClient);
     },
     onError: (error) => {
       // A dialog shows the error inline; the bar's direct actions report in a toast.
       if (dialog === null && rejecting === null && refunding === null) {
-        toastManager.add({
-          description: error.message,
-          title: "That did not go through",
-          type: "error",
-        });
+        notify.error("That did not go through", { description: error.message });
       }
     },
     onSettled: () => {

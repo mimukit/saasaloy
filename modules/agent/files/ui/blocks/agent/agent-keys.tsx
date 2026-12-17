@@ -64,6 +64,7 @@ import {
 import type { AgentClient, ScopeMap } from "@repo/ui/lib/agent/keys";
 import { copyText } from "@repo/ui/lib/clipboard";
 import { interpolate } from "@repo/ui/lib/interpolate";
+import { notify } from "@repo/ui/lib/notify";
 
 // The Agents page in `apps/app`: the MCP address with the setup text for Cursor, Claude
 // Code and Codex, the signed-in user's API keys, the dialog that creates one with its
@@ -282,7 +283,7 @@ function keyColumns(
   ];
 }
 
-/** A copy button that shows a check for two seconds after it copied. */
+/** A copy button that shows a check for two seconds after it copied, and a toast when it could not. */
 function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -299,8 +300,9 @@ function CopyButton({ text, label }: { text: string; label: string }) {
             }, 2000);
           })
           .catch(() => {
-            // The text stays on screen and selectable, so a refused clipboard needs no
-            // message of its own.
+            notify.error(agent.connect.copyFailed, {
+              description: agent.connect.copyFailedHint,
+            });
           });
       }}
     >

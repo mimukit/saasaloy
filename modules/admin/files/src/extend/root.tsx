@@ -8,8 +8,8 @@ import type { ComponentType, ReactNode } from "react";
 // provider your screens share, an analytics or feature provider, a project-wide modal
 // host. AppShell renders the shell inside each entry in order, the first entry
 // outermost, so everything below it (the sidebar, the header and every page) can read
-// what a wrapper provides. The wrappers sit inside the toast provider and render only
-// for a signed-in admin, never on /login or the access-denied screen.
+// what a wrapper provides. The wrappers render only for a signed-in admin, never on
+// /login or the access-denied screen.
 //
 // A wrapper takes `children` and renders them. For example:
 //

@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { CheckIcon, CopyIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, TriangleAlertIcon } from "lucide-react";
 
 import { ui } from "@web/content/landing";
 import type { CommandData } from "@web/lib/docs-blocks-data";
@@ -18,7 +18,7 @@ import {
 
 // The `saasaloy-command` block's island (plan 0125 Phase 4): the landing page's tabbed
 // command field (components/command-field.tsx) in the docs, with the same tabs, labels and
-// copied state. Without JavaScript the plugin's paragraph and code block say the same
+// copied and failed states. Without JavaScript the plugin's paragraph and code block say the same
 // (lib/docs-blocks.ts).
 
 const COPIED_MS = 2000;
@@ -38,6 +38,7 @@ const TAB_LABELS: Record<Tab, string> = {
 export function DocsCommand({ data }: { data: CommandData }) {
   const [tab, setTab] = useState<Tab>("agent");
   const [copied, setCopied] = useState<Tab | null>(null);
+  const [failed, setFailed] = useState(false);
   const panelRefs = useRef<Partial<Record<Tab, HTMLElement | null>>>({});
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -60,15 +61,25 @@ export function DocsCommand({ data }: { data: CommandData }) {
         copying === "agent" ? data.prompt : script
       );
     } catch {
-      // No clipboard access: select the text so the reader can copy it by hand.
+      // No clipboard access, or no API on a plain-HTTP origin: select the text so the
+      // reader can copy it by hand.
       selectText();
+      show(null, true);
       return;
     }
-    setCopied(copying);
+    show(copying, false);
+  }
+
+  function show(next: Tab | null, refused: boolean) {
+    setCopied(next);
+    setFailed(refused);
     if (timer.current !== null) {
       clearTimeout(timer.current);
     }
-    timer.current = setTimeout(() => setCopied(null), COPIED_MS);
+    timer.current = setTimeout(() => {
+      setCopied(null);
+      setFailed(false);
+    }, COPIED_MS);
   }
 
   // A copied label left over from the other tab would name the wrong text.
@@ -77,6 +88,7 @@ export function DocsCommand({ data }: { data: CommandData }) {
       clearTimeout(timer.current);
     }
     setCopied(null);
+    setFailed(false);
     setTab(next);
   }
 
@@ -136,7 +148,12 @@ export function DocsCommand({ data }: { data: CommandData }) {
           data-pagefind-ignore=""
           className={cn(COPY_BUTTON, "press")}
         >
-          {copied === null ? (
+          {failed ? (
+            <TriangleAlertIcon
+              aria-hidden="true"
+              className={cn(ICON_SWAP, COPY_ICON)}
+            />
+          ) : copied === null ? (
             <CopyIcon aria-hidden="true" className={cn(ICON_SWAP, COPY_ICON)} />
           ) : (
             <CheckIcon
@@ -145,7 +162,11 @@ export function DocsCommand({ data }: { data: CommandData }) {
             />
           )}
           <span aria-hidden="true">
-            {copied === null ? ui.commandField.copy : ui.commandField.copied}
+            {failed
+              ? ui.commandField.failed
+              : copied === null
+                ? ui.commandField.copy
+                : ui.commandField.copied}
           </span>
         </button>
       </div>
@@ -202,11 +223,13 @@ export function DocsCommand({ data }: { data: CommandData }) {
         ))}
       </div>
       <span role="status" aria-live="polite" className="sr-only">
-        {copied === "agent"
-          ? ui.commandField.promptCopiedAnnouncement
-          : copied === "cli"
-            ? ui.commandField.copiedAnnouncement
-            : ""}
+        {failed
+          ? ui.commandField.failedAnnouncement
+          : copied === "agent"
+            ? ui.commandField.promptCopiedAnnouncement
+            : copied === "cli"
+              ? ui.commandField.copiedAnnouncement
+              : ""}
       </span>
     </div>
   );

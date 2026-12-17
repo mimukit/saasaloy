@@ -87,6 +87,8 @@ export function PhoneStep({
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // True after a resend that went, until the next request or step change.
+  const [resent, setResent] = useState(false);
   const [resendAt, setResendAt] = useState(0);
   const left = useSecondsUntil(resendAt);
 
@@ -100,6 +102,7 @@ export function PhoneStep({
     }
     setBusy(true);
     setError(null);
+    setResent(false);
     try {
       await task();
     } catch {
@@ -187,6 +190,7 @@ export function PhoneStep({
       const answer = await sendCode(step.phone, step.known);
       if (answer === "ok") {
         codeSent();
+        setResent(true);
       } else {
         setError(answerText(answer));
       }
@@ -248,6 +252,7 @@ export function PhoneStep({
 
   function back() {
     setError(null);
+    setResent(false);
     setStep({ name: "phone" });
   }
 
@@ -345,6 +350,11 @@ export function PhoneStep({
             </button>
           )}
         </div>
+        {resent && (
+          <p role="status" className="text-muted-foreground text-sm">
+            We sent a new code to {shown}.
+          </p>
+        )}
         <ErrorLine message={error} />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button type="submit" size="lg" className="h-10 px-4" disabled={busy}>

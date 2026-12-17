@@ -310,7 +310,9 @@ Open **Payments** in the admin app. The **Submitted** chip is the default, oldes
 
 The **Payments** row in the sidebar shows how many payments wait in **Submitted**. The module adds `{ to: "/payments", path: "/admin/payment/review-count", chip: { one: "payment to review", other: "payments to review" } }` to the admin app's `NAV_COUNTS` with an `admin.navCounts` row, and the shell refetches it on window focus and every 60 s. No count shows when nothing waits. The same count shows as a chip on the admin dashboard, and the Payments row is the quick action "Review payments" on `G P`. The `saasaloy-admin` skill describes live counts.
 
-Two staff who click Confirm at once get one success and one 409. The page shows the loser a toast that someone else reviewed the payment first.
+A Confirm, a Reject and a recorded refund each raise a `notify.success` toast that names the payment's amount and the status it holds now, with the screen's `money()` and `STATUS_LABEL`. A refund toast also names the amount that went back.
+
+Two staff who click Confirm at once get one success and one 409. The page shows the loser an info toast, through `notify.info` with `duration: 8000`, that someone else reviewed the payment first and names the status it holds now.
 
 #### Cash on delivery
 

@@ -8,7 +8,7 @@ import { FileDrop } from "@repo/ui/components/file-drop";
 import type { FileDropLabels } from "@repo/ui/components/file-drop";
 import { Badge } from "@repo/ui/components/shell/badge";
 import { Button } from "@repo/ui/components/shell/button";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 
 import { uploadImage } from "@admin/lib/cms-api";
 import {
@@ -63,13 +63,17 @@ export function ProductImages({ product }: { product: Product }) {
         );
         position += 1;
       } catch (error) {
-        toastManager.add({
+        notify.error(`${file.name} did not upload`, {
           description: error instanceof Error ? error.message : undefined,
-          title: `${file.name} did not upload`,
-          type: "error",
         });
         break;
       }
+    }
+    const added = position - product.images.length;
+    if (added > 0) {
+      notify.success(
+        added === 1 ? "1 image added" : `${String(added)} images added`
+      );
     }
     setPending([]);
     setBusy(false);
@@ -79,12 +83,10 @@ export function ProductImages({ product }: { product: Product }) {
     setBusy(true);
     try {
       await settle(await removeProductImage(id));
-      toastManager.add({ title: "Image removed", type: "success" });
+      notify.success("Image removed");
     } catch (error) {
-      toastManager.add({
+      notify.error("The image was not removed", {
         description: error instanceof Error ? error.message : undefined,
-        title: "The image was not removed",
-        type: "error",
       });
     }
     setBusy(false);

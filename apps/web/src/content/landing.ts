@@ -535,13 +535,19 @@ export const ui = {
   },
 
   commandField: {
-    /** The copy button's label at rest, and once the command is on the clipboard. */
+    /**
+     * The copy button's label at rest, once the command is on the clipboard, and when the
+     * browser refuses the clipboard (a plain-HTTP origin, a denied permission).
+     */
     copy: "Copy",
     copied: "Copied",
+    failed: "Failed",
     /** Accessible name for the button; `{command}` is the command it copies. */
     copyLabel: "Copy the command {command}",
     /** Announced through a polite live region once the copy lands. */
     copiedAnnouncement: "Command copied to the clipboard.",
+    /** Announced when the copy fails; the button selects the text first. */
+    failedAnnouncement: "Copy failed. Select the text and copy it by hand.",
     /** Accessible name for the tab list that switches the field between its two forms. */
     tabsLabel: "Copy as",
     agentTab: "Agent prompt",

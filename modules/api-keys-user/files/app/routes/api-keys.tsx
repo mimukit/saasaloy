@@ -35,7 +35,8 @@ import { Field, FieldLabel } from "@repo/ui/components/shell/field";
 import { Input } from "@repo/ui/components/shell/input";
 import { Label } from "@repo/ui/components/shell/label";
 import { Skeleton } from "@repo/ui/components/shell/skeleton";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { copyText } from "@repo/ui/lib/clipboard";
+import { notify } from "@repo/ui/lib/notify";
 import { PageBody } from "@repo/ui/containers/shell/page-body";
 
 import { auth } from "@app/lib/auth";
@@ -103,16 +104,12 @@ function ApiKeys() {
     },
     onSuccess: async () => {
       setRevoking(null);
-      toastManager.add({ type: "success", title: "Key revoked" });
+      notify.success("Key revoked");
       await refresh();
     },
     onError: (error) => {
       setRevoking(null);
-      toastManager.add({
-        type: "error",
-        title: "The key was not revoked",
-        description: error.message,
-      });
+      notify.error("The key was not revoked", { description: error.message });
     },
   });
 
@@ -278,9 +275,15 @@ function IssuedBanner({
           variant="outline"
           size="sm"
           onClick={() => {
-            void navigator.clipboard.writeText(secret).then(() => {
-              toastManager.add({ type: "success", title: "Key copied" });
-            });
+            copyText(secret)
+              .then(() => {
+                notify.success("Key copied");
+              })
+              .catch(() => {
+                notify.error("Copy failed", {
+                  description: "Select the text and copy it by hand.",
+                });
+              });
           }}
         >
           <CopyIcon />
@@ -324,11 +327,7 @@ function CreateDialog({
       await onIssued(secret);
     },
     onError: (error) => {
-      toastManager.add({
-        type: "error",
-        title: "The key was not issued",
-        description: error.message,
-      });
+      notify.error("The key was not issued", { description: error.message });
     },
   });
 

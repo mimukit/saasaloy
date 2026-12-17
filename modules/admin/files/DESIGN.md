@@ -283,7 +283,7 @@ The base radius is `0.75rem`. Controls and the content panel use `lg`. Cards and
 
 The shell primitives in `packages/ui/src/components/shell/` are the only controls admin code uses, and a lint rule enforces it. Buttons are 32 px tall from `sm` up and 36 px below it; inputs are 30 px and 34 px. Every control shows a 2 px focus ring in the `ring` tone. A primary button carries a faint inner highlight.
 
-Lists use the data table: a muted header row, 44 px rows, the hover tone on hover and the accent tone on the selected row, and the orange sort indicator on the active column. An empty list shows the empty state, a loading page shows the page skeleton, and a failure shows the shell error state with the shared error copy. A create flow opens in a dialog, a destructive confirm uses the alert dialog, and every save reports its result in a toast.
+Lists use the data table: a muted header row, 44 px rows, the hover tone on hover and the accent tone on the selected row, and the orange sort indicator on the active column. An empty list shows the empty state, a loading page shows the page skeleton, and a failure shows the shell error state with the shared error copy. A create flow opens in a dialog, a destructive confirm uses the alert dialog, and every save reports its result in a toast through `notify` from `@repo/ui/lib/notify`. A toast sits at the bottom right in the `popover` tone, with its icon in a 28 px chip tinted with its status colour (8 % on light, 16 % on dark), a 14 px semibold title and a 13 px muted description. Only an error toast has a close button; it stays 8 seconds, against 4 for the others.
 
 ## Do's and Don'ts
 
@@ -296,10 +296,10 @@ Lists use the data table: a muted header row, 44 px rows, the hover tone on hove
 
 ## Motion
 
-Controls use short colour and shadow transitions. Popups fade and scale in from their trigger, and sheets slide from their edge. The skeleton shimmers with `animate-skeleton`, and a toast bumps on success and shakes on error. Motion stays in prose because the alpha schema has no motion group.
+Controls use short colour and shadow transitions. Popups fade and scale in from their trigger, and sheets slide from their edge. The skeleton shimmers with `animate-skeleton`. An error toast draws a 2 px `destructive` line along its bottom edge, inside the corners, that empties over the toast's duration and pauses while the pointer is over the toasts or the page is hidden. Under reduced motion the line does not show, and no other toast moves beyond its slide in. Motion stays in prose because the alpha schema has no motion group.
 
 ## Dark Mode
 
 The `.dark` class selects the dark token set. The admin app applies dark before React mounts unless the visitor has chosen a theme, and the "Theme" submenu in the account menu picks Light, Dark or System, with a circle reveal from the picked item. Every component uses the semantic tokens, so both themes stay in step.
 
-_Seeded by the saasaloy admin module · tokens sha256:fe47ffdf752f of packages/ui/src/styles/admin.css_
+_Seeded by the saasaloy admin module · tokens sha256:5249f3dd25ff of packages/ui/src/styles/admin.css_

@@ -7,7 +7,7 @@ import {
 import type { ErrorComponentProps } from "@tanstack/react-router";
 
 import { ErrorState } from "@repo/ui/blocks/shell/error-state";
-import { ToastProvider } from "@repo/ui/components/shell/toast";
+import { Toaster } from "@repo/ui/components/sonner";
 import { PageFrame } from "@repo/ui/containers/shell/page-frame";
 import { errors } from "@repo/ui/content/errors";
 
@@ -57,28 +57,36 @@ export const Route = createRootRouteWithContext<AppRouterContext>()({
   notFoundComponent: RootNotFound,
 });
 
+// The Toaster sits above both branches, so a screen and the auth screens can each raise a
+// toast through `notify` from @repo/ui/lib/notify, and a toast outlives the switch from
+// one branch to the other.
 function RootLayout() {
+  return (
+    <>
+      <RootContent />
+      <Toaster position="bottom-right" />
+    </>
+  );
+}
+
+function RootContent() {
   const { session } = Route.useRouteContext();
 
   // The auth screens render bare, centred on the shell canvas.
   if (!session) {
     return (
-      <ToastProvider>
-        <main className="bg-sidebar flex min-h-dvh items-center justify-center p-4">
-          <Outlet />
-        </main>
-      </ToastProvider>
+      <main className="bg-sidebar flex min-h-dvh items-center justify-center p-4">
+        <Outlet />
+      </main>
     );
   }
 
   return (
-    <ToastProvider>
-      <AppShell session={session}>
-        <PageFrame>
-          <Outlet />
-        </PageFrame>
-      </AppShell>
-    </ToastProvider>
+    <AppShell session={session}>
+      <PageFrame>
+        <Outlet />
+      </PageFrame>
+    </AppShell>
   );
 }
 

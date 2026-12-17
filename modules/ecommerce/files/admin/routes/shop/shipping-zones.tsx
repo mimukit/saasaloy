@@ -43,7 +43,7 @@ import {
   InputGroupText,
 } from "@repo/ui/components/shell/input-group";
 import { Switch } from "@repo/ui/components/shell/switch";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 
 import {
@@ -300,11 +300,9 @@ function ShippingZones() {
     onSuccess: async (zone, input) => {
       setDialog(null);
       await refreshShop(queryClient);
-      toastManager.add({
-        title:
-          input.id === undefined ? `${zone.name} added` : `${zone.name} saved`,
-        type: "success",
-      });
+      notify.success(
+        input.id === undefined ? `${zone.name} added` : `${zone.name} saved`
+      );
     },
   });
 
@@ -313,19 +311,14 @@ function ShippingZones() {
       updateZone(input.zone.id, { active: input.active }),
     onSuccess: async (zone) => {
       await refreshShop(queryClient);
-      toastManager.add({
-        title: zone.active
+      notify.success(
+        zone.active
           ? `${zone.name} is offered at checkout`
-          : `${zone.name} is no longer offered at checkout`,
-        type: "success",
-      });
+          : `${zone.name} is no longer offered at checkout`
+      );
     },
     onError: (error) => {
-      toastManager.add({
-        description: error.message,
-        title: "The zone was not saved",
-        type: "error",
-      });
+      notify.error("The zone was not saved", { description: error.message });
     },
   });
 
@@ -334,7 +327,7 @@ function ShippingZones() {
     onSuccess: async (_, zone) => {
       setDialog(null);
       await refreshShop(queryClient);
-      toastManager.add({ title: `${zone.name} deleted`, type: "success" });
+      notify.success(`${zone.name} deleted`);
     },
   });
 

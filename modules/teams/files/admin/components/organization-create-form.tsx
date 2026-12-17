@@ -22,7 +22,7 @@ import {
   FieldLabel,
 } from "@repo/ui/components/shell/field";
 import { Input } from "@repo/ui/components/shell/input";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 
 import { auth } from "@admin/lib/auth";
 
@@ -80,9 +80,7 @@ export function OrganizationCreateForm({
       }
     },
     onSuccess: async () => {
-      toastManager.add({
-        type: "success",
-        title: "Organization created",
+      notify.success("Organization created", {
         description: `${name} is now the active organization.`,
       });
       setName("");
@@ -93,9 +91,7 @@ export function OrganizationCreateForm({
       await onCreated();
     },
     onError: (error) => {
-      toastManager.add({
-        type: "error",
-        title: "The organization was not created",
+      notify.error("The organization was not created", {
         description: error.message,
       });
     },

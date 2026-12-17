@@ -284,13 +284,33 @@ const headerLinks = (["guide", "github"] as const).flatMap((id) =>
   <script
     define:vars={{
       copied: docsUi.copy.copied,
+      failed: docsUi.copy.failed,
       label: docsUi.copy.label,
       announcement: docsUi.copy.announcement,
+      failedAnnouncement: docsUi.copy.failedAnnouncement,
     }}
   >
     // Copy buttons. The rehype plugin writes each one hidden; this shows it and wires it up.
+    // The three labels share one grid cell (`.docs-copy` in docs.css), so the button keeps
+    // the width of the widest and never moves. The failed label carries lucide's
+    // triangle-alert icon.
+    const alertIcon =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
+    const copyLabel = (name, text, icon = "") => {
+      const span = document.createElement("span");
+      span.dataset.copyLabel = name;
+      span.innerHTML = icon;
+      span.append(text);
+      return span;
+    };
     const status = document.querySelector("[data-docs-status]");
     for (const button of document.querySelectorAll("[data-docs-copy]")) {
+      button.replaceChildren(
+        copyLabel("rest", label),
+        copyLabel("copied", copied),
+        copyLabel("failed", failed, alertIcon)
+      );
+      button.dataset.copyState = "rest";
       button.hidden = false;
       let timer;
       button.addEventListener("click", async () => {
@@ -298,22 +318,25 @@ const headerLinks = (["guide", "github"] as const).flatMap((id) =>
         if (!code) {
           return;
         }
+        let message = announcement;
         try {
+          // A plain-HTTP origin has no `navigator.clipboard`; the throw lands below.
           await navigator.clipboard.writeText(
             code.textContent.replace(/\n$/, "")
           );
+          button.dataset.copyState = "copied";
         } catch {
-          // No clipboard access: select the text so the reader can copy it by hand.
+          // Select the text so the reader can copy it by hand.
           getSelection()?.selectAllChildren(code);
-          return;
+          button.dataset.copyState = "failed";
+          message = failedAnnouncement;
         }
-        button.textContent = copied;
         if (status) {
-          status.textContent = announcement;
+          status.textContent = message;
         }
         clearTimeout(timer);
         timer = setTimeout(() => {
-          button.textContent = label;
+          button.dataset.copyState = "rest";
           if (status) {
             status.textContent = "";
           }
