@@ -61,12 +61,12 @@ The review also found four defects that stay after a path swap:
 | Showing `errorMessageEn` to the shopper | The skill tells the shopper route to show `providerData.declineMessage`. `PaymentError` gains no customer-message field: that is core work for every provider. |
 | `execute` times out and `query/payment` says `Initiated` | The row stays `pending`. The skill's manual path covers it, and the shopper starts a new payment, which is the spec's "retry from Create Payment". |
 | Test runner | `node:test` through `pnpm test:modules`, the runner the module already uses. Phase 5 is a manual run against the real sandbox, not a test suite. |
-| Where the work lands | This plan commits to `main`. The module change goes on branch `feat/payment-bkash-v2` as one `feat(payment)!:` commit carrying the update note, in a draft PR titled `feat(payment)!: move payment-bkash to bKash Tokenized Checkout V2`. The PR is marked ready after Phase 5. |
+| Where the work lands | This plan commits to `main`. The module change goes on branch `issue-446-move-the-provider-to-bkash-tokenized-checkout-v2` as one `feat(payment)!:` commit carrying the update note, in a draft PR titled `feat(payment)!: move payment-bkash to bKash Tokenized Checkout V2`. The PR is marked ready after Phase 5. |
 | Agreement (saved wallet) APIs | Out of scope. They are recurring-charge plumbing and belong to a `subscription` provider. |
 
 ## Approach
 
-### Phase 1: Rewrite `files/bkash.ts` against V2 (built 2026-12-15)
+### Phase 1: Rewrite `files/bkash.ts` against V2 (#446) (built 2026-12-15)
 
 1. Base URLs and the seven paths from the table above.
 2. One `call()` that posts JSON with the 30-second timeout and answers `{ ok: true, body }` or `{ ok: false, code, message }`. It reads the body before it judges the HTTP status.
@@ -79,13 +79,13 @@ The review also found four defects that stay after a path swap:
 
 Done when: `grep -c 'v1.2.0-beta\|tokenized/checkout' modules/payment-bkash/files/bkash.ts` prints `0`.
 
-### Phase 2: Rewrite `files/bkash.test.ts` (built 2026-12-15)
+### Phase 2: Rewrite `files/bkash.test.ts` (#446) (built 2026-12-15)
 
 Every existing case, moved to V2 shapes, plus: an error answer on HTTP 400 keeps its `externalCode`; a timeout on `execute` settles through `query/payment`; a return with a foreign `signature` is refused; a status answer with `merchantInvoice` settles the webhook and runs the invoice check; the `bKashURL` spelling; a beta row with `providerData.paymentID` still settles and refunds; a refund past 60 days is refused before any call; a refund with no answer reconciles as landed, as not landed, and as unknown; the code table maps one code of each class.
 
 Done when: `pnpm test:modules` passes with the `payment-bkash` suites listed.
 
-### Phase 3: Skill, descriptor, update note, generated docs (built 2026-12-15)
+### Phase 3: Skill, descriptor, update note, generated docs (#446) (built 2026-12-15)
 
 - The skill names V2, the new paths where it names them, the 30-second timeout, the signature cross-check, the refund limits and reconciliation, and that the webhook is not in the V2 document.
 - The descriptor's `BKASH_MODE` text names the `/v2` hosts.
@@ -94,16 +94,16 @@ Done when: `pnpm test:modules` passes with the `payment-bkash` suites listed.
 
 Done when: `pnpm gate` exits 0 and `pnpm docs:stale` reports every page current.
 
-### Phase 4: Apply the grill's changes
+### Phase 4: Apply the grill's changes (#446)
 
 1. A refund with no answer that `refund/payment/status` shows as not landed throws `provider_error` with `providerCode: "refund_not_found"`, `retryable: false`, and a message that tells the operator to wait a minute and check the merchant portal.
 2. The test for that case asserts the new code and `retryable: false`, and that the reservation is released.
 3. The skill's refund list names `refund_not_found`, and tells the shopper route to show `providerData.declineMessage`.
-4. Commit on `feat/payment-bkash-v2` and open the draft PR.
+4. Commit on `issue-446-move-the-provider-to-bkash-tokenized-checkout-v2` and open the draft PR.
 
 Done when: `pnpm gate` exits 0 and the draft PR exists.
 
-### Phase 5: Run against the real V2 sandbox
+### Phase 5: Run against the real V2 sandbox (#446)
 
 Attended: V2 sandbox credentials from the owner, and a person to pay on bKash's sandbox page.
 
@@ -114,12 +114,36 @@ Attended: V2 sandbox credentials from the owner, and a person to pay on bKash's 
 
 Done when: one sandbox payment settles, one cancel cancels, one partial refund records its `refundTrxId` on the admin Payments page, and each open question below has an answer in this plan.
 
+#### Sandbox run, 2026-12-17
+
+Run on `.dev/playground` (preset `full` plus `ecommerce` and `payment-bkash`, `PAYMENT_PROVIDER=bkash,console,manual`) against `https://tokenized.sandbox.bka.sh/v2`, with the V2 UAT credentials bKash sent the owner. Shopper checkout through the storefront, refund through the admin Payments page. A temporary log line in the playground's copy of `bkash.ts` printed each bKash answer; the repository file was not changed. Sandbox wallets from bKash's public developer docs, OTP `123456`, PIN `12121`.
+
+| Case | What bKash answered | Row |
+|---|---|---|
+| Token grant and create, ৳710.00 | create 200, `transactionStatus: "Initiated"`, `bkashURL` (lower-case k), `signature` | `pending`, `providerData.paymentId` and `signature` kept |
+| Pay with wallet `01929918378` | bKash page "Insufficient balance"; return `status=failure`; `query/payment` 200 `Initiated` | `failed`, no `declineCode` |
+| Pay again with wallet `01619777282` | `execute` 200 `Completed`, `trxId` `DLH70QLQ31`, `payerAccount`, `merchantInvoiceNumber`, `maxRefundableAmount` | `successful`, settled ৳710.00 |
+| Partial refund ৳100.00 | `refund/payment/transaction` 200, `refundTransactionStatus: "Completed"`, `refundTrxId` `DLH50QLQ39` | refund row with `provider_refund_id` `DLH50QLQ39`; admin shows "Refunded BDT 100.00" |
+| Cancel on bKash's page, ৳510.50 | return `status=cancel`; `query/payment` 200 `Initiated`, `merchantInvoice` | `cancelled`, amount 51050 poisha |
+| `status=success` return without paying | `execute` **HTTP 400** `{"internalCode":"invalid_payment_state","externalCode":"2056","errorMessageEn":"Invalid Payment State","errorMessageBn":null}`; fall-through `query/payment` 200 `Initiated` | stays `pending` |
+| Return with a forged `signature` | no bKash call | api answers 400 `callback_invalid`, row unchanged |
+
+Other observations:
+
+- bKash appends `apiVersion=2/` to every return URL. The provider ignores it.
+- `query/payment` carries `verificationStatus: "Incomplete"` on every unpaid payment, and `paymentExecuteTime` after a failed `execute`.
+- One token grant served the whole run.
+- Outside this provider: the admin Payments page records the refund but does not show its `refundTrxId` (the row holds it), and the refund dialog reads "Log a refund you already sent" for a gateway refund. A payment failed through the return keeps no `declineMessage`, because bKash shows its reason only on its own page, so the shopper sees "Your bKash payment was not accepted".
+
+Still open: the 24-hour expiry of payment `TR0011SanfEbb1797492965037` (row `f3303ea5-061e-4f23-928b-e851b30708eb`, left `Initiated` at 13:36 GMT+0600 on 2026-12-17), and the webhook, which needs a public URL.
+
 ## Open questions
 
-- Has bKash retired `v1.2.0-beta` for existing merchants, and do beta credentials work on the V2 hosts? The update note tells the merchant to ask bKash support. A sandbox run with V2 credentials settles it.
-- Does V2 still send the SNS-shaped webhook? The document does not describe it.
-- Which `transactionStatus` values besides `Initiated` and `Completed` does `query/payment` answer? The document says "For details about the mapping between other states" and gives none, so any other value settles nothing and the row stays `pending`.
-- Is the HTTP status of an error answer 200 or 4xx? The document's samples omit it. Phase 1 handles both.
+- Has bKash retired `v1.2.0-beta` for existing merchants, and do beta credentials work on the V2 hosts? The update note tells the merchant to ask bKash support. **Partly answered 2026-12-17:** the V2 UAT credentials bKash issued work on `tokenized.sandbox.bka.sh/v2`. Whether beta credentials work there is still unknown.
+- Does V2 still send the SNS-shaped webhook? The document does not describe it. **Unanswered:** the sandbox run had no public URL.
+- Which `transactionStatus` values besides `Initiated` and `Completed` does `query/payment` answer? The document says "For details about the mapping between other states" and gives none, so any other value settles nothing and the row stays `pending`. **Answered 2026-12-17, for the sandbox:** only `Initiated` and `Completed`. A cancelled payment and a payment refused for insufficient balance both read `Initiated`; only the return's `status` tells them apart. No new status is mapped. The 24-hour expiry may still show another value.
+- Is the HTTP status of an error answer 200 or 4xx? The document's samples omit it. Phase 1 handles both. **Answered 2026-12-17:** 400, with `externalCode` and `errorMessageEn` in the body.
+- Does the return's `signature` equal the create answer's? **Answered 2026-12-17:** yes, on every return, and the create answer's callback URLs carry the same value.
 
 ## Non-goals
 
