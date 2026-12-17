@@ -16,7 +16,7 @@ export const TAB_ACTIVE = "bg-card border-border text-highlight";
 export const TAB_INACTIVE =
   "text-muted-foreground hover:text-foreground border-transparent";
 
-// The minimum width fits "Copied", so the label swap never moves the strip.
+// The minimum width fits "Copied" and "Failed", so the label swap never moves the strip.
 export const COPY_BUTTON = `${CONTROL} text-highlight min-w-22 shrink-0 justify-center gap-1.5 border-transparent px-2 underline-offset-4 hover:underline`;
 
 export const COPY_ICON = "size-3.5";

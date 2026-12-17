@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { CheckIcon, CopyIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, TriangleAlertIcon } from "lucide-react";
 
 import { ui } from "@web/content/landing";
 import { interpolate } from "@web/lib/interpolate";
@@ -27,8 +27,11 @@ import {
 // the command stays selectable text, and the button does nothing.
 //
 // The copied state swaps the icon and the label in place. The button keeps a minimum
-// width that fits either label, so the field never moves. A polite live region
-// announces the copy, and the button returns to rest after COPIED_MS.
+// width that fits every label, so the field never moves. A polite live region
+// announces the copy, and the button returns to rest after COPIED_MS. A refused
+// clipboard (a plain-HTTP origin has no `navigator.clipboard`, a denied permission)
+// selects the text, shows the failed state for the same time, and announces how to copy
+// it by hand.
 //
 // With `agentPrompt` the field gains a strip with two tabs, "Agent prompt" first and
 // "CLI", and one small Copy button at its right end. The text below gets the full width.
@@ -75,6 +78,7 @@ export function CommandField({
   );
   // The tab whose text is on the clipboard, so the announcement names what was copied.
   const [copied, setCopied] = useState<Tab | null>(null);
+  const [failed, setFailed] = useState(false);
   const commandRef = useRef<HTMLElement>(null);
   const promptRef = useRef<HTMLElement>(null);
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
@@ -100,18 +104,26 @@ export function CommandField({
         copying === "agent" && agentPrompt !== undefined ? agentPrompt : command
       );
     } catch {
-      // No clipboard access (an insecure origin, a denied permission): select the
-      // command so the visitor can copy it by hand, and show no copied state.
+      // A missing API throws inside the try, so it lands here like a refused one.
       selectCommand();
+      show(null, true);
       return;
     }
-    setCopied(copying);
+    show(copying, false);
+  }
+
+  function show(next: Tab | null, refused: boolean) {
+    setCopied(next);
+    setFailed(refused);
     // A second press restarts the delay. No unmount cleanup: an island lives as long as
     // the page, and a late setState on an unmounted component is a no-op in React 19.
     if (timer.current !== null) {
       clearTimeout(timer.current);
     }
-    timer.current = setTimeout(() => setCopied(null), COPIED_MS);
+    timer.current = setTimeout(() => {
+      setCopied(null);
+      setFailed(false);
+    }, COPIED_MS);
   }
 
   // A copied label left over from the other tab would name the wrong text.
@@ -120,6 +132,7 @@ export function CommandField({
       clearTimeout(timer.current);
     }
     setCopied(null);
+    setFailed(false);
     setTab(next);
   }
 
@@ -189,7 +202,12 @@ export function CommandField({
             }
             className={cn(COPY_BUTTON, "press")}
           >
-            {copied === null ? (
+            {failed ? (
+              <TriangleAlertIcon
+                aria-hidden="true"
+                className={cn(ICON_SWAP, COPY_ICON)}
+              />
+            ) : copied === null ? (
               <CopyIcon
                 aria-hidden="true"
                 className={cn(ICON_SWAP, COPY_ICON)}
@@ -201,7 +219,11 @@ export function CommandField({
               />
             )}
             <span aria-hidden="true">
-              {copied === null ? ui.commandField.copy : ui.commandField.copied}
+              {failed
+                ? ui.commandField.failed
+                : copied === null
+                  ? ui.commandField.copy
+                  : ui.commandField.copied}
             </span>
           </button>
         </div>
@@ -232,11 +254,13 @@ export function CommandField({
           ))}
         </div>
         <span role="status" aria-live="polite" className="sr-only">
-          {copied === "agent"
-            ? ui.commandField.promptCopiedAnnouncement
-            : copied === "cli"
-              ? ui.commandField.copiedAnnouncement
-              : ""}
+          {failed
+            ? ui.commandField.failedAnnouncement
+            : copied === "agent"
+              ? ui.commandField.promptCopiedAnnouncement
+              : copied === "cli"
+                ? ui.commandField.copiedAnnouncement
+                : ""}
         </span>
       </div>
     );
@@ -276,17 +300,30 @@ export function CommandField({
             : "min-w-24 px-3 text-sm"
         )}
       >
-        {copied ? (
+        {failed ? (
+          <TriangleAlertIcon
+            aria-hidden="true"
+            className={cn(ICON_SWAP, "size-4")}
+          />
+        ) : copied ? (
           <CheckIcon aria-hidden="true" className={cn(ICON_SWAP, "size-4")} />
         ) : (
           <CopyIcon aria-hidden="true" className={cn(ICON_SWAP, "size-4")} />
         )}
         <span aria-hidden="true">
-          {copied ? ui.commandField.copied : ui.commandField.copy}
+          {failed
+            ? ui.commandField.failed
+            : copied
+              ? ui.commandField.copied
+              : ui.commandField.copy}
         </span>
       </button>
       <span role="status" aria-live="polite" className="sr-only">
-        {copied ? ui.commandField.copiedAnnouncement : ""}
+        {failed
+          ? ui.commandField.failedAnnouncement
+          : copied
+            ? ui.commandField.copiedAnnouncement
+            : ""}
       </span>
     </div>
   );

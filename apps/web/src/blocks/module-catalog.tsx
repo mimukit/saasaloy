@@ -216,7 +216,9 @@ export function ModuleCatalog({
                   >
                     ${" "}
                   </span>
-                  {interpolate(addCommand, { name: row.name })}
+                  <span data-copy-source="">
+                    {interpolate(addCommand, { name: row.name })}
+                  </span>
                 </p>
                 <CompactCopy
                   name={row.name}
