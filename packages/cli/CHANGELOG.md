@@ -1,5 +1,45 @@
 # Changelog
 
+## [0.15.0](https://github.com/mimukit/saasaloy/compare/v0.14.0...v0.15.0) (2026-12-17)
+
+### ⚠ BREAKING CHANGES
+
+* **payment:** the provider speaks only bKash Tokenized Checkout V2.
+  Merchant credentials must work on the V2 hosts, and new rows keep
+  providerData.paymentId and payerAccount instead of paymentID and
+  customerMsisdn. (update note: [modules/payment-bkash/update-notes/0001-bkash-v2.md](https://github.com/mimukit/saasaloy/blob/v0.15.0/modules/payment-bkash/update-notes/0001-bkash-v2.md))
+* **ui:** the shell no longer ships components/shell/toast.
+  Replace toastManager.add with notify.<type> from @repo/ui/lib/notify. (update note: [modules/shell/update-notes/0007-sonner-toasts.md](https://github.com/mimukit/saasaloy/blob/v0.15.0/modules/shell/update-notes/0007-sonner-toasts.md))
+
+### Features
+
+* **auth-phone,ecommerce:** pass an idempotency key with each sms ([3a25901](https://github.com/mimukit/saasaloy/commit/3a25901dc67383b4b9432cd31edbd22c3db4c0f3)), references [#450](https://github.com/mimukit/saasaloy/issues/450)
+* **bench:** add a selection case for every module and a coverage test ([6fabadf](https://github.com/mimukit/saasaloy/commit/6fabadfe5e0d343f7a5e5fc932aa48dd3d5ee1d6)), references [#431](https://github.com/mimukit/saasaloy/issues/431)
+* **bench:** add the selection stage ([e018df6](https://github.com/mimukit/saasaloy/commit/e018df6c3702a6f34d581952a67b2a7612f5add6)), references [#431](https://github.com/mimukit/saasaloy/issues/431)
+* **bench:** add the wiring stage ([29b3bc9](https://github.com/mimukit/saasaloy/commit/29b3bc9f77e0c5583597806cf9a9cf92e4c7f80c)), references [#431](https://github.com/mimukit/saasaloy/issues/431)
+* **bench:** build a cached golden base project with no agent ([f93b728](https://github.com/mimukit/saasaloy/commit/f93b728413ae75b9711b276d2f82a5e7007ee9c4)), references [#431](https://github.com/mimukit/saasaloy/issues/431)
+* **bench:** gate releases on selection, wiring and spine results ([87a06e8](https://github.com/mimukit/saasaloy/commit/87a06e88683260fa285fffbe1e48a257fadb8c0f)), references [#431](https://github.com/mimukit/saasaloy/issues/431)
+* **payment:** move payment-bkash to bKash Tokenized Checkout V2 ([0bec3d8](https://github.com/mimukit/saasaloy/commit/0bec3d8384afa575aacc3a155027fd89b7c02e1b)), references [#446](https://github.com/mimukit/saasaloy/issues/446)
+* **sms-growaloy:** add the growaloy sms provider ([71188c9](https://github.com/mimukit/saasaloy/commit/71188c909bd82ba8add616574a8306fac9b870c1)), references [#450](https://github.com/mimukit/saasaloy/issues/450)
+* **sms:** add an optional idempotency key to a send ([0b75960](https://github.com/mimukit/saasaloy/commit/0b7596082b914c323a7a2989180fa10f382be78f)), references [#450](https://github.com/mimukit/saasaloy/issues/450)
+* **ui:** move every toast to sonner behind notify ([203a9d7](https://github.com/mimukit/saasaloy/commit/203a9d79a178ab8072dbea39b3d81b58fdabc9a7)), references [#452](https://github.com/mimukit/saasaloy/issues/452)
+* **ui:** report every failed action to the user ([8fc5526](https://github.com/mimukit/saasaloy/commit/8fc55266bf997075e10335329913ccb17bdef748)), references [#452](https://github.com/mimukit/saasaloy/issues/452)
+* **ui:** report every successful action to the user ([c0a3a98](https://github.com/mimukit/saasaloy/commit/c0a3a98843ee453f91bf566f9ff11c71dda4983f)), references [#452](https://github.com/mimukit/saasaloy/issues/452)
+* **web:** show a failed state on every copy button ([e9f3d07](https://github.com/mimukit/saasaloy/commit/e9f3d0776c4a14ceee97070a1b98d5ae9f37884d)), references [#452](https://github.com/mimukit/saasaloy/issues/452)
+
+### Bug Fixes
+
+* **bench:** accept the modules a need also calls for in selection ([aa7dfa9](https://github.com/mimukit/saasaloy/commit/aa7dfa9ff0b7b77b0c604cfb13089a362abafe66))
+* **bench:** pass a vendor provider the reply tells the owner to set ([865dc3b](https://github.com/mimukit/saasaloy/commit/865dc3b751661714913dd31e9833a942fe1efd70))
+* **bench:** retry the wiring probe and seed vendor cases with secrets ([77f91e9](https://github.com/mimukit/saasaloy/commit/77f91e99b75083602522a7d3c6534c9b42d46be5))
+* **bench:** stop a release's agents and servers on an interrupt ([79ea6a9](https://github.com/mimukit/saasaloy/commit/79ea6a9c61d9cb82fa745da218b62a07a13112e8)), references [#431](https://github.com/mimukit/saasaloy/issues/431)
+* **shell:** pass the scaffold's type-aware lint ([03184df](https://github.com/mimukit/saasaloy/commit/03184dff722583ba9972a93679641983be15d422)), references [#444](https://github.com/mimukit/saasaloy/issues/444)
+* **sms-growaloy:** count the body cap in code points ([a65c48f](https://github.com/mimukit/saasaloy/commit/a65c48fd6b3855af8d1c54c3df0189cea920df84))
+* **sms-growaloy:** keep an unreadable 4xx answer not retryable ([1beb51a](https://github.com/mimukit/saasaloy/commit/1beb51aa066046969ea7d0d3a4591439516c2294)), references [#450](https://github.com/mimukit/saasaloy/issues/450)
+* **sms-growaloy:** map a failed body read onto the retry rule ([f63f027](https://github.com/mimukit/saasaloy/commit/f63f027070e360b281883a5f23036287be1212f5)), references [#450](https://github.com/mimukit/saasaloy/issues/450)
+* **template:** check the module list before building a feature by hand ([a632bc0](https://github.com/mimukit/saasaloy/commit/a632bc00b1ccd6878799c6ed68d67190b6c93d63))
+* **ui:** report a refused palette sign-out ([dda19c2](https://github.com/mimukit/saasaloy/commit/dda19c27a21acbed125a56180072dabe46db0dab)), references [#452](https://github.com/mimukit/saasaloy/issues/452)
+
 ## [0.14.0](https://github.com/mimukit/saasaloy/compare/v0.13.0...v0.14.0) (2026-12-07)
 
 ### Features
