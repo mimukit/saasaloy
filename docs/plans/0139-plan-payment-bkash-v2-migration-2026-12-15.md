@@ -114,12 +114,36 @@ Attended: V2 sandbox credentials from the owner, and a person to pay on bKash's 
 
 Done when: one sandbox payment settles, one cancel cancels, one partial refund records its `refundTrxId` on the admin Payments page, and each open question below has an answer in this plan.
 
+#### Sandbox run, 2026-12-17
+
+Run on `.dev/playground` (preset `full` plus `ecommerce` and `payment-bkash`, `PAYMENT_PROVIDER=bkash,console,manual`) against `https://tokenized.sandbox.bka.sh/v2`, with the V2 UAT credentials bKash sent the owner. Shopper checkout through the storefront, refund through the admin Payments page. A temporary log line in the playground's copy of `bkash.ts` printed each bKash answer; the repository file was not changed. Sandbox wallets from bKash's public developer docs, OTP `123456`, PIN `12121`.
+
+| Case | What bKash answered | Row |
+|---|---|---|
+| Token grant and create, ৳710.00 | create 200, `transactionStatus: "Initiated"`, `bkashURL` (lower-case k), `signature` | `pending`, `providerData.paymentId` and `signature` kept |
+| Pay with wallet `01929918378` | bKash page "Insufficient balance"; return `status=failure`; `query/payment` 200 `Initiated` | `failed`, no `declineCode` |
+| Pay again with wallet `01619777282` | `execute` 200 `Completed`, `trxId` `DLH70QLQ31`, `payerAccount`, `merchantInvoiceNumber`, `maxRefundableAmount` | `successful`, settled ৳710.00 |
+| Partial refund ৳100.00 | `refund/payment/transaction` 200, `refundTransactionStatus: "Completed"`, `refundTrxId` `DLH50QLQ39` | refund row with `provider_refund_id` `DLH50QLQ39`; admin shows "Refunded BDT 100.00" |
+| Cancel on bKash's page, ৳510.50 | return `status=cancel`; `query/payment` 200 `Initiated`, `merchantInvoice` | `cancelled`, amount 51050 poisha |
+| `status=success` return without paying | `execute` **HTTP 400** `{"internalCode":"invalid_payment_state","externalCode":"2056","errorMessageEn":"Invalid Payment State","errorMessageBn":null}`; fall-through `query/payment` 200 `Initiated` | stays `pending` |
+| Return with a forged `signature` | no bKash call | api answers 400 `callback_invalid`, row unchanged |
+
+Other observations:
+
+- bKash appends `apiVersion=2/` to every return URL. The provider ignores it.
+- `query/payment` carries `verificationStatus: "Incomplete"` on every unpaid payment, and `paymentExecuteTime` after a failed `execute`.
+- One token grant served the whole run.
+- Outside this provider: the admin Payments page records the refund but does not show its `refundTrxId` (the row holds it), and the refund dialog reads "Log a refund you already sent" for a gateway refund. A payment failed through the return keeps no `declineMessage`, because bKash shows its reason only on its own page, so the shopper sees "Your bKash payment was not accepted".
+
+Still open: the 24-hour expiry of payment `TR0011SanfEbb1797492965037` (row `f3303ea5-061e-4f23-928b-e851b30708eb`, left `Initiated` at 13:36 GMT+0600 on 2026-12-17), and the webhook, which needs a public URL.
+
 ## Open questions
 
-- Has bKash retired `v1.2.0-beta` for existing merchants, and do beta credentials work on the V2 hosts? The update note tells the merchant to ask bKash support. A sandbox run with V2 credentials settles it.
-- Does V2 still send the SNS-shaped webhook? The document does not describe it.
-- Which `transactionStatus` values besides `Initiated` and `Completed` does `query/payment` answer? The document says "For details about the mapping between other states" and gives none, so any other value settles nothing and the row stays `pending`.
-- Is the HTTP status of an error answer 200 or 4xx? The document's samples omit it. Phase 1 handles both.
+- Has bKash retired `v1.2.0-beta` for existing merchants, and do beta credentials work on the V2 hosts? The update note tells the merchant to ask bKash support. **Partly answered 2026-12-17:** the V2 UAT credentials bKash issued work on `tokenized.sandbox.bka.sh/v2`. Whether beta credentials work there is still unknown.
+- Does V2 still send the SNS-shaped webhook? The document does not describe it. **Unanswered:** the sandbox run had no public URL.
+- Which `transactionStatus` values besides `Initiated` and `Completed` does `query/payment` answer? The document says "For details about the mapping between other states" and gives none, so any other value settles nothing and the row stays `pending`. **Answered 2026-12-17, for the sandbox:** only `Initiated` and `Completed`. A cancelled payment and a payment refused for insufficient balance both read `Initiated`; only the return's `status` tells them apart. No new status is mapped. The 24-hour expiry may still show another value.
+- Is the HTTP status of an error answer 200 or 4xx? The document's samples omit it. Phase 1 handles both. **Answered 2026-12-17:** 400, with `externalCode` and `errorMessageEn` in the body.
+- Does the return's `signature` equal the create answer's? **Answered 2026-12-17:** yes, on every return, and the create answer's callback URLs carry the same value.
 
 ## Non-goals
 
