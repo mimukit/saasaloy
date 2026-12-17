@@ -18,7 +18,7 @@ import { auth, forgetSession } from "@app/lib/auth";
  */
 /** What a failed sign-out says, in the account menu and in the palette's toast. */
 export const SIGN_OUT_FAILED =
-  "Could not reach the api, so you are still signed in. Try again.";
+  "The sign-out did not go through, so you are still signed in. Try again.";
 
 export function useSignOut() {
   const router = useRouter();
@@ -31,13 +31,20 @@ export function useSignOut() {
     setError(null);
     let signedOut = true;
     try {
-      await auth.signOut();
-      forgetSession();
-      await router.invalidate();
-      await router.navigate({ to: "/sign-in" });
-      // Last, when the shell and its observers are gone: drop every cached query, so the
-      // next account to sign in on this tab never sees this one's rows or counts.
-      queryClient.clear();
+      // The auth client resolves `{ error }` on a 4xx or 5xx answer and throws only when
+      // the request never reaches the api, so both count as a failed sign-out.
+      const { error: refused } = await auth.signOut();
+      if (refused) {
+        signedOut = false;
+        setError(SIGN_OUT_FAILED);
+      } else {
+        forgetSession();
+        await router.invalidate();
+        await router.navigate({ to: "/sign-in" });
+        // Last, when the shell and its observers are gone: drop every cached query, so the
+        // next account to sign in on this tab never sees this one's rows or counts.
+        queryClient.clear();
+      }
     } catch {
       signedOut = false;
       setError(SIGN_OUT_FAILED);

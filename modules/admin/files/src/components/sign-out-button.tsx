@@ -19,7 +19,7 @@ import { auth, forgetSession } from "@admin/lib/auth";
 // smuggled inside it would be unreachable by keyboard.
 /** What a failed sign-out says, in the account menu and in the palette's toast. */
 export const SIGN_OUT_FAILED =
-  "Could not reach the api, so you are still signed in. Try again.";
+  "The sign-out did not go through, so you are still signed in. Try again.";
 
 export function useSignOut() {
   const router = useRouter();
@@ -31,10 +31,17 @@ export function useSignOut() {
     setError(null);
     let signedOut = true;
     try {
-      await auth.signOut();
-      forgetSession();
-      await router.invalidate();
-      await router.navigate({ to: "/login" });
+      // The auth client resolves `{ error }` on a 4xx or 5xx answer, so a refused sign-out
+      // fails here as well as in `catch`: the session is still live either way.
+      const { error: refused } = await auth.signOut();
+      if (refused) {
+        signedOut = false;
+        setError(SIGN_OUT_FAILED);
+      } else {
+        forgetSession();
+        await router.invalidate();
+        await router.navigate({ to: "/login" });
+      }
     } catch {
       // `signOut()` rejects rather than resolving with an error when the request never
       // reaches the api. Say so: the session is still live, and a silent no-op on a
