@@ -11,7 +11,7 @@ import { MAINTENANCE_KEY } from "@repo/feature-flags";
 import { ErrorState } from "@repo/ui/blocks/shell/error-state";
 import { FeatureFlags } from "@repo/ui/blocks/admin/feature-flags";
 import { PageHeader } from "@repo/ui/blocks/shell/page-header";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 import { PageBody } from "@repo/ui/containers/shell/page-body";
 import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 
@@ -93,15 +93,12 @@ function Flags() {
     // so a refused write would otherwise look like a click that did nothing. The invalidation
     // is still awaited, so `isPending` holds the controls until the refetch lands.
     onSuccess: async (_data, input) => {
-      toastManager.add({ type: "success", ...describeWrite(input) });
+      const { description, title } = describeWrite(input);
+      notify.success(title, { description });
       await queryClient.invalidateQueries({ queryKey: flagsQuery.queryKey });
     },
     onError: (error) => {
-      toastManager.add({
-        type: "error",
-        title: "The change did not save",
-        description: error.message,
-      });
+      notify.error("The change did not save", { description: error.message });
     },
   });
 

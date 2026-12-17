@@ -54,7 +54,7 @@ import {
   InputGroupText,
 } from "@repo/ui/components/shell/input-group";
 import { Textarea } from "@repo/ui/components/shell/textarea";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 import { PageBody } from "@repo/ui/containers/shell/page-body";
 import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 
@@ -280,11 +280,9 @@ export function EntryEditor({
       setConflict({ action, conflict: error.conflict });
       return;
     }
-    toastManager.add({
+    notify.error(`The ${action} did not go through`, {
       description:
         error instanceof Error ? error.message : "The api did not answer.",
-      title: `The ${action} did not go through`,
-      type: "error",
     });
   }
 
@@ -331,7 +329,7 @@ export function EntryEditor({
   const saveDraft = () =>
     run("save", async () => {
       await persist();
-      toastManager.add({ title: "Draft saved", type: "success" });
+      notify.success("Draft saved");
     });
 
   const publish = () =>
@@ -343,10 +341,8 @@ export function EntryEditor({
         stored.version
       );
       adopt(published);
-      toastManager.add({
+      notify.success("Published", {
         description: "The live post updates within a minute.",
-        title: "Published",
-        type: "success",
       });
     });
 
@@ -356,10 +352,8 @@ export function EntryEditor({
         return;
       }
       adopt(await unpublishEntry(collection.name, entry.id, entry.version));
-      toastManager.add({
+      notify.success("Unpublished", {
         description: "It is a draft again. Its revisions are kept.",
-        title: "Unpublished",
-        type: "success",
       });
     });
 
@@ -384,10 +378,8 @@ export function EntryEditor({
       setRestoringId(null);
       adopt(restored);
       setRevisionsOpen(false);
-      toastManager.add({
+      notify.success(`Revision ${String(number)} restored into the draft`, {
         description: "Publish to make it live.",
-        title: `Revision ${String(number)} restored into the draft`,
-        type: "success",
       });
     });
 
@@ -433,28 +425,22 @@ export function EntryEditor({
       return null;
     }
     if (!IMAGE_TYPES.includes(file.type as (typeof IMAGE_TYPES)[number])) {
-      toastManager.add({
+      notify.error("That image was not added", {
         description: `${file.name} is not a PNG, JPEG, WebP or GIF image.`,
-        title: "That image was not added",
-        type: "error",
       });
       return null;
     }
     if (file.size > IMAGE_MAX_BYTES) {
-      toastManager.add({
+      notify.error("That image was not added", {
         description: `${file.name} is over the 10 MB limit.`,
-        title: "That image was not added",
-        type: "error",
       });
       return null;
     }
     try {
       return await uploadImage(file);
     } catch (error) {
-      toastManager.add({
+      notify.error("The image did not upload", {
         description: error instanceof Error ? error.message : undefined,
-        title: "The image did not upload",
-        type: "error",
       });
       return null;
     }
@@ -563,10 +549,8 @@ export function EntryEditor({
             }}
             onRequestImage={requestImage}
             onLinkRefused={(href) => {
-              toastManager.add({
+              notify.error("That link was refused", {
                 description: `${href} was not linked. Links take http, https, mailto, tel or a path on this site.`,
-                title: "That link was refused",
-                type: "error",
               });
             }}
             toolbar={renderToolbar}

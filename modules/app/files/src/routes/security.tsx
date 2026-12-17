@@ -23,7 +23,7 @@ import {
 } from "@repo/ui/components/shell/field";
 import { PasswordInput } from "@repo/ui/components/shell/password-input";
 import { Skeleton } from "@repo/ui/components/shell/skeleton";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 import { PageBody } from "@repo/ui/containers/shell/page-body";
 
 import { auth } from "@app/lib/auth";
@@ -105,7 +105,7 @@ function PasswordCard() {
       setCurrent("");
       setNext("");
       setConfirm("");
-      toastManager.add({ type: "success", title: "Password changed" });
+      notify.success("Password changed");
     },
     onError: (error) => {
       setProblem(error.message);
@@ -226,9 +226,7 @@ function SessionsCard() {
     },
     onSuccess: refresh,
     onError: (error) => {
-      toastManager.add({
-        type: "error",
-        title: "The session was not signed out",
+      notify.error("The session was not signed out", {
         description: error.message,
       });
     },
@@ -243,15 +241,10 @@ function SessionsCard() {
     },
     onSuccess: async () => {
       await refresh();
-      toastManager.add({
-        type: "success",
-        title: "Signed out of every other session",
-      });
+      notify.success("Signed out of every other session");
     },
     onError: (error) => {
-      toastManager.add({
-        type: "error",
-        title: "The other sessions were not signed out",
+      notify.error("The other sessions were not signed out", {
         description: error.message,
       });
     },

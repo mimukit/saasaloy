@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 
 import { config } from "@repo/config";
 import type { NotificationItem } from "@repo/ui/blocks/notification/notification-menu";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 import { relativeTime } from "@repo/ui/lib/notification/format";
 
 import { api } from "@app/lib/api";
@@ -106,10 +106,8 @@ export function useMarkAllRead() {
       return response.json();
     },
     onError: (error) => {
-      toastManager.add({
+      notify.error("Could not mark your notifications read", {
         description: error.message,
-        title: "Could not mark your notifications read",
-        type: "error",
       });
     },
     onSettled: invalidate,

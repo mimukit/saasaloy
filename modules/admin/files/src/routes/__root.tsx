@@ -7,7 +7,7 @@ import {
 import type { ErrorComponentProps } from "@tanstack/react-router";
 
 import { ErrorState } from "@repo/ui/blocks/shell/error-state";
-import { ToastProvider } from "@repo/ui/components/shell/toast";
+import { Toaster } from "@repo/ui/components/sonner";
 import { PageFrame } from "@repo/ui/containers/shell/page-frame";
 import { errors } from "@repo/ui/content/errors";
 
@@ -106,29 +106,33 @@ export const Route = createRootRouteWithContext<AdminRouterContext>()({
 // them. The router's default pending and error components (src/main.tsx) render inside
 // the frame too, because they replace the <Outlet /> it wraps.
 //
-// The toast provider sits above both branches, so a screen and the sign-in form can each
-// raise a toast through `toastManager` from @repo/ui/components/shell/toast.
+// The Toaster sits above both branches, so a screen and the sign-in form can each raise a
+// toast through `notify` from @repo/ui/lib/notify, and a toast outlives the switch from
+// one branch to the other.
 function RootLayout() {
+  return (
+    <>
+      <RootContent />
+      <Toaster position="bottom-right" />
+    </>
+  );
+}
+
+function RootContent() {
   const { session } = Route.useRouteContext();
 
   // Only /login reaches this branch: every other path redirected in beforeLoad. A non-admin
   // never reaches this component at all — the guard threw before it rendered.
   if (!session) {
-    return (
-      <ToastProvider>
-        <Outlet />
-      </ToastProvider>
-    );
+    return <Outlet />;
   }
 
   return (
-    <ToastProvider>
-      <AppShell session={session}>
-        <PageFrame>
-          <Outlet />
-        </PageFrame>
-      </AppShell>
-    </ToastProvider>
+    <AppShell session={session}>
+      <PageFrame>
+        <Outlet />
+      </PageFrame>
+    </AppShell>
   );
 }
 

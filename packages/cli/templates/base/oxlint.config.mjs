@@ -180,7 +180,8 @@ export default defineConfig({
     // wrong one renders with no error, in the web app's styling. Inside those apps and the
     // shell, admin and auth folders of @repo/ui, a base primitive or a base block with a
     // shell twin is a lint error. A project without a signed-in app has no file under
-    // these globs, so the rule never fires there.
+    // these globs, so the rule never fires there. The Sonner `Toaster` has no shell twin:
+    // both apps mount the base one, and every toast goes through `@repo/ui/lib/notify`.
     {
       files: [
         "apps/admin/**",
@@ -200,6 +201,7 @@ export default defineConfig({
                 group: [
                   "@repo/ui/components/*",
                   "!@repo/ui/components/shell/*",
+                  "!@repo/ui/components/sonner",
                   "@repo/ui/blocks/error-state",
                   "@repo/ui/blocks/theme-toggle",
                 ],

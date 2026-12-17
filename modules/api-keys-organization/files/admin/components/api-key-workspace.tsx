@@ -56,7 +56,7 @@ import { Input } from "@repo/ui/components/shell/input";
 import { Label } from "@repo/ui/components/shell/label";
 import { Spinner } from "@repo/ui/components/shell/spinner";
 import { StatusPill } from "@repo/ui/components/shell/status-pill";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 import { copyText } from "@repo/ui/lib/clipboard";
 
@@ -294,9 +294,7 @@ export function ApiKeyWorkspace({
       setExpiryDays("");
       setScope({});
       setCreateOpen(false);
-      toastManager.add({
-        type: "success",
-        title: "Key issued",
+      notify.success("Key issued", {
         description: "Copy it from the banner now. It is shown once.",
       });
       await refreshKeys();
@@ -304,11 +302,7 @@ export function ApiKeyWorkspace({
     // The dialog stays open on a failure, with the message inline under the form, so the
     // operator can fix the name or the scope and submit again without retyping.
     onError: (error) => {
-      toastManager.add({
-        type: "error",
-        title: "The key was not issued",
-        description: error.message,
-      });
+      notify.error("The key was not issued", { description: error.message });
     },
   });
 
@@ -323,20 +317,14 @@ export function ApiKeyWorkspace({
       setRevokeOpen(false);
       // The revoked row leaves the list, so its panel closes with it.
       setSelectedId((current) => (current === keyId ? null : current));
-      toastManager.add({
-        type: "success",
-        title: "Key revoked",
+      notify.success("Key revoked", {
         description: "The api refuses it from now on.",
       });
       await refreshKeys();
     },
     onError: (error) => {
       setRevokeOpen(false);
-      toastManager.add({
-        type: "error",
-        title: "The key was not revoked",
-        description: error.message,
-      });
+      notify.error("The key was not revoked", { description: error.message });
     },
   });
 

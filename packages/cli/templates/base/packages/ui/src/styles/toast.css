@@ -1,0 +1,162 @@
+/* The toast's look: the tinted icon chip, the type sizes, the close button and the
+   countdown line of an error toast (plan 0141, mockup round 2, option D + C). The admin
+   and app stylesheets import it after shell.css, whose status pairs it reads.
+
+   It lives here, not in components/sonner.tsx, because a project owns its copy of that
+   component once `saasaloy add` writes it, and an update never changes it again. This
+   file stays current.
+
+   WHY THE LONG SELECTORS. Sonner puts its own stylesheet at the end of <head> when it
+   loads, outside any cascade layer, so it wins every tie with this file. Each rule here
+   starts with `[data-sonner-toaster][data-sonner-theme]` to score one step above the
+   Sonner rule it replaces. Keep the rules out of `@layer`: a layered rule loses to an
+   unlayered one whatever its selector. */
+
+[data-sonner-toaster][data-sonner-theme] {
+  font-family: inherit;
+}
+
+[data-sonner-toaster][data-sonner-theme]
+  [data-sonner-toast][data-styled="true"] {
+  --toast-chip-tint: 8%;
+
+  gap: 12px;
+}
+
+:where(.dark)
+  [data-sonner-toaster][data-sonner-theme]
+  [data-sonner-toast][data-styled="true"] {
+  --toast-chip-tint: 16%;
+}
+
+/* The close button sits in the top-right corner, so the text keeps clear of it. */
+[data-sonner-toaster][data-sonner-theme]
+  [data-sonner-toast][data-styled="true"]:has([data-close-button]) {
+  padding-right: 44px;
+}
+
+/* The icon chip: the 16px icon in a 28px square, tinted with the toast's status colour
+   at 8 % on light and 16 % on dark, the tint the status pills use (DESIGN.md, Colors). */
+[data-sonner-toaster][data-sonner-theme]
+  [data-sonner-toast][data-styled="true"]
+  [data-icon] {
+  --toast-chip: var(--muted-foreground);
+
+  width: 28px;
+  height: 28px;
+  justify-content: center;
+  border-radius: calc(var(--radius) - 4px);
+  margin: 0;
+  background: color-mix(
+    in oklab,
+    var(--toast-chip) var(--toast-chip-tint),
+    transparent
+  );
+  color: var(--toast-chip);
+}
+
+[data-sonner-toaster][data-sonner-theme]
+  [data-sonner-toast][data-styled="true"]
+  [data-icon]
+  svg {
+  margin: 0;
+}
+
+[data-sonner-toaster][data-sonner-theme]
+  [data-sonner-toast][data-type="success"]
+  [data-icon] {
+  --toast-chip: var(--success-foreground, var(--success));
+}
+
+[data-sonner-toaster][data-sonner-theme]
+  [data-sonner-toast][data-type="info"]
+  [data-icon] {
+  --toast-chip: var(--info-foreground, var(--info));
+}
+
+[data-sonner-toaster][data-sonner-theme]
+  [data-sonner-toast][data-type="warning"]
+  [data-icon] {
+  --toast-chip: var(--warning-foreground, var(--warning));
+}
+
+[data-sonner-toaster][data-sonner-theme]
+  [data-sonner-toast][data-type="error"]
+  [data-icon] {
+  --toast-chip: var(--destructive);
+}
+
+[data-sonner-toaster][data-sonner-theme]
+  [data-sonner-toast][data-styled="true"]
+  [data-title] {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+[data-sonner-toaster][data-sonner-theme]
+  [data-sonner-toast][data-styled="true"]
+  [data-description] {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+[data-sonner-toaster][data-sonner-theme]
+  [data-sonner-toast][data-styled="true"]
+  [data-close-button] {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: calc(var(--radius) - 6px);
+  background: transparent;
+  color: var(--muted-foreground);
+  inset: 12px 12px auto auto;
+  transform: none;
+}
+
+[data-sonner-toaster][data-sonner-theme]
+  [data-sonner-toast][data-styled="true"]
+  [data-close-button]:hover {
+  background: var(--accent);
+  color: var(--popover-foreground);
+}
+
+/* The error countdown line: 2px of `destructive` along the bottom edge, inside the
+   corners, that empties over the toast's duration. `notify.error` sets
+   `--toast-duration` on each toast, so the line follows the caller's duration.
+
+   It is a background layer, not a pseudo-element: Sonner already uses the toast's
+   ::before for a swipe and its ::after for the hover bridge between expanded toasts.
+
+   It pauses when Sonner pauses its timer: Sonner sets `data-expanded="true"` while the
+   pointer is over the stack, and `notify` sets `data-toast-paused` on the root while the
+   page is hidden. Under reduced motion the line does not show. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-sonner-toaster][data-sonner-theme]
+    [data-sonner-toast][data-styled="true"][data-type="error"] {
+    animation: toast-countdown var(--toast-duration, 8000ms) linear;
+    background-image: linear-gradient(var(--destructive), var(--destructive));
+    background-position: left calc(var(--radius) - 1px) bottom 0;
+    background-repeat: no-repeat;
+    background-size: 0 2px;
+  }
+
+  [data-sonner-toaster][data-sonner-theme]
+    [data-sonner-toast][data-type="error"][data-expanded="true"],
+  :root[data-toast-paused]
+    [data-sonner-toaster][data-sonner-theme]
+    [data-sonner-toast][data-type="error"] {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes toast-countdown {
+  from {
+    background-size: calc(100% - 2 * (var(--radius) - 1px)) 2px;
+  }
+
+  to {
+    background-size: 0 2px;
+  }
+}

@@ -16,7 +16,7 @@
    2. Default values for the tokens a theme file does not define: the status pairs, the
       status pill tones, the sort accent and the destructive text tone.
    3. The colour mapping that turns each of those into a Tailwind utility.
-   4. The motion the primitives name: the skeleton shimmer and the toast bump and shake.
+   4. The motion the primitives name: the skeleton shimmer.
 
    WHY `:where()`. The defaults sit at zero specificity, so a theme file's `:root` and
    `.dark` and an app's own overrides always win, whatever the import order. A shadcn
@@ -97,84 +97,13 @@
   --color-accent-sort: var(--accent-sort);
 }
 
-/* The skeleton's shimmer and the toast's bump on success and shake on error. The odd and
-   even pairs are the same curve twice, so a second toast of the same kind restarts the
-   animation instead of skipping it. */
+/* The skeleton's shimmer. */
 @theme {
   --animate-skeleton: skeleton 2s -1s infinite linear;
-  --animate-toast-success-odd: toast-success-odd 0.32s
-    cubic-bezier(0.5, 1, 0.89, 1);
-  --animate-toast-success-even: toast-success-even 0.32s
-    cubic-bezier(0.5, 1, 0.89, 1);
-  --animate-toast-error-odd: toast-error-odd 0.28s cubic-bezier(0.5, 1, 0.89, 1);
-  --animate-toast-error-even: toast-error-even 0.28s
-    cubic-bezier(0.5, 1, 0.89, 1);
 
   @keyframes skeleton {
     to {
       background-position: -200% 0;
-    }
-  }
-
-  @keyframes toast-success-odd {
-    0%,
-    100% {
-      scale: 1;
-    }
-
-    30% {
-      scale: 1.025;
-    }
-
-    60% {
-      scale: 0.99;
-    }
-  }
-
-  @keyframes toast-success-even {
-    0%,
-    100% {
-      scale: 1;
-    }
-
-    30% {
-      scale: 1.025;
-    }
-
-    60% {
-      scale: 0.99;
-    }
-  }
-
-  @keyframes toast-error-odd {
-    0%,
-    100% {
-      translate: 0 0;
-    }
-
-    25%,
-    75% {
-      translate: -3px 0;
-    }
-
-    50% {
-      translate: 3px 0;
-    }
-  }
-
-  @keyframes toast-error-even {
-    0%,
-    100% {
-      translate: 0 0;
-    }
-
-    25%,
-    75% {
-      translate: -3px 0;
-    }
-
-    50% {
-      translate: 3px 0;
     }
   }
 }

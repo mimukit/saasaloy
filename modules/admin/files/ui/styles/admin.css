@@ -49,9 +49,13 @@
 
 /* The shell's layer: the `@source` line for the shell primitive set, the defaults and the
    colour mapping for the status pairs, the status pill tones and the sort accent, and the
-   skeleton and toast motion (see shell.css). The `:root` and `.dark` blocks below replace
-   every one of its default values with this app's measured ones. */
+   skeleton motion (see shell.css). The `:root` and `.dark` blocks below replace every one
+   of its default values with this app's measured ones. */
 @import "./shell.css";
+
+/* The toast's look: the icon chip, the close button and the error countdown line. The
+   base template ships it, and it reads the status pairs shell.css maps. */
+@import "./toast.css";
 
 /* The `.dark` class, set before React mounts (see apps/admin/src/main.tsx). Declared
    here rather than in globals.css for the reason brand.css gives. */

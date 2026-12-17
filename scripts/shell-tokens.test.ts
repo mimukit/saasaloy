@@ -12,7 +12,7 @@
 //
 // A name fails when `admin.css` declares it and neither the base theme nor `shell.css`
 // does. A Tailwind palette step (`bg-emerald-500`) fails too, because a shell file reads
-// semantic tokens only. Base UI's runtime variables (`--toast-height`, `--anchor-width`)
+// semantic tokens only. Base UI's runtime variables (`--anchor-width`, `--popup-height`)
 // are declared by no stylesheet, so the check leaves them alone. Run it with
 // `pnpm test:scripts`.
 

@@ -33,7 +33,7 @@ import {
 } from "@repo/ui/components/shell/card";
 import { StatusPill } from "@repo/ui/components/shell/status-pill";
 import type { StatusTone } from "@repo/ui/components/shell/status-pill";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 import { PageBody } from "@repo/ui/containers/shell/page-body";
 import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 import { errors } from "@repo/ui/content/errors";
@@ -205,16 +205,11 @@ function Subscription() {
     // The success toast is brief on purpose: the very next line leaves the page for the
     // vendor's checkout, so it only covers the moment before the browser navigates.
     onSuccess: (url) => {
-      toastManager.add({
-        type: "success",
-        title: live ? "Opening the plan change" : "Opening checkout",
-      });
+      notify.success(live ? "Opening the plan change" : "Opening checkout");
       window.location.assign(url);
     },
     onError: (error) => {
-      toastManager.add({
-        type: "error",
-        title: live ? "The plan did not change" : "Checkout did not open",
+      notify.error(live ? "The plan did not change" : "Checkout did not open", {
         description: error.message,
       });
     },
@@ -234,16 +229,11 @@ function Subscription() {
       return body.url;
     },
     onSuccess: (url) => {
-      toastManager.add({
-        type: "success",
-        title: "Opening the subscription portal",
-      });
+      notify.success("Opening the subscription portal");
       window.location.assign(url);
     },
     onError: (error) => {
-      toastManager.add({
-        type: "error",
-        title: "The subscription portal did not open",
+      notify.error("The subscription portal did not open", {
         description: error.message,
       });
     },

@@ -50,7 +50,7 @@ import { Checkbox } from "@repo/ui/components/shell/checkbox";
 import { StatusPill } from "@repo/ui/components/shell/status-pill";
 import type { StatusTone } from "@repo/ui/components/shell/status-pill";
 import { Textarea } from "@repo/ui/components/shell/textarea";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 
 import { paymentsSearchExtension } from "@admin/extend/payments";
@@ -1112,14 +1112,12 @@ function Payments() {
     setDialog(null);
     await Promise.all([refresh(), refreshCount()]);
     const now = queryClient.getQueryData(paymentQuery(id).queryKey);
-    toastManager.add({
+    notify.info("Someone else reviewed this payment first.", {
       description:
         now === undefined
           ? "The list shows its current status."
           : `It is now ${STATUS_LABEL[now.payment.status]}. The list shows its current status.`,
-      timeout: 8000,
-      title: "Someone else reviewed this payment first.",
-      type: "info",
+      duration: 8000,
     });
   };
 
@@ -1200,17 +1198,17 @@ function Payments() {
     onSuccess: async ({ confirmed, failed }) => {
       setChecked(new Set());
       await Promise.all([refresh(), refreshCount()]);
-      toastManager.add({
-        description:
-          failed.length === 0
-            ? undefined
-            : `${String(failed.length)} could not be confirmed. The list shows their current status.`,
-        title:
-          confirmed === 1
-            ? "1 cash payment confirmed"
-            : `${String(confirmed)} cash payments confirmed`,
-        type: failed.length === 0 ? "success" : "error",
-      });
+      const title =
+        confirmed === 1
+          ? "1 cash payment confirmed"
+          : `${String(confirmed)} cash payments confirmed`;
+      if (failed.length === 0) {
+        notify.success(title);
+      } else {
+        notify.error(title, {
+          description: `${String(failed.length)} could not be confirmed. The list shows their current status.`,
+        });
+      }
     },
   });
 

@@ -11,13 +11,16 @@
       reaches this app and the landing page together.
    2. shell.css: the @source line for components/shell/, the status and sort tokens the
       shell primitives read, and their motion.
-   3. The canvas overrides below, the only values this app sets itself.
+   3. toast.css: the toast's icon chip, close button and error countdown line. The base
+      template ships it, and it reads the status pairs shell.css maps.
+   4. The canvas overrides below, the only values this app sets itself.
 
    Keep the import order. shell.css's defaults sit in `:where()`, so they lose to every
    rule here whatever the order, but brand.css has to come first so its tokens exist
    when shell.css maps them. */
 @import "./brand.css";
 @import "./shell.css";
+@import "./toast.css";
 
 /* ROUND 2 of the mockup. brand.css --sidebar (0.985) sits one hair off the white panel, so
    the shell canvas would not read. The canvas takes brand --muted (oklch(0.97 0 0))

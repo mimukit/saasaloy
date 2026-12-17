@@ -6,7 +6,7 @@ import { config } from "@repo/config";
 import { AgentKeys } from "@repo/ui/blocks/agent/agent-keys";
 import type { AgentKeyRow } from "@repo/ui/blocks/agent/agent-keys";
 import { agent } from "@repo/ui/content/agent";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 import { mcpAddressOf, serverName } from "@repo/ui/lib/agent/keys";
 
 import { apiBaseUrl, auth } from "@app/lib/auth";
@@ -100,7 +100,7 @@ function Agents() {
         if (result.error) {
           throw new Error(result.error.message);
         }
-        toastManager.add({ type: "success", title: agent.revoke.doneTitle });
+        notify.success(agent.revoke.doneTitle);
         await queryClient.invalidateQueries({ queryKey: ["api-keys"] });
       }}
     />

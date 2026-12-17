@@ -12,7 +12,7 @@ description: Runbook for the app capability — the customer SPA at apps/app on 
 | Path | What it is |
 |---|---|
 | `apps/app/` | the SPA: `vite.config.ts` (`DEV_PORT`, fallback 3002, `strictPort`), `wrangler.jsonc` (assets only), `src/env.ts` |
-| `apps/app/src/routes/__root.tsx` | the one guard: no session sends the visitor to `/sign-in?redirect=…` |
+| `apps/app/src/routes/__root.tsx` | the one guard: no session sends the visitor to `/sign-in?redirect=…`; it also mounts the one Sonner `<Toaster />`, so every screen raises a toast with `notify` from `@repo/ui/lib/notify` |
 | `apps/app/src/routes/sign-in.tsx`, `sign-up.tsx` | the `auth` module's `SignInCard` and `SignUpCard`, with the calls to the client instance |
 | `apps/app/src/routes/index.tsx` | the home screen: the shell `Dashboard` block (greeting, search box, count chips, quick actions) |
 | `apps/app/src/routes/settings.tsx`, `profile.tsx`, `security.tsx` | `/settings` redirects to the first settings page; Profile (`/profile`) edits the name; Security (`/security`) changes the password and lists the active sessions |
@@ -224,8 +224,8 @@ import { Field, FieldError, FieldLabel } from "@repo/ui/components/shell/field";
 import { Form } from "@repo/ui/components/shell/form";
 import { Input } from "@repo/ui/components/shell/input";
 import { Textarea } from "@repo/ui/components/shell/textarea";
-import { toastManager } from "@repo/ui/components/shell/toast";
 import { PageBody } from "@repo/ui/containers/shell/page-body";
+import { notify } from "@repo/ui/lib/notify";
 
 import { api } from "@app/lib/api";
 
@@ -245,11 +245,11 @@ function NewProject() {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["projects"] });
-      toastManager.add({ type: "success", title: "Project created" });
+      notify.success("Project created");
       await navigate({ to: "/projects" });
     },
     onError: (error) => {
-      toastManager.add({ type: "error", title: "The project was not created", description: error.message });
+      notify.error("The project was not created", { description: error.message });
     },
   });
 

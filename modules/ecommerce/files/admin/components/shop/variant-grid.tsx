@@ -6,7 +6,7 @@ import { Badge } from "@repo/ui/components/shell/badge";
 import { Button } from "@repo/ui/components/shell/button";
 import { Input } from "@repo/ui/components/shell/input";
 import { Switch } from "@repo/ui/components/shell/switch";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 
 import {
   refreshShop,
@@ -185,16 +185,12 @@ export function OptionsPanel({ product }: { product: Product }) {
       queryClient.setQueryData(shopKeys.product(next.id), next);
       await refreshShop(queryClient);
       setDrafts(optionsFrom(next));
-      toastManager.add({
+      notify.success("Options saved", {
         description: `${String(next.variants.length)} variants in the grid.`,
-        title: "Options saved",
-        type: "success",
       });
     } catch (error) {
-      toastManager.add({
+      notify.error("The options were not saved", {
         description: errorText(error),
-        title: "The options were not saved",
-        type: "error",
       });
     }
     setSaving(false);
@@ -328,10 +324,8 @@ export function VariantGrid({
         );
       } catch (error) {
         failed += 1;
-        toastManager.add({
+        notify.error("A variant was not saved", {
           description: errorText(error),
-          title: "A variant was not saved",
-          type: "error",
         });
       }
     }
@@ -340,7 +334,7 @@ export function VariantGrid({
     }
     await refreshShop(queryClient);
     if (failed === 0) {
-      toastManager.add({ title: "Variants saved", type: "success" });
+      notify.success("Variants saved");
     }
     setSaving(false);
   }

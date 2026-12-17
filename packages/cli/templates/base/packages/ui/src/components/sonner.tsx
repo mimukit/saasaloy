@@ -14,6 +14,10 @@ import type { ToasterProps } from "sonner";
 // the pre-paint script in ../lib/theme.ts puts the `.dark` class on <html>, so the
 // Toaster watches that class instead and needs no next-themes dependency.
 
+// Raise a toast with `notify` from ../lib/notify, never with Sonner's `toast`: notify holds
+// the durations and the close button, and ../styles/toast.css holds the look, so both
+// reach a project through an update while this file, once written, stays the owner's.
+
 // Sonner reads its colours from these custom properties; they map it onto the theme.
 const TOAST_STYLE: CSSProperties & Record<`--${string}`, string> = {
   "--border-radius": "var(--radius)",
@@ -71,4 +75,3 @@ function Toaster({ ...props }: ToasterProps) {
 }
 
 export { Toaster };
-export { toast } from "sonner";

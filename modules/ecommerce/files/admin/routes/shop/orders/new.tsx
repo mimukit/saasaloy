@@ -28,7 +28,7 @@ import {
 } from "@repo/ui/components/shell/input-group";
 import { Label } from "@repo/ui/components/shell/label";
 import { Radio, RadioGroup } from "@repo/ui/components/shell/radio-group";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 import { PageBody } from "@repo/ui/containers/shell/page-body";
 import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 
@@ -305,12 +305,10 @@ function NewOrder() {
       return createManualOrder(body);
     },
     onSuccess: async (result) => {
-      toastManager.add({
+      notify.success(`Order ${result.order.label} created`, {
         description: result.customer.existing
           ? `Linked to ${result.order.contactName}.`
           : "A customer account was made for this phone.",
-        title: `Order ${result.order.label} created`,
-        type: "success",
       });
       await refreshShop(queryClient);
       await navigate({

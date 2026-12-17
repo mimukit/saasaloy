@@ -41,7 +41,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/components/shell/select";
-import { toastManager } from "@repo/ui/components/shell/toast";
+import { notify } from "@repo/ui/lib/notify";
 import { PageBody } from "@repo/ui/containers/shell/page-body";
 import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 
@@ -186,10 +186,8 @@ export function ProductEditor({ product }: { product: Product | undefined }) {
         id: string;
       };
       await refreshShop(queryClient);
-      toastManager.add({
+      notify.success("Product created", {
         description: "Add images and options, then publish it.",
-        title: "Product created",
-        type: "success",
       });
       void navigate({
         params: { productId: created.id },
@@ -207,13 +205,11 @@ export function ProductEditor({ product }: { product: Product | undefined }) {
     try {
       const next = await store();
       if (next) {
-        toastManager.add({ title: "Product saved", type: "success" });
+        notify.success("Product saved");
       }
     } catch (error) {
-      toastManager.add({
+      notify.error("The product was not saved", {
         description: errorText(error),
-        title: "The product was not saved",
-        type: "error",
       });
     }
     setPending(null);
@@ -229,20 +225,16 @@ export function ProductEditor({ product }: { product: Product | undefined }) {
         await store();
       }
       await settle(await setProductStatus(product.id, status));
-      toastManager.add({
-        title:
-          status === "active" ? "Product published" : "Product unpublished",
-        type: "success",
-      });
+      notify.success(
+        status === "active" ? "Product published" : "Product unpublished"
+      );
     } catch (error) {
-      toastManager.add({
-        description: errorText(error),
-        title:
-          status === "active"
-            ? "The product was not published"
-            : "The product was not unpublished",
-        type: "error",
-      });
+      notify.error(
+        status === "active"
+          ? "The product was not published"
+          : "The product was not unpublished",
+        { description: errorText(error) }
+      );
     }
     setPending(null);
   }
@@ -255,16 +247,14 @@ export function ProductEditor({ product }: { product: Product | undefined }) {
     try {
       await deleteProduct(product.id);
       await refreshShop(queryClient);
-      toastManager.add({ title: `${product.title} deleted`, type: "success" });
+      notify.success(`${product.title} deleted`);
       void navigate({
         search: { page: 1, status: "all" },
         to: "/shop/products",
       });
     } catch (error) {
-      toastManager.add({
+      notify.error("The product was not deleted", {
         description: errorText(error),
-        title: "The product was not deleted",
-        type: "error",
       });
       setPending(null);
     }
@@ -505,10 +495,8 @@ export function ProductEditor({ product }: { product: Product | undefined }) {
                 setValues((current) => ({ ...current, description: next }));
               }}
               onLinkRefused={(href) => {
-                toastManager.add({
+                notify.error("That link was refused", {
                   description: `${href} was not linked. Links take http, https, mailto, tel or a path on this site.`,
-                  title: "That link was refused",
-                  type: "error",
                 });
               }}
               toolbar={renderToolbar}

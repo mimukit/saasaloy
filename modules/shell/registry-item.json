@@ -265,10 +265,6 @@
       "target": "@ui/components/shell/textarea.tsx"
     },
     {
-      "path": "files/ui/components/shell/toast.tsx",
-      "target": "@ui/components/shell/toast.tsx"
-    },
-    {
       "path": "files/ui/components/shell/toggle-group.tsx",
       "target": "@ui/components/shell/toggle-group.tsx"
     },
