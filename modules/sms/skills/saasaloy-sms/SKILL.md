@@ -1,6 +1,6 @@
 ---
 name: saasaloy-sms
-description: Runbook for the sms capability — a provider-agnostic text sender in packages/sms with per-provider modules (sms-console for development, sms-khudebarta, sms-whiteinfobd, sms-bulksmsdhaka and sms-growaloy for Bangladesh). Use when sending an SMS from a route, passing an idempotency key so a retry sends once, authoring an SMS template, choosing or switching SMS_PROVIDER, estimating what a body costs in segments, writing a custom SMS provider, logging a send to the sms_messages table, counting sends for a send limit, reading the admin SMS log, or working out what consent and STOP handling the project still owes.
+description: Runbook for the sms capability — a provider-agnostic text sender in packages/sms with per-provider modules (sms-console for development, sms-khudebarta, sms-whiteinfobd, sms-bulksmsdhaka and sms-growaloy for Bangladesh). Use when sending an SMS from a route, passing an idempotency key so a retry sends once, checking the delivery status of a sent message, authoring an SMS template, choosing or switching SMS_PROVIDER, estimating what a body costs in segments, writing a custom SMS provider, logging a send to the sms_messages table, counting sends for a send limit, reading the admin SMS log, or working out what consent and STOP handling the project still owes.
 ---
 
 # sms — provider-agnostic texting from `packages/sms`
@@ -78,6 +78,29 @@ try {
 ```
 
 Do not retry `rate_limited` at once: `SmsError` carries no `Retry-After`, and an immediate retry gets the same answer.
+
+### Check delivery: ask what became of a send
+
+`createSms(env).status(messageId)` asks the selected provider what became of a message, by the `messageId` that `send()` returned (ADR 0079). It answers an `SmsDeliveryReport` and never throws:
+
+- `status`: `delivered`, `sent` (with the carrier, no report yet), `pending` (still with the vendor), `rejected` (it will not arrive) or `unknown`.
+- `text` and `providerCode`: the vendor's own status word and code, verbatim, for a log or an admin trace.
+- `deliveredAt`: a `Date`, only on `delivered`, when the vendor states one.
+- `httpStatus`: only when the vendor answered with a status other than 200.
+- `reason`: only on `unknown`. `unsupported` means the provider has no lookup, `not_configured` means its key is not set, and `timeout`, `request_failed`, `redirect`, `http_error`, `unreadable`, `id_mismatch` and `undocumented_status` name a failed or untrusted answer.
+
+Today `sms-growaloy` is the only provider with a lookup; every other provider answers `unknown` with `reason: "unsupported"`. Treat `unknown` as "no answer", never as a failure of the send. Check some seconds after the send, for example on `c.executionCtx.waitUntil`, because a fresh message is still `pending`. Ask the provider that sent the message: a log row that names another provider gets no useful answer from this one.
+
+```ts
+const { messageId } = await texts.send(message);
+c.executionCtx.waitUntil(
+  (async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20_000));
+    const report = await texts.status(messageId);
+    console.log({ messageId, ...report });
+  })()
+);
+```
 
 ### Awaiting vs. `waitUntil` — decide per message
 
@@ -214,7 +237,7 @@ numbers that legitimately disagree is worse than one estimate whose name says it
 | `sms-khudebarta` | `khudebarta` | a Khudebarta account, an API key and secret, a registered sender id | `KHUDEBARTA_API_KEY`, `KHUDEBARTA_SECRET_KEY`, optional `KHUDEBARTA_API_URL`; sends to Bangladeshi (`+880`) numbers only |
 | `sms-whiteinfobd` | `whiteinfobd` | a White Info BD account, an API key, a whitelisted caller IP, an approved sender id | `WHITEINFOBD_API_KEY`, optional `WHITEINFOBD_API_URL`; sends to Bangladeshi (`+880`) numbers only |
 | `sms-bulksmsdhaka` | `bulksmsdhaka` | a Bulk SMS Dhaka account, an API key, an approved sender id or non-masking `1234` | `BULKSMSDHAKA_API_KEY`, optional `BULKSMSDHAKA_API_URL`; sends to Bangladeshi (`+880`) numbers only |
-| `sms-growaloy` | `growaloy` | a Growaloy organization approved by Growaloy's verification (KYC), an API key with `messages:write`, wallet balance | `GROWALOY_API_KEY`, optional `GROWALOY_API_URL`; sends to Bangladeshi (`+880`) numbers only; honors `idempotencyKey`; no sender |
+| `sms-growaloy` | `growaloy` | a Growaloy organization approved by Growaloy's verification (KYC), an API key with `messages:write` and `messages:read`, wallet balance | `GROWALOY_API_KEY`, optional `GROWALOY_API_URL`; sends to Bangladeshi (`+880`) numbers only; honors `idempotencyKey`; answers `status()`; no sender |
 
 Installing another provider is the same command again (`saasaloy add sms-<provider>`). Each provider adds its own row to the `sms.providers` table, so several can be registered at once and `SMS_PROVIDER` picks between them per environment.
 
@@ -332,7 +355,7 @@ Delivery reports, the balance API, the bulk and dynamic endpoints, and the gatew
 Setup:
 
 1. Create a Growaloy organization and finish its verification (KYC). Until Growaloy approves it, every real send fails with `account_error` and `providerCode: "verification_required"`; only a dry run works.
-2. Create an API key in the app at Settings > API keys. Give it the `messages:write` scope only: the provider reads nothing, so it needs no `messages:read` or `wallets:read`.
+2. Create an API key in the app at Settings > API keys. Give it the `messages:write` scope for sends and the `messages:read` scope for `status()`, and no other: the provider needs no `wallets:read`. A key without `messages:read` still sends, but every delivery check answers `unknown` with `httpStatus: 403`.
 3. Check the key costs nothing with a dry run:
 
    ```sh
@@ -360,7 +383,21 @@ What this provider does differently:
 - **One charge per batch.** When the wallet cannot pay for every recipient, Growaloy sends nothing and the provider raises `account_error` with `providerCode: "insufficient_balance"`. After a top-up, the same call with the same key goes through.
 - **Bangladesh only.** Every recipient must be `+880` followed by ten digits. Any other number raises `invalid_number` before the request.
 
-`providerCode` carries Growaloy's `error.code` verbatim, or the HTTP status when no code is readable. `messageId` is the `id` of the first message in the answer, and a replay returns the first send's id. Delivery status, the message retry endpoint, contacts, campaigns and the wallet balance are not wired up.
+`providerCode` carries Growaloy's `error.code` verbatim, or the HTTP status when no code is readable. `messageId` is the `id` of the first message in the answer, and a replay returns the first send's id.
+
+**Delivery status.** `status(messageId)` reads `GET /v1/messages/:id` with the same Bearer key, the same 15-second timeout and the same refused redirect. Growaloy's `status` maps as follows, and lands verbatim in `text`; its `providerStatus` (the upstream gateway's last answer, null until one answers) lands in `providerCode`:
+
+| Growaloy `status` | `SmsDeliveryStatus` |
+| --- | --- |
+| `queued` | `pending` |
+| `sent` | `sent` |
+| `delivered` | `delivered`, with `deliveredAt` from Growaloy's `deliveredAt` |
+| `failed`, `expired`, `cancelled` | `rejected` |
+| any other word | `unknown`, `reason: "undocumented_status"` |
+
+A 404 (an id that does not exist or belongs to another organization), a 401, a 403 and every other non-200 answer `unknown` with `reason: "http_error"` and the `httpStatus`. A network failure, a timeout, a redirect and an unreadable body also answer `unknown`, and an answer about another id answers `unknown` with `reason: "id_mismatch"`. With `GROWALOY_API_KEY` unset, `status()` answers `unknown` with `reason: "not_configured"` and sends nothing.
+
+The message retry endpoint, contacts, campaigns and the wallet balance are not wired up.
 
 ## Compliance: what the provider handles and what you owe
 
@@ -529,6 +566,10 @@ Contract notes:
 - The core is a backstop, not a substitute. Anything that escapes your `send()` without being an
   `SmsError` is wrapped as `provider_error` / `retryable: false`, with the original kept in `cause`.
 - Never retry, sleep, or queue inside `send()`. The caller decides.
+- `status(env, messageId)` is optional. Add it only when the vendor has a lookup by the id your
+  `send()` returned. Map the vendor's words onto `SmsDeliveryStatus`, keep the vendor's word in
+  `text`, and answer `unknown` with a `reason` for every failure: never throw from it. Count an
+  answer only when it names the id you asked about. See `providers/growaloy.ts`.
 - Read secrets off the `env` you're handed. `process.env` does not exist on Workers.
 - Any npm dependency belongs in `packages/sms/package.json`, not in another workspace — only this
   package touches provider SDKs (ADR 0020). A REST call over `fetch` needs none at all, which is

@@ -104,7 +104,7 @@ waitlist (feature): depends on api, database, validators
 | [`sms`](modules/sms.md) | capability | scale | A packages/sms workspace with the provider interface and segment counting; add one sms provider. |
 | [`sms-bulksmsdhaka`](modules/sms-bulksmsdhaka.md) | provider | scale | An sms provider on the Bulk SMS Dhaka gateway for Bangladeshi numbers; needs a Bulk SMS Dhaka account. |
 | [`sms-console`](modules/sms-console.md) | provider | scale | An sms provider that logs each message instead of sending it. |
-| [`sms-growaloy`](modules/sms-growaloy.md) | provider | scale | An sms provider on the Growaloy gateway for Bangladeshi numbers, with idempotent sends; needs a Growaloy organization. |
+| [`sms-growaloy`](modules/sms-growaloy.md) | provider | scale | An sms provider on the Growaloy gateway for Bangladeshi numbers, with idempotent sends and a delivery status lookup; needs a Growaloy organization. |
 | [`sms-khudebarta`](modules/sms-khudebarta.md) | provider | scale | An sms provider on the Khudebarta gateway for Bangladeshi numbers; needs a Khudebarta account. |
 | [`sms-whiteinfobd`](modules/sms-whiteinfobd.md) | provider | scale | An sms provider on the White Info BD gateway for Bangladeshi numbers; needs a White Info BD account. |
 | [`storage`](modules/storage.md) | capability | scale | File storage in a packages/storage workspace: the provider interface, signed links and an api proxy route. |

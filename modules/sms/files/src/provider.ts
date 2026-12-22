@@ -83,10 +83,63 @@ export interface SmsResult {
   messageId: string;
 }
 
+/**
+ * What became of a sent message, in the capability's words. A provider maps its vendor's
+ * status vocabulary onto these and keeps the vendor's own word in `text` (ADR 0079).
+ *
+ * - `delivered`: the vendor says the handset got it.
+ * - `sent`: handed to the carrier, with no delivery report yet.
+ * - `pending`: still with the vendor, not yet handed on.
+ * - `rejected`: the vendor or the carrier gave up on it. It will not arrive.
+ * - `unknown`: no answer this provider can vouch for. `reason` says why.
+ */
+export type SmsDeliveryStatus =
+  "delivered" | "sent" | "pending" | "rejected" | "unknown";
+
+/** Why a check answered `unknown`, when the provider knows. */
+export type SmsDeliveryUnknownReason =
+  /** The provider has no status lookup at all. */
+  | "unsupported"
+  /** The provider's keys are not set on this env. */
+  | "not_configured"
+  | "timeout"
+  | "request_failed"
+  | "redirect"
+  /** An HTTP status other than 200. */
+  | "http_error"
+  /** Not JSON, or JSON without the fields the provider reads. */
+  | "unreadable"
+  /** The answer named another message, or none. */
+  | "id_mismatch"
+  /** The answer named this message with a status the provider does not document. */
+  | "undocumented_status";
+
+/** One delivery check's answer. Never carries a key, a secret or the message body. */
+export interface SmsDeliveryReport {
+  status: SmsDeliveryStatus;
+  /** The vendor's own status word, verbatim (`DELIVRD`, `queued`), when it sent one. */
+  text?: string;
+  /** The vendor's own status code, verbatim (`"0"`, `"submitted"`), when it sent one. */
+  providerCode?: string;
+  /** The HTTP status, kept only when it was not 200. */
+  httpStatus?: number;
+  /** When the vendor says the handset got it. Only on `delivered`. */
+  deliveredAt?: Date;
+  /** Only on `unknown`. */
+  reason?: SmsDeliveryUnknownReason;
+}
+
 export interface SmsProvider {
   /** The value `SMS_PROVIDER` must hold to select this provider (e.g. "console"). */
   name: string;
   send(env: SmsEnv, message: ResolvedSmsMessage): Promise<SmsResult>;
+  /**
+   * Ask the vendor what became of `messageId`, the id `send()` returned. Optional: a
+   * provider with no lookup leaves it out, and the client answers `unknown`. Never throws
+   * for a vendor-side failure; it answers `unknown` with a `reason`, because a check is a
+   * report on a send that already happened.
+   */
+  status?(env: SmsEnv, messageId: string): Promise<SmsDeliveryReport>;
 }
 
 /** What a template returns: the message minus its recipients. */

@@ -1,6 +1,8 @@
 import { SmsError } from "../provider";
 import type {
   ResolvedSmsMessage,
+  SmsDeliveryReport,
+  SmsDeliveryStatus,
   SmsEnv,
   SmsErrorCode,
   SmsProvider,
@@ -26,6 +28,9 @@ import type {
 //
 // Bangladesh only. International traffic belongs to another provider, so a recipient outside
 // `+880` is refused before anything is sent.
+//
+// `status()` reads `GET <base>/v1/messages/:id`, which needs the `messages:read` scope on the
+// same key (ADR 0079). It answers and never throws, like every delivery check.
 
 const DEFAULT_API_URL = "https://api.growaloy.com";
 
@@ -78,8 +83,7 @@ export function growaloy(): SmsProvider {
     name: "growaloy",
 
     async send(env: SmsEnv, message: ResolvedSmsMessage): Promise<SmsResult> {
-      const apiKey =
-        typeof env.GROWALOY_API_KEY === "string" ? env.GROWALOY_API_KEY : "";
+      const apiKey = apiKeyOf(env);
       if (!apiKey) {
         throw new SmsError(
           "provider_error",
@@ -126,11 +130,7 @@ export function growaloy(): SmsProvider {
         }
       }
 
-      const baseUrl =
-        typeof env.GROWALOY_API_URL === "string" && env.GROWALOY_API_URL
-          ? env.GROWALOY_API_URL
-          : DEFAULT_API_URL;
-      const endpoint = `${baseUrl.replace(/\/+$/, "")}/v1/messages`;
+      const endpoint = messagesUrl(env);
       const key = callerKey ?? crypto.randomUUID();
       // Only the caller's own key makes a repeat safe: the caller's retry sends the same key,
       // and Growaloy answers it with the first send. A key made here dies with this call.
@@ -261,6 +261,152 @@ export function growaloy(): SmsProvider {
       }
       return { messageId };
     },
+
+    status(env: SmsEnv, messageId: string): Promise<SmsDeliveryReport> {
+      return checkStatus(env, messageId);
+    },
+  };
+}
+
+function apiKeyOf(env: SmsEnv): string {
+  return typeof env.GROWALOY_API_KEY === "string" ? env.GROWALOY_API_KEY : "";
+}
+
+/** `<base>/v1/messages`. `send()` and `status()` both resolve it here, so a check goes where the send went. */
+function messagesUrl(env: SmsEnv): string {
+  const baseUrl =
+    typeof env.GROWALOY_API_URL === "string" && env.GROWALOY_API_URL
+      ? env.GROWALOY_API_URL
+      : DEFAULT_API_URL;
+  return `${baseUrl.replace(/\/+$/, "")}/v1/messages`;
+}
+
+/**
+ * Growaloy's documented message statuses (`messageOne` of `GET /v1/messages/:id`). A word not
+ * listed here is not one this provider can vouch for, because `/v1` may add statuses.
+ */
+const DELIVERY_STATUSES: Readonly<Record<string, SmsDeliveryStatus>> = {
+  queued: "pending",
+  sent: "sent",
+  delivered: "delivered",
+  failed: "rejected",
+  expired: "rejected",
+  cancelled: "rejected",
+};
+
+interface GrowaloyStatusResponse {
+  message?: {
+    id?: unknown;
+    status?: unknown;
+    providerStatus?: unknown;
+    deliveredAt?: unknown;
+  };
+}
+
+/**
+ * `GET <base>/v1/messages/:id` with the Bearer key. A missing id, or another organization's,
+ * answers 404, which reads `unknown` (`http_error`) with `httpStatus: 404`.
+ *
+ * Trust rule: the answer counts only when its `message.id` is the id asked about. Every answer
+ * that is not about this message, and every failure to get one, is `unknown`.
+ *
+ * A missing key answers `unknown` (`not_configured`) without a request, rather than throwing as
+ * `send()` does: a check is a report, and the send it reports on already happened.
+ */
+async function checkStatus(
+  env: SmsEnv,
+  messageId: string
+): Promise<SmsDeliveryReport> {
+  const apiKey = apiKeyOf(env);
+  if (!apiKey) {
+    return { status: "unknown", reason: "not_configured" };
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(
+      `${messagesUrl(env)}/${encodeURIComponent(messageId)}`,
+      {
+        method: "GET",
+        headers: {
+          accept: "application/json",
+          authorization: `Bearer ${apiKey}`,
+        },
+        // The Bearer header must not follow a redirect to another host, as in `send()`.
+        redirect: "manual",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      }
+    );
+  } catch (error) {
+    const timedOut =
+      error instanceof DOMException && error.name === "TimeoutError";
+    return {
+      status: "unknown",
+      reason: timedOut ? "timeout" : "request_failed",
+    };
+  }
+
+  if (response.status >= 300 && response.status < 400) {
+    return {
+      status: "unknown",
+      reason: "redirect",
+      httpStatus: response.status,
+    };
+  }
+  if (response.status !== 200) {
+    return {
+      status: "unknown",
+      reason: "http_error",
+      httpStatus: response.status,
+    };
+  }
+
+  let body: GrowaloyStatusResponse;
+  try {
+    body = (await response.json()) as GrowaloyStatusResponse;
+  } catch (error) {
+    // The timeout also covers the body read.
+    const timedOut =
+      error instanceof DOMException && error.name === "TimeoutError";
+    return { status: "unknown", reason: timedOut ? "timeout" : "unreadable" };
+  }
+  const found = body?.message;
+  if (typeof found !== "object" || found === null) {
+    return { status: "unknown", reason: "unreadable" };
+  }
+
+  const text = typeof found.status === "string" ? found.status : undefined;
+  const providerCode =
+    typeof found.providerStatus === "string" ? found.providerStatus : undefined;
+  const raw = {
+    ...(text === undefined ? {} : { text }),
+    ...(providerCode === undefined ? {} : { providerCode }),
+  };
+  if (text === undefined) {
+    return { ...raw, status: "unknown", reason: "unreadable" };
+  }
+  if (found.id !== messageId) {
+    return { ...raw, status: "unknown", reason: "id_mismatch" };
+  }
+  const status = Object.hasOwn(DELIVERY_STATUSES, text)
+    ? DELIVERY_STATUSES[text]
+    : undefined;
+  if (status === undefined) {
+    return { ...raw, status: "unknown", reason: "undocumented_status" };
+  }
+  if (status !== "delivered") {
+    return { ...raw, status };
+  }
+  const deliveredAt =
+    typeof found.deliveredAt === "string"
+      ? new Date(found.deliveredAt)
+      : undefined;
+  return {
+    ...raw,
+    status,
+    ...(deliveredAt !== undefined && !Number.isNaN(deliveredAt.getTime())
+      ? { deliveredAt }
+      : {}),
   };
 }
 

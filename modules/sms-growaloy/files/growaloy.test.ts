@@ -90,7 +90,10 @@ beforeEach(() => {
       url: String(input),
       init,
       headers: new Headers(init.headers),
-      body: JSON.parse(String(init.body)) as Record<string, unknown>,
+      body:
+        init.body === undefined
+          ? {}
+          : (JSON.parse(String(init.body)) as Record<string, unknown>),
     });
     const next = replies.shift() ?? { body: created(), status: 201 };
     return Promise.resolve(Response.json(next.body, { status: next.status }));
@@ -595,5 +598,194 @@ describe("growaloy: replay check", () => {
       })
     );
     assert.deepEqual(result, { messageId: "msg_1" });
+  });
+});
+
+describe("growaloy: delivery status", () => {
+  function found(
+    status: string,
+    extra: Record<string, unknown> = {}
+  ): Record<string, unknown> {
+    return {
+      message: {
+        ...sentMessage("msg_1", "+8801712345678"),
+        status,
+        providerStatus: null,
+        deliveredAt: null,
+        ...extra,
+      },
+    };
+  }
+
+  it("gets /v1/messages/:id with the Bearer key, no body, and a refused redirect", async () => {
+    respondWith({ body: found("queued"), status: 200 });
+    await growaloy().status?.(
+      { ...ENV, GROWALOY_API_URL: "https://test.growaloy.example/" },
+      "msg_1"
+    );
+
+    assert.equal(calls.length, 1);
+    const [call] = calls;
+    assert.equal(call.url, "https://test.growaloy.example/v1/messages/msg_1");
+    assert.equal(call.init.method, "GET");
+    assert.equal(call.init.body, undefined);
+    assert.equal(call.headers.get("authorization"), "Bearer secret-key");
+    assert.equal(call.headers.get("accept"), "application/json");
+    assert.equal(call.init.redirect, "manual");
+    assert.ok(call.init.signal instanceof AbortSignal);
+  });
+
+  it("escapes the id into one path segment", async () => {
+    respondWith({ body: found("queued", { id: "a/b?c" }), status: 200 });
+    await growaloy().status?.(ENV, "a/b?c");
+    assert.equal(
+      calls[0].url,
+      "https://api.growaloy.com/v1/messages/a%2Fb%3Fc"
+    );
+  });
+
+  for (const [word, expected] of [
+    ["queued", "pending"],
+    ["sent", "sent"],
+    ["failed", "rejected"],
+    ["expired", "rejected"],
+    ["cancelled", "rejected"],
+  ] as const) {
+    it(`${word} → ${expected}, with the word in text and providerStatus in providerCode`, async () => {
+      respondWith({
+        body: found(word, { providerStatus: "submitted" }),
+        status: 200,
+      });
+      assert.deepEqual(await growaloy().status?.(ENV, "msg_1"), {
+        status: expected,
+        text: word,
+        providerCode: "submitted",
+      });
+    });
+  }
+
+  it("delivered → delivered, with deliveredAt as a Date", async () => {
+    respondWith({
+      body: found("delivered", {
+        providerStatus: "delivered",
+        deliveredAt: "2026-12-22T10:00:05.000Z",
+      }),
+      status: 200,
+    });
+    assert.deepEqual(await growaloy().status?.(ENV, "msg_1"), {
+      status: "delivered",
+      text: "delivered",
+      providerCode: "delivered",
+      deliveredAt: new Date("2026-12-22T10:00:05.000Z"),
+    });
+  });
+
+  it("leaves deliveredAt out when Growaloy sends null or a word that is not a date", async () => {
+    for (const deliveredAt of [null, "soon"]) {
+      respondWith({ body: found("delivered", { deliveredAt }), status: 200 });
+      assert.deepEqual(await growaloy().status?.(ENV, "msg_1"), {
+        status: "delivered",
+        text: "delivered",
+      });
+    }
+  });
+
+  it("leaves providerCode out while providerStatus is null", async () => {
+    respondWith({ body: found("queued"), status: 200 });
+    assert.deepEqual(await growaloy().status?.(ENV, "msg_1"), {
+      status: "pending",
+      text: "queued",
+    });
+  });
+
+  it("answers unknown (undocumented_status) for a word Growaloy does not document", async () => {
+    respondWith({
+      body: found("bounced", { providerStatus: "failed" }),
+      status: 200,
+    });
+    assert.deepEqual(await growaloy().status?.(ENV, "msg_1"), {
+      status: "unknown",
+      reason: "undocumented_status",
+      text: "bounced",
+      providerCode: "failed",
+    });
+  });
+
+  it("does not read an inherited property as a status", async () => {
+    respondWith({ body: found("toString"), status: 200 });
+    const report = await growaloy().status?.(ENV, "msg_1");
+    assert.equal(report?.reason, "undocumented_status");
+  });
+
+  it("answers unknown (id_mismatch) when the answer names another message", async () => {
+    respondWith({ body: found("delivered", { id: "msg_2" }), status: 200 });
+    assert.deepEqual(await growaloy().status?.(ENV, "msg_1"), {
+      status: "unknown",
+      reason: "id_mismatch",
+      text: "delivered",
+    });
+  });
+
+  for (const [label, status] of [
+    ["a 404 (a missing id or another organization's)", 404],
+    ["a 401 (a wrong key)", 401],
+    ["a 403 (a key without messages:read)", 403],
+    ["a 500", 500],
+  ] as const) {
+    it(`answers unknown (http_error) on ${label}, with the HTTP status`, async () => {
+      respondWith({ body: failure("not_found", "message not found"), status });
+      assert.deepEqual(await growaloy().status?.(ENV, "msg_1"), {
+        status: "unknown",
+        reason: "http_error",
+        httpStatus: status,
+      });
+    });
+  }
+
+  it("answers unknown (redirect) on a 3xx and sends no second request", async () => {
+    rawReply("", 302);
+    assert.deepEqual(await growaloy().status?.(ENV, "msg_1"), {
+      status: "unknown",
+      reason: "redirect",
+      httpStatus: 302,
+    });
+    assert.equal(requestCount(), 1);
+  });
+
+  it("answers unknown (request_failed) on a network failure", async () => {
+    rejectFetch(new TypeError("connection reset"));
+    assert.deepEqual(await growaloy().status?.(ENV, "msg_1"), {
+      status: "unknown",
+      reason: "request_failed",
+    });
+  });
+
+  it("answers unknown (timeout) when the request times out", async () => {
+    rejectFetch(new DOMException("timed out", "TimeoutError"));
+    assert.deepEqual(await growaloy().status?.(ENV, "msg_1"), {
+      status: "unknown",
+      reason: "timeout",
+    });
+  });
+
+  for (const [label, text] of [
+    ["a body that is not JSON", "<html>bad gateway</html>"],
+    ["JSON without a message", "{}"],
+    ["a message without a status", '{"message":{"id":"msg_1"}}'],
+  ] as const) {
+    it(`answers unknown (unreadable) on ${label}`, async () => {
+      rawReply(text, 200);
+      const report = await growaloy().status?.(ENV, "msg_1");
+      assert.equal(report?.status, "unknown");
+      assert.equal(report?.reason, "unreadable");
+    });
+  }
+
+  it("answers unknown (not_configured) with no request when GROWALOY_API_KEY is unset", async () => {
+    assert.deepEqual(
+      await growaloy().status?.({ SMS_PROVIDER: "growaloy" }, "msg_1"),
+      { status: "unknown", reason: "not_configured" }
+    );
+    assert.equal(requestCount(), 0);
   });
 });
