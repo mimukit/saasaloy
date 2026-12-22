@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/mimukit/saasaloy/compare/v0.15.0...v0.16.0) (2026-12-22)
+
+### Features
+
+* **sms-growaloy:** answer delivery status lookups ([5f096ea](https://github.com/mimukit/saasaloy/commit/5f096ea54d2891608faa1df3fdeb88e052fe26f5)), closes [#457](https://github.com/mimukit/saasaloy/issues/457)
+* **sms:** add an optional delivery status lookup ([abcf1d4](https://github.com/mimukit/saasaloy/commit/abcf1d47adb749c28cc1f16c0447cc1aaa682471)), references [#457](https://github.com/mimukit/saasaloy/issues/457)
+
 ## [0.15.0](https://github.com/mimukit/saasaloy/compare/v0.14.0...v0.15.0) (2026-12-17)
 
 ### ⚠ BREAKING CHANGES
