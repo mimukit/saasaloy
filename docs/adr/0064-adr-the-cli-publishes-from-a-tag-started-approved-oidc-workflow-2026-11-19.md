@@ -6,7 +6,7 @@ Until 0.8.0 the maintainer published `saasaloy` from this box. `packages/cli/rel
 
 ## Status
 
-accepted. Amends [ADR 0062](0062-adr-the-default-registry-reads-the-release-tag-of-the-cli-2026-11-17.md): its consequence "The tag reaches GitHub before npm publishes" keeps its rule, and the mechanism is now this workflow instead of a reordered release-it plugin. Amended by [ADR 0073](0073-adr-the-cli-release-runs-in-a-dispatched-approved-workflow-2026-12-07.md), which moves the release into a dispatched workflow and lets that workflow start `publish.yml` with a dispatch at the tag.
+accepted. Amends [ADR 0062](0062-adr-the-default-registry-reads-the-release-tag-of-the-cli-2026-11-17.md): its consequence "The tag reaches GitHub before npm publishes" keeps its rule, and the mechanism is now this workflow instead of a reordered release-it plugin. Amended by [ADR 0073](0073-adr-the-cli-release-runs-in-a-dispatched-approved-workflow-2026-12-07.md), which moves the release into a dispatched workflow and lets that workflow start `publish.yml` with a dispatch at the tag. Amended by [ADR 0080](0080-adr-a-release-takes-one-approval-2026-12-22.md), which removes the required reviewer from the environment `npm`, so the owner's one approval is the `release` job.
 
 ## Considered Options
 

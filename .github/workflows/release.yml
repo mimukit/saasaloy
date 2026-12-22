@@ -7,16 +7,18 @@
 # maintainer's machine.
 #
 # `release` waits in the GitHub environment `release` until the owner approves it. That
-# environment allows the `main` branch only and holds the Cloudflare token. After the
-# approval the job runs release-it, which bumps the version, writes the changelog, commits,
-# tags, pushes, creates the GitHub Release and deploys saasaloy.com at the tag through its
-# `after:release` hook. Its `before:init` hook runs the preflight again with
-# SAASALOY_RELEASE_VERIFIED_SHA, so only the fast checks repeat, and a `main` that moved
-# during the approval wait stops the release before any write.
+# approval is the only one in a release (ADR 0080). The environment allows the `main`
+# branch only and holds the Cloudflare token. After the approval the job runs release-it,
+# which bumps the version, writes the changelog, commits, tags, pushes, creates the GitHub
+# Release and deploys saasaloy.com at the tag through its `after:release` hook. Its
+# `before:init` hook runs the preflight again with SAASALOY_RELEASE_VERIFIED_SHA, so only
+# the fast checks repeat. A `main` that moved during the approval wait stops the release
+# before any write, unless only release-neutral paths changed (`scripts/release-main-moved.ts`).
 #
 # A push with the job's GITHUB_TOKEN starts no other workflow, so the job then dispatches
-# `publish.yml` at the tag. GitHub starts a `workflow_dispatch` run from GITHUB_TOKEN. The
-# `publish` job there waits for its own approval in the environment `npm`, as in ADR 0064.
+# `publish.yml` at the tag. GitHub starts a `workflow_dispatch` run from GITHUB_TOKEN. Its
+# `publish` job runs in the environment `npm`, which has no required reviewer since ADR
+# 0080, so npm offers the version a minute after the tag.
 #
 # Every `uses:` is pinned to a commit SHA, and no job uses a dependency cache, because the
 # `release` job can push to main and deploy production. `scripts/release-order.test.ts`
@@ -36,11 +38,6 @@ on:
         required: false
         type: boolean
         default: false
-
-# One release at a time, never cancelled halfway.
-concurrency:
-  group: release
-  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -105,6 +102,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: release
+    # One release job at a time, never cancelled halfway. The group sits on this job and
+    # not on the workflow, so a new run's preflight never queues behind an old run that
+    # waits for its approval (ADR 0080).
+    concurrency:
+      group: release
+      cancel-in-progress: false
     permissions:
       contents: write
       actions: write
@@ -118,15 +121,19 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: main is the commit the preflight checked
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      # Before the install, so a refused move fails in seconds. The script imports only
+      # node: builtins.
+      - name: main is the checked commit or a release-neutral move of it
         env:
           CHECKED: ${{ needs.preflight.outputs.sha }}
         run: |
-          head="$(git rev-parse origin/main)"
-          if [ "$head" != "$CHECKED" ]; then
-            echo "origin/main moved from $CHECKED to $head after the preflight. Start the release again." >&2
-            exit 1
-          fi
+          node scripts/release-main-moved.ts "$CHECKED"
           git branch --set-upstream-to=origin/main main
 
       # A version that has a tag is spent (CONTRIBUTING.md, "If it fails after the push").
@@ -136,12 +143,6 @@ jobs:
             echo "The tag v$VERSION already exists. Never release a version twice." >&2
             exit 1
           fi
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
 
       - run: pnpm install --frozen-lockfile
 
@@ -153,6 +154,7 @@ jobs:
       # `--ci` because the job has no TTY. The `release` approval takes the place of
       # release-it's prompts.
       - name: release-it
+        id: release_it
         env:
           ONLY_VERSION: ${{ inputs.only_version }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -167,9 +169,11 @@ jobs:
           fi
 
       # Also after a failed site deploy: the tag is on GitHub by then, and npm must not wait
-      # for the site. The step before the release proved the tag is new to this run.
+      # for the site. Only when release-it ran, so a failed guard step above reports one
+      # cause and not a second "tag is not on GitHub" error. The tag check step proved the
+      # tag is new to this run.
       - name: start the npm publish
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (steps.release_it.outcome == 'success' || steps.release_it.outcome == 'failure') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -178,4 +182,4 @@ jobs:
             exit 1
           fi
           gh workflow run publish.yml --ref "v$VERSION"
-          echo "Started publish.yml at v$VERSION. Approve its npm deployment on the Actions tab."
+          echo "Started publish.yml at v$VERSION. It publishes to npm when its build job passes."

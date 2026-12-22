@@ -6,7 +6,7 @@ The 0.14.0 release failed three times on the maintainer's box, each time in the 
 
 ## Status
 
-accepted. Amends [ADR 0064](0064-adr-the-cli-publishes-from-a-tag-started-approved-oidc-workflow-2026-11-19.md): its rule that `publish.yml` starts only on a `v*` tag push now reads "on a `v*` tag push or a dispatch at a `v*` tag", and its premise that the local preflight ran the gate on the tagged commit now names the `preflight` job. Every other part of ADR 0064 holds.
+accepted. Amends [ADR 0064](0064-adr-the-cli-publishes-from-a-tag-started-approved-oidc-workflow-2026-11-19.md): its rule that `publish.yml` starts only on a `v*` tag push now reads "on a `v*` tag push or a dispatch at a `v*` tag", and its premise that the local preflight ran the gate on the tagged commit now names the `preflight` job. Every other part of ADR 0064 holds. Amended by [ADR 0080](0080-adr-a-release-takes-one-approval-2026-12-22.md): the owner approves once, at the `release` job; the concurrency group sits on that job; and a `main` that moved only in release-neutral paths no longer stops the release.
 
 ## Considered Options
 

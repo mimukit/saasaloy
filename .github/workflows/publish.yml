@@ -1,11 +1,14 @@
-# Publishes the CLI to npm when a release tag reaches GitHub (ADR 0064, ADR 0073).
+# Publishes the CLI to npm when a release tag reaches GitHub (ADR 0064, ADR 0073, ADR 0080).
 #
 # release-it bumps the version, writes the changelog, commits, tags, pushes and creates the
 # GitHub Release. It never publishes. Two starts reach this workflow, both at a `v*` tag:
 # `release.yml` dispatches it at the tag, because its GITHUB_TOKEN push starts no workflow,
-# and a tag pushed from a local `pnpm release` starts it with the push. The job waits in the
-# GitHub environment `npm` until the owner approves it. So the tag is on GitHub before npm
-# offers the version, by construction (ADR 0062).
+# and a tag pushed from a local `pnpm release` starts it with the push. So the tag is on
+# GitHub before npm offers the version, by construction (ADR 0062).
+#
+# The owner's one approval is the `release` job in `release.yml`, before the tag exists
+# (ADR 0080). The `npm` environment keeps its deployment rule, `v*` tags only, and the
+# trusted publisher names it, but it has no required reviewer, so the publish runs at once.
 #
 # Auth is npm trusted publishing (OIDC). The trusted publisher on npmjs.com names
 # `mimukit/saasaloy`, this file and the environment `npm`. There is no NPM_TOKEN secret:
@@ -18,8 +21,8 @@
 # installs, and the installed `saasaloy --version` prints that version.
 #
 # Two jobs. `build` installs the dependencies, runs every check and packs the tarball, with
-# no OIDC token and no npm cache. `publish` waits in the environment `npm` for the owner's
-# approval, then runs only `npm publish` on that tarball. So no dependency install script
+# no OIDC token and no npm cache. `publish` runs in the environment `npm` and runs only
+# `npm publish` on that tarball. So no dependency install script
 # and no build step runs in the job that can mint a publish token. Every `uses:` is pinned
 # to a commit SHA for the same reason (ADR 0064). `scripts/release-order.test.ts` checks
 # that this workflow starts only on a `v*` tag push or a dispatch, that a dispatch at any
@@ -74,8 +77,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Only a commit on main is released. A tag on a branch commit stops here, before the
-      # approval screen, which shows the tag but not its branch.
+      # Only a commit on main is released. With no reviewer on `npm` since ADR 0080, this
+      # step and the next one are what stop a tag pushed by hand on the wrong commit.
       - name: the tagged commit is on main
         env:
           TAG: ${{ github.ref_name }}
