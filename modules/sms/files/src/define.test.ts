@@ -208,3 +208,43 @@ describe("defineSms: a raw provider throw", () => {
     );
   });
 });
+
+describe("defineSms: delivery status", () => {
+  it("answers unknown (unsupported) when the provider has no lookup", async () => {
+    const client = clientFor(recorder("console").provider);
+    assert.deepEqual(await client.status("m-1"), {
+      status: "unknown",
+      reason: "unsupported",
+    });
+  });
+
+  it("passes the env and the id to the provider and returns its report unchanged", async () => {
+    const asked: [unknown, string][] = [];
+    const report = {
+      status: "delivered" as const,
+      text: "delivered",
+      deliveredAt: new Date("2026-12-22T10:00:00Z"),
+    };
+    const client = clientFor({
+      ...recorder("gateway").provider,
+      status(env, messageId) {
+        asked.push([env.SMS_PROVIDER, messageId]);
+        return Promise.resolve(report);
+      },
+    });
+
+    assert.equal(await client.status("m-7"), report);
+    assert.deepEqual(asked, [["gateway", "m-7"]]);
+  });
+
+  it("answers unknown (request_failed) when the provider's lookup throws", async () => {
+    const client = clientFor({
+      ...recorder("bespoke").provider,
+      status: () => Promise.reject(new TypeError("fetch failed")),
+    });
+    assert.deepEqual(await client.status("m-1"), {
+      status: "unknown",
+      reason: "request_failed",
+    });
+  });
+});

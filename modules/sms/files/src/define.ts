@@ -1,6 +1,7 @@
 import { SmsError } from "./provider";
 import { countSegments } from "./segments";
 import type {
+  SmsDeliveryReport,
   SmsEnv,
   SmsMessage,
   SmsProvider,
@@ -10,7 +11,8 @@ import type {
 
 // The provider registry and the `createSms(env)` factory behind it. This file holds
 // everything that is true of *every* provider — selection, recipient validation, sender
-// resolution, segment estimation — so a provider module only ever ships a `send()`.
+// resolution, segment estimation, the fallback of a missing delivery lookup — so a provider
+// module ships a `send()` and, when its vendor has one, a `status()`.
 
 export interface SmsConfig {
   providers: SmsProvider[];
@@ -21,6 +23,12 @@ export interface SmsClient {
   /** The selected provider's name — handy in logs and in a `doctor` check. */
   provider: string;
   send(message: SmsMessage): Promise<SmsResult>;
+  /**
+   * Ask the selected provider what became of `messageId`, the id `send()` returned. Answers
+   * `unknown` when the provider has no lookup, and when its lookup throws: a delivery check
+   * is a report, so it never fails the caller (ADR 0079).
+   */
+  status(messageId: string): Promise<SmsDeliveryReport>;
 }
 
 export interface SmsRegistry {
@@ -82,6 +90,18 @@ export function defineSms(config: SmsConfig): SmsRegistry {
                 cause: error,
               }
             );
+          }
+        },
+        async status(messageId: string): Promise<SmsDeliveryReport> {
+          if (provider.status === undefined) {
+            return { status: "unknown", reason: "unsupported" };
+          }
+          try {
+            return await provider.status(env, messageId);
+          } catch {
+            // A provider written in a consumer's project may throw where the contract says
+            // it answers. The check still answers, without guessing.
+            return { status: "unknown", reason: "request_failed" };
           }
         },
       };

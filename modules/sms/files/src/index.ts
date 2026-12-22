@@ -8,6 +8,9 @@ export { SmsError } from "./provider";
 export type {
   ResolvedSmsMessage,
   SmsContent,
+  SmsDeliveryReport,
+  SmsDeliveryStatus,
+  SmsDeliveryUnknownReason,
   SmsEnv,
   SmsErrorCode,
   SmsErrorOptions,
