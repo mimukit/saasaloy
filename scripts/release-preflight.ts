@@ -19,7 +19,9 @@
 // value is the full HEAD SHA. `.github/workflows/release.yml` sets it in the approved job,
 // because its `preflight` job ran both on that commit and the smoke needs a runner of its
 // own (ADR 0073). A value that differs from HEAD fails, because the commit changed after
-// those checks ran.
+// those checks ran, unless HEAD is a fast-forward of it that changed only release-neutral
+// paths, such as a plan or a QA plan that landed during the approval wait (ADR 0080,
+// `scripts/release-main-moved.ts`).
 //
 // The update-note check reads the commits since the last tag. A breaking commit must add a
 // file under an `update-notes/` folder, or opt out with `Update-Note: none (<reason>)`, or
@@ -51,7 +53,7 @@
 // command: a stale page is information, and only a person can tell whether its text is wrong.
 // The site deploys the pages at the tag, so the release is the last point to read them.
 //
-// Imports node: builtins, six sibling scripts and the benchmark's release reader. Node 24 strips the types, so there is no
+// Imports node: builtins, seven sibling scripts and the benchmark's release reader. Node 24 strips the types, so there is no
 // build step; `pnpm typecheck` checks it via tsconfig.scripts.json.
 
 import { spawnSync } from "node:child_process";
@@ -59,6 +61,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Git, LoggedCommit } from "./changelog-update-notes.ts";
 import { benchBriefs, benchmarkMessage, checkBenchmark } from "./bench-gate.ts";
+import { checkMovedMain } from "./release-main-moved.ts";
 import {
   readBenchNeeds,
   readBenchReports,
@@ -383,8 +386,8 @@ export function unpublishedTagMessage(name: string, tag: string): string {
   const version = tag.replace(/^v/, "");
   return [
     `${name}@${version} is not on npm, but the tag ${tag} exists.`,
-    "  The publish.yml run for that tag did not finish: it waits for approval in the",
-    "  `npm` environment, or it failed. Approve or rerun it on GitHub (CONTRIBUTING.md,",
+    "  The publish.yml run for that tag did not finish: it still runs, it failed, or it",
+    "  never started. Rerun or start it on GitHub (CONTRIBUTING.md,",
     `  "If the publish fails"), check \`npm view ${name}@${version} version\`, then start`,
     "  the release again. A new release on top would skip that version on npm.",
   ].join("\n");
@@ -519,12 +522,22 @@ async function main(): Promise<void> {
   step(`main is in sync with origin at ${local}`);
 
   const head = capture(["rev-parse", "HEAD"], "git rev-parse HEAD");
-  const verified = verifiedSha(process.env, head);
+  let verified = verifiedSha(process.env, head);
   if (verified === "mismatch") {
-    fail(
-      "the verified commit is not HEAD",
-      verifiedShaMessage(process.env[VERIFIED_SHA_ENV] ?? "", head)
-    );
+    const checked = (process.env[VERIFIED_SHA_ENV] ?? "").trim();
+    const moved = checkMovedMain(root, checked, head);
+    if (!moved.ok) {
+      // A full SHA that git can compare gets the moved-main reason; anything else gets
+      // the plain mismatch.
+      fail(
+        "the verified commit is not HEAD",
+        /^[0-9a-f]{40}$/.test(checked)
+          ? moved.message
+          : verifiedShaMessage(checked, head)
+      );
+    }
+    step(moved.message);
+    verified = "match";
   }
 
   // --- Does every breaking commit carry an update note? -----------------------------
@@ -639,7 +652,7 @@ async function main(): Promise<void> {
 
   if (verified === "match") {
     step(
-      `${VERIFIED_SHA_ENV}=${head} — the gate and the smoke ran on this commit in an earlier job`
+      `${VERIFIED_SHA_ENV} is set — the gate and the smoke ran in an earlier job on ${(process.env[VERIFIED_SHA_ENV] ?? "").trim()}`
     );
     console.log("release-preflight: clear to release.");
     return;

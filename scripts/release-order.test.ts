@@ -11,11 +11,12 @@
 //
 // The second half parses `.github/workflows/publish.yml` and checks that it starts only on
 // a `v*` tag push or a dispatch that it refuses at any other ref, and that its publish job
-// runs only in the `npm` environment, the one with the owner as required reviewer. The
-// third half parses `.github/workflows/release.yml` (ADR 0073) and checks that only its
+// runs only in the `npm` environment, the one the trusted publisher names. The third half
+// parses `.github/workflows/release.yml` (ADR 0073, ADR 0080) and checks that only its
 // approved job in the `release` environment can push or read the Cloudflare token, that it
-// never mints an OIDC token, and that it hands the publish to `publish.yml`. Run it with
-// `pnpm test:scripts`.
+// never mints an OIDC token, that one release job runs at a time without holding back a
+// new preflight, and that it hands the publish to `publish.yml` only after release-it ran.
+// Run it with `pnpm test:scripts`.
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -144,6 +145,8 @@ describe("the release-it dry run", () => {
 });
 
 interface Step {
+  id?: string;
+  if?: string;
   name?: string;
   uses?: string;
   run?: string;
@@ -152,6 +155,7 @@ interface Step {
 
 interface Job {
   environment?: unknown;
+  concurrency?: unknown;
   permissions?: unknown;
   needs?: unknown;
   steps?: Step[];
@@ -159,6 +163,7 @@ interface Job {
 
 interface Workflow {
   on?: unknown;
+  concurrency?: unknown;
   jobs?: Record<string, Job>;
 }
 
@@ -242,6 +247,9 @@ describe("publish.yml", () => {
 });
 
 describe("release.yml", () => {
+  // A GitHub Actions expression, not a JS template.
+  // oxlint-disable-next-line no-template-curly-in-string
+  const CHECKED_SHA = "${{ needs.preflight.outputs.sha }}";
   const text = readFileSync(RELEASE_WORKFLOW, "utf-8");
   const workflow = parse(text) as Workflow;
   const jobs = Object.entries(workflow.jobs ?? {});
@@ -294,13 +302,35 @@ describe("release.yml", () => {
   it("skips the gate only for the commit the preflight checked", () => {
     const steps = workflow.jobs?.release?.steps ?? [];
     const releaseIt = steps.find((step) => step.name === "release-it");
-    assert.equal(
-      releaseIt?.env?.SAASALOY_RELEASE_VERIFIED_SHA,
-      // A GitHub Actions expression, not a JS template.
-      // oxlint-disable-next-line no-template-curly-in-string
-      "${{ needs.preflight.outputs.sha }}"
-    );
+    assert.equal(releaseIt?.env?.SAASALOY_RELEASE_VERIFIED_SHA, CHECKED_SHA);
     assert.doesNotMatch(JSON.stringify(workflow), /SAASALOY_RELEASE_SKIP_GATE/);
+  });
+
+  // A workflow-level group made a new run's preflight wait for an old run's approval, and
+  // the v0.16.0 release lost eight minutes and one approval to it (ADR 0080).
+  it("runs one release job at a time and never queues a preflight", () => {
+    assert.equal(workflow.concurrency, undefined);
+    assert.equal(workflow.jobs?.preflight?.concurrency, undefined);
+    assert.deepEqual(workflow.jobs?.release?.concurrency, {
+      group: "release",
+      "cancel-in-progress": false,
+    });
+  });
+
+  it("checks a moved main with release-main-moved.ts before the install", () => {
+    const steps = workflow.jobs?.release?.steps ?? [];
+    const movedAt = steps.findIndex((step) =>
+      (step.run ?? "").includes('node scripts/release-main-moved.ts "$CHECKED"')
+    );
+    const installAt = steps.findIndex(
+      (step) => step.run === "pnpm install --frozen-lockfile"
+    );
+    assert.ok(movedAt !== -1, "the release job does not check a moved main");
+    assert.ok(
+      installAt > movedAt,
+      "the moved-main check runs after the install"
+    );
+    assert.equal(steps[movedAt]?.env?.CHECKED, CHECKED_SHA);
   });
 
   it("dispatches publish.yml at the tag after the release", () => {
@@ -311,6 +341,21 @@ describe("release.yml", () => {
     );
     assert.ok(releaseAt !== -1, "release.yml has no release-it step");
     assert.ok(publishAt > releaseAt, "release.yml does not start publish.yml");
+  });
+
+  // After a failed guard step, release-it is skipped and the dispatch has nothing to start.
+  it("starts publish.yml only when release-it ran", () => {
+    const steps = workflow.jobs?.release?.steps ?? [];
+    const releaseIt = steps.find((step) => step.name === "release-it");
+    const publish = steps.find((step) =>
+      (step.run ?? "").includes("gh workflow run publish.yml")
+    );
+    assert.equal(releaseIt?.id, "release_it");
+    const condition = publish?.if ?? "";
+    assert.match(condition, /!cancelled\(\)/);
+    assert.match(condition, /steps\.release_it\.outcome == 'success'/);
+    assert.match(condition, /steps\.release_it\.outcome == 'failure'/);
+    assert.doesNotMatch(condition, /always\(\)/);
   });
 
   it("pins every action to a 40-character commit SHA", () => {

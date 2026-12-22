@@ -114,4 +114,4 @@ live here. Third-party module identity is still moving:
 named. The grammar as it stands today is in
 [the reference](../reference.md#module-coordinates).
 
-_Verified against `main`@`98976737` on 2026-12-17._
+_Verified against `main`@`bfdd7a59` on 2026-12-22._
