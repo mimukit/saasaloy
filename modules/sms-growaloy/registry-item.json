@@ -2,14 +2,14 @@
   "$schema": "https://saasaloy.dev/schemas/registry-item.schema.json",
   "name": "sms-growaloy",
   "type": "saasaloy:feature",
-  "description": "An sms provider on the Growaloy gateway for Bangladeshi numbers, with idempotent sends; needs a Growaloy organization.",
+  "description": "An sms provider on the Growaloy gateway for Bangladeshi numbers, with idempotent sends and a delivery status lookup; needs a Growaloy organization.",
   "stage": "scale",
   "needs": ["vendor-account"],
   "requires": { "saasaloy": ">=0.13.0" },
   "dependsOn": ["sms"],
   "dependencies": [],
   "envVars": {
-    "GROWALOY_API_KEY": "Required while SMS_PROVIDER=growaloy, and may stay blank under any other provider. Growaloy API key, from Settings > API keys in the Growaloy app; give it the messages:write scope only. The provider sends it as a Bearer header. Read from apps/api/.env in local dev (saasaloy env, then pnpm env:setup) and from a Workers secret (`wrangler secret put GROWALOY_API_KEY`) in production. Unset, every send through this provider throws SmsError(\"provider_error\") before the request is built; set but wrong, the gateway rejects the send and it surfaces as SmsError(\"account_error\") with providerCode \"unauthorized\". Until Growaloy approves the organization's verification, every real send surfaces as SmsError(\"account_error\") with providerCode \"verification_required\".",
+    "GROWALOY_API_KEY": "Required while SMS_PROVIDER=growaloy, and may stay blank under any other provider. Growaloy API key, from Settings > API keys in the Growaloy app; give it the messages:write scope (send) and the messages:read scope (delivery status lookup), and no other. The provider sends it as a Bearer header. Read from apps/api/.env in local dev (saasaloy env, then pnpm env:setup) and from a Workers secret (`wrangler secret put GROWALOY_API_KEY`) in production. Unset, every send through this provider throws SmsError(\"provider_error\") before the request is built; set but wrong, the gateway rejects the send and it surfaces as SmsError(\"account_error\") with providerCode \"unauthorized\". Without messages:read, every status() lookup answers unknown with httpStatus 403. Until Growaloy approves the organization's verification, every real send surfaces as SmsError(\"account_error\") with providerCode \"verification_required\".",
     "GROWALOY_API_URL": "Base URL of the Growaloy API, host only, without a trailing path. Optional: it defaults to https://api.growaloy.com, and the provider appends /v1/messages. Set it only to a test host. The provider sends the Bearer key to whatever host this names, so point it only at a host you trust."
   },
   "envRequiredWhen": {

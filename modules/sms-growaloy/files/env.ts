@@ -10,7 +10,7 @@ export const growaloyEnvPreset = definePreset({
       .min(1)
       .optional()
       .describe(
-        "Growaloy API key with the messages:write scope, from Settings > API keys. Sent as a Bearer header."
+        "Growaloy API key with the messages:write and messages:read scopes, from Settings > API keys. Sent as a Bearer header."
       ),
     GROWALOY_API_URL: z
       .url()
