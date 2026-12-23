@@ -22,7 +22,7 @@
     "lint:css": "stylelint \"**/*.css\" --max-warnings 0",
     "lint:fix": "oxlint -c oxlint.config.mjs --type-aware --fix packages/cli/src scripts && oxlint -c oxlint.config.mjs --fix . && stylelint \"**/*.css\" --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "format:check": "prettier --check --cache --cache-strategy content .",
     "format:check:cached": "prettier --check --cache --cache-strategy content .",
     "typecheck": "pnpm run typecheck:scripts && turbo run typecheck",
     "typecheck:scripts": "tsc -p tsconfig.scripts.json",
