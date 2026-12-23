@@ -183,7 +183,7 @@ The linter is **[oxlint](https://oxc.rs)** configured from **[Ultracite](https:/
   1. `lint:types` — oxlint with `--type-aware` over `packages/config/src`, `packages/env/src`, `packages/tooling/src` and `packages/ui/src`
   2. `lint:code` — oxlint over everything, no type information
   3. `lint:css` — Stylelint over `**/*.css`
-  4. `format:check` — `prettier --check .`
+  4. `format:check` — `prettier --check --cache --cache-strategy content .`
 - `pnpm lint:fix` — passes 1-3 with `--fix`: the type-aware oxlint invocation over the same four folders, the plain one over everything, then Stylelint. **Never** add `--fix-suggestions`: it rewrites `a[i++]` to `a[i += 1]`, which is a different program.
 - `pnpm format` — `prettier --write .`
 - `pnpm typecheck` — `turbo run typecheck --concurrency=4`, which runs `tsc` in each workspace, four at a time, and it must pass before you commit.
