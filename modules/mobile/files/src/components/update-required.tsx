@@ -1,8 +1,9 @@
 import * as Application from "expo-application";
-import { Linking, Platform, Text, View } from "react-native";
+import { Linking, Platform, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button } from "@mobile/components/button";
 import { Icon } from "@mobile/components/icon";
+import { Button } from "@mobile/components/ui/button";
+import { Text } from "@mobile/components/ui/text";
 import { storeUrl } from "@mobile/lib/version-gate";
 
 /** The screen an installed build below the api's minimum shows instead of the app. */
@@ -23,9 +24,12 @@ export function UpdateRequired() {
       {url ? (
         <View className="w-full">
           <Button
-            label="Open Play Store"
+            size="lg"
+            className="h-12 rounded-lg sm:h-12"
             onPress={() => Linking.openURL(url)}
-          />
+          >
+            <Text>Open Play Store</Text>
+          </Button>
         </View>
       ) : null}
     </SafeAreaView>

@@ -38,6 +38,16 @@ accepted. Extends [ADR 0020](0020-adr-capability-owns-its-vendor-packages-2026-0
 - Expo Go is not a supported client. `expo()` trusts `exp://` only when `NODE_ENV` is `development`, which Workers do not set. A project tests on an EAS `development` build that uses the app scheme.
 - The EAS `development` build is not proven yet: it needs the owner's Expo account. The owner runs `pnpm dlx eas-cli@28.2.0 build --profile development --platform android` in `apps/mobile`.
 
+## Amendment 2026-12-23: shadcn-named components and one design contract
+
+The owner asked for one style across the web and mobile apps. The mobile primitives in `apps/mobile/src/components/ui/` are now copies of React Native Reusables' `nativewind` components (`Button`, `Card`, `Input`, `Label`, `Skeleton`, `Text`), owned by the project under the MIT notice beside them. They keep the shadcn names and variants that `packages/ui` uses. The `destructive` button takes the web button's classes, a red tint with red text, in place of Reusables' solid fill. `class-variance-authority`, `clsx` and `tailwind-merge` are pinned to the versions `packages/ui` pins, and `@rn-primitives/label` and `@rn-primitives/slot` are pinned at 1.5.2.
+
+Reusables builds that registry for NativeWind 4 and Tailwind 3, and this app runs NativeWind 5 and Tailwind 4. A spike on 2026-12-23 proved that the copies typecheck, lint and bundle for Android (`expo export --platform android` exit 0). It did not prove how they render, because the box has no emulator. That check joins the phone acceptance in the QA plan.
+
+The module ships `apps/mobile/DESIGN.md`. It records the tokens of `packages/ui/src/styles/brand.css`, which `apps/mobile/global.css` imports, and fingerprints that file, so a token change makes both the web and the mobile contract stale. `scripts/mobile-tokens.test.ts` fails on a colour literal or a palette class in the mobile source.
+
+Considered: writing the primitives by hand to the shadcn API (no new dependency, but a second set of class strings to keep level with the web), and a cross-platform kit such as Tamagui (one component set for both apps, but it replaces the shadcn layer the web apps use).
+
 ## References
 
 Plan: [`0137-plan-mobile-app-modules-2026-12-11.md`](../plans/0137-plan-mobile-app-modules-2026-12-11.md). Research: [`0021-research-mobile-toolchain-2026-12-11.md`](../research/0021-research-mobile-toolchain-2026-12-11.md). Prior: [ADR 0016](0016-adr-in-script-cooldown-gate-for-invisible-manifests-2026-07-24.md), [ADR 0020](0020-adr-capability-owns-its-vendor-packages-2026-07-24.md), [ADR 0050](0050-adr-client-and-admin-sessions-are-two-auth-instances-2026-10-23.md). Code: `modules/auth/files/src/client.ts`, `modules/auth/files/src/auth.ts`, `modules/app/files/src/lib/api.ts`.

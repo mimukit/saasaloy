@@ -2,11 +2,17 @@ import { config } from "@repo/config";
 import { email as emailSchema } from "@repo/validators/common";
 import { Link } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, Text, View } from "react-native";
-import { Button } from "@mobile/components/button";
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  View,
+} from "react-native";
 import { ErrorBanner } from "@mobile/components/error-banner";
 import { Screen } from "@mobile/components/screen";
 import { TextField } from "@mobile/components/text-field";
+import { Button } from "@mobile/components/ui/button";
+import { Text } from "@mobile/components/ui/text";
 import { auth } from "@mobile/lib/auth";
 import { useSession } from "@mobile/lib/session";
 
@@ -92,7 +98,21 @@ export default function SignUp() {
           textContentType="newPassword"
           onSubmitEditing={submit}
         />
-        <Button label="Create account" loading={loading} onPress={submit} />
+        <Button
+          size="lg"
+          className="h-12 rounded-lg sm:h-12"
+          aria-busy={loading}
+          disabled={loading}
+          onPress={submit}
+        >
+          {loading ? (
+            <ActivityIndicator
+              size="small"
+              className="text-primary-foreground"
+            />
+          ) : null}
+          <Text>Create account</Text>
+        </Button>
         <View className="flex-row justify-center gap-1">
           <Text className="text-muted-foreground">
             Already have an account?

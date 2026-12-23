@@ -42,7 +42,7 @@ pnpm install
 
 ## Files and workspaces it writes
 
-- Workspace `apps/mobile`, 38 files.
+- Workspace `apps/mobile`, 45 files.
   - Alias `@mobile` points at `apps/mobile/src`.
 Files:
 - `@config/sections/mobile.ts`
@@ -100,7 +100,9 @@ The toolchain is recorded in ADR 0081: Expo SDK 58, React Native 0.88, NativeWin
 | The Expo app (`package.json`, `app.config.ts`, `metro.config.mjs`, `postcss.config.mjs`, `global.css`, `tsconfig.json`) | `apps/mobile/` |
 | Routes: `_layout.tsx`, `sign-in.tsx`, `sign-up.tsx`, `(tabs)/_layout.tsx`, `(tabs)/index.tsx`, `(tabs)/settings.tsx` | `apps/mobile/src/app/` |
 | The auth client, the session, the api client, the version gate | `apps/mobile/src/lib/` |
-| Buttons, fields, cards, skeletons, the update-required screen | `apps/mobile/src/components/` |
+| The shadcn-named primitives (`Button`, `Card`, `Input`, `Label`, `Skeleton`, `Text`) | `apps/mobile/src/components/ui/` |
+| Fields, card rows, the error banner, the update-required screen | `apps/mobile/src/components/` |
+| The design contract | `apps/mobile/DESIGN.md` |
 | The tab list and the `mobile.nav` table | `apps/mobile/src/navigation/nav.ts`, `nav.generated.ts` |
 | The `mobile` config section | `packages/config/src/sections/mobile.ts` |
 | `GET /mobile/version` | `apps/api/src/routes/mobile.ts` |
@@ -165,7 +167,9 @@ To give a screen a tab, add a row to the tab list:
 
 `name` is the screen file's name under `(tabs)/`. `icon` is a Feather glyph name from `@expo/vector-icons` (the set lucide forked from); a name Feather does not have fails `pnpm typecheck`. Never edit `nav.generated.ts`: the CLI writes it on every run.
 
-Build a screen from the parts in `src/components/`: `Screen` (safe area and scroll), `Card` and `CardRow`, `TextField`, `Button` (with `loading`), `ErrorBanner`, `Skeleton` for a loading state, and `Icon` for a glyph that takes a text colour class. Paint with the brand's semantic classes (`bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-primary`, `text-destructive`), never a palette step or a colour literal, so dark mode follows the device.
+Read `apps/mobile/DESIGN.md` before you write mobile UI. The mobile app uses the web app's tokens from `packages/ui/src/styles/brand.css`, and its primitives in `src/components/ui/` carry the shadcn names and variants: `Button`, `Card` with its parts, `Input`, `Label`, `Skeleton` and `Text`. They are copied from React Native Reusables and owned by the project, with the license in `src/components/ui/NOTICE.md`. A new primitive is copied from Reusables into the same folder under its shadcn name. Never import a component from `@repo/ui`, because those components render HTML.
+
+Build a screen from `Screen` (safe area and scroll), the `ui` primitives, and the app's own parts in `src/components/`: `TextField` (a `Label` over an `Input`), `CardRow`, `ErrorBanner`, and `Icon` for a glyph that takes a text colour class. Put a button's label inside it as a `Text`, so the label takes the variant's colour. A button that waits on a request is `disabled`, sets `aria-busy` and shows an `ActivityIndicator`. Paint with the brand's semantic classes (`bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-primary`, `text-destructive`), never a palette step or a colour literal, so dark mode follows the device.
 
 #### App identity
 

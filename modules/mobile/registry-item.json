@@ -157,8 +157,16 @@
           "target": "nativewind-env.d.ts"
         },
         {
+          "path": "files/DESIGN.md",
+          "target": "DESIGN.md"
+        },
+        {
           "path": "files/src/api-types.d.ts",
           "target": "src/api-types.d.ts"
+        },
+        {
+          "path": "files/src/app/_layout.tsx",
+          "target": "src/app/_layout.tsx"
         },
         {
           "path": "files/src/app/(tabs)/_layout.tsx",
@@ -173,10 +181,6 @@
           "target": "src/app/(tabs)/settings.tsx"
         },
         {
-          "path": "files/src/app/_layout.tsx",
-          "target": "src/app/_layout.tsx"
-        },
-        {
           "path": "files/src/app/sign-in.tsx",
           "target": "src/app/sign-in.tsx"
         },
@@ -185,12 +189,8 @@
           "target": "src/app/sign-up.tsx"
         },
         {
-          "path": "files/src/components/button.tsx",
-          "target": "src/components/button.tsx"
-        },
-        {
-          "path": "files/src/components/card.tsx",
-          "target": "src/components/card.tsx"
+          "path": "files/src/components/card-row.tsx",
+          "target": "src/components/card-row.tsx"
         },
         {
           "path": "files/src/components/error-banner.tsx",
@@ -205,12 +205,36 @@
           "target": "src/components/screen.tsx"
         },
         {
-          "path": "files/src/components/skeleton.tsx",
-          "target": "src/components/skeleton.tsx"
-        },
-        {
           "path": "files/src/components/text-field.tsx",
           "target": "src/components/text-field.tsx"
+        },
+        {
+          "path": "files/src/components/ui/button.tsx",
+          "target": "src/components/ui/button.tsx"
+        },
+        {
+          "path": "files/src/components/ui/card.tsx",
+          "target": "src/components/ui/card.tsx"
+        },
+        {
+          "path": "files/src/components/ui/input.tsx",
+          "target": "src/components/ui/input.tsx"
+        },
+        {
+          "path": "files/src/components/ui/label.tsx",
+          "target": "src/components/ui/label.tsx"
+        },
+        {
+          "path": "files/src/components/ui/NOTICE.md",
+          "target": "src/components/ui/NOTICE.md"
+        },
+        {
+          "path": "files/src/components/ui/skeleton.tsx",
+          "target": "src/components/ui/skeleton.tsx"
+        },
+        {
+          "path": "files/src/components/ui/text.tsx",
+          "target": "src/components/ui/text.tsx"
         },
         {
           "path": "files/src/components/update-required.tsx",
@@ -221,60 +245,72 @@
           "target": "src/components/version-gate.tsx"
         },
         {
-          "path": "files/src/env.ts",
-          "target": "src/env.ts"
-        },
-        {
           "path": "files/src/env-preset.ts",
           "target": "src/env-preset.ts"
+        },
+        {
+          "path": "files/src/env.ts",
+          "target": "src/env.ts"
         },
         {
           "path": "files/src/lib/api.ts",
           "target": "src/lib/api.ts"
         },
         {
-          "path": "files/src/lib/app-variant.ts",
-          "target": "src/lib/app-variant.ts"
-        },
-        {
           "path": "files/src/lib/app-variant.vitest.ts",
           "target": "src/lib/app-variant.test.ts",
-          "when": { "testing": true }
+          "when": {
+            "testing": true
+          }
+        },
+        {
+          "path": "files/src/lib/app-variant.ts",
+          "target": "src/lib/app-variant.ts"
         },
         {
           "path": "files/src/lib/auth.ts",
           "target": "src/lib/auth.ts"
         },
         {
+          "path": "files/src/lib/initials.vitest.ts",
+          "target": "src/lib/initials.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/lib/initials.ts",
           "target": "src/lib/initials.ts"
         },
         {
-          "path": "files/src/lib/initials.vitest.ts",
-          "target": "src/lib/initials.test.ts",
-          "when": { "testing": true }
+          "path": "files/src/lib/session-storage.vitest.ts",
+          "target": "src/lib/session-storage.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/lib/session-storage.ts",
           "target": "src/lib/session-storage.ts"
         },
         {
-          "path": "files/src/lib/session-storage.vitest.ts",
-          "target": "src/lib/session-storage.test.ts",
-          "when": { "testing": true }
-        },
-        {
           "path": "files/src/lib/session.tsx",
           "target": "src/lib/session.tsx"
         },
         {
-          "path": "files/src/lib/version-gate.ts",
-          "target": "src/lib/version-gate.ts"
+          "path": "files/src/lib/utils.ts",
+          "target": "src/lib/utils.ts"
         },
         {
           "path": "files/src/lib/version-gate.vitest.ts",
           "target": "src/lib/version-gate.test.ts",
-          "when": { "testing": true }
+          "when": {
+            "testing": true
+          }
+        },
+        {
+          "path": "files/src/lib/version-gate.ts",
+          "target": "src/lib/version-gate.ts"
         },
         {
           "path": "files/src/navigation/nav.ts",

@@ -1,8 +1,9 @@
 import * as Application from "expo-application";
 import { useState } from "react";
-import { Text, useColorScheme, View } from "react-native";
-import { Button } from "@mobile/components/button";
+import { ActivityIndicator, useColorScheme, View } from "react-native";
 import { Screen } from "@mobile/components/screen";
+import { Button } from "@mobile/components/ui/button";
+import { Text } from "@mobile/components/ui/text";
 import { initialsOf } from "@mobile/lib/initials";
 import { useSession } from "@mobile/lib/session";
 
@@ -59,11 +60,18 @@ export default function Settings() {
       <Row label="About" value={version} />
       <View className="pt-6">
         <Button
-          label="Sign out"
           variant="destructive"
-          loading={leaving}
+          size="lg"
+          className="h-12 rounded-lg sm:h-12"
+          aria-busy={leaving}
+          disabled={leaving}
           onPress={leave}
-        />
+        >
+          {leaving ? (
+            <ActivityIndicator size="small" className="text-destructive" />
+          ) : null}
+          <Text>Sign out</Text>
+        </Button>
       </View>
     </Screen>
   );

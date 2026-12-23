@@ -1,9 +1,16 @@
 import * as Application from "expo-application";
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
-import { Card, CardRow } from "@mobile/components/card";
+import { View } from "react-native";
+import { CardRow } from "@mobile/components/card-row";
 import { Screen } from "@mobile/components/screen";
-import { Skeleton } from "@mobile/components/skeleton";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@mobile/components/ui/card";
+import { Skeleton } from "@mobile/components/ui/skeleton";
+import { Text } from "@mobile/components/ui/text";
 import { api, fetchMinBuild } from "@mobile/lib/api";
 import { useSession } from "@mobile/lib/session";
 
@@ -82,35 +89,41 @@ export default function Home() {
       <Text className="text-foreground text-3xl font-bold">
         Welcome back, {firstName}
       </Text>
-      <Card title="Your account">
-        <Text className="text-muted-foreground text-sm">
-          {session.user.email}
-        </Text>
-        <Text className="text-muted-foreground text-sm">
-          Member since {memberSince}
-        </Text>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Your account</CardTitle>
+        </CardHeader>
+        <CardContent className="gap-2">
+          <Text variant="muted">{session.user.email}</Text>
+          <Text variant="muted">Member since {memberSince}</Text>
+        </CardContent>
       </Card>
-      <Card title="From the api">
-        {facts ? (
-          <>
-            <CardRow first label="Status" value={facts.status} />
-            <CardRow
-              label="Minimum build"
-              value={
-                facts.minBuild === null ? "Unknown" : String(facts.minBuild)
-              }
-            />
-            <CardRow
-              label="This build"
-              value={Application.nativeBuildVersion ?? "Development"}
-            />
-          </>
-        ) : (
-          <Text className="text-muted-foreground text-sm">
-            The api cannot be reached. Check the connection and open the app
-            again.
-          </Text>
-        )}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">From the api</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {facts ? (
+            <>
+              <CardRow first label="Status" value={facts.status} />
+              <CardRow
+                label="Minimum build"
+                value={
+                  facts.minBuild === null ? "Unknown" : String(facts.minBuild)
+                }
+              />
+              <CardRow
+                label="This build"
+                value={Application.nativeBuildVersion ?? "Development"}
+              />
+            </>
+          ) : (
+            <Text variant="muted">
+              The api cannot be reached. Check the connection and open the app
+              again.
+            </Text>
+          )}
+        </CardContent>
       </Card>
     </Screen>
   );

@@ -1,5 +1,6 @@
 import { Tabs } from "expo-router";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "@mobile/components/ui/text";
 import { Icon } from "@mobile/components/icon";
 import { TABS } from "@mobile/navigation/nav";
 import type { TabIcon } from "@mobile/navigation/nav";

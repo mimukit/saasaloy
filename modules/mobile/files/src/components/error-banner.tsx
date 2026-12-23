@@ -1,4 +1,5 @@
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "@mobile/components/ui/text";
 import { Icon } from "@mobile/components/icon";
 
 /** A form-level error, such as a refused sign-in. */
