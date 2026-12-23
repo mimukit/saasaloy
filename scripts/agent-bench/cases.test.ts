@@ -69,11 +69,11 @@ describe("the repo's cases", () => {
     assert.deepEqual(problems, []);
   });
 
-  it("load, and cover all 66 module folders", () => {
+  it("load, and cover all 67 module folders", () => {
     const cases = loadCases(ROOT, MVP_MODULES);
     const covered = new Set(cases.flatMap((testCase) => testCase.modules));
     const folders = moduleFolders(ROOT);
-    assert.equal(folders.length, 66);
+    assert.equal(folders.length, 67);
     assert.deepEqual(
       folders.filter((name) => !covered.has(name)),
       []
