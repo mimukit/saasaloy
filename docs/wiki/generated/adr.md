@@ -83,10 +83,9 @@
 | 0073 | [The CLI release runs in a dispatched, approved workflow](../../adr/0073-adr-the-cli-release-runs-in-a-dispatched-approved-workflow-2026-12-07.md) | accepted |
 | 0074 | [A release reads selection, wiring and spine results from the agent benchmark](../../adr/0074-adr-a-release-reads-selection-wiring-and-spine-results-from-the-agent-benchmark-2026-12-08.md) | accepted |
 | 0075 | [An API-key scope travels as `metadata.scope`](../../adr/0075-adr-an-api-key-scope-travels-as-metadata-2026-09-09.md) | accepted |
-| 0075 | [The mobile app runs on Expo 58, NativeWind 5 and the Better Auth Expo plugin](../../adr/0075-adr-the-mobile-app-runs-on-expo-58-nativewind-5-and-the-better-auth-expo-plugin-2026-12-11.md) | accepted |
 | 0076 | [`update` never writes a file it did not write](../../adr/0076-adr-update-never-writes-a-file-it-did-not-write-2026-09-09.md) | accepted |
 | 0077 | [The running CLI serves its own base skills](../../adr/0077-adr-the-running-cli-serves-its-own-base-skills-2026-11-19.md) | accepted |
 | 0078 | [An sms send carries an optional idempotency key](../../adr/0078-adr-an-sms-send-carries-an-optional-idempotency-key-2026-12-16.md) | accepted |
 | 0079 | [An sms provider may answer a delivery status lookup](../../adr/0079-adr-an-sms-provider-may-answer-a-delivery-status-lookup-2026-12-22.md) | accepted |
 | 0080 | [A release takes one approval](../../adr/0080-adr-a-release-takes-one-approval-2026-12-22.md) | accepted |
-| 0082 | [A dev env:setup generates a blank signing secret, and production never gets one](../../adr/0082-adr-env-setup-generates-a-local-signing-secret-2026-12-24.md) | accepted |
+| 0081 | [The mobile app runs on Expo 58, NativeWind 5 and the Better Auth Expo plugin](../../adr/0081-adr-the-mobile-app-runs-on-expo-58-nativewind-5-and-the-better-auth-expo-plugin-2026-12-11.md) | accepted |

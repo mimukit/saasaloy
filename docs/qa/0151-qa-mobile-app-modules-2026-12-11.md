@@ -407,8 +407,8 @@ node packages/env/scripts/env-setup.ts --example && pnpm --filter @repo/web buil
 - ✅ `mobile:env:sync --dry-run` with a `.env.prod` that also holds `BETTER_AUTH_SECRET` → exit 0, three `eas env:create` lines (development, preview, production), each for `EXPO_PUBLIC_API_URL` only. The secret value appears 0 times. Covers C18.
 - ✅ `mobile:env:sync --dry-run` with no `.env.prod` → exit 1, "packages/env/.env.prod does not exist", and no command runs.
 - ✅ Web build with two fingerprints and `androidPackage: "com.acme.qa437"` in `project.ts` → exit 0, `dist/client/.well-known/assetlinks.json` holds `package_name: com.acme.qa437` and both fingerprints in upper-case colon form. `expo config` reads the same package. Covers C19.
-- ✅ Research doc `docs/research/0020-research-mobile-toolchain-2026-12-11.md` answers each spike question with commands and output. Covers C8.
-- ✅ ADR `docs/adr/0075-adr-the-mobile-app-runs-on-expo-58-nativewind-5-and-the-better-auth-expo-plugin-2026-12-11.md` records the toolchain shape. Covers C9.
+- ✅ Research doc `docs/research/0021-research-mobile-toolchain-2026-12-11.md` answers each spike question with commands and output. Covers C8.
+- ✅ ADR `docs/adr/0081-adr-the-mobile-app-runs-on-expo-58-nativewind-5-and-the-better-auth-expo-plugin-2026-12-11.md` records the toolchain shape. Covers C9.
 - ✅ `modules/mobile/skills/saasaloy-mobile/SKILL.md` states the store billing rule for digital goods and the tailnet dev setup. Covers C13.
 - ✅ Plan 0137 has the "Mobile mockup" Design decisions row with the paths, round 1 and 2026-12-11. Covers C1, but the owner's approval is still open (TC-2.1).
 - ✅ `scripts/update-deps.test.ts` and `scripts/dependency-policy.test.ts` → a fixture with `react-native` 0.87.0 is actionable drift, and the `--yes` write set restores 0.88.2. The crossing to SDK 59 waits for `--allow-major`. ADR 0016 carries the amendment. Covers C16 and C17.

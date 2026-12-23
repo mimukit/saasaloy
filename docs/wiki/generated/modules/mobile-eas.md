@@ -27,7 +27,7 @@ pnpm install
 | Tier | feature |
 | Stage | mvp |
 | Needs | `vendor-account` |
-| Needs CLI | `>=0.15.0` |
+| Needs CLI | `>=0.17.0` |
 | Depends on | [`mobile`](mobile.md) |
 | Requires one of | none |
 | Conflicts with | none |

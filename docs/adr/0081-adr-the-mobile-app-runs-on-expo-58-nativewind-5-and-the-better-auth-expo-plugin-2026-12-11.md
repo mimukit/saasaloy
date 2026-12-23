@@ -1,6 +1,6 @@
-# 0075: The mobile app runs on Expo 58, NativeWind 5 and the Better Auth Expo plugin
+# 0081: The mobile app runs on Expo 58, NativeWind 5 and the Better Auth Expo plugin
 
-Plan 0137 adds a `mobile` module that scaffolds `apps/mobile`, a native app for clients, next to `apps/web` and `apps/app`. Before the module is written, its toolchain has to fit the base: pnpm's isolated layout, React 19.3.0, Tailwind 4.3.3, the base lint and test configs, and the two auth instances of ADR 0050. The Phase 3 spike on 2026-12-11 tested each point in a `.dev` project. Its commands and output are in [research 0020](../research/0020-research-mobile-toolchain-2026-12-11.md). Issue [#437](https://github.com/mimukit/saasaloy/issues/437).
+Plan 0137 adds a `mobile` module that scaffolds `apps/mobile`, a native app for clients, next to `apps/web` and `apps/app`. Before the module is written, its toolchain has to fit the base: pnpm's isolated layout, React 19.3.0, Tailwind 4.3.3, the base lint and test configs, and the two auth instances of ADR 0050. The Phase 3 spike on 2026-12-11 tested each point in a `.dev` project. Its commands and output are in [research 0020](../research/0021-research-mobile-toolchain-2026-12-11.md). Issue [#437](https://github.com/mimukit/saasaloy/issues/437).
 
 ## Status
 
@@ -40,4 +40,4 @@ accepted. Extends [ADR 0020](0020-adr-capability-owns-its-vendor-packages-2026-0
 
 ## References
 
-Plan: [`0137-plan-mobile-app-modules-2026-12-11.md`](../plans/0137-plan-mobile-app-modules-2026-12-11.md). Research: [`0020-research-mobile-toolchain-2026-12-11.md`](../research/0020-research-mobile-toolchain-2026-12-11.md). Prior: [ADR 0016](0016-adr-in-script-cooldown-gate-for-invisible-manifests-2026-07-24.md), [ADR 0020](0020-adr-capability-owns-its-vendor-packages-2026-07-24.md), [ADR 0050](0050-adr-client-and-admin-sessions-are-two-auth-instances-2026-10-23.md). Code: `modules/auth/files/src/client.ts`, `modules/auth/files/src/auth.ts`, `modules/app/files/src/lib/api.ts`.
+Plan: [`0137-plan-mobile-app-modules-2026-12-11.md`](../plans/0137-plan-mobile-app-modules-2026-12-11.md). Research: [`0021-research-mobile-toolchain-2026-12-11.md`](../research/0021-research-mobile-toolchain-2026-12-11.md). Prior: [ADR 0016](0016-adr-in-script-cooldown-gate-for-invisible-manifests-2026-07-24.md), [ADR 0020](0020-adr-capability-owns-its-vendor-packages-2026-07-24.md), [ADR 0050](0050-adr-client-and-admin-sessions-are-two-auth-instances-2026-10-23.md). Code: `modules/auth/files/src/client.ts`, `modules/auth/files/src/auth.ts`, `modules/app/files/src/lib/api.ts`.

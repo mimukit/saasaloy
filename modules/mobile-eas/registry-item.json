@@ -6,7 +6,7 @@
   "stage": "mvp",
   "needs": ["vendor-account"],
   "requires": {
-    "saasaloy": ">=0.15.0"
+    "saasaloy": ">=0.17.0"
   },
   "dependsOn": ["mobile"],
   "dependencies": [],

@@ -91,7 +91,7 @@ Skill source: `modules/mobile/skills/saasaloy-mobile/SKILL.md`
 
 It scaffolds `apps/mobile`: an Expo Router app for the same people `apps/app` serves (the client audience, ADR 0050). One codebase builds Android and iOS. A person signs in or signs up on the api's `/auth`, lands on a Home tab and a Settings tab, and signs out from Settings. Styling is NativeWind on Tailwind 4, and `global.css` imports `packages/ui/src/styles/brand.css`, so the app wears the web's tokens in light and dark.
 
-The toolchain is recorded in ADR 0075: Expo SDK 58, React Native 0.88, NativeWind 5 (a release candidate) with react-native-css, and Better Auth's Expo plugin.
+The toolchain is recorded in ADR 0081: Expo SDK 58, React Native 0.88, NativeWind 5 (a release candidate) with react-native-css, and Better Auth's Expo plugin.
 
 #### What it installs
 
