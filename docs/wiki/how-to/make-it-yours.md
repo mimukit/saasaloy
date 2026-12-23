@@ -36,4 +36,4 @@ Every module you install brings its own `saasaloy-<name>` skill into the same `.
 - [Getting started](../getting-started.md) — scaffold and run the project first.
 - [Add a module](add-a-module.md) — install the API, database, auth and features.
 
-_Verified against `main`@`453e2922` on 2026-12-17._
+_Verified against `main`@`8021aeb8` on 2026-12-23._

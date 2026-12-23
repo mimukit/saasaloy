@@ -29,7 +29,7 @@
     "lint:css": "stylelint \"**/*.css\" --max-warnings 0",
     "lint:fix": "oxlint -c oxlint.config.mjs --type-aware --fix packages/config/src packages/env/src packages/tooling/src packages/ui/src && oxlint -c oxlint.config.mjs --fix . && stylelint \"**/*.css\" --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "format:check": "prettier --check --cache --cache-strategy content .",
     "skills:link": "node packages/tooling/src/link-skills.ts",
     "typecheck": "turbo run typecheck --concurrency=4"
   },

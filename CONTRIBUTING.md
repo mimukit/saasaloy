@@ -335,9 +335,9 @@ starts from.
 | `lint:types` | `oxlint -c oxlint.config.mjs --type-aware --deny-warnings packages/cli/src scripts` | the two paths with a resolvable tsconfig |
 | `lint:code` | `oxlint -c oxlint.config.mjs --deny-warnings .` | everything, no type information |
 | `lint:css` | `stylelint "**/*.css" --max-warnings 0` | the one CSS file we ship |
-| `format:check` | `prettier --check .` | everything except Markdown |
+| `format:check` | `prettier --check --cache --cache-strategy content .` | everything except Markdown |
 
-For a quick local check, `pnpm format:check:cached` runs pass 4 with Prettier's cache, which cuts a repeat run from about 20s to about 5s. Keep the cache out of `format:check` itself. The cache key holds the Prettier version and options but not the plugin versions, so a plugin bump can leave a stale pass for a file that did not change, and `pnpm lint` is the gate the release preflight and CI run.
+`format:check` uses Prettier's cache, so a repeat run formats only the files that changed. The cache is in `node_modules/.cache/prettier/`. Its key holds the Prettier version and options but not the plugin versions, so a plugin bump can leave a stale pass for a file that did not change. Delete that folder after you bump a Prettier plugin. A CI run starts from a fresh checkout with no cache, so it always checks every file.
 
 `pnpm lint:fix` mirrors passes 1-3 — the type-aware oxlint invocation over the same two
 paths, then the plain one over everything, then Stylelint — each with `--fix` instead of
