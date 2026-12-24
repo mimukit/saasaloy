@@ -59,6 +59,12 @@ A patch range, but the repo records 1.7.7 behaviour in five places, and the sche
 
 Diff the 1.7.7 and 1.7.32 sources for each, update the headers, then bump all three packages in one PR.
 
+Done on 2026-12-24 on branch `hotfix-upgrade-npm-packages`. What the diff found:
+
+- The auth tables, the `admin()` schema and its 15 endpoints, the api-key schema, `setPassword`, `runPluginInit` and the organization create are the same. `@better-auth/stripe` adds `input: false` to some fields and moves no column.
+- The `phoneNumber()` plugin stores codes under new identifiers: `phone-number-otp-<phone>` for a sign-up or sign-in code and `phone-number-reset-<phone>` for a reset. A new code deletes the old row first. `login-code-rules.ts`, `check-reset-code` and two route tests read the new identifiers.
+- `verifyPhoneNumberOTP` keeps an expired row, consumes the row before it checks the tries, and writes the row back with its creation time. `check-reset-code` follows it.
+
 ## Phase 3: postgres 3.4.11 → 4.3.0
 
 - The server decides parameter types (`infer: false`). Outside UTC, a `Date` written to `timestamp` is taken as UTC.
@@ -67,6 +73,8 @@ Diff the 1.7.7 and 1.7.32 sources for each, update the headers, then bump all th
 - `drizzle-orm` 0.45.4 peers `postgres >=3`. Drizzle issue #6686 reports a type error for a `sql.reserve()` client passed to `drizzle()`; the repo passes the pool only.
 
 Work: bump `database-postgres` and `cms`, run the `database-postgres` suites with `TZ=America/New_York`, check round-trips of `timestamp` columns through Drizzle.
+
+Done on 2026-12-24. Every module column is `timestamptz`, and no module query passes a `Date` where the server cannot decide its type. `drizzle-orm` 0.45.4 still sets its date parsers through `client.options.parsers`, which v4 accepts. The one break: v4 types `CLOSE` on the pool only, so `scripts/query.ts` returns `sql.CLOSE` from its cursor on a reserved connection.
 
 ## Phase 4: lint stack (one PR)
 
@@ -83,7 +91,19 @@ These must move together: `ultracite` 8 peers `stylelint ^18`, and `stylelint-co
 
 Apply to the root and `packages/cli/templates/base`, accept the CSS reorder in one commit, review the comments in `oxlint.config.mjs` that name 7.10 and 7.12 rules, and update `scripts/verify-pins.ts`. Template pins go through `pnpm deps:update --allow-major`, then `pnpm deps:verify`.
 
+Done on 2026-12-24, with `stylelint` 18.2.0 and `ultracite` 8.4.0: 18.3.0 and 8.4.1 were younger than the repo's 3-day release age, and the root and the template keep one pin each. What changed:
+
+- No CSS moved: ultracite 8's property order matches the idiomatic order the files already had.
+- The preset allows every Tailwind v4 at-rule, so both `stylelint.config.js` files drop their at-rule overrides.
+- Ultracite 8's Vitest preset adds six `padding-around-*` rules. `oxlint --fix` added 1,336 blank lines in test files.
+- `promise/always-return` and `promise/catch-or-return` came on. The first is off in both configs, because it flags fire-and-forget `.then` chains in UI handlers. The second runs with `allowFinally`.
+- `jsx-a11y/label-has-associated-control` now sets `labelComponents: ["Label"]`, so it is off for `apps/web/src/illustrations/**`, whose `Label` draws SVG text.
+
+`scaffold-check --all` passes both full projects after Phases 2 to 4 (797 and 795 tests), with `TZ=America/New_York`.
+
 ## Phase 5: Cloudflare build stack (own plan and ADR)
+
+Not started. Tracked in #463.
 
 `@astrojs/cloudflare` 15.0.0 depends on `@cloudflare/vite-plugin ^2.0.3`, so they move together. This is an architecture change, not a bump:
 
@@ -101,4 +121,6 @@ Scope: `apps/web`, the template's `apps/web`, the `api`, `app` and `admin` modul
 - `apply-run.test.ts` cases run near the 5 s default under load. Give the file a longer timeout.
 - `play:init --force` keeps a stale `pnpm-workspace.yaml` from an earlier playground.
 - `deps:verify` scaffolds the base only, so it missed the `workers-types` break. Run `scaffold-check --all` after a descriptor bump.
+- `scaffold-check` keeps a red run's database, and the next run on the same server fails `db:migrate`, because the new scaffold's migration has a new timestamp. Drop the database at the start of a run.
+- `release-order.test.ts` and `escape-hatches.test.ts` failed after Phase 0 and Phase 1, and the gate did not run before those commits. Run `pnpm gate`, not only `test:modules`, after a dependency bump.
 - `scaffold-check` without `SCAFFOLD_DATABASE_SERVER` uses whatever Postgres listens on 127.0.0.1:5432. On this box that is another project's container, which holds `full_api_keys_*` databases from earlier runs, and the migration fails on their old schema.
