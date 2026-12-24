@@ -215,6 +215,12 @@
       "uniqueItems": true,
       "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" }
     },
+    "envGenerated": {
+      "type": "array",
+      "description": "Keys from `envVars` that hold a signing secret any random value serves in local development. `saasaloy add` writes a `# @generate-local` line above each one in `packages/env/.env.example`, and a dev `pnpm env:setup` puts a random value into the service's own `.env` when the key is blank. The deploy check and `createEnv` still require the key, so production never gets a generated value. Every name here must also appear in `envVars`, and not in `envOptional`. Never list a vendor's key: a random value there fails at the vendor.",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^(?!PUBLIC_)[A-Z][A-Z0-9_]*$" }
+    },
     "envRequiredWhen": {
       "type": "object",
       "description": "Keys from `envVars` that may stay empty unless another key holds a named value: NAME → `{ \"key\": \"EMAIL_PROVIDER\", \"is\": \"plunk\" }` or `{ \"key\": \"EMAIL_PROVIDER\", \"isNot\": \"console\" }`. The controlling value is read as a comma list: `is` holds when the list names the value, `isNot` holds when it does not. `saasaloy add` writes a `# @required-when KEY=value` or `# @required-when KEY!=value` line above the key in `packages/env/.env.example`, and `pnpm env:setup`, the deploy check and `createEnv` require the key only while the condition holds. Every name here must also appear in `envVars`, and not in `envOptional`.",

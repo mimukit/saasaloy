@@ -388,6 +388,29 @@ export async function checkDescriptor(
     }
   }
 
+  for (const key of asArray(item.envGenerated)) {
+    if (typeof key !== "string") {
+      continue;
+    }
+    if (!(key in asRecord(item.envVars))) {
+      findings.push(
+        finding(
+          module,
+          `/envGenerated/${key}`,
+          "has no matching entry in envVars, so env:setup generates nothing"
+        )
+      );
+    } else if (asArray(item.envOptional).includes(key)) {
+      findings.push(
+        finding(
+          module,
+          `/envGenerated/${key}`,
+          "is also in envOptional — a key that may stay blank is never generated"
+        )
+      );
+    }
+  }
+
   checkRequiredWhen(item, module, findings, warnings);
 
   // Every `devVars` key is a local value for an env var the module declares. A key with

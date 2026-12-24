@@ -118,16 +118,16 @@ function invalidToken(reason: string, cause?: unknown): StorageError {
 
 /**
  * A signing key that silently defaults is worse than a loud failure, so nothing here
- * generates one. The message names the variable and the command, because this fires on
- * a developer's first upload in local dev, which is exactly where it should.
+ * generates one. A dev `pnpm env:setup` does, into the service's own `.env`; production
+ * needs a value a person sets. The message names both commands.
  */
 async function importSecret(env: StorageEnv): Promise<CryptoKey> {
   const secret = env.STORAGE_URL_SECRET;
   if (typeof secret !== "string" || secret.length === 0) {
     throw new Error(
       "STORAGE_URL_SECRET is not set, so storage cannot sign or verify an upload link. " +
-        "Generate one with `openssl rand -base64 32`, put it in `packages/env/.env` and run pnpm env:setup for local dev, " +
-        "and set it in production with `wrangler secret put STORAGE_URL_SECRET`."
+        "Run pnpm env:setup for local dev, which generates one. In production, make one with `openssl rand -base64 32` " +
+        "and set it with `wrangler secret put STORAGE_URL_SECRET`."
     );
   }
   return crypto.subtle.importKey(

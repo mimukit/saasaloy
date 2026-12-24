@@ -590,6 +590,24 @@ describe("doctor — envRequiredWhen (#390)", () => {
     ]);
   });
 
+  it("reports an envGenerated key the module does not declare or leaves optional", async () => {
+    const report = await checkDescriptor(
+      {
+        ...cond,
+        envGenerated: ["GHOST_KEY", "MAIL_KEY"],
+        envOptional: ["MAIL_KEY"],
+        envServices: { default: ["api"] },
+        envVars,
+      },
+      inRegistry("cond")
+    );
+
+    expect(messages(report.findings)).toStrictEqual([
+      "/envGenerated/GHOST_KEY has no matching entry in envVars, so env:setup generates nothing",
+      "/envGenerated/MAIL_KEY is also in envOptional — a key that may stay blank is never generated",
+    ]);
+  });
+
   it("reports a key in both envOptional and envRequiredWhen", async () => {
     const report = await checkDescriptor(
       {

@@ -1,5 +1,11 @@
+import { randomBytes } from "node:crypto";
 import path from "node:path";
-import { blankAllowedKeys, describeMissing, incompleteKeys } from "./check.ts";
+import {
+  blankAllowedKeys,
+  describeMissing,
+  generatedKeys,
+  incompleteKeys,
+} from "./check.ts";
 import { parseValues, planEnv } from "./dotenv.ts";
 import {
   readEnvFile,
@@ -22,6 +28,8 @@ export interface ServiceReport {
   created: boolean;
   /** Keys the source holds that the example does not list for this service. */
   extraKeys: string[];
+  /** Keys this run made a random local value for. Names only, never the values. */
+  generatedKeys: string[];
   /** True when a leftover `.dev.vars` beside this file was carried across and deleted. */
   migrated: boolean;
 }
@@ -40,6 +48,21 @@ type FileService = Service & { file: string };
 
 function hasFile(service: Service): service is FileService {
   return service.file !== undefined;
+}
+
+/** The first value any of the services' files already holds for `key`. */
+function heldValue(
+  root: string,
+  services: FileService[],
+  key: string
+): string | undefined {
+  for (const service of services) {
+    const value = readEnvFile(path.join(root, service.file)).values.get(key);
+    if (value !== undefined && value !== "") {
+      return value;
+    }
+  }
+  return undefined;
 }
 
 export async function setupServices(options: {
@@ -68,8 +91,11 @@ export async function setupServices(options: {
     target: string;
     exists: boolean;
     legacy: string | undefined;
+    generated: string[];
     plan: ReturnType<typeof planEnv>;
   }[] = [];
+  // One value per key for the whole run, so two services that read a key agree on it.
+  const generatedValues = new Map<string, string>();
 
   try {
     for (const service of services) {
@@ -103,6 +129,29 @@ export async function setupServices(options: {
 
       // A `# @required-when` key reads its condition from the values this file gets.
       const effective = new Map([...values, ...keep]);
+      const blankAllowed = blankAllowedKeys(example, effective);
+
+      // The value goes into the service's file and not into the value source: the next run
+      // finds it on disk and keeps it, and the source may be a file another checkout shares.
+      const generated: string[] = [];
+      for (const key of environment === "dev" ? generatedKeys(example) : []) {
+        if (
+          (effective.get(key) ?? "") !== "" ||
+          blankAllowed.has(key) ||
+          service.omit.includes(key)
+        ) {
+          continue;
+        }
+        const value =
+          generatedValues.get(key) ??
+          heldValue(root, services, key) ??
+          randomBytes(32).toString("base64");
+        generatedValues.set(key, value);
+        values.set(key, value);
+        effective.set(key, value);
+        generated.push(key);
+      }
+
       planned.push({
         service,
         example,
@@ -110,10 +159,11 @@ export async function setupServices(options: {
         target,
         exists: existing.exists,
         legacy: legacy.size > 0 ? legacyPath : undefined,
+        generated,
         plan: planEnv({
           example,
           values,
-          blankOnPurpose: blankAllowedKeys(example, effective),
+          blankOnPurpose: blankAllowed,
           keep,
           omit: service.omit,
         }),
@@ -141,7 +191,8 @@ export async function setupServices(options: {
 
   return {
     kind: "written",
-    services: planned.map(({ service, target, exists, legacy, plan }) => {
+    services: planned.map((entry) => {
+      const { service, target, exists, legacy, plan } = entry;
       writeEnvFile(target, plan.lines);
       const migrated = legacy !== undefined && removeLegacyDevVars(legacy);
       return {
@@ -149,6 +200,7 @@ export async function setupServices(options: {
         file: service.file,
         created: !exists,
         extraKeys: plan.extraKeys,
+        generatedKeys: entry.generated,
         migrated,
       };
     }),
@@ -191,6 +243,8 @@ function keepComplete(
  * `packages/env/.env.example` and nothing else. It reads no value source, keeps nothing
  * already on disk and refuses nothing. A key with no default is written blank, so a build
  * that needs it fails later and names the key. Give such a key a default in the example.
+ * A `# @generate-local` key stays blank too: a random value would change each service's
+ * `.env` on every CI run, and Turborepo hashes that file for its build cache.
  */
 export function writeExampleDefaults(options: {
   root: string;
@@ -215,6 +269,7 @@ export function writeExampleDefaults(options: {
       file: service.file,
       created: !exists,
       extraKeys: [],
+      generatedKeys: [],
       migrated: false,
     };
   });

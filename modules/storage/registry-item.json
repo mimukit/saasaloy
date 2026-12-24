@@ -5,18 +5,19 @@
   "description": "File storage in a packages/storage workspace: the provider interface, signed links and an api proxy route.",
   "stage": "scale",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": { "saasaloy": ">=0.17.0" },
   "dependsOn": ["api"],
   "dependencies": [],
   "envVars": {
     "STORAGE_PROVIDER": "Which installed provider stores objects: `cloudflare` (add storage-cloudflare) or `memory` (add storage-memory). Always required — there is no default, so nothing writes to a real bucket by accident and nothing stops writing silently.",
-    "STORAGE_URL_SECRET": "HMAC key that signs the upload and download links the proxy route accepts. Required — nothing generates one. Make it with `openssl rand -base64 32`, put it in `packages/env/.env` for local dev and run `pnpm env:setup`, and set it in production with `wrangler secret put STORAGE_URL_SECRET`.",
+    "STORAGE_URL_SECRET": "HMAC key that signs the upload and download links the proxy route accepts. Required. `pnpm env:setup` generates one for local dev. Make the production value with `openssl rand -base64 32` and set it with `wrangler secret put STORAGE_URL_SECRET`.",
     "STORAGE_PROXY_URL": "Absolute origin the proxy route answers on (e.g. https://api.x.com), for a caller on another origin. Optional: with it unset a proxy link is root-relative."
   },
   "envServices": {
     "default": ["api"]
   },
   "envOptional": ["STORAGE_PROXY_URL"],
+  "envGenerated": ["STORAGE_URL_SECRET"],
   "patches": [
     {
       "file": "apps/api/package.json",

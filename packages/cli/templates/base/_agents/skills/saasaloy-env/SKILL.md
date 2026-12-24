@@ -81,6 +81,14 @@ The `runtimeEnvStrict` map in those files is hand-written, one literal `import.m
 STORAGE_PROXY_URL=
 ```
 
+## Generated for local development
+
+A signing secret that any random value serves, such as `STORAGE_URL_SECRET`, carries a `# @generate-local` line, which the CLI writes from the descriptor's `envGenerated`. When the key is blank, `pnpm env:setup` puts a random value into the service's own `.env`, prints the key's name, and keeps the value on later runs. A value in `packages/env/.env` wins.
+
+- **Dev only.** The deploy check still names a blank one, so production always gets a value a person set.
+- **`pnpm ci:prepare:env` leaves it blank.** A new value on every CI run would miss the Turborepo build cache.
+- **Never mark a vendor's key.** A random value passes the check here and fails at the vendor.
+
 ## Required when
 
 A provider's key is a *conditional key*. It may stay blank unless the capability's `<CAP>_PROVIDER` key selects that provider. A `# @required-when` directive above the key names the condition:

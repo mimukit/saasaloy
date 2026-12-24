@@ -206,6 +206,9 @@ Field notes:
   and the CLI writes `# @required-when EMAIL_PROVIDER=plunk` above it. The env preset declares the
   same condition in `requiredWhen`, with an `.optional()` schema. A key goes in one of the two, never
   both. `envRequiredWhen` needs `requires.saasaloy` `>=0.13.0` (ADR 0070).
+- **`envGenerated`** — keys that hold a signing secret any random value serves in local development,
+  such as `STORAGE_URL_SECRET`. A dev `pnpm env:setup` fills a blank one; the deploy check still
+  requires it. Never list a vendor's key. Needs `requires.saasaloy` `>=0.17.0` (ADR 0082).
 - **`patches`** — reserve for genuinely structural edits (see Step 3). Empty is the goal. A registration table is never a patch: it is a generated file, declared in `tables` and filled from `entries` (below). Each op names its own target `file` and a codemod `kind`; the engine defines the payload per kind:
 
   | `kind` | What it does | Payload |
