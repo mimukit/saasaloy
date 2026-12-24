@@ -39,13 +39,20 @@ const RELEASE_IT = join(
 const PUBLISH_WORKFLOW = join(ROOT, ".github", "workflows", "publish.yml");
 const RELEASE_WORKFLOW = join(ROOT, ".github", "workflows", "release.yml");
 
-/** The lines of a dry run that bump, commit, tag, push or publish, in the order they ran. */
+/**
+ * The lines of a dry run that bump, commit, tag, push or publish, in the order they ran.
+ * release-it 21.3 checks the remote with `git push --dry-run` before it starts, which
+ * writes nothing, so a `--dry-run` command is not a step.
+ */
 function releaseSteps(output: string): string[] {
   return output
     .split("\n")
     .map((line) => line.trim())
-    .filter((line) =>
-      /^[!$] (?:git (?:commit|tag|push)|npm (?:version|publish))\b/.test(line)
+    .filter(
+      (line) =>
+        /^[!$] (?:git (?:commit|tag|push)|npm (?:version|publish))\b/.test(
+          line
+        ) && !line.includes(" --dry-run")
     )
     .map((line) => line.slice(2).split(" ").slice(0, 2).join(" "));
 }

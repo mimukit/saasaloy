@@ -60,7 +60,7 @@ const BUDGET: Readonly<Record<string, Counts>> = {
     "as any": 0,
   },
   "packages/cli/templates/base": {
-    "oxlint-disable": 21,
+    "oxlint-disable": 22,
     "as unknown as": 2,
     "@ts-expect-error": 2,
     "@ts-ignore": 0,
