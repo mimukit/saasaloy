@@ -313,6 +313,12 @@ export interface RegistryItem {
    * `{ key, is }` or `{ key, isNot }`. Each gets a `# @required-when` line in the key list.
    */
   envRequiredWhen?: Record<string, EnvCondition>;
+  /**
+   * Keys from `envVars` that hold a signing secret any random value serves in local
+   * development; each gets a `# @generate-local` line in the key list, and a dev
+   * `pnpm env:setup` fills a blank one. Production still requires a value.
+   */
+  envGenerated?: string[];
   /** Local-dev values for a subset of `envVars`, pre-filled into `packages/env/.env.example`. Never a secret: a loopback URL or a fixed port, the same on every machine. */
   devVars?: Record<string, string>;
   /** Warnings persisted at add time and printed before this module is removed. */

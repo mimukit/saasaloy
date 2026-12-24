@@ -128,6 +128,8 @@ saasaloy env --check    # report what is still missing, prompt for nothing, exit
 pnpm env:setup          # write each service's .env from packages/env/.env
 ```
 
+`pnpm env:setup` generates a signing secret such as `STORAGE_URL_SECRET` for local development, so it needs no value from you until you deploy.
+
 A provider module's vendor keys are conditional keys. `pnpm env:setup` accepts them blank while the capability's `<CAP>_PROVIDER` key selects another provider, so a project develops on `EMAIL_PROVIDER=console` with `PLUNK_API_KEY` blank. The `# @required-when` line above each key in `packages/env/.env.example` names its condition.
 
 `env` only fills blanks at the prompt. A value you already typed is never rewritten, except by `--set KEY=VALUE` or `--from-file <path>`, which answer the prompts on the command line. It refuses to write a file git does not ignore. Production secrets are printed as the commands to run, not run for you.
@@ -184,4 +186,4 @@ A project an older CLI (0.9.0 or earlier) wrote holds a version 1 manifest. `add
 - [Architecture](../architecture.md) for what the engine does with renders, hashes and aliases
 - [Reference](../reference.md#saasaloy-add) for the full flag list
 
-_Verified against `main`@`a09b072c` on 2026-12-22._
+_Verified against `main`@`bce40513` on 2026-12-24._

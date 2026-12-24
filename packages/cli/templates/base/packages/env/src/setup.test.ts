@@ -117,6 +117,97 @@ describe("setupServices", () => {
     assert.match(written, /B=\n/);
   });
 
+  describe("a # @generate-local key", () => {
+    const SECRET_EXAMPLE = [
+      "# @services api worker",
+      "",
+      "# @generate-local",
+      "# signs the links",
+      "LINK_SECRET=",
+      "",
+    ].join("\n");
+    const worker = addService({
+      name: "worker",
+      file: "apps/worker/.env",
+      environment: "dev",
+      omit: [],
+    });
+    const secretIn = (root: string, file: string): string =>
+      readEnvFile(path.join(root, file)).values.get("LINK_SECRET") ?? "";
+    const run = async (
+      root: string,
+      services: Service[],
+      values: Record<string, string> = {}
+    ) =>
+      await setupServices({
+        root,
+        environment: "dev",
+        services,
+        source: fakeSource(values),
+        processEnv,
+      });
+
+    it("gets one random value that every service shares and a second run keeps", async () => {
+      const root = makeRoot(SECRET_EXAMPLE);
+      const report = await run(root, [api, worker]);
+      assert.equal(report.kind, "written");
+      assert.deepEqual(
+        report.services.map((service) => service.generatedKeys),
+        [["LINK_SECRET"], ["LINK_SECRET"]]
+      );
+      const first = secretIn(root, "apps/api/.env");
+      assert.equal(Buffer.from(first, "base64").length, 32);
+      assert.equal(secretIn(root, "apps/worker/.env"), first);
+
+      const again = await run(root, [api, worker]);
+      assert.equal(again.kind, "written");
+      assert.deepEqual(again.services[0]?.generatedKeys, []);
+      assert.equal(secretIn(root, "apps/api/.env"), first);
+      assert.notEqual(first, "");
+
+      const other = makeRoot(SECRET_EXAMPLE);
+      await run(other, [api]);
+      assert.notEqual(secretIn(other, "apps/api/.env"), first);
+    });
+
+    it("takes the value another service's file already holds", async () => {
+      const root = makeRoot(SECRET_EXAMPLE);
+      await run(root, [worker]);
+      const held = secretIn(root, "apps/worker/.env");
+      await run(root, [api, worker]);
+      assert.equal(secretIn(root, "apps/api/.env"), held);
+    });
+
+    it("leaves a value the source holds alone", async () => {
+      const root = makeRoot(SECRET_EXAMPLE);
+      const report = await run(root, [api], { LINK_SECRET: "typed" });
+      assert.equal(report.kind, "written");
+      assert.deepEqual(report.services[0]?.generatedKeys, []);
+      assert.equal(secretIn(root, "apps/api/.env"), "typed");
+    });
+
+    it("is never generated for production, which fails naming the key", async () => {
+      const root = makeRoot(SECRET_EXAMPLE.replace("api worker", "ops"));
+      await assert.rejects(
+        setupServices({
+          root,
+          environment: "prod",
+          services: [ops],
+          source: fakeSource({}),
+          processEnv,
+        }),
+        /ops has no value for LINK_SECRET/
+      );
+      assert.equal(existsSync(path.join(root, "ops/.env")), false);
+    });
+
+    it("stays blank under --example", () => {
+      const root = makeRoot(SECRET_EXAMPLE);
+      writeExampleDefaults({ root, services: [api] });
+      assert.equal(secretIn(root, "apps/api/.env"), "");
+    });
+  });
+
   it("keeps a checkout-owned key this checkout already set", async () => {
     const root = makeRoot();
     mkdirSync(path.join(root, "apps/api"), { recursive: true });

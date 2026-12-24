@@ -568,6 +568,7 @@ export function render(args: RenderArgs): RenderResult {
         devVars: derived.devVars,
         envVars: derived.envVars,
         existing,
+        generated: derived.envGenerated,
         optional: derived.envOptional,
         requiredWhen: derived.envRequiredWhen,
         services: derived.envServices,
@@ -631,6 +632,7 @@ interface Derived {
   devVars: Record<string, string>;
   envServices: Record<string, ServiceName[]>;
   envOptional: string[];
+  envGenerated: string[];
   /** Conditional keys, each with every distinct condition a declaring module gave it. */
   envRequiredWhen: Record<string, EnvCondition[]>;
 }
@@ -646,6 +648,7 @@ function deriveFromSet(
   const envServices: Record<string, ServiceName[]> = {};
   const declaredBy = new Map<string, Set<string>>();
   const optionalBy = new Map<string, Set<string>>();
+  const envGenerated = new Set<string>();
   const conditionalBy = new Map<string, Map<string, EnvCondition>>();
   for (const name of order) {
     const { item } = items(name);
@@ -653,6 +656,9 @@ function deriveFromSet(
     devDependencies.push(...(item.devDependencies ?? []));
     for (const [key, value] of Object.entries(item.devVars ?? {})) {
       devVars[key] = value;
+    }
+    for (const key of item.envGenerated ?? []) {
+      envGenerated.add(key);
     }
     for (const key of item.envOptional ?? []) {
       optionalBy.set(key, (optionalBy.get(key) ?? new Set()).add(name));
@@ -714,6 +720,7 @@ function deriveFromSet(
     dependencies,
     devDependencies,
     devVars,
+    envGenerated: [...envGenerated],
     envOptional,
     envRequiredWhen,
     envServices,

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   BLANK_ON_PURPOSE,
+  GENERATE_LOCAL,
   ENV_EXAMPLE,
   isPublicVar,
   parseEnvExample,
@@ -319,6 +320,46 @@ describe("blank-on-purpose keys", () => {
 
     expect(out).not.toContain(BLANK_ON_PURPOSE);
     expect(out).toContain("# Required prefix.\nKV_KEY_PREFIX=");
+  });
+});
+
+describe("generated keys", () => {
+  const args = {
+    devVars: {},
+    envVars: { LINK_SECRET: "Signs links." },
+    services: { LINK_SECRET: ["api"] },
+  } satisfies Omit<Parameters<typeof renderEnvExample>[0], "existing">;
+
+  it("writes the directive above the key and is stable on a second render", () => {
+    const first = renderEnvExample({
+      ...args,
+      existing: {},
+      generated: ["LINK_SECRET"],
+    });
+    expect(first).toContain(`${GENERATE_LOCAL}\n# Signs links.\nLINK_SECRET=`);
+    expect(
+      renderEnvExample({
+        ...args,
+        existing: parseEnvExample(first),
+        generated: ["LINK_SECRET"],
+      })
+    ).toBe(first);
+  });
+
+  it("drops the directive when no module asks for it any more", () => {
+    const first = renderEnvExample({
+      ...args,
+      envVars: { LINK_SECRET: "" },
+      existing: {},
+      generated: ["LINK_SECRET"],
+    });
+    const out = renderEnvExample({
+      ...args,
+      envVars: { LINK_SECRET: "" },
+      existing: parseEnvExample(first),
+    });
+
+    expect(out).not.toContain(GENERATE_LOCAL);
   });
 });
 

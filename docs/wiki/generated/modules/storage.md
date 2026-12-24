@@ -27,7 +27,7 @@ pnpm install
 | Tier | capability |
 | Stage | scale |
 | Needs | nothing outside the code |
-| Needs CLI | `>=0.10.0` |
+| Needs CLI | `>=0.17.0` |
 | Depends on | [`api`](api.md) |
 | Requires one of | none |
 | Conflicts with | none |
@@ -49,7 +49,7 @@ STORAGE_PROVIDER=memory  uses storage-memory
 |---|---|---|---|
 | `STORAGE_PROVIDER` | api | no | Which installed provider stores objects: `cloudflare` (add storage-cloudflare) or `memory` (add storage-memory). Always required — there is no default, so nothing writes to a real bucket by accident and nothing stops writing silently. |
 | `STORAGE_PROXY_URL` | api | yes | Absolute origin the proxy route answers on (e.g. https://api.x.com), for a caller on another origin. Optional: with it unset a proxy link is root-relative. |
-| `STORAGE_URL_SECRET` | api | no | HMAC key that signs the upload and download links the proxy route accepts. Required — nothing generates one. Make it with `openssl rand -base64 32`, put it in `packages/env/.env` for local dev and run `pnpm env:setup`, and set it in production with `wrangler secret put STORAGE_URL_SECRET`. |
+| `STORAGE_URL_SECRET` | api | no, generated for local dev | HMAC key that signs the upload and download links the proxy route accepts. Required. `pnpm env:setup` generates one for local dev. Make the production value with `openssl rand -base64 32` and set it with `wrangler secret put STORAGE_URL_SECRET`. |
 
 ## Files and workspaces it writes
 
@@ -102,15 +102,14 @@ Callers import `@repo/storage`, call `createStorage(env)`, and never learn which
 #### Set it up
 
 1. `saasaloy add storage`, then a provider module.
-2. Generate the signing secret and put it where the Worker reads it:
+2. Run `pnpm env:setup`. It puts a random `STORAGE_URL_SECRET` into `apps/api/.env` for local development and keeps that value on later runs. A value in `packages/env/.env` wins over it. Production needs its own value:
 
 ```sh
 openssl rand -base64 32          # copy the value
-echo 'STORAGE_URL_SECRET=<value>' >> packages/env/.env && pnpm env:setup
-pnpm wrangler secret put STORAGE_URL_SECRET   # for production
+pnpm wrangler secret put STORAGE_URL_SECRET
 ```
 
-Nothing generates this for you. A signing key with a known default is a signing key an attacker holds, so the core throws on the first link it is asked to sign, and the message names both the variable and the command.
+No default ships in the code, and nothing generates the production value. A signing key with a known default is a signing key an attacker holds, so the core throws on the first link it is asked to sign, and the message names the variable. The deploy check stops on a blank one.
 
 3. Set `STORAGE_PROVIDER` to the provider you installed. It is required even when one provider is installed, and an unknown value throws at construction. There is no fallback in either direction: a production deploy must not quietly write nowhere, and a test run must not quietly write to a real bucket.
 
@@ -156,7 +155,7 @@ With all four set, `createUploadUrl` returns a presigned R2 URL and the browser 
 echo 'STORAGE_PROVIDER=memory' >> packages/env/.env && pnpm env:setup
 ```
 
-Uploads, downloads, listing and multipart all work with no account. Every link is a proxy link, so `STORAGE_URL_SECRET` still has to be set — the first upload is where a missing one throws.
+Uploads, downloads, listing and multipart all work with no account. Every link is a proxy link, so `STORAGE_URL_SECRET` still has to be set, and `pnpm env:setup` sets it.
 
 #### Upload from a route
 
@@ -307,7 +306,7 @@ Every route that imports `@repo/storage` stops compiling. Every upload or downlo
 
 - `STORAGE_PROVIDER is not set.` thrown by `createStorage(env)`. The key is required even with one provider installed. Set it in `packages/env/.env` and run `pnpm env:setup`.
 - `STORAGE_PROVIDER is "<x>", which is not registered.` Fix the value or `saasaloy add storage-<x>`.
-- `STORAGE_URL_SECRET is not set, so storage cannot sign or verify an upload link.` Set it in `packages/env/.env` for local work, and with `wrangler secret put STORAGE_URL_SECRET` in production.
+- `STORAGE_URL_SECRET is not set, so storage cannot sign or verify an upload link.` Run `pnpm env:setup` for local work, and set it with `wrangler secret put STORAGE_URL_SECRET` in production.
 - `StorageError("provider_error")` with ``No `<binding>` R2 binding on this Worker's env.`` from `storage-cloudflare`. Add an `r2_buckets` entry to `apps/api/wrangler.jsonc` and create the bucket.
 - `StorageError("provider_error")` with `<provider>: <operation> failed`. The provider threw a raw error, and the core wrapped it with `retryable: false`. Read `cause`.
 - Any other `StorageError`. Branch on `code` (`not_found`, `invalid_key`, `too_large`, `rate_limited`, `not_supported`, `provider_error`). Retry only when `retryable` is true.

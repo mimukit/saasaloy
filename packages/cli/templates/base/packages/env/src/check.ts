@@ -9,6 +9,9 @@ const BLANK_ON_PURPOSE = "# blank on purpose";
 const REQUIRED_WHEN =
   /^#\s*@required-when\s+([A-Za-z_][A-Za-z0-9_]*)\s*(!?=)\s*(\S+)\s*$/;
 
+/** The directive that lets a dev `env:setup` make a random value for a blank key. */
+const GENERATE_LOCAL = /^#\s*@generate-local\b/;
+
 /** When a conditional key is required, as one `# @required-when` line says. */
 export type Condition =
   { key: string; is: string } | { key: string; isNot: string };
@@ -50,6 +53,21 @@ export function blankOnPurposeKeys(lines: string[]): Set<string> {
   const keys = new Set<string>();
   eachKeyBlock(lines, (key, block) => {
     if (block.some((line) => line.toLowerCase().startsWith(BLANK_ON_PURPOSE))) {
+      keys.add(key);
+    }
+  });
+  return keys;
+}
+
+/**
+ * Every key whose comment block carries a `# @generate-local` line: a signing secret that
+ * any random value serves in local development. Only a dev `env:setup` acts on it. The
+ * deploy check still names the key when production leaves it blank.
+ */
+export function generatedKeys(lines: string[]): Set<string> {
+  const keys = new Set<string>();
+  eachKeyBlock(lines, (key, block) => {
+    if (block.some((line) => GENERATE_LOCAL.test(line))) {
       keys.add(key);
     }
   });

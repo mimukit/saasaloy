@@ -270,6 +270,18 @@ describe("env key list merge (#249, #390)", () => {
     expect(out).not.toContain("Blank on purpose");
   });
 
+  it("marks a key a module's envGenerated names", () => {
+    const signer = moduleOf({
+      envGenerated: ["LINK_SECRET"],
+      envServices: { default: ["api"] },
+      envVars: { LINK_SECRET: "Signs links." },
+      name: "signer",
+    });
+    const out = example(renderOf(payloadOf([signer]), ["signer"]));
+
+    expect(out).toMatch(/# @generate-local\b.*\n# Signs links\.\nLINK_SECRET=/);
+  });
+
   it("writes one line per distinct condition from two modules", () => {
     const other = moduleOf({
       envRequiredWhen: {

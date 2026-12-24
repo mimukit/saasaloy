@@ -65,7 +65,7 @@ Keep the approved images accessible if you resume on another machine. You can gi
 | `## Blocked` | what stopped the build, when something did |
 | `## Left for a human` | each step only you can take |
 
-Each section names its commit. When the build stops, fix what `## Blocked` names, and start the agent again with the same sentence. It reads the log first and continues from the last stage or entity with a commit.
+A commit on `build/mvp` carries each section, and its subject names the stage: `feat(build): mvp` or `feat(build): feature books`. When the build stops, fix what `## Blocked` names, and start the agent again with the same sentence. It reads the log first and continues from the last stage or entity with a commit.
 
 ## 6. Review `build/mvp`
 
@@ -107,4 +107,4 @@ The build never does these, and it lists them under `## Left for a human`:
 - Edit a secret, or set a production value.
 - Delete data outside the local dev database.
 
-_Verified against `main`@`8021aeb8` on 2026-12-23._
+_Verified against `main`@`bce40513` on 2026-12-24._

@@ -88,6 +88,11 @@ async function setup(
           `Carried the values of ${service.file.replace(/\.env$/, ".dev.vars")} across and deleted it. Wrangler loads .env only while no .dev.vars exists.`
         );
       }
+      if (service.generatedKeys.length > 0) {
+        say(
+          `Generated a random local value for ${service.generatedKeys.join(", ")} in ${service.file}. Production needs its own value.`
+        );
+      }
       if (service.extraKeys.length > 0) {
         say(
           `Warning: ${service.extraKeys.join(", ")} came from the value source but packages/env/.env.example does not list them for ${service.service}. Add them there, under a "# @services" section that names ${service.service}.`

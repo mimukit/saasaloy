@@ -43,6 +43,7 @@ import type { LoadedConfig } from "../lib/saasaloy-config.js";
 import { isInteractive, wrapForNote } from "../lib/tui.js";
 import type { CommandHelp } from "../lib/usage.js";
 import { printCommandHelp, wantsHelp } from "../lib/usage.js";
+import { ownerOfFile } from "../lib/worktree.js";
 import { DESCRIPTIONS } from "./descriptions.js";
 
 // `saasaloy env` — fill in the variables the installed modules declare (#50).
@@ -325,6 +326,28 @@ async function loadDeclarations(
 }
 
 /**
+ * The file `packages/env/.env` stands for. In a linked worktree the base template's setup
+ * makes it a symlink to the main checkout's file, and that is the one link followed.
+ */
+async function localValuesPath(root: string): Promise<string> {
+  return resolveWithinRoot(await ownerOfFile(root, LOCAL_VALUES), LOCAL_VALUES);
+}
+
+/** True when git ignores `packages/env/.env` here, and in the main checkout it links to. */
+async function localValuesIgnored(root: string): Promise<boolean> {
+  const owner = await ownerOfFile(root, LOCAL_VALUES);
+  return (
+    (await isPathIgnored(root, LOCAL_VALUES)) &&
+    (owner === root || (await isPathIgnored(owner, LOCAL_VALUES)))
+  );
+}
+
+async function readLocalValues(root: string): Promise<string | undefined> {
+  const abs = await localValuesPath(root);
+  return (await pathExists(abs)) ? readFile(abs, "utf-8") : undefined;
+}
+
+/**
  * Write the answers into `packages/env/.env` and report how many landed.
  *
  * `before` is what the file held when the run read it, so the append is built from the
@@ -340,8 +363,7 @@ export async function writeAnswers(
   if (additions.length === 0) {
     return 0;
   }
-  const abs = resolveWithinRoot(root, LOCAL_VALUES);
-  await assertNoSymlinkPath(root, abs);
+  const abs = await localValuesPath(root);
   await mkdir(dirname(abs), { recursive: true });
   await writeFile(abs, appendVars(before, additions), "utf-8");
   return additions.length;
@@ -360,8 +382,7 @@ export async function writeValues(
   if (values.length === 0) {
     return 0;
   }
-  const abs = resolveWithinRoot(root, LOCAL_VALUES);
-  await assertNoSymlinkPath(root, abs);
+  const abs = await localValuesPath(root);
   await mkdir(dirname(abs), { recursive: true });
   await writeFile(abs, replaceVars(before, values), "utf-8");
   return values.length;
@@ -458,7 +479,7 @@ async function writeFlagValues(run: FlagRun): Promise<number> {
   const { before, declarations, opts, out, root } = run;
   const values = await readFlagValues(opts);
 
-  if (!(await isPathIgnored(root, LOCAL_VALUES))) {
+  if (!(await localValuesIgnored(root))) {
     return out.refuse(NOT_IGNORED, EXIT_REFUSED);
   }
 
@@ -562,7 +583,7 @@ export async function runEnv(argv: string[]): Promise<number> {
     );
     if (flagMode) {
       return await writeFlagValues({
-        before: await readTarget(root, LOCAL_VALUES),
+        before: await readLocalValues(root),
         declarations,
         opts,
         out,
@@ -597,7 +618,7 @@ export async function runEnv(argv: string[]): Promise<number> {
 
     // One read of the one file, reused for every variable, so two variables see the same
     // "already set" answer.
-    const before = await readTarget(root, LOCAL_VALUES);
+    const before = await readLocalValues(root);
     const values = parseEnvValues(before ?? "");
 
     const pending: Pending[] = declarations
@@ -633,7 +654,7 @@ export async function runEnv(argv: string[]): Promise<number> {
     // a prompt that then refuses to write it wastes the key as much as the typing — and
     // the same refusal is the right answer under `--check`, where it says the deploy gate
     // would have written a secret into a tracked file.
-    if (!(await isPathIgnored(root, LOCAL_VALUES))) {
+    if (!(await localValuesIgnored(root))) {
       return out.refuse(NOT_IGNORED, EXIT_REFUSED);
     }
 

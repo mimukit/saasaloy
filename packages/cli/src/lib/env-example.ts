@@ -154,6 +154,8 @@ export interface RenderExampleArgs {
    * `# @required-when` line above the key; several mean required when either holds.
    */
   requiredWhen?: Record<string, EnvCondition[]>;
+  /** Signing secrets a dev `env:setup` may generate. Each gets a `# @generate-local` line. */
+  generated?: string[];
   /** What the file already says, which always wins over `devVars`. */
   existing: Record<string, ExampleEntry>;
 }
@@ -169,6 +171,10 @@ export const BLANK_ON_PURPOSE = "# Blank on purpose: this key may stay empty.";
 /** The directive `packages/env`'s `conditionalKeys` reads, followed by `KEY=value` or `KEY!=value`. */
 export const REQUIRED_WHEN = "# @required-when";
 
+/** The directive `packages/env`'s `generatedKeys` reads. */
+export const GENERATE_LOCAL =
+  "# @generate-local: `pnpm env:setup` makes a random value for local development.";
+
 /** One `# @required-when` line for `condition`. */
 export function requiredWhenLine(condition: EnvCondition): string {
   return "is" in condition
@@ -179,6 +185,7 @@ export function requiredWhenLine(condition: EnvCondition): string {
 export function renderEnvExample(args: RenderExampleArgs): string {
   const { envVars, devVars, existing } = args;
   const optional = new Set(args.optional);
+  const generated = new Set(args.generated);
   const requiredWhen = args.requiredWhen ?? {};
   // Everything the file already carried stays, even when no installed module declares it
   // any more — a hand-added variable is not ours to delete.
@@ -210,7 +217,11 @@ export function renderEnvExample(args: RenderExampleArgs): string {
       const description = envVars[name];
       // A declared key's directive is the descriptor's to write, so an old one is dropped.
       const kept = (entry?.comment ?? []).filter(
-        (line) => !(name in envVars && line.startsWith(REQUIRED_WHEN))
+        (line) =>
+          !(
+            name in envVars &&
+            (line.startsWith(REQUIRED_WHEN) || line === GENERATE_LOCAL)
+          )
       );
       const lines = description
         ? description.split("\n").map((line) => `# ${line}`)
@@ -227,6 +238,9 @@ export function renderEnvExample(args: RenderExampleArgs): string {
         lines.unshift(...conditions.map(requiredWhenLine));
       } else if (optional.has(name)) {
         lines.unshift(BLANK_ON_PURPOSE);
+      }
+      if (generated.has(name)) {
+        lines.unshift(GENERATE_LOCAL);
       }
       lines.push(`${name}=${value}`);
       blocks.push(lines.join("\n"));
@@ -248,7 +262,15 @@ export interface WriteExampleArgs extends Omit<RenderExampleArgs, "existing"> {
 export async function writeEnvExample(
   args: WriteExampleArgs
 ): Promise<string | undefined> {
-  const { root, envVars, devVars, services, optional, requiredWhen } = args;
+  const {
+    root,
+    envVars,
+    devVars,
+    services,
+    optional,
+    requiredWhen,
+    generated,
+  } = args;
   const abs = resolveWithinRoot(root, ENV_EXAMPLE);
   // `resolveWithinRoot` proves the path is lexically inside the project; the read and the
   // write below both follow links, so a planted symlink on any component would carry them
@@ -265,6 +287,7 @@ export async function writeEnvExample(
     devVars,
     envVars,
     existing,
+    generated,
     optional,
     requiredWhen,
     services,

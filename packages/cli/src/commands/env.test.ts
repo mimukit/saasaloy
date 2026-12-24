@@ -1,4 +1,14 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import cliPackage from "../../package.json" with { type: "json" };
@@ -472,6 +482,71 @@ describe("runEnv — --set and --from-file (#223)", () => {
 });
 
 // `--check --json` (#223): the report as data, the exit code unchanged.
+describe("runEnv — in a linked worktree", () => {
+  const git = (...args: string[]): void => {
+    execFileSync(
+      "git",
+      ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args],
+      { cwd: project, stdio: "ignore" }
+    );
+  };
+  let worktree: string;
+
+  beforeEach(async () => {
+    await rm(join(project, ".git"), { recursive: true });
+    git("init", "--initial-branch=main");
+    git("add", "-A");
+    git("commit", "-m", "init");
+    worktree = join(
+      await realpath(await mkdtemp(join(tmpdir(), "saasaloy-env-tree-"))),
+      "tree"
+    );
+    git("worktree", "add", "-b", "feature", worktree);
+    await put(LOCAL, "KEEP_ME=yes\n");
+    await mkdir(join(worktree, "packages/env"), { recursive: true });
+    process.chdir(worktree);
+  });
+
+  afterEach(async () => {
+    process.chdir(ORIGINAL_CWD);
+    await rm(join(worktree, ".."), { force: true, recursive: true });
+  });
+
+  it("writes through the .env link the worktree setup makes, and keeps the link", async () => {
+    await symlink(join(project, LOCAL), join(worktree, LOCAL));
+
+    const { code } = await run(["--set", "PLUNK_API_KEY=k"]);
+
+    expect(code).toBe(EXIT_OK);
+    await expect(readProject(LOCAL)).resolves.toBe(
+      "KEEP_ME=yes\nPLUNK_API_KEY=k\n"
+    );
+    const link = await lstat(join(worktree, LOCAL));
+    expect(link.isSymbolicLink()).toBeTruthy();
+  });
+
+  it("refuses when the main checkout does not ignore the file", async () => {
+    await symlink(join(project, LOCAL), join(worktree, LOCAL));
+    await put(".gitignore", "node_modules\n");
+
+    const { code } = await run(["--set", "PLUNK_API_KEY=k"]);
+
+    expect(code).toBe(EXIT_REFUSED);
+    await expect(readProject(LOCAL)).resolves.toBe("KEEP_ME=yes\n");
+  });
+
+  it("still refuses a .env linked anywhere else", async () => {
+    const outside = join(worktree, "..", "outside");
+    await writeFile(outside, "KEEP_ME=yes\n", "utf-8");
+    await symlink(outside, join(worktree, LOCAL));
+
+    const { code } = await run(["--set", "PLUNK_API_KEY=k"]);
+
+    expect(code).toBe(EXIT_REFUSED);
+    await expect(readFile(outside, "utf-8")).resolves.toBe("KEEP_ME=yes\n");
+  });
+});
+
 describe("runEnv --check --json (#223)", () => {
   it("prints every declared variable, the missing ones, and the secret commands", async () => {
     await put(LOCAL, "PUBLIC_API_URL=https://api.example.com\n");

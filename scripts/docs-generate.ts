@@ -63,6 +63,7 @@ interface Descriptor {
   conflictsWith: string[];
   envVars: Record<string, string>;
   envOptional: string[];
+  envGenerated: string[];
   /** `KEY=value` or `KEY!=value` for each key the module makes conditional. */
   envRequiredWhen: Record<string, string>;
   envServices: Record<string, string[]>;
@@ -172,6 +173,9 @@ function optionalCell(item: Descriptor, key: string): string {
   if (condition !== undefined) {
     return `required when ${code(condition)}`;
   }
+  if (item.envGenerated.includes(key)) {
+    return "no, generated for local dev";
+  }
   return item.envOptional.includes(key) ? "yes" : "no";
 }
 
@@ -197,6 +201,7 @@ function readDescriptor(root: string, folder: string): Descriptor | undefined {
     conflictsWith: strings(raw.conflictsWith),
     envVars: stringMap(raw.envVars),
     envOptional: strings(raw.envOptional),
+    envGenerated: strings(raw.envGenerated),
     envRequiredWhen: requiredWhen(raw.envRequiredWhen),
     envServices,
     patches: records(raw.patches).map((patch) => ({
@@ -770,7 +775,7 @@ function envPage(all: readonly Descriptor[]): string {
     banner("the envVars of modules/*/registry-item.json"),
     "# Environment variables of the modules",
     notice(
-      "the `envVars`, `envServices`, `envOptional` and `envRequiredWhen` fields of every descriptor"
+      "the `envVars`, `envServices`, `envOptional`, `envGenerated` and `envRequiredWhen` fields of every descriptor"
     ),
     `Every module declares the values it reads in its descriptor. ${code("saasaloy env")} collects them into ${code("packages/env/.env")}, and each service reads the keys named in its Services column. A key with no declared services falls back to the ${code("PUBLIC_")} prefix rule, and the table marks it inferred. An Optional cell such as "required when ${code("EMAIL_PROVIDER=plunk")}" marks a conditional key: it may stay blank while that condition is false. The environment of the CLI itself is on [the reference page](../reference.md#environment-variables).`,
     `${rows.length} variables.`,

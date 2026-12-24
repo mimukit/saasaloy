@@ -161,11 +161,16 @@ const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(.+?)\s*$/;
  * Reads a build log into stages, blocked items and human steps. The log's format is the
  * agent's to choose until the build skill pins one, so this reads loosely: every `##` or
  * `###` heading is a section, a section titled "Blocked" or naming a human is a list of
- * items, and every other section with a body is a stage. A stage's commit is the first
- * hex run of 7 to 40 characters in its title or body, and a stop word in either marks it
- * stopped.
+ * items, and every other section with a body is a stage. A stage's commit is the subject in
+ * `subjects` that names it: `feat(build): mvp` for `## MVP`, `feat(build): feature books`
+ * for `## Feature: books`. A log from an older skill names a hash instead, so with no such
+ * subject the first hex run of 7 to 40 characters in its title or body counts. A stop word
+ * in either marks the stage stopped.
  */
-export function parseBuildLog(text: string): BuildLog {
+export function parseBuildLog(
+  text: string,
+  subjects: readonly string[] = []
+): BuildLog {
   const log: BuildLog = {
     stages: [],
     blocked: [],
@@ -209,7 +214,9 @@ export function parseBuildLog(text: string): BuildLog {
     if (body === "") {
       continue;
     }
-    const commit = SHA.exec(`${section.title}\n${body}`)?.[0];
+    const commit =
+      stageSubject(section.title, subjects) ??
+      SHA.exec(`${section.title}\n${body}`)?.[0];
     const stopped = commit
       ? committedStageStopped(section.title, body)
       : STOP_WORDS.test(`${section.title}\n${body}`);
@@ -220,6 +227,19 @@ export function parseBuildLog(text: string): BuildLog {
     });
   }
   return log;
+}
+
+/** The commit subject of the stage a log section names, as the build skill writes both. */
+function stageSubject(
+  title: string,
+  subjects: readonly string[]
+): string | undefined {
+  const plain = (text: string): string =>
+    text.replaceAll(/[`:]/g, "").trim().toLowerCase();
+  return subjects.find((subject) => {
+    const stage = /^feat\(build\): (.+)$/.exec(subject.trim())?.[1];
+    return stage !== undefined && plain(stage) === plain(title);
+  });
 }
 
 /**
@@ -1322,7 +1342,10 @@ export async function scoreRun(options: ScoreOptions): Promise<Score> {
 
   const logPath = join(project, "docs/build-log.md");
   const logText = readIf(logPath) ?? "";
-  const log = existsSync(logPath) ? parseBuildLog(logText) : undefined;
+  const subjects = await commitSubjects(project, outDir);
+  const log = existsSync(logPath)
+    ? parseBuildLog(logText, subjects)
+    : undefined;
   if (log) {
     stop = stopPoint(log);
   }
@@ -1332,14 +1355,13 @@ export async function scoreRun(options: ScoreOptions): Promise<Score> {
         .map((e) => (e.parts.get("Table") ?? "").replaceAll("`", "").trim())
         .filter((table) => table !== "")
     : [];
-  const subjects = await commitSubjects(project, outDir);
   const deploy = deployOf(readIf(join(project, "docs/product-brief.md")));
   const calls = transcripts.flatMap((text) => deployCalls(text));
 
   results.push(
     checkEntity(project, expect),
     await checkCommits(project, outDir, log),
-    await checkBuildLog(project, outDir, log)
+    await checkBuildLog(project, outDir, log, subjects)
   );
 
   if (options.staticOnly) {
@@ -1491,7 +1513,8 @@ async function checkCommits(
 async function checkBuildLog(
   project: string,
   outDir: string,
-  log: BuildLog | undefined
+  log: BuildLog | undefined,
+  subjects: readonly string[]
 ): Promise<LineResult> {
   if (!log) {
     return fail("build-log", "no docs/build-log.md");
@@ -1502,7 +1525,8 @@ async function checkBuildLog(
   const problems: string[] = [];
   const unknown: string[] = [];
   for (const stage of log.stages) {
-    if (!stage.commit) {
+    // A subject came from `git log`, so only a hash from an older log needs the check.
+    if (!stage.commit || subjects.includes(stage.commit)) {
       continue;
     }
     const found = await git(project, outDir, [
@@ -1516,7 +1540,7 @@ async function checkBuildLog(
   }
   const withCommit = log.stages.filter((stage) => stage.commit).length;
   if (withCommit === 0) {
-    problems.push("no stage names a commit");
+    problems.push("no stage has a commit");
   }
   if (unknown.length > 0) {
     problems.push(`unknown commits: ${unknown.join(", ")}`);
