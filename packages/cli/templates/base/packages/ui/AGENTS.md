@@ -74,6 +74,8 @@ The `saasaloy-shell` skill lists the whole set and how a page composes it.
 
 **A field with more than 7 options uses a combobox, not a select.** A person types to find one of many; a select makes them scroll.
 
+**Every text field has placeholder text.** Give each `Input`, `Textarea`, `PasswordInput` and `InputGroupInput` a `placeholder` that shows an example value in the format the field expects: `you@example.com`, `Acme Inc.`, `0.00`. Never repeat the label in it, and keep the `FieldLabel`, because a placeholder disappears as the person types. A read-only, hidden, checkbox, radio or file field takes none. A helper that renders a field for several callers takes a required `placeholder` prop, so no caller can leave it out.
+
 **Adding a primitive the base doesn't vendor.** `shadcn` is already an exact-pinned dependency of `@repo/ui`, so reach it with `--filter … exec` — that runs in the package directory, where `components.json` lives:
 
 ```sh

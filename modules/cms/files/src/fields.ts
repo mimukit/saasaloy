@@ -165,11 +165,14 @@ export interface TextOptions extends CommonOptions {
   maxLength?: number;
   /** Draw a textarea rather than a one-line input. */
   multiline?: boolean;
+  /** The example text in the empty editor field. Default: `Enter the <label>`. */
+  placeholder?: string;
 }
 
 export type TextField = FieldBase<"text", z.ZodType<string | undefined>> & {
   readonly maxLength: number;
   readonly multiline: boolean;
+  readonly placeholder: string;
 };
 
 /** A plain string. Required means at least one character after trimming. */
@@ -182,6 +185,8 @@ export function text(options: TextOptions): TextField {
     label: options.label,
     maxLength,
     multiline: options.multiline ?? false,
+    placeholder:
+      options.placeholder ?? `Enter the ${options.label.toLowerCase()}`,
     placement: options.placement,
     required: options.required ?? false,
     schema: options.required === true ? base.min(1) : base.optional(),

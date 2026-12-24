@@ -616,6 +616,7 @@ function RejectForm({
         <Field>
           <FieldLabel>Note for the shopper (optional)</FieldLabel>
           <Textarea
+            placeholder="Visible to the shopper"
             value={note}
             maxLength={1000}
             onChange={(event) => {
@@ -731,6 +732,7 @@ function RefundForm({
         <Field>
           <FieldLabel>Amount ({payment.currency.toUpperCase()})</FieldLabel>
           <Input
+            placeholder={(0).toFixed(digits)}
             type="number"
             inputMode="decimal"
             required
@@ -747,6 +749,7 @@ function RefundForm({
         <Field>
           <FieldLabel>Note (optional)</FieldLabel>
           <Textarea
+            placeholder="Such as refunded by bank transfer"
             value={note}
             maxLength={1000}
             onChange={(event) => {

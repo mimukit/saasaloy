@@ -348,6 +348,7 @@ function CreateDialog({
             <Field>
               <FieldLabel>Name</FieldLabel>
               <Input
+                placeholder="Such as deploy pipeline"
                 required
                 maxLength={64}
                 value={name}

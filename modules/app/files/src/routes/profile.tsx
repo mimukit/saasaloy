@@ -74,6 +74,7 @@ function Profile() {
           <Field>
             <FieldLabel>Name</FieldLabel>
             <Input
+              placeholder="Jane Doe"
               value={name}
               autoComplete="name"
               required

@@ -14,7 +14,12 @@ export const EXCERPT_MAX = 300;
 export function blogCollection() {
   return defineCollection({
     fields: {
-      title: text({ label: "Title", maxLength: 200, required: true }),
+      title: text({
+        label: "Title",
+        maxLength: 200,
+        placeholder: "How we cut our build time in half",
+        required: true,
+      }),
       slug: slug({
         help: "Changing the slug of a live post redirects the old address to the new one.",
       }),
@@ -25,6 +30,7 @@ export function blogCollection() {
         label: "Excerpt",
         maxLength: EXCERPT_MAX,
         multiline: true,
+        placeholder: "One or two sentences that sum up the post",
         placement: "side",
       }),
       seo: seo({

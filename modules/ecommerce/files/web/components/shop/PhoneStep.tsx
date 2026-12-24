@@ -286,6 +286,7 @@ export function PhoneStep({
           <div>
             <FieldLabel htmlFor={`${ids}-name`}>Name</FieldLabel>
             <Input
+              placeholder="Rahim Uddin"
               id={`${ids}-name`}
               autoComplete="name"
               className="h-10"
@@ -399,6 +400,7 @@ export function PhoneStep({
         <div>
           <FieldLabel htmlFor={`${ids}-password`}>Password</FieldLabel>
           <Input
+            placeholder="Enter your password"
             id={`${ids}-password`}
             type="password"
             autoComplete="current-password"
@@ -462,6 +464,7 @@ export function PhoneStep({
       <div>
         <FieldLabel htmlFor={`${ids}-new-password`}>New password</FieldLabel>
         <Input
+          placeholder="Choose a new password"
           id={`${ids}-new-password`}
           type="password"
           autoComplete="new-password"

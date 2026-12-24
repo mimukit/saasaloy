@@ -619,6 +619,7 @@ function DeliveryForm({
     label: string,
     extra: {
       autoComplete: string;
+      placeholder: string;
       type?: string;
       optional?: boolean;
     }
@@ -639,6 +640,7 @@ function DeliveryForm({
           id={id}
           type={extra.type ?? "text"}
           autoComplete={extra.autoComplete}
+          placeholder={extra.placeholder}
           className="h-10"
           value={form[key]}
           onChange={(event) => {
@@ -731,13 +733,24 @@ function DeliveryForm({
             <h3 className="text-sm font-medium">New address details</h3>
           )}
           <div className="grid gap-4 sm:grid-cols-2">
-            {field("name", "Name", { autoComplete: "name" })}
-            {field("phone", "Phone", { autoComplete: "tel", type: "tel" })}
+            {field("name", "Name", {
+              autoComplete: "name",
+              placeholder: "Rahim Uddin",
+            })}
+            {field("phone", "Phone", {
+              autoComplete: "tel",
+              placeholder: "01712345678",
+              type: "tel",
+            })}
           </div>
-          {field("line1", "Address line", { autoComplete: "address-line1" })}
+          {field("line1", "Address line", {
+            autoComplete: "address-line1",
+            placeholder: "House 12, Road 5",
+          })}
           <div className="grid gap-4 sm:grid-cols-2">
             {field("area", "Area", {
               autoComplete: "address-level3",
+              placeholder: "Dhanmondi",
               optional: true,
             })}
             <div>

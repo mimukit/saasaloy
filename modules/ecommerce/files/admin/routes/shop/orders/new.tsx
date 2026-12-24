@@ -417,6 +417,7 @@ function NewOrder() {
             <Field>
               <FieldLabel htmlFor={`${ids}-name`}>Name</FieldLabel>
               <Input
+                placeholder="Rahim Uddin"
                 id={`${ids}-name`}
                 value={name}
                 maxLength={120}
@@ -684,6 +685,7 @@ function NewOrder() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <AddressField
                   label="Address line 1"
+                  placeholder="House 12, Road 5"
                   value={address.line1}
                   wide
                   onChange={(line1) => {
@@ -692,6 +694,7 @@ function NewOrder() {
                 />
                 <AddressField
                   label="Address line 2 (optional)"
+                  placeholder="Flat 4B"
                   value={address.line2}
                   wide
                   onChange={(line2) => {
@@ -700,6 +703,7 @@ function NewOrder() {
                 />
                 <AddressField
                   label="Area (optional)"
+                  placeholder="Dhanmondi"
                   value={address.area}
                   onChange={(area) => {
                     setAddress((current) => ({ ...current, area }));
@@ -707,6 +711,7 @@ function NewOrder() {
                 />
                 <AddressField
                   label="City"
+                  placeholder="Dhaka"
                   value={address.city}
                   onChange={(city) => {
                     setAddress((current) => ({ ...current, city }));
@@ -714,6 +719,7 @@ function NewOrder() {
                 />
                 <AddressField
                   label="Postal code (optional)"
+                  placeholder="1205"
                   value={address.postalCode}
                   onChange={(postalCode) => {
                     setAddress((current) => ({ ...current, postalCode }));
@@ -790,6 +796,7 @@ function NewOrder() {
                       Transaction ID
                     </FieldLabel>
                     <Input
+                      placeholder="Such as 8N7A2K4Q1Z"
                       id={`${ids}-txn`}
                       value={transactionId}
                       maxLength={100}
@@ -908,11 +915,13 @@ function CustomerLine({ lookup }: { lookup: Lookup }) {
 
 function AddressField({
   label,
+  placeholder,
   value,
   wide = false,
   onChange,
 }: {
   label: string;
+  placeholder: string;
   value: string;
   wide?: boolean;
   onChange: (value: string) => void;
@@ -923,6 +932,7 @@ function AddressField({
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Input
         id={id}
+        placeholder={placeholder}
         value={value}
         maxLength={200}
         onChange={(event) => {

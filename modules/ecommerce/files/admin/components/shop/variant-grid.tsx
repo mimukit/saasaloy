@@ -425,6 +425,7 @@ export function VariantGrid({
                   </th>
                   <td className="px-3 py-2">
                     <Input
+                      placeholder="SKU"
                       aria-label={`SKU of ${title}`}
                       className="min-w-28 font-mono text-xs"
                       value={row.sku}
@@ -436,6 +437,7 @@ export function VariantGrid({
                   </td>
                   <td className="px-3 py-2">
                     <Input
+                      placeholder="0.00"
                       aria-label={`Price of ${title}`}
                       aria-invalid={
                         problem?.startsWith("Use an amount") ? true : undefined
@@ -450,6 +452,7 @@ export function VariantGrid({
                   </td>
                   <td className="px-3 py-2">
                     <Input
+                      placeholder="0"
                       aria-label={`Stock on hand of ${title}`}
                       aria-invalid={
                         problem?.startsWith("Stock") ? true : undefined

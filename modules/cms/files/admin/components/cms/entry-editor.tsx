@@ -469,6 +469,7 @@ export function EntryEditor({
         <Field key={key}>
           <FieldLabel htmlFor={id}>{field.label}</FieldLabel>
           <Input
+            placeholder={titleField.placeholder}
             id={id}
             size="lg"
             maxLength={titleField.maxLength}
@@ -506,6 +507,7 @@ export function EntryEditor({
               </InputGroupText>
             </InputGroupAddon>
             <InputGroupInput
+              placeholder="my-first-post"
               id={id}
               value={values.slug}
               maxLength={96}
@@ -661,6 +663,7 @@ export function EntryEditor({
       <Textarea
         id={id}
         maxLength={textField.maxLength}
+        placeholder={textField.placeholder}
         value={value}
         onChange={(event) => {
           setData(key, event.target.value);
@@ -671,6 +674,7 @@ export function EntryEditor({
       <Input
         id={id}
         maxLength={textField.maxLength}
+        placeholder={textField.placeholder}
         value={value}
         onChange={(event) => {
           setData(key, event.target.value);

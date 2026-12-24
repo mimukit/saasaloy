@@ -425,6 +425,7 @@ export function ProductEditor({ product }: { product: Product | undefined }) {
           <Field>
             <FieldLabel>Title</FieldLabel>
             <Input
+              placeholder="Cotton T-shirt"
               value={values.title}
               maxLength={200}
               required
@@ -450,6 +451,7 @@ export function ProductEditor({ product }: { product: Product | undefined }) {
           <Field>
             <FieldLabel>Slug</FieldLabel>
             <Input
+              placeholder="cotton-t-shirt"
               value={values.slug}
               maxLength={96}
               required

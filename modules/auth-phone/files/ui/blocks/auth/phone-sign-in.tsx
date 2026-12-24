@@ -114,6 +114,11 @@ export function PhoneNumberField({
         name="phone"
         inputMode="tel"
         autoComplete="tel"
+        placeholder={
+          defaultCountryCode === undefined
+            ? "+15551234567"
+            : "Your phone number"
+        }
         defaultValue={defaultValue}
         onChange={(event) => onValueChange?.(event.target.value)}
         required
@@ -196,6 +201,7 @@ export function PhoneSignInCard({
             type="password"
             name="password"
             autoComplete="current-password"
+            placeholder="Enter your password"
             required
           />
         </Field>

@@ -618,6 +618,7 @@ function AddMemberForm({
         <Field>
           <FieldLabel>Name</FieldLabel>
           <Input
+            placeholder="Jane Doe"
             required
             maxLength={100}
             autoComplete="off"
@@ -630,6 +631,7 @@ function AddMemberForm({
         <Field>
           <FieldLabel>Email</FieldLabel>
           <Input
+            placeholder="jane@example.com"
             type="email"
             required
             autoComplete="off"
@@ -642,6 +644,7 @@ function AddMemberForm({
         <Field>
           <FieldLabel>Password</FieldLabel>
           <Input
+            placeholder="Choose a password"
             type="password"
             required
             minLength={MIN_PASSWORD_LENGTH}
@@ -731,6 +734,7 @@ function EditNameForm({
         <Field>
           <FieldLabel>Name</FieldLabel>
           <Input
+            placeholder="Jane Doe"
             required
             maxLength={100}
             value={name}
@@ -795,6 +799,7 @@ function ChangePasswordForm({
         <Field>
           <FieldLabel>Current password</FieldLabel>
           <Input
+            placeholder="Enter your current password"
             type="password"
             required
             autoComplete="current-password"
@@ -807,6 +812,7 @@ function ChangePasswordForm({
         <Field>
           <FieldLabel>New password</FieldLabel>
           <Input
+            placeholder="Choose a new password"
             type="password"
             required
             minLength={MIN_PASSWORD_LENGTH}
@@ -882,6 +888,7 @@ function ResetPasswordForm({
         <Field>
           <FieldLabel>New password</FieldLabel>
           <Input
+            placeholder="Choose a new password"
             type="password"
             required
             minLength={MIN_PASSWORD_LENGTH}
