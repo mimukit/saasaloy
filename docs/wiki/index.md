@@ -57,4 +57,4 @@ You want to publish a module other projects can install.
 - [`CONTRIBUTING.md`](../../CONTRIBUTING.md) covers development in this repo: the
   `.dev/playground`, the scripts, and the dependency update flow.
 
-_Verified against `main`@`98976737` on 2026-12-17._
+_Verified against `main`@`1f83dc90` on 2026-12-23._

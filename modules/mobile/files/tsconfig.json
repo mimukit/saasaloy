@@ -1,0 +1,21 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "types": ["@cloudflare/workers-types", "expo/types", "node"],
+    "paths": {
+      "@mobile/*": ["./src/*"]
+    }
+  },
+  "include": [
+    "app.config.ts",
+    "expo-config.generated.ts",
+    "node-ts-resolve.ts",
+    "src",
+    "scripts",
+    "nativewind-env.d.ts"
+  ]
+}

@@ -531,4 +531,4 @@ descriptor's `$schema` at the matching file and your editor validates it as you 
 
 **A cold cache needs the network.** A run that must merge a file reads the payload of the old release. With no cache entry and no network it refuses with exit 2.
 
-_Verified against `main`@`bce40513` on 2026-12-24._
+_Verified against `main`@`b932e741` on 2026-12-24._

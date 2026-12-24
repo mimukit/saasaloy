@@ -1,6 +1,6 @@
 ---
 name: saasaloy-design
-description: Keep apps/web/DESIGN.md, and apps/admin/DESIGN.md when the admin app is installed, true of the Saasaloy design layer. Use review to propose and approve an MVP design after product approval, theme to choose and apply a registry style to the web app, update after packages/ui changes, or audit a design contract for token drift. Under autonomy: afk in docs/product-brief.md, apply the approved design during the build, or use a preset for an older headless brief.
+description: Keep apps/web/DESIGN.md, and apps/admin/DESIGN.md or apps/mobile/DESIGN.md when that app is installed, true of the Saasaloy design layer. Use review to propose and approve an MVP design after product approval, theme to choose and apply a registry style to the web app, update after packages/ui changes, or audit a design contract for token drift. Under autonomy: afk in docs/product-brief.md, apply the approved design during the build, or use a preset for an older headless brief.
 derived-from: "designkit (MIT), narrowed 2026-08-09"
 ---
 
@@ -14,8 +14,9 @@ Each app has its own token home and its own contract:
 |-----|------------|----------|
 | web | `packages/ui/src/styles/brand.css` | `apps/web/DESIGN.md` |
 | admin, when installed | `packages/ui/src/styles/admin.css` | `apps/admin/DESIGN.md` |
+| mobile, when installed | `packages/ui/src/styles/brand.css`, shared with web | `apps/mobile/DESIGN.md` |
 
-`brand.css` and `admin.css` both import `packages/ui/src/styles/globals.css`, which holds the shared Tailwind setup and no token values. The web app's stylesheet, `packages/ui/src/styles/web.css`, imports `brand.css` and adds the landing page's layout, type and motion vocabulary. Ask which app when the user does not say, and work on one contract at a time. Never read one app's tokens into the other app's contract.
+`brand.css` and `admin.css` both import `packages/ui/src/styles/globals.css`, which holds the shared Tailwind setup and no token values. The web app's stylesheet, `packages/ui/src/styles/web.css`, imports `brand.css` and adds the landing page's layout, type and motion vocabulary. Ask which app when the user does not say, and work on one contract at a time. Never read one app's tokens into the other app's contract. The mobile app is the one exception: `apps/mobile/global.css` imports `brand.css`, so the mobile contract records the web tokens and fingerprints `brand.css`. After `theme` or `update` changes `brand.css`, run `update` on `apps/mobile/DESIGN.md` too.
 
 The admin contract also covers the shell primitive set in `packages/ui/src/components/shell/`, its blocks in `packages/ui/src/blocks/shell/`, its containers in `packages/ui/src/containers/shell/` and the defaults in `packages/ui/src/styles/shell.css`, as `admin.css` overrides them. The web contract covers the base `components/`, the other `blocks/` and the web app.
 
@@ -110,6 +111,7 @@ Run the official linter after each write, on the contract you wrote.
 ```sh
 pnpm dlx @google/design.md lint apps/web/DESIGN.md
 pnpm dlx @google/design.md lint apps/admin/DESIGN.md
+pnpm dlx @google/design.md lint apps/mobile/DESIGN.md
 ```
 
 The format is alpha. Read the current schema when a lint finding conflicts with this skill.

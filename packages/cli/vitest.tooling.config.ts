@@ -114,7 +114,11 @@ export default defineConfig({
         test: {
           name: "module-files",
           environment: "node",
-          include: ["storage-cloudflare/files/**/*.vitest.ts"],
+          include: [
+            "storage-cloudflare/files/**/*.vitest.ts",
+            "mobile/files/**/*.vitest.ts",
+            "mobile-eas/files/**/*.vitest.ts",
+          ],
         },
       },
       {

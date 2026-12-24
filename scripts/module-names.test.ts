@@ -22,6 +22,7 @@ const MODULES = join(ROOT, "modules");
 /** Name segments that end in "s" and are singular. */
 const SINGULAR_ENDING_IN_S: Readonly<Record<string, string>> = {
   cms: "content management system, one system",
+  eas: "Expo Application Services, a vendor's product name",
   ses: "Amazon Simple Email Service, a vendor's product name",
   sms: "short message service, one service",
   postgres: "the database's product name",

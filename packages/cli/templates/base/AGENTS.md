@@ -128,7 +128,7 @@ The merge goes **one level below the section**: `app: { name: "..." }` replaces 
 
 `packages/ui` owns the design layer: the Tailwind theme in `src/styles/`, the vendored shadcn primitives, the blocks, the containers and the copy. Its own guide is `packages/ui/AGENTS.md`. Read it before you add or change UI in any app. These are the rules that reach past the package:
 
-- **Read the app's `DESIGN.md` first.** `apps/web/DESIGN.md` covers the web app, and `apps/admin/DESIGN.md` covers the admin app when it is installed. There is no `DESIGN.md` at the repository root.
+- **Read the app's `DESIGN.md` first.** `apps/web/DESIGN.md` covers the web app, `apps/admin/DESIGN.md` covers the admin app, and `apps/mobile/DESIGN.md` covers the mobile app, each when it is installed. There is no `DESIGN.md` at the repository root.
 - **No IO in `@repo/ui`.** A block or a container takes its data, its links and its callbacks as props. The app owns fetch, auth, the router and the stores, and passes in what the block needs.
 - **Import by subpath.** `import { Button } from "@repo/ui/components/button"`. The package root exports project-wide constants only (`siteName`).
 - **The signed-in apps use the `shell` set.** `apps/admin` and `apps/app` import from `@repo/ui/{components,blocks,containers}/shell/*`, and a lint rule makes a base primitive there an error.
@@ -294,7 +294,7 @@ An agent may build this project with no person at the keyboard. These rules appl
 
 ### ✅ Always Do
 
-- Read the app's `DESIGN.md` (`apps/web/DESIGN.md` for the web app, `apps/admin/DESIGN.md` for the admin app) before writing or changing UI
+- Read the app's `DESIGN.md` (`apps/web/DESIGN.md` for the web app, `apps/admin/DESIGN.md` for the admin app, `apps/mobile/DESIGN.md` for the mobile app) before writing or changing UI
 - Run `pnpm typecheck` before committing code changes
 - Run `pnpm lint` and fix all errors
 - Give every new app or package a `clean` script backed by `rimraf` (see above)

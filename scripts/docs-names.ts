@@ -69,6 +69,7 @@ export const OUTSIDE_FLAGS: Readonly<Record<string, string>> = {
   "-c": "oxlint's config flag",
   "-f": "docker compose's file flag",
   "-g": "rimraf's glob flag",
+  "--clear": "the Expo CLI's flag that clears the Metro cache",
   "-console":
     "the name suffix of a local provider module, such as email-console",
   "-memory": "the name suffix of a local provider module, such as kv-memory",
@@ -266,6 +267,10 @@ export const OUTSIDE_PATHS: Readonly<Record<string, string>> = {
   ".dev":
     "the git-ignored playground and scratch folder; `pnpm play:init` creates it",
   "docs/status": "git-ignored statuskit snapshots",
+  "apps/mobile/android":
+    "`expo prebuild` writes it in a project with the mobile module; git-ignored",
+  "apps/mobile/ios":
+    "`expo prebuild` writes it in a project with the mobile module; git-ignored",
   ".saasaloy": "the CLI writes its manifest and journal there in a project",
   ".claude/skills":
     "the CLI links each `.agents/skills/<name>` there in a project (lib/skill-links.ts)",
