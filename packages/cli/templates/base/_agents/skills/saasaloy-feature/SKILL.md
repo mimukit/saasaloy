@@ -150,6 +150,22 @@ A read-only list of every row, for staff, built from `DataTable`. It calls an ad
 
 Copy the shape of `apps/api/src/routes/auth.test.ts`. Cover the four cases `saasaloy-testing` names for each action: success, `401` with no session, `403` or `404` for another user's row, and `400` for a bad body. A domain verb also gets its `409` case.
 
+## Lint rules that `lint:fix` does not fix
+
+Write these forms the first time. `pnpm lint:fix` reports each one and changes nothing, so a miss costs a full gate. The list for test files is in `saasaloy-testing`.
+
+| Rule | Write |
+| --- | --- |
+| `react(no-unstable-nested-components)`, `react(static-components)` | No component and no JSX-returning `({ row }) => …` inside a component. Put the columns in a module-level `const COLUMNS`, and a component beside its parent. Pass data as props. |
+| `react(no-object-type-as-default-prop)` | `const NO_ROWS: Row[] = [];` at module level, then `rows = NO_ROWS`. Never `rows = []` in the parameters. |
+| `react(set-state-in-effect)`, `react(no-deriving-state-in-effects)` | Compute the value during render, with `useMemo` when it is slow. Reset a form with a `key` prop, not an effect. |
+| `unicorn(no-await-expression-member)` | `const [row] = await query;` or `const body = await response.json();`, then read the member. Never `(await query)[0]`. |
+| `eslint(no-shadow)` | A name no outer scope uses. A `catch (error)` below an `error` variable is the usual case. |
+| `eslint(eqeqeq)`, `eslint(no-eq-null)` | `=== null` or `=== undefined`, never `== null`. |
+| `unicorn(no-array-for-each)`, `unicorn(no-array-sort)` | `for (const row of rows)`, and `rows.toSorted(...)`. |
+| `unicorn(no-unreadable-array-destructuring)` | `rows[2]` or `rows.at(2)`, not `const [, , third] = rows`. |
+| `eslint(no-console)` | The request's logger, `c.get("log")`. Delete a debug line. |
+
 ## The gate
 
 Run, in order and from the project root:

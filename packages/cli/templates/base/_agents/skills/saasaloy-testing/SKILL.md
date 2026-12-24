@@ -80,6 +80,20 @@ The module that owns the feature owns its spec. A module ships its journey spec 
 
 Without `e2e` installed, write no spec. Tell the owner that `saasaloy add e2e` adds the browser suite.
 
+## Lint rules that `lint:fix` does not fix in a test
+
+Write these forms the first time. `pnpm lint:fix` reports each one and changes nothing, so a miss costs a full gate. The list for screens and route code is in `saasaloy-feature`, "Lint rules that `lint:fix` does not fix".
+
+| Rule | Write |
+| --- | --- |
+| `vitest(max-expects)` | At most 5 `expect` calls in one test, counted in every branch. Split the test by behaviour, or compare one object: `expect(row).toMatchObject({ status: "late", minutes: 12 })`. |
+| `unicorn(no-await-expression-member)` | `const body = await response.json();`, then `body.rows`. Never `(await response.json()).rows`. |
+| `vitest(prefer-to-be-truthy)`, `vitest(prefer-to-be-falsy)` | `toBeTruthy()` and `toBeFalsy()`, not `toBe(true)` and `toBe(false)`. When the exact boolean matters, compare it inside an object with `toStrictEqual`. |
+| `vitest(prefer-strict-equal)` | `toStrictEqual`, not `toEqual`. |
+| `vitest(require-top-level-describe)` | Every test and every hook sits inside a `describe`, `beforeEach` included. |
+| `vitest(no-conditional-expect)` | No `expect` in an `if` or a `catch`. For an error, use `await expect(call).rejects.toThrow(...)`. |
+| `vitest(no-standalone-expect)` | No `expect` in a hook or a helper outside a test. Return the value and assert on it in the test. |
+
 ## What needs no test
 
 A change with no behaviour: a type, a copy string in `packages/ui/src/content/landing.ts`, a style, a config value. Say in the hand-over that it has no test and why.
