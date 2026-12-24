@@ -142,4 +142,4 @@ from any subdirectory.
 - [Architecture](architecture.md) if you want to know what the CLI is doing to your
   project before you let it.
 
-_Verified against `main`@`b932e741` on 2026-12-24._
+_Verified against `main`@`9c25fd4d` on 2026-12-24._

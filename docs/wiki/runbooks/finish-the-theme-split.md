@@ -33,4 +33,4 @@ The new admin app imports `@repo/ui/styles/admin.css`, so its build fails until 
 
 The blocks need the landing utilities at the end of `web.css`. `web.css` is written once, so `update` never adds them for you. `saasaloy update --merge packages/ui/src/styles/web.css` merges the template's change on request, or copy the block by hand. Copy the template's block, from the comment that opens "The landing page's layout" to the `stylelint-enable` line, to the end of your `web.css`. A project made before the theme split skips this copy: `update` creates its `web.css` from the template, block included.
 
-_Verified against `main`@`453e2922` on 2026-12-17._
+_Verified against `main`@`9c25fd4d` on 2026-12-24._
