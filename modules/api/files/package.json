@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@repo/config": "workspace:*",
-    "hono": "4.13.28",
+    "hono": "5.0.5",
     "zod": "4.6.7",
     "@hono/zod-validator": "0.9.2",
     "hono-openapi": "1.7.0",
@@ -25,7 +25,7 @@
     "@repo/env": "workspace:*"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "1.72.3",
+    "@cloudflare/vite-plugin": "1.72.4",
     "@cloudflare/workers-types": "5.20261217.1",
     "@repo/tooling": "workspace:*",
     "@repo/tsconfig": "workspace:*",

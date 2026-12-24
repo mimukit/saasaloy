@@ -22,7 +22,7 @@
     "@repo/ui": "workspace:*"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "1.72.3",
+    "@cloudflare/vite-plugin": "1.72.4",
     "@repo/tooling": "workspace:*",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.12",
