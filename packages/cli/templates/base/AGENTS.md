@@ -234,8 +234,9 @@ if [ ! -e packages/env/.env ]; then
   ln -sf "$GITKIT_REPO/packages/env/.env" packages/env/.env
 fi
 pnpm install --frozen-lockfile
-pnpm env:setup
+if grep -q '^DATABASE_URL=.' packages/env/.env; then pnpm env:setup; fi
 pnpm run --if-present db:setup
+pnpm env:setup
 pnpm run --if-present db:seed
 ```
 
@@ -259,9 +260,9 @@ packages/env/src/services.ts
 packages/db/migrations/**
 ```
 
-`pnpm env:setup` writes each service's `.env` and then runs `pnpm dev:ports`, which gives a linked worktree its own ports and cookie prefix. Every step is safe to re-run. `packages/env/.env` in a worktree is a symlink to the main checkout's file, made only when the worktree has none, so `saasaloy env` in either checkout edits the one file. It holds no per-worktree value: the branch's `DATABASE_URL` lives in `apps/api/.env`.
+`pnpm env:setup` writes each service's `.env` and then runs `pnpm dev:ports`, which gives a linked worktree its own ports and cookie prefix. Every step is safe to re-run. `packages/env/.env` in a worktree is a symlink to the main checkout's file, made only when the worktree has none, and `saasaloy env` follows that one link, so it edits the same file in either checkout. It holds no per-worktree value: the branch's `DATABASE_URL` lives in `apps/api/.env`.
 
-The database lines run through `pnpm run --if-present`, so the same blocks work with no database and with `database-postgres`. `db:setup` on a branch other than `main` creates a database named for the branch, `db:seed` fills it, and `db:drop` drops it and its test database. gitkit runs these blocks: `setup:` when it prepares a new worktree, `update:` when a watched path changes, and `teardown:` before it removes a worktree it prepared. Without gitkit, run the same commands by hand in the worktree. A worktree removed without its teardown leaves its Postgres databases on the server: `pnpm db:prune` in any checkout lists the databases of closed branches, and `pnpm db:prune --apply` drops them.
+In `setup:`, `db:setup` runs before the last `env:setup`, because it writes the branch's `DATABASE_URL` and `env:setup` fails without one. When `packages/env/.env` names a shared server in `DATABASE_URL`, the first `env:setup` copies that URL so `db:setup` creates the branch's database there and not in a local container. The database lines run through `pnpm run --if-present`, so the same blocks work with no database and with `database-postgres`. `db:setup` on a branch other than `main` creates a database named for the branch, `db:seed` fills it, and `db:drop` drops it and its test database. gitkit runs these blocks: `setup:` when it prepares a new worktree, `update:` when a watched path changes, and `teardown:` before it removes a worktree it prepared. Without gitkit, run the same commands by hand in the worktree. A worktree removed without its teardown leaves its Postgres databases on the server: `pnpm db:prune` in any checkout lists the databases of closed branches, and `pnpm db:prune --apply` drops them.
 
 ## Branches and Deploys
 
