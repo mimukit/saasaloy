@@ -1,0 +1,95 @@
+# Plan: dependency upgrades, December 2026
+
+## Context
+
+On 2026-12-24, `pnpm deps:check` reported 193 outdated pins in the template and module descriptors, 14 of them across a major. `pnpm -r outdated` reported 55 outdated workspace packages, 6 of them across a major. This plan records the within-major update that branch `hotfix-upgrade-npm-packages` applies, and plans the majors and the held packages as separate changes.
+
+## Phase 0: within-major update (this branch)
+
+Done in the working tree, not committed.
+
+- `node scripts/update-deps.ts --yes` bumped 192 template and descriptor pins in 48 files.
+- `pnpm -r update --latest` with the six majors excluded bumped the workspace. The workspace `minimumReleaseAge: 4320` (3 days) held `wrangler` at 4.176.1, `@cloudflare/vite-plugin` at 1.72.3 and `oxlint` at 1.98.0.
+- The template `oxlint` pin follows the root at 1.98.0, because `verify-pins` requires one version.
+
+Code changes the new versions forced:
+
+- `oxlint` 1.86 to 1.98 turns on `unicorn/prefer-string-replace-all`, `eslint/no-div-regex`, `vitest/padding-around-test-blocks` and `typescript/consistent-return`. Fixed in `packages/cli/src/lib/{tui,gitignore}.ts`, four `scripts/` files and six module files (`email`, `cms`, `storage`, `validators`, `kv-upstash`).
+- `oxlint-tsgolint` 7.1 adds `typescript/no-generated-empty-object-type`. `createEnv` in `packages/cli/templates/base/packages/env/src/define.ts` keeps its `Record<never, never>` defaults with a scoped disable and the reason.
+- `@clack/prompts` 1.9 narrows `isCancel` to `typeof CANCEL_SYMBOL`, so a wrapper typed `T | symbol` no longer narrows to `T`. `packages/cli/src/lib/prompts.ts` exports `Cancelled`, and `init.ts` and `init.test.ts` use it.
+- The `@repo/ui` template peer `react` was 19.2.8 against a 19.3.x install. It is now 19.3.1.
+
+Pins held back:
+
+- `better-auth`, `@better-auth/api-key` and `@better-auth/stripe` stay at 1.7.7. See Phase 2.
+- Pins published less than one day ago were stepped back one release: `vite` 8.4.5, `@cloudflare/vite-plugin` 1.72.3, `@tanstack/react-router` 1.171.0, `router-cli` 1.168.2, `router-plugin` 1.170.1, `ai` 7.1.17, `@ai-sdk/react` 4.0.213, `@ai-sdk/openai-compatible` 3.0.111, `react-email` and `@react-email/ui` 6.11.21. pnpm 12 applies a default one-day `minimumReleaseAge` in a generated project, and the first `pnpm install` then writes `minimumReleaseAgeExclude` into the project's `pnpm-workspace.yaml`, which fails `format:check`.
+
+Verification:
+
+- `pnpm gate`: lint, typecheck, `verify:content`, `verify:pins`, `docs:check`, `badges:check` and `docs:stale` pass.
+- `pnpm test`: 1 to 6 tests in `packages/cli/src/commands/apply-run.test.ts` time out at 5 s when the box load average is above 20. An unchanged `HEAD` worktree fails the same way under the same load (2 and 8 failures). The file passes 24 of 24 alone.
+- `pnpm deps:verify` passes on a fresh playground with `PUBLIC_SITE_URL` and `PUBLIC_API_URL` set. Without them the web prerender fails, on `HEAD` as well.
+
+## Phase 1: low-effort majors
+
+Each item is one PR.
+
+| Package | From → to | Breaking changes that touch us | Work |
+|---|---|---|---|
+| `tsup` | 8.5.1 → 9.0.0 | Node ≥ 22.18; debug logger moves to `obug`; esbuild 0.28. `packages/cli/tsup.config.ts` uses no changed option. | Bump, `pnpm --filter saasaloy build`, smoke-test the bin. |
+| `hono` | 4.13.28 → 5.0.5 | ESM only; `c.req.routePath` removed; `c.req.json()` returns `unknown`; `c.json(undefined)` throws; non-`Error` throws reach `onError`; signed cookies include the name. Only `modules/ratelimit/files/api/middleware/ratelimit.ts:132` uses a removed API. | Use `routePath(c)` from `hono/route`, update the mock in `ratelimit.test.ts`, bump `api`, `app`, `auth`, `admin`, `waitlist`. 5.0.3 and 5.0.5 are security fixes. |
+| `@tanstack/react-hotkeys` | 0.16.0 → 1.1.0 | `RawHotkeyChord.key` is `LogicalKey`, not `string`; `Shift+<symbol>` strings are rejected; Cmd+Shift+symbol on macOS fires only bindings that name Shift. | Type `Chord.key` in `modules/command/files/ui/lib/command/registry.ts` as `LogicalKey`, fix `rawChord()` in `engine.ts`, check `?` on a Mac. |
+
+## Phase 2: better-auth 1.7.7 → 1.7.32
+
+A patch range, but the repo records 1.7.7 behaviour in five places, and the schema snapshot tests fail on purpose until each one is re-checked:
+
+- The `apiKeySchema()` columns in `modules/api-keys-{organization,user}/files/db/schema/api-keys.ts`.
+- The `getAuthTables()` columns with `admin()` in `modules/auth/files/db/schema/auth.ts`.
+- `ADMIN_PATHS` in `modules/auth/files/src/authorize.ts`, which fails closed on an endpoint it does not list.
+- The copied `verifyPhoneNumberOTP` and `setPassword` logic in `modules/auth-phone/files/auth/plugins/phone-account.ts`.
+- The plugin init order note in `modules/auth/files/src/plugins/reset-password-mail.ts` and the organization create note in `modules/auth/files/src/auth.ts`.
+
+Diff the 1.7.7 and 1.7.32 sources for each, update the headers, then bump all three packages in one PR.
+
+## Phase 3: postgres 3.4.11 → 4.3.0
+
+- The server decides parameter types (`infer: false`). Outside UTC, a `Date` written to `timestamp` is taken as UTC.
+- ESM only; `sql.array()` removed (unused here).
+- A server-rolled-back COMMIT rejects; an unsafe `BEGIN` outside `sql.begin` or a reserved connection rejects with `UNSAFE_TRANSACTION`. `scripts/query.ts` runs `begin read only` on a reserved connection, which v4 allows.
+- `drizzle-orm` 0.45.4 peers `postgres >=3`. Drizzle issue #6686 reports a type error for a `sql.reserve()` client passed to `drizzle()`; the repo passes the pool only.
+
+Work: bump `database-postgres` and `cms`, run the `database-postgres` suites with `TZ=America/New_York`, check round-trips of `timestamp` columns through Drizzle.
+
+## Phase 4: lint stack (one PR)
+
+These must move together: `ultracite` 8 peers `stylelint ^18`, and `stylelint-config-standard` 41 peers `stylelint ^18`.
+
+| Package | From → to | Breaking changes that touch us |
+|---|---|---|
+| `stylelint` | 17.16.0 → 18.3.0 | Node `^22.22.2 \|\| ^24.15.0 \|\| >=26`; CLI moves to `util.parseArgs` (our `--fix` and `--max-warnings 0` stay valid); new `value-no-invalid` and `selector-no-invalid` checks can flag Tailwind CSS. |
+| `stylelint-config-standard` | 40.0.0 → 41.1.0 | Base `stylelint-config-recommended` 19 adds five rules. |
+| `ultracite` | 7.12.4 → 8.4.1 | The Stylelint preset drops Prettier and `stylelint-config-idiomatic-order`, and orders properties through `stylelint-order` with its own list, so `stylelint --fix` reorders declarations. Oxlint core turns `sort-keys` off. |
+| `stylelint-config-idiomatic-order` | remove | No release since 2023; depends on `stylelint-order` 6, which peers stylelint ≤ 16. This is the peer warning `pnpm peers check` shows today. |
+| `stylelint-prettier` | remove | Ultracite 8 no longer uses it. |
+| `stylelint-order` | add 9.0.0 | Peers `stylelint ^16.18 \|\| ^17 \|\| ^18`. |
+
+Apply to the root and `packages/cli/templates/base`, accept the CSS reorder in one commit, review the comments in `oxlint.config.mjs` that name 7.10 and 7.12 rules, and update `scripts/verify-pins.ts`. Template pins go through `pnpm deps:update --allow-major`, then `pnpm deps:verify`.
+
+## Phase 5: Cloudflare build stack (own plan and ADR)
+
+`@astrojs/cloudflare` 15.0.0 depends on `@cloudflare/vite-plugin ^2.0.3`, so they move together. This is an architecture change, not a bump:
+
+- Configuration comes only from `cloudflare.config.ts`. The plugin no longer reads `wrangler.jsonc`, and the build fails when a Wrangler file exists without `cloudflare.config.ts`.
+- Wrangler cannot deploy a v2 build. Deploys move to `cf deploy` (`cf` 1.4.0, Node ≥ 22.19).
+- `configPath` is removed; the entry Worker environment is `ssr`; output moves to `.cloudflare/output/v1/`; `CLOUDFLARE_ENV` no longer picks env files (use `--mode`); `WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_*` becomes `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_*`.
+
+Scope: `apps/web`, the template's `apps/web`, the `api`, `app` and `admin` modules, 26 descriptors that patch `wrangler.jsonc`, the CLI patch engine (`lib/patch/jsonc.ts`, `engine/json-merge.ts`, `lib/doctor.ts`, `commands/init.ts`, `commands/env.ts`), `packages/env/src/deploy.ts` (`wrangler deploy --secrets-file`) and the `infra-ci-deploy` workflow. 1.72.4 is the last 1.x plugin release, so plan this before the 1.x line falls behind `wrangler` 4.
+
+## Follow-ups found during Phase 0
+
+- `deps:update` has no release-age floor (ADR 0016), but pnpm 12 applies a one-day default in a generated project. Add a one-day floor to the resolver, or set `minimumReleaseAge` in the template's `pnpm-workspace.yaml`.
+- `deps:update` does not scan `peerDependencies`, which let the `@repo/ui` react peer drift.
+- `deps:verify` fails on `HEAD` unless `PUBLIC_SITE_URL` and `PUBLIC_API_URL` are set. `play:init` should seed them or run `pnpm env:setup`.
+- `apply-run.test.ts` cases run near the 5 s default under load. Give the file a longer timeout.
+- `play:init --force` keeps a stale `pnpm-workspace.yaml` from an earlier playground.
