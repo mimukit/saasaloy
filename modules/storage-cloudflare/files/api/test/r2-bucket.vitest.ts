@@ -67,6 +67,7 @@ describe("R2_BUCKET_NAME", () => {
         ),
       })
     );
+
     expect(bucketMismatches(bucket, files)).toStrictEqual([]);
   });
 
@@ -91,6 +92,7 @@ describe("R2_BUCKET_NAME", () => {
         { "binding": "BUCKET", "bucket_name": "acme-storage" },
       ],
     }`);
+
     expect(bindingBucket(config)).toBe("acme-storage");
     expect(bindingBucket({})).toBeUndefined();
   });

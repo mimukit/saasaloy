@@ -66,6 +66,7 @@ describe(detectCliMismatches, () => {
       cliVersion: "0.0.0",
       graph: graph(mod("b", ">=9"), mod("a", undefined, ["b"])),
     });
+
     expect(mismatches).toStrictEqual([
       { declaredBy: "b", range: ">=9", reason: "unsatisfied" },
     ]);
@@ -76,6 +77,7 @@ describe(detectCliMismatches, () => {
       cliVersion: "0.0.0",
       graph: graph(mod("b", ">=9"), mod("a", ">=9", ["b"])),
     });
+
     expect(mismatches.map((m) => m.declaredBy)).toStrictEqual(["b", "a"]);
   });
 
@@ -127,6 +129,7 @@ describe(formatCliMismatches, () => {
       "api",
       "0.0.0"
     );
+
     expect(message).toContain("api");
     expect(message).toContain(">=0.3");
     expect(message).toContain("0.0.0");
@@ -141,6 +144,7 @@ describe(formatCliMismatches, () => {
       "admin",
       "0.8.0"
     );
+
     expect(message).toContain(
       "Upgrade with `pnpm add --global 'saasaloy@>=0.9.0'`."
     );
@@ -153,6 +157,7 @@ describe(formatCliMismatches, () => {
       "a",
       "0.0.0"
     );
+
     expect(message).toContain("b");
     expect(message).toContain("required by a");
   });
@@ -163,6 +168,7 @@ describe(formatCliMismatches, () => {
       "api",
       "unknown"
     );
+
     expect(message).toContain("could not be read");
     expect(message).toContain(upgradeCommand("*"));
   });
@@ -173,6 +179,7 @@ describe(formatCliMismatches, () => {
       "api",
       "1.0.0"
     );
+
     expect(message).toContain("isn't a semver range");
     expect(message).not.toContain("pnpm add --global");
   });
@@ -186,6 +193,7 @@ describe(formatCliMismatches, () => {
       "a",
       "0.0.0"
     );
+
     expect(message.split("\n")).toHaveLength(4);
   });
 });
@@ -198,11 +206,13 @@ describe("the `requires` field against the descriptor schema", () => {
       ...base,
       requires: { saasaloy: ">=0.3 <2" },
     });
+
     expect(result.errors).toStrictEqual([]);
   });
 
   it("accepts a descriptor with no `requires` at all", async () => {
     const result = await validateRegistryItem(base);
+
     expect(result.errors).toStrictEqual([]);
   });
 
@@ -211,11 +221,13 @@ describe("the `requires` field against the descriptor schema", () => {
       ...base,
       requires: { npm: ">=1" },
     });
+
     expect(result.errors.length).toBeGreaterThan(0);
   });
 
   it("rejects a bare string, which is the shape an author would guess", async () => {
     const result = await validateRegistryItem({ ...base, requires: ">=0.3" });
+
     expect(result.errors.length).toBeGreaterThan(0);
   });
 });
@@ -238,6 +250,7 @@ describe(describeInvalidDescriptor, () => {
       name: "api",
       raw,
     });
+
     expect(message).toBe(
       "Module \"api\" needs saasaloy >=0.6.0, and 0.5.2 is installed. Upgrade with `pnpm add --global 'saasaloy@>=0.6.0'`."
     );
@@ -250,6 +263,7 @@ describe(describeInvalidDescriptor, () => {
       name: "api",
       raw,
     });
+
     expect(message).toMatch(/could not be read/);
   });
 
@@ -261,6 +275,7 @@ describe(describeInvalidDescriptor, () => {
       name: "api",
       raw,
     });
+
     expect(message).toMatch(
       /^Module "api" has an invalid descriptor:\n {2}\(root\): unexpected property "envServices"/
     );
@@ -274,6 +289,7 @@ describe(describeInvalidDescriptor, () => {
       name: "api",
       raw: noFloor,
     });
+
     expect(message).toMatch(/invalid descriptor/);
     expect(message).toContain(
       "It may use a field newer than saasaloy 0.5.2. Upgrade with `pnpm add --global 'saasaloy@>0.5.2'` and retry."
@@ -287,6 +303,7 @@ describe(describeInvalidDescriptor, () => {
       name: "api",
       raw: { name: "api" },
     });
+
     expect(message).not.toMatch(/Upgrade/);
   });
 
@@ -297,6 +314,7 @@ describe(describeInvalidDescriptor, () => {
       name: "api",
       raw: { ...raw, requires: { saasaloy: "soon" } },
     });
+
     expect(message).toMatch(/invalid descriptor/);
   });
 });

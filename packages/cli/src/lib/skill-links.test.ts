@@ -68,7 +68,9 @@ describe(linkAgentSkills, () => {
 
     expect(result.conflicts).toStrictEqual(["a"]);
     expect(result.linked).toStrictEqual([]);
+
     const stat = await lstat(join(root, ".claude", "skills", "a"));
+
     expect(stat.isDirectory()).toBeTruthy();
   });
 

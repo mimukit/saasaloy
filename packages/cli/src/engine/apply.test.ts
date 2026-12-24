@@ -147,6 +147,7 @@ describe(planApply, () => {
         mine: LINES.replace("one", "ONE"),
         theirs: LINES.replace("five", "FIVE"),
       });
+
       expect(result).toMatchObject({
         action: "merge",
         conflicts: 0,
@@ -168,6 +169,7 @@ describe(planApply, () => {
         mine: theirs,
         theirs,
       });
+
       expect(result).toMatchObject({
         action: "leave",
         after: theirs,
@@ -185,6 +187,7 @@ describe(planApply, () => {
         mine: LINES.replace("three", "mine"),
         theirs: LINES.replace("three", "theirs"),
       });
+
       expect(result).toMatchObject({ action: "merge", kind: "conflict" });
       expect(result.conflicts).toBe(1);
       expect(result.after).toContain("<<<<<<< mine");
@@ -203,6 +206,7 @@ describe(planApply, () => {
         recorded: null,
         theirs: "export const a = 2;\n",
       });
+
       expect(result).toMatchObject({ action: "merge", kind: "both-no-base" });
       expect(result.after).toContain("<<<<<<< mine");
       expect(result.after).not.toContain("|||||||");
@@ -217,6 +221,7 @@ describe(planApply, () => {
         recorded: null,
         theirs: "upstream\n",
       });
+
       expect(result).toMatchObject({
         action: "leave",
         after: mine,
@@ -228,6 +233,7 @@ describe(planApply, () => {
     it("upstream delete against an owner edit: keeps the file and drops its record", async () => {
       const mine = LINES.replace("one", "edited");
       const { result, manifest } = await planSides({ base: LINES, mine });
+
       expect(result).toMatchObject({
         action: "report",
         after: mine,
@@ -243,6 +249,7 @@ describe(planApply, () => {
         recorded: "something no render holds\n",
         theirs: LINES.replace("five", "FIVE"),
       });
+
       expect(result).toMatchObject({ action: "merge", kind: "no-base" });
       expect(result.after).toContain("<<<<<<< mine");
       expect(result.after).not.toContain("|||||||");
@@ -257,6 +264,7 @@ describe(planApply, () => {
         mine,
         theirs: LINES,
       });
+
       expect(result).toMatchObject({
         action: "leave",
         after: mine,
@@ -268,6 +276,7 @@ describe(planApply, () => {
     it("writes the new render over a file the owner did not change", async () => {
       const theirs = LINES.replace("one", "new");
       const { result } = await planSides({ base: LINES, mine: LINES, theirs });
+
       expect(result).toMatchObject({
         action: "write",
         after: theirs,
@@ -277,6 +286,7 @@ describe(planApply, () => {
 
     it("writes a new path", async () => {
       const { result, manifest } = await planSides({ theirs: LINES });
+
       expect(result).toMatchObject({
         action: "write",
         after: LINES,
@@ -297,6 +307,7 @@ describe(planApply, () => {
         base: LINES,
         mine: LINES,
       });
+
       expect(result).toMatchObject({
         action: "delete",
         after: undefined,
@@ -308,16 +319,19 @@ describe(planApply, () => {
     it("keeps a tracked file the owner deleted, and restore writes it again", async () => {
       const theirs = LINES.replace("one", "new");
       const kept = await planSides({ base: LINES, theirs });
+
       expect(kept.result).toMatchObject({
         action: "report",
         after: undefined,
         kind: "kept-deleted",
       });
+
       const restored = await planSides({
         base: LINES,
         extra: { restore: [PATH] },
         theirs,
       });
+
       expect(restored.result).toMatchObject({
         action: "write",
         after: theirs,
@@ -334,6 +348,7 @@ describe(planApply, () => {
         path: "package.json",
         theirs: json({ a: "1", b: "theirs" }),
       });
+
       expect(result.kind).toBe("clean");
       expect(JSON.parse(result.after ?? "")).toStrictEqual({
         name: "x",
@@ -352,6 +367,7 @@ describe(planApply, () => {
         theirs,
         transformed: true,
       });
+
       expect(result).toMatchObject({
         after: `${theirs}// formatted\n`,
         kind: "updated",
@@ -370,6 +386,7 @@ describe(planApply, () => {
         mine,
         theirs: LINES.replace("five", "FIVE"),
       });
+
       expect(result).toMatchObject({
         action: "report",
         after: mine,
@@ -388,6 +405,7 @@ describe(planApply, () => {
         mine: LINES,
         theirs: LINES.replace("five", "FIVE"),
       });
+
       expect(result).toMatchObject({ after: LINES, kind: "once-left" });
     });
 
@@ -399,6 +417,7 @@ describe(planApply, () => {
         mine: LINES.replace("one", "owner"),
         theirs: LINES.replace("five", "FIVE"),
       });
+
       expect(result).toMatchObject({ kind: "clean" });
       expect(result.after).toBe(
         LINES.replace("one", "owner").replace("five", "FIVE")
@@ -412,13 +431,16 @@ describe(planApply, () => {
         class: "once",
         mine: LINES,
       });
+
       expect(unedited.result.kind).toBe("deleted");
+
       await rm(join(root, PATH));
       const edited = await planSides({
         base: LINES,
         class: "once",
         mine: "owner\n",
       });
+
       expect(edited.result.kind).toBe("upstream-deleted-owner-edited");
     });
   });
@@ -432,6 +454,7 @@ describe(planApply, () => {
         mine: LINES,
         theirs,
       });
+
       expect(result).toMatchObject({ after: theirs, kind: "updated" });
     });
 
@@ -442,6 +465,7 @@ describe(planApply, () => {
         mine: "owner\n",
         theirs: LINES,
       });
+
       await expect(run).rejects.toThrow(RefusalError);
       await expect(run).rejects.toThrow(PATH);
     });
@@ -454,6 +478,7 @@ describe(planApply, () => {
         mine: "owner\n",
         theirs: LINES,
       });
+
       expect(result).toMatchObject({
         after: LINES,
         kind: "generated-overwritten",
@@ -470,6 +495,7 @@ describe(scanPendingMerges, () => {
     );
     await writeFile(join(root, "b.ts"), "resolved\n");
     await writeFile(join(root, "c.md"), "<<<<<<< mine\nnot listed\n");
+
     await expect(
       scanPendingMerges(root, ["a.ts", "b.ts", "gone.ts"])
     ).resolves.toStrictEqual(["a.ts"]);
@@ -595,16 +621,22 @@ async function v2Manifest(): Promise<ManifestV2> {
 describe(apply, () => {
   it("writes a project from nothing, with a version 2 manifest and the requested list", async () => {
     const report = await apply({ next: V1, root, version: "0.1.0" });
+
     expect(report.exitCode).toBe(0);
     await expect(readFile(join(root, MERGED_PATH), "utf-8")).resolves.toBe(
       MERGED_V1
     );
+
     const manifest = await v2Manifest();
+
     expect(manifest.version).toBe(2);
+
     const v1 = render(V1);
+
     expect(Object.keys(manifest.files).toSorted()).toStrictEqual([
       ...v1.files.keys(),
     ]);
+
     for (const [path, file] of v1.files) {
       expect(manifest.files[path]).toStrictEqual({
         class: file.class,
@@ -614,9 +646,12 @@ describe(apply, () => {
         version: "0.1.0",
       });
     }
+
     expect(manifest.files[ONCE_PATH]?.class).toBe("once");
     expect(manifest.files[MERGED_PATH]?.class).toBe("merged");
+
     const lock = await loadLock(root);
+
     expect(lock.requested).toStrictEqual(["notes"]);
     expect(lock.modules.notes).toMatchObject({
       ref: "v0.1.0",
@@ -678,6 +713,7 @@ describe(apply, () => {
         { class: record.class, hash: record.hash },
       ])
     );
+
     expect(recorded).toStrictEqual(expected);
     expect(manifest.files[ONCE_PATH]?.version).toBe("0.1.0");
     expect(manifest.files[MERGED_PATH]?.version).toBe("0.2.0");
@@ -728,7 +764,9 @@ describe(apply, () => {
 
     // The next run refuses until the markers are gone, then clears the entry.
     const blocked = apply({ next: V2, previous: V2, root, version: "0.2.0" });
+
     await expect(blocked).rejects.toThrow(RefusalError);
+
     await writeFile(
       join(root, MERGED_PATH),
       MERGED_V2.replace("c = 30", "c = 99")
@@ -739,6 +777,7 @@ describe(apply, () => {
       root,
       version: "0.2.0",
     });
+
     expect(clear.exitCode).toBe(0);
     expect((await v2Manifest()).pendingMerges).toStrictEqual([]);
   });
@@ -752,12 +791,15 @@ describe(apply, () => {
       root,
       version: "0.1.0",
     });
+
     await expect(pathExists(join(root, MERGED_PATH))).resolves.toBeFalsy();
     await expect(readFile(join(root, ONCE_PATH), "utf-8")).resolves.toBe(
       "owner\n"
     );
     expect(report.keptEdited).toStrictEqual([ONCE_PATH]);
+
     const manifest = await v2Manifest();
+
     expect(manifest.files[MERGED_PATH]).toBeUndefined();
     expect(manifest.files[ONCE_PATH]).toBeUndefined();
     expect((await loadLock(root)).requested).toStrictEqual([]);
@@ -782,6 +824,7 @@ describe(apply, () => {
       root,
       version: "0.2.0",
     });
+
     expect(dry.exitCode).toBe(0);
 
     await writeFile(join(root, MERGED_PATH), `// owner line\n${MERGED_V1}`);
@@ -792,6 +835,7 @@ describe(apply, () => {
       root,
       version: "0.2.0",
     });
+
     await expect(run).rejects.toThrow(MERGED_PATH);
     await expect(
       apply({
@@ -803,6 +847,7 @@ describe(apply, () => {
         version: "0.2.0",
       })
     ).rejects.toThrow(RefusalError);
+
     // `force` overrides the rule.
     const forced = await apply({
       cleanTree: "touched",
@@ -812,6 +857,7 @@ describe(apply, () => {
       root,
       version: "0.2.0",
     });
+
     expect(forced.exitCode).toBe(0);
   });
 
@@ -822,6 +868,7 @@ describe(apply, () => {
       root,
       version: "0.1.0",
     });
+
     expect(report.changed).toContain(MERGED_PATH);
     await expect(readdir(root)).resolves.toStrictEqual([]);
   });
@@ -832,6 +879,7 @@ describe(apply, () => {
     const before = await tree(root);
 
     let writes = 0;
+
     await expect(
       apply({
         beforeWrite: () => {
@@ -850,17 +898,22 @@ describe(apply, () => {
     await expect(tree(root)).resolves.not.toStrictEqual(before);
 
     const next = apply({ next: V2, previous: V1, root, version: "0.2.0" });
+
     await expect(next).rejects.toThrow(RefusalError);
     expect(exitCodeFor(await next.catch((error: unknown) => error))).toBe(
       EXIT_REFUSED
     );
 
     await abortApply(root);
+
     await expect(pathExists(join(root, JOURNAL_FILE))).resolves.toBeFalsy();
+
     const after = await tree(root);
+
     expect([...after.keys()].toSorted()).toStrictEqual(
       [...before.keys()].toSorted()
     );
+
     for (const [path, content] of before) {
       expect({ content: after.get(path), path }).toStrictEqual({
         content,
@@ -875,6 +928,7 @@ describe(apply, () => {
       root,
       version: "0.2.0",
     });
+
     expect(report.exitCode).toBe(0);
   });
 });
@@ -900,7 +954,9 @@ describe("apply over the real registry", () => {
 
   it("re-applies the full preset with no change, and a remove then add gives the same tree", async () => {
     const first = await apply({ next: side, root, version: "0.10.0" });
+
     expect(first.exitCode).toBe(0);
+
     const start = await tree(root);
 
     const again = await apply({
@@ -909,6 +965,7 @@ describe("apply over the real registry", () => {
       root,
       version: "0.10.0",
     });
+
     expect(again.changed).toStrictEqual([]);
 
     const without: ApplySide = {
@@ -921,20 +978,24 @@ describe("apply over the real registry", () => {
       root,
       version: "0.10.0",
     });
+
     expect(removed.exitCode).toBe(0);
     expect(removed.results.some((r) => r.kind === "deleted")).toBeTruthy();
+
     const back = await apply({
       next: side,
       previous: without,
       root,
       version: "0.10.0",
     });
+
     expect(back.exitCode).toBe(0);
 
     const end = await tree(root);
     const differing = [...new Set([...start.keys(), ...end.keys()])].filter(
       (path) => start.get(path) !== end.get(path)
     );
+
     expect(differing).toStrictEqual([]);
   }, 60_000);
 });

@@ -44,13 +44,12 @@
     "prettier-plugin-astro": "1.1.2",
     "prettier-plugin-tailwindcss": "0.8.1",
     "rimraf": "6.1.6",
-    "stylelint": "17.16.0",
-    "stylelint-config-idiomatic-order": "10.0.0",
-    "stylelint-config-standard": "40.0.0",
-    "stylelint-prettier": "5.1.0",
+    "stylelint": "18.2.0",
+    "stylelint-config-standard": "41.1.0",
+    "stylelint-order": "9.0.0",
     "turbo": "2.11.17",
     "typescript": "7.1.2",
-    "ultracite": "7.12.4",
+    "ultracite": "8.4.0",
     "vitest": "5.1.2"
   }
 }

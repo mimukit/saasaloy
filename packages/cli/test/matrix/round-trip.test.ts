@@ -151,8 +151,10 @@ describe("registry round trip — add then remove gives the starting tree", () =
           root,
           version: VERSION,
         });
+
         expect(added.pendingMerges).toStrictEqual([]);
         expect(added.changed.length).toBeGreaterThan(0);
+
         const removed = await apply({
           format,
           next: side([]),
@@ -160,8 +162,11 @@ describe("registry round trip — add then remove gives the starting tree", () =
           root,
           version: VERSION,
         });
+
         expect(removed.pendingMerges).toStrictEqual([]);
+
         const end = await snapshot(root);
+
         expect(differences(start, end)).toStrictEqual([]);
       } finally {
         await rm(root, { force: true, recursive: true });
@@ -306,8 +311,10 @@ describe("registry round trip — both add orders give the same tree", () => {
         }
       }
     }
+
     expect(failures).toStrictEqual([]);
     expect(checked).toBeGreaterThan(500);
+
     console.log(`round trip: ${String(checked)} pairs, both orders equal`);
   }, 1_200_000);
 });

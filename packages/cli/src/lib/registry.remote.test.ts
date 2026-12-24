@@ -126,7 +126,9 @@ describe("RemoteRegistrySource — resolving a ref to a commit SHA", () => {
       .catch((error: unknown) => error);
 
     expect(isRefusal(caught)).toBeTruthy();
+
     const message = (caught as Error).message;
+
     expect(message).toContain(
       `mimukit/saasaloy has no tag ${TAG} for saasaloy ${cliPackage.version}`
     );
@@ -308,6 +310,7 @@ describe("RemoteRegistrySource — downloading a module", () => {
     const first = await remote.readModule("email");
     const second = await remote.readModule("waitlist");
     const parents = [dirname(first.dir), dirname(second.dir)];
+
     expect(parents[0]).not.toBe(parents[1]);
 
     await remote.cleanup();

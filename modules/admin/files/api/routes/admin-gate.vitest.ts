@@ -64,6 +64,7 @@ describe("the admin gate", () => {
       },
       database.env
     );
+
     expect(res.status).toBe(401);
   });
 });

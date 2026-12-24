@@ -66,12 +66,16 @@ async function placeWith(method: string, onHand = 3): Promise<Placed> {
     body: { quantity: 1, variantId },
     cookie,
   });
+
   expect(added.status).toBe(200);
+
   const res = await call(database, "/shop/checkout", {
     body: { address: ADDRESS, paymentMethod: method, zoneId },
     cookie,
   });
+
   expect(res.status).toBe(201);
+
   const body = (await res.json()) as {
     order: { number: number; total: number };
     payment: { id: string };
@@ -119,12 +123,14 @@ async function staffStatus(orderId: string, status: string) {
     body: { status },
     cookie: await adminSession(database),
   });
+
   expect(res.status).toBe(200);
 }
 
 describe("a successful online payment", () => {
   it("confirms the order, drops the hold's expiry and texts the buyer", async () => {
     const placed = await placeWith("card");
+
     await expect(orderState(placed.orderId)).resolves.toMatchObject({
       holds: ["timed"],
     });
@@ -137,10 +143,12 @@ describe("a successful online payment", () => {
       last: { actorType: "system", toStatus: "confirmed" },
       status: "confirmed",
     });
+
     const texts = await database.db
       .select()
       .from(smsMessages)
       .where(eq(smsMessages.template, "order-confirmed"));
+
     expect(texts.map((text) => text.toPhone)).toContain("+12025550101");
   });
 });
@@ -159,6 +167,7 @@ async function submitBkash(placed: Placed): Promise<void> {
       cookie: placed.cookie,
     }
   );
+
   await expect(answer(res)).resolves.toMatchObject({ status: 200 });
 }
 
@@ -190,16 +199,20 @@ describe("a failed online payment", () => {
       holds: ["timed"],
       status: "placed",
     });
+
     const page = await call(database, `/shop/orders/${placed.number}`, {
       cookie: placed.cookie,
     });
+
     await expect(answer(page)).resolves.toMatchObject({
       body: { canPayAgain: true },
     });
+
     const again = await call(database, `/shop/orders/${placed.number}/pay`, {
       body: {},
       cookie: placed.cookie,
     });
+
     await expect(answer(again)).resolves.toMatchObject({
       body: {
         order: { payments: [{ id: placed.paymentId, status: "failed" }, {}] },
@@ -219,6 +232,7 @@ describe("a failed online payment", () => {
     });
 
     const { body, status } = await answer(again);
+
     expect(status).toBe(201);
     expect(body).toMatchObject({
       order: { paymentMethod: "cod", payments: [{ id: placed.paymentId }, {}] },
@@ -253,6 +267,7 @@ describe("staff status actions", () => {
       .select({ template: smsMessages.template })
       .from(smsMessages)
       .where(eq(smsMessages.toPhone, "+12025550101"));
+
     expect(texts.map((text) => text.template)).toStrictEqual(
       expect.arrayContaining(["order-confirmed", "order-shipped"])
     );
@@ -285,7 +300,9 @@ describe("a COD payment rejected at delivery", () => {
     const placed = await placeWith("cod", 3);
     await staffStatus(placed.orderId, "confirmed");
     await staffStatus(placed.orderId, "shipped");
+
     await expect(onHandFor(database.db, placed.variantId)).resolves.toBe(2);
+
     await review(placed.paymentId, {
       action: "reject",
       reason: "delivery_failed",

@@ -173,6 +173,7 @@ describe(shouldGzip, () => {
 describe(devGzip, () => {
   it("runs on the dev server only", () => {
     const plugin = devGzip();
+
     expect(plugin.name).toBe("saasaloy-dev-gzip");
     expect(plugin.apply).toBe("serve");
   });

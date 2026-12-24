@@ -118,6 +118,7 @@ describe("the shipped declaration", () => {
     const current = declaration.seedFiles.filter((seed) => !retired.has(seed));
 
     expect(current.length).toBeGreaterThan(0);
+
     for (const seed of current) {
       expect(shipped, `${seed} is declared seed but not shipped`).toContain(
         seed

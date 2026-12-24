@@ -55,7 +55,9 @@ async function signUp(name: string) {
     password: PASSWORD,
   });
   const text = await res.text();
+
   expect({ body: text, status: res.status }).toMatchObject({ status: 200 });
+
   const { user } = JSON.parse(text) as { user: { id: string } };
   const cookie =
     res.headers
@@ -82,7 +84,9 @@ async function liveSubscription(userId: string) {
 async function readOwn(cookie: string) {
   const res = await send("/subscription/subscription", cookie);
   const text = await res.text();
+
   expect({ body: text, status: res.status }).toMatchObject({ status: 200 });
+
   return (JSON.parse(text) as { subscription: { plan: string } | null })
     .subscription;
 }
@@ -98,6 +102,7 @@ describe("a user's subscription", () => {
     const u1 = await signUp("u1");
     const u2 = await signUp("u2");
     await liveSubscription(u1.id);
+
     await expect(readOwn(u1.cookie)).resolves.toMatchObject({ plan: "pro" });
     await expect(readOwn(u2.cookie)).resolves.toBeNull();
   });
@@ -111,6 +116,7 @@ describe("a user's subscription", () => {
       .select()
       .from(subscriptions)
       .where(eq(subscriptions.id, id));
+
     expect(row).toMatchObject({
       cancelAtPeriodEnd: false,
       referenceId: u1.id,
@@ -124,6 +130,7 @@ describe("the subscription store", () => {
     const u1 = await signUp("u1");
     await liveSubscription(u1.id);
     const store = createSubscriptionStore(database.db as unknown as Db);
+
     await expect(
       store.latestSubscription({ customerType: "user", referenceId: u1.id })
     ).resolves.toMatchObject({ referenceId: u1.id });

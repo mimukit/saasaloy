@@ -101,6 +101,7 @@ describe(classOf, () => {
         "merged"
       );
     }
+
     expect(
       classOf({ declaration, module: "base", path: "saasaloy.json" })
     ).toBe("once");

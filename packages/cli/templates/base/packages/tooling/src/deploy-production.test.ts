@@ -320,6 +320,7 @@ describe(gateProblems, () => {
       plain,
       config
     );
+
     expect(problem).toMatch(/The branch is issue-80-admin/);
     expect(problem).toMatch(/main, hotfix-\*/);
     expect(problem).toMatch(/git switch main/);
@@ -327,6 +328,7 @@ describe(gateProblems, () => {
 
   it("reads the branch list from the config", () => {
     const release = resolveConfig({ branches: ["release"] });
+
     expect(gateProblems(facts(), plain, release)).toHaveLength(1);
     expect(
       gateProblems(facts({ branch: "release" }), plain, release)
@@ -339,6 +341,7 @@ describe(gateProblems, () => {
       plain,
       config
     );
+
     expect(problem).toMatch(/uncommitted changes \(README.md\)/);
     expect(problem).toMatch(/git commit/);
   });
@@ -349,6 +352,7 @@ describe(gateProblems, () => {
       plain,
       config
     );
+
     expect(problem).toMatch(/git push -u origin hotfix-prices/);
   });
 
@@ -358,6 +362,7 @@ describe(gateProblems, () => {
       plain,
       config
     );
+
     expect(problem).toMatch(/HEAD \(7812604\) is not origin\/main \(1234567\)/);
   });
 
@@ -365,6 +370,7 @@ describe(gateProblems, () => {
     "refuses CI that is %s, and names --skip-ci",
     (ci) => {
       const [problem] = gateProblems(facts({ ci }), plain, withCi);
+
       expect(problem).toMatch(/ci\.yml/);
       expect(problem).toMatch(/--skip-ci/);
     }
@@ -385,6 +391,7 @@ describe(gateProblems, () => {
       newMigrations: ["packages/db/migrations/0012_orders.sql"],
     });
     const [problem] = gateProblems(changed, plain, config);
+
     expect(problem).toMatch(
       /1 migration file\(s\) changed since deploy-20261023-1430/
     );
@@ -396,6 +403,7 @@ describe(gateProblems, () => {
 
   it("asks for --migrate on a one-Worker deploy too", () => {
     const changed = facts({ newMigrations: ["packages/db/migrations/x.sql"] });
+
     expect(
       gateProblems(changed, { ...plain, only: "api" }, config)
     ).toHaveLength(1);
@@ -407,6 +415,7 @@ describe(gateProblems, () => {
       plain,
       config
     );
+
     expect(problem).toMatch(/since the first commit \(no deploy tag yet\)/);
   });
 
@@ -416,6 +425,7 @@ describe(gateProblems, () => {
       { ...plain, migrate: true },
       config
     );
+
     expect(problem).toMatch(/--migrate needs the @repo\/db workspace/);
   });
 
@@ -440,12 +450,14 @@ describe(gateReport, () => {
     const ci = gateReport(facts({ ci: "off" }), plain, config).find(
       (gate) => gate.name === "CI"
     );
+
     expect(ci).toMatchObject({ state: "off" });
     expect(ci?.detail).toMatch(/CI gate: off/);
   });
 
   it("reports a passed gate as ok", () => {
     const states = gateReport(facts(), plain, withCi).map((gate) => gate.state);
+
     expect(states.every((state) => state === "ok")).toBeTruthy();
   });
 });
@@ -472,6 +484,7 @@ describe(tagMessage, () => {
       ["api", "web"],
       "v0.3.0"
     );
+
     expect(message).toMatch(
       /Production deploy of 7812604 \(v0\.3\.0\): api, web\./
     );
@@ -483,6 +496,7 @@ describe(tagMessage, () => {
 
   it("leaves out what did not happen", () => {
     const message = tagMessage(HEAD, plain, ["web"], "v0.3.0");
+
     expect(message).not.toMatch(/migrate|skipped/);
   });
 });
@@ -526,6 +540,7 @@ describe(releaseWarning, () => {
 
   it("lists the commits after the release, so the changelog gap is visible", () => {
     const warning = releaseWarning(pastRelease, "deploy-20261023-1430") ?? "";
+
     expect(warning).toMatch(/HEAD is 2 commit\(s\) past v0\.3\.0/);
     expect(warning).toMatch(/\n {2}abc1234 fix\(api\): retry the webhook/);
     expect(warning).toMatch(/\n {2}def5678 feat\(web\): add the faq/);
@@ -588,6 +603,7 @@ describe(orderTargets, () => {
       ],
       ["web", "docs"]
     );
+
     expect(tied.order).toStrictEqual(["docs", "web"]);
   });
 
@@ -596,6 +612,7 @@ describe(orderTargets, () => {
       [{ service: "web", order: 30 }],
       ["web", "api"]
     );
+
     expect(problems).toHaveLength(1);
     expect(problems[0]).toMatch(
       /apps\/api deploys and has no DEPLOY_TARGETS row/
@@ -605,6 +622,7 @@ describe(orderTargets, () => {
 
   it("stops on a row for a service that is not a deployable workspace", () => {
     const { problems } = orderTargets(targets, ["web"]);
+
     expect(problems).toHaveLength(2);
     expect(problems.join("\n")).toMatch(/DEPLOY_TARGETS names api/);
     expect(problems.join("\n")).toMatch(/DEPLOY_TARGETS names admin/);
@@ -618,6 +636,7 @@ describe(orderTargets, () => {
       ],
       ["web"]
     );
+
     expect(problems.join("\n")).toMatch(/DEPLOY_TARGETS lists web twice/);
   });
 });
@@ -628,6 +647,7 @@ describe(smokeRowProblems, () => {
       [{ id: "api-health", service: "api", path: "/health", status: 200 }],
       ["web"]
     );
+
     expect(problems.join("\n")).toMatch(
       /SMOKE_CHECKS row api-health names api/
     );
@@ -640,6 +660,7 @@ describe(smokeRowProblems, () => {
       path: "/",
       status: 200,
     };
+
     expect(smokeRowProblems([row, row], ["web"]).join("\n")).toMatch(
       /SMOKE_CHECKS lists home twice/
     );
@@ -664,6 +685,7 @@ describe(smokeUrls, () => {
       },
       checks
     ).map((request) => request.url);
+
     expect(urls).toStrictEqual([
       "https://example.com/",
       "https://example.com/nope",
@@ -913,6 +935,7 @@ describe("the CI gate in a whole run", () => {
 
   it("passes a run GitHub still shows as queued once its jobs' steps ended green", async () => {
     const run = await gate(dry, { gh: ciOn(HEAD, lagging, jobs(done)) });
+
     expect(run.output).toMatch(/ok\s+ci\.yml passed on HEAD\./);
     expect(run.ghs).toContain("api repos/{owner}/{repo}/actions/runs/7/jobs");
   });
@@ -921,6 +944,7 @@ describe("the CI gate in a whole run", () => {
     const run = await gate(dry, {
       gh: ciOn(HEAD, lagging, jobs(done, failedStep)),
     });
+
     expect(run.output).toMatch(/fail\s+ci\.yml failed on HEAD\./);
   });
 
@@ -928,11 +952,13 @@ describe("the CI gate in a whole run", () => {
     const run = await gate(dry, {
       gh: ciOn(HEAD, lagging, jobs(done, runningStep)),
     });
+
     expect(run.output).toMatch(/fail\s+ci\.yml is still running on HEAD/);
   });
 
   it("reads no jobs for a run that shows completed", async () => {
     const run = await gate(dry, { gh: ciOn(HEAD, greenRun) });
+
     expect(run.output).toMatch(/ok\s+ci\.yml passed on HEAD\./);
     expect(run.ghs.some((line) => line.startsWith("api "))).toBeFalsy();
   });
@@ -945,6 +971,7 @@ describe("the CI gate in a whole run", () => {
           : ciOn(HEAD, lagging)(line),
       parent: release(),
     });
+
     expect(run.output).toMatch(
       /ok\s+ci\.yml passed on 34720f5, and HEAD changes only the release version and CHANGELOG\.md\./
     );
@@ -961,6 +988,7 @@ describe("the CI gate in a whole run", () => {
     ],
   ])("takes no parent pass when HEAD %s", async (_what, parent) => {
     const run = await gate(dry, { gh: ciOn(PARENT, greenRun), parent });
+
     expect(run.output).toMatch(/fail\s+ci\.yml has no run on HEAD/);
   });
 
@@ -970,6 +998,7 @@ describe("the CI gate in a whole run", () => {
       parent: release(),
       parents: `${HEAD} ${PARENT} 9999999ccccccccccccccccccccccccccccccccc`,
     });
+
     expect(run.output).toMatch(/fail\s+ci\.yml has no run on HEAD/);
     expect(run.ghs.some((line) => line.includes(PARENT))).toBeFalsy();
   });
@@ -982,6 +1011,7 @@ describe("the CI gate in a whole run", () => {
       ),
       parent: release(),
     });
+
     expect(run.output).toMatch(/fail\s+ci\.yml has no run on HEAD/);
   });
 
@@ -991,6 +1021,7 @@ describe("the CI gate in a whole run", () => {
       gh: (line, elapsed) =>
         ciOn(HEAD, lagging, jobs(elapsed >= 30_000 ? done : runningStep))(line),
     });
+
     expect(run.sleeps).toStrictEqual([15_000, 15_000]);
     expect(run.output).toMatch(/ok\s+ci\.yml passed on HEAD\./);
   });
@@ -1004,6 +1035,7 @@ describe("the CI gate in a whole run", () => {
           jobs(elapsed >= 15_000 ? failedStep : runningStep)
         )(line),
     });
+
     expect(run.sleeps).toStrictEqual([15_000]);
     expect(run.output).toMatch(/fail\s+ci\.yml failed on HEAD\./);
   });
@@ -1013,12 +1045,14 @@ describe("the CI gate in a whole run", () => {
       gh: (line, elapsed) =>
         elapsed >= 2 * 60_000 ? ciOn(HEAD, greenRun)(line) : "[]",
     });
+
     expect(run.sleeps).toHaveLength(8);
     expect(run.output).toMatch(/ok\s+ci\.yml passed on HEAD\./);
   });
 
   it("--wait-ci stops when no run shows up within 5 minutes", async () => {
     const run = await gate(wait, {});
+
     expect(run.sleeps).toHaveLength(20);
     expect(run.output).toMatch(/has no run on 7812604 after 5 minutes/);
     expect(run.output).toMatch(/fail\s+ci\.yml has no run on HEAD/);
@@ -1026,6 +1060,7 @@ describe("the CI gate in a whole run", () => {
 
   it("--wait-ci gives up at 30 minutes and reports the run as still running", async () => {
     const run = await gate(wait, { gh: ciOn(HEAD, lagging) });
+
     expect(run.sleeps).toHaveLength(120);
     expect(run.output).toMatch(/still running after 30 minutes/);
     expect(run.output).toMatch(/fail\s+ci\.yml is still running on HEAD/);
@@ -1042,6 +1077,7 @@ describe("the CI gate in a whole run", () => {
       routes: webDomain,
       gh: ciOn(HEAD, lagging),
     });
+
     await expect(
       deployProduction({ ...plain, waitCi: true }, run.io, ciProject)
     ).rejects.toThrow(/uncommitted changes[\s\S]*still running on HEAD/);
@@ -1058,6 +1094,7 @@ describe("the CI gate in a whole run", () => {
         ciOn(HEAD, lagging, jobs(elapsed > 0 ? done : runningStep))(line),
     });
     await deployProduction({ ...plain, waitCi: true }, run.io, ciProject);
+
     expect(run.sleeps).toStrictEqual([15_000]);
     expect(run.runs).toContain("pnpm --filter @repo/web run deploy");
   });
@@ -1071,6 +1108,7 @@ describe(deployProduction, () => {
       releaseOnHead: "v0.3.0",
     });
     await deployProduction(plain, run.io, project);
+
     expect(run.runs).toStrictEqual([
       "node packages/env/src/deploy.ts --check",
       "pnpm --filter @repo/api run deploy",
@@ -1091,6 +1129,7 @@ describe(deployProduction, () => {
     });
     await deployProduction(plain, run.io, project);
     const output = run.said.join("\n");
+
     expect(output).toMatch(/Branch main at 7812604 \(v0\.3\.0\)\./);
     expect(output).toMatch(/Deployed 7812604 \(v0\.3\.0\) and pushed/);
     expect(output).not.toMatch(/Warning:/);
@@ -1105,6 +1144,7 @@ describe(deployProduction, () => {
     });
     await deployProduction(plain, run.io, project);
     const output = run.said.join("\n");
+
     expect(output).toMatch(/Warning: HEAD is 1 commit\(s\) past v0\.3\.0/);
     expect(output).toMatch(/abc1234 fix\(api\): retry the webhook/);
     expect(run.gits).toContain(
@@ -1115,6 +1155,7 @@ describe(deployProduction, () => {
   it("warns in a dry run when no release exists yet", async () => {
     const run = fake({ workspaces: [WEB, API], routes: webDomain });
     await deployProduction({ ...plain, dryRun: true }, run.io, project);
+
     expect(run.said.join("\n")).toMatch(/Warning: HEAD has no release tag yet/);
     expect(run.gits.some((line) => line.startsWith("tag"))).toBeFalsy();
   });
@@ -1156,6 +1197,7 @@ describe(deployProduction, () => {
   it("reports every gate, the order and the smoke checks in a dry run", async () => {
     const run = await dryRun();
     const output = run.said.join("\n");
+
     expect(output).toMatch(/CI gate: off/);
     expect(output).toMatch(/The branch is issue-1/);
     expect(output).toMatch(/api \(10\), web \(30\)/);
@@ -1165,12 +1207,14 @@ describe(deployProduction, () => {
 
   it("runs no build, upload, migration or tag in a dry run", async () => {
     const run = await dryRun();
+
     expect(run.runs).toStrictEqual(["node packages/env/src/deploy.ts --check"]);
     expect(run.gits.some((line) => line.startsWith("tag"))).toBeFalsy();
   });
 
   it("stops a real run on a failed gate before anything builds, and names each fix", async () => {
     const run = fake({ dirty: " M README.md", remoteHead: undefined });
+
     await expect(
       deployProduction(plain, run.io, {
         config: {},
@@ -1191,6 +1235,7 @@ describe(deployProduction, () => {
     "names each dirty file whole from git status output %j",
     async (porcelain, named) => {
       const run = fake({ dirty: porcelain });
+
       await expect(
         deployProduction(plain, run.io, {
           config: {},
@@ -1203,6 +1248,7 @@ describe(deployProduction, () => {
 
   it("stops before anything builds when a deployable workspace has no row", async () => {
     const run = fake({ workspaces: [WEB, API] });
+
     await expect(
       deployProduction(plain, run.io, {
         config: {},
@@ -1224,6 +1270,7 @@ describe(deployProduction, () => {
       targets: [{ service: "web", order: 30 }],
       smokeChecks: [],
     });
+
     expect(run.runs).toStrictEqual([
       "node packages/env/src/deploy.ts --check",
       "pnpm --filter @repo/db run db:prod:migrate",
@@ -1237,6 +1284,7 @@ describe(deployProduction, () => {
       routes: webDomain,
       answer: () => ({ status: 500, body: "" }),
     });
+
     await expect(deployProduction(plain, run.io, project)).rejects.toThrow(
       /No deploy tag was written[\s\S]*pnpm --filter @repo\/api exec env-deploy --run api -- wrangler rollback[\s\S]*pnpm --filter @repo\/web exec env-deploy --run web -- wrangler rollback/
     );
@@ -1257,11 +1305,13 @@ describe(deployProduction, () => {
       targets: [{ service: "web", order: 30 }],
       smokeChecks: [{ id: "web-home", service: "web", path: "/", status: 200 }],
     });
+
     expect(calls).toBe(3);
   });
 
   it("keeps the tag local and prints the push when the push fails", async () => {
     const run = fake({ routes: webDomain, pushFails: true });
+
     await expect(
       deployProduction(plain, run.io, {
         config: {},
@@ -1274,6 +1324,7 @@ describe(deployProduction, () => {
   it("deploys one Worker with --only, smoke checks it, and writes no tag", async () => {
     const run = fake({ workspaces: [WEB, API], routes: webDomain });
     await deployProduction({ ...plain, only: "web" }, run.io, project);
+
     expect(run.runs).toStrictEqual([
       "node packages/env/src/deploy.ts --check",
       "pnpm --filter @repo/web run deploy",
@@ -1283,6 +1334,7 @@ describe(deployProduction, () => {
 
   it("refuses --only for a service that does not deploy", async () => {
     const run = fake();
+
     await expect(
       deployProduction({ ...plain, only: "docs" }, run.io, {
         config: {},
@@ -1298,6 +1350,7 @@ describe(deployProduction, () => {
       workspaces: [WEB, API],
       runExit: (line) => (line.includes("@repo/api") ? 1 : 0),
     });
+
     await expect(deployProduction(plain, run.io, project)).rejects.toThrow(
       /Deploy api failed/
     );

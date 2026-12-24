@@ -112,6 +112,7 @@ describe(buildQueryBody, () => {
       limit: 50,
       worker: "acme-api",
     });
+
     expect(body).toMatchObject({
       view: "events",
       dry: true,
@@ -133,6 +134,7 @@ describe(buildQueryBody, () => {
 
   it("sends no needle without --search", () => {
     const body = buildQueryBody({ from: 1, to: 2, limit: 50, worker: "w" });
+
     expect(body.parameters).not.toHaveProperty("needle");
   });
 });
@@ -146,6 +148,7 @@ describe(maskText, () => {
 
   it("leaves a request id, a timestamp and a phone number alone", () => {
     const line = "req 8f2c01a9 at 1730368800000 to +15551234567";
+
     expect(maskText(line)).toBe(line);
   });
 });
@@ -171,6 +174,7 @@ describe(extractEvents, () => {
         },
       },
     });
+
     expect(lines.map((line) => line.message)).toStrictEqual([
       "reset requested",
       '{"msg":"email sent","to":"ana@example.com"}',
@@ -226,6 +230,7 @@ describe("files on disk", () => {
     it("reads both keys from a mode-0600 file", () => {
       const file = path.join(dir, "cloudflare-logs.env");
       writeCredentials(file, 0o600);
+
       expect(readCredentials(file)).toStrictEqual({
         token: TOKEN,
         account: "acc123",
@@ -234,6 +239,7 @@ describe("files on disk", () => {
 
     it("refuses a missing file, naming the path and the token setup", () => {
       const file = path.join(dir, "absent.env");
+
       expect(() => readCredentials(file)).toThrow(file);
       expect(() => readCredentials(file)).toThrow(
         /Workers Observability: Read/
@@ -243,6 +249,7 @@ describe("files on disk", () => {
     it("refuses a mode-0644 file, naming the path and the chmod", () => {
       const file = path.join(dir, "cloudflare-logs.env");
       writeCredentials(file, 0o644);
+
       expect(() => readCredentials(file)).toThrow(
         `${file} is mode 644. It holds an API token: run chmod 600 ${file}.`
       );
@@ -252,6 +259,7 @@ describe("files on disk", () => {
       const file = path.join(dir, "cloudflare-logs.env");
       writeFileSync(file, "CLOUDFLARE_ACCOUNT_ID=acc123\n");
       chmodSync(file, 0o600);
+
       expect(() => readCredentials(file)).toThrow(/needs both/);
     });
   });
@@ -263,6 +271,7 @@ describe("files on disk", () => {
         path.join(dir, "apps/api/wrangler.jsonc"),
         '{\n  // the api\n  "name": "acme-api",\n  "main": "src/worker.ts",\n}\n'
       );
+
       expect(defaultWorker(dir)).toBe("acme-api");
     });
 
@@ -342,8 +351,11 @@ describe("files on disk", () => {
         ["--since", "2h", "--search", "ana@example.com", "--limit", "20"],
         EVENTS
       );
+
       expect(calls).toHaveLength(1);
+
       const [call] = calls;
+
       expect(call?.url).toBe(
         "https://api.cloudflare.com/client/v4/accounts/acc123/workers/observability/telemetry/query"
       );
@@ -367,6 +379,7 @@ describe("files on disk", () => {
         ["--since", "2h", "--search", "ana@example.com", "--limit", "20"],
         EVENTS
       );
+
       expect(out.join("\n")).not.toContain(TOKEN);
       expect(out.join("\n")).not.toContain("ana@example.com");
       expect(out).toContain(
@@ -383,6 +396,7 @@ describe("files on disk", () => {
         ["--since", "1h", "--worker", "other"],
         EVENTS
       );
+
       expect(jsonBody(calls[0]?.init)).toMatchObject({
         parameters: { filters: [{ value: "other" }] },
       });
@@ -393,6 +407,7 @@ describe("files on disk", () => {
         success: true,
         result: { events: { events: [] } },
       });
+
       expect(out[1]).toMatch(/more than 7 days ago/);
       expect(out.at(-1)).toBe("No lines matched in this window.");
     });
@@ -406,6 +421,7 @@ describe("files on disk", () => {
         },
         403
       );
+
       await expect(failure).rejects.toThrow(
         /answered 403: Authentication error\. The token needs "Workers Observability: Read"/
       );

@@ -69,7 +69,9 @@ async function manualOrder(
     zoneId,
     ...extra,
   });
+
   expect(status).toBe(201);
+
   return body as Created;
 }
 
@@ -143,7 +145,9 @@ describe("POST /admin/shop/orders (New order)", () => {
       },
       status: 201,
     });
+
     const created = res.body as Created;
+
     await expect(
       userOf(eq(users.id, created.customer.id))
     ).resolves.toMatchObject({
@@ -152,6 +156,7 @@ describe("POST /admin/shop/orders (New order)", () => {
       phoneNumberVerified: false,
       role: "user",
     });
+
     const audits = await database.db
       .select()
       .from(auditEvents)
@@ -161,6 +166,7 @@ describe("POST /admin/shop/orders (New order)", () => {
           eq(auditEvents.targetId, created.order.id)
         )
       );
+
     expect(audits).toHaveLength(1);
   });
 
@@ -232,6 +238,7 @@ describe("POST /admin/shop/orders (New order)", () => {
           eq(auditEvents.targetId, paymentId ?? "")
         )
       );
+
     expect(rows).toMatchObject([
       {
         actorUserId: admin?.id,
@@ -340,10 +347,12 @@ describe("the catalog editor", () => {
       slug: "tee-shirt",
       title: "Tee shirt",
     });
+
     expect({ body, status }).toMatchObject({
       body: { descriptionHtml: expect.stringContaining("Soft cotton.") },
       status: 201,
     });
+
     return (body as { id: string }).id;
   }
 
@@ -391,6 +400,7 @@ describe("the catalog editor", () => {
     const titles = (
       grid.body as { variants: { title: string }[] }
     ).variants.map((variant) => variant.title);
+
     expect(titles).toStrictEqual([
       "S / Red",
       "S / Blue",
@@ -431,14 +441,18 @@ describe("the catalog editor", () => {
       stocked.status,
       published.status,
     ]).toStrictEqual([409, 200, 200, 200]);
+
     const movements = await database.db
       .select()
       .from(stockMovements)
       .where(eq(stockMovements.variantId, variantId));
+
     expect(movements).toMatchObject([
       { delta: 12, note: "First delivery", reason: "adjustment" },
     ]);
+
     const page = await answer(await call(database, "/shop/products/tee-shirt"));
+
     expect(page).toMatchObject({
       body: { variants: [{ available: 12, price: 45_000 }] },
       status: 200,
@@ -471,6 +485,7 @@ describe("customers, reports and the nav count", () => {
 
     const after = await staffAnswer("/orders/awaiting-call-count");
     const count = (body: unknown) => (body as { count: number }).count;
+
     expect(count(after.body)).toBe(count(before.body) + 1);
   });
 
@@ -481,13 +496,16 @@ describe("customers, reports and the nav count", () => {
     const listed = await staffAnswer("/orders?status=placed&cod=true");
 
     const rows = (customers.body as { customers: { id: string }[] }).customers;
+
     expect(rows.find((row) => row.id === created.customer.id)).toMatchObject({
       orderCount: 1,
       totalSpent: 10_000,
     });
+
     const ids = (listed.body as { orders: { id: string }[] }).orders.map(
       (order) => order.id
     );
+
     expect(ids).toContain(created.order.id);
   });
 
@@ -503,6 +521,7 @@ describe("customers, reports and the nav count", () => {
         paymentStatus: string | null;
       }[];
     };
+
     expect(
       body.orders.find((row) => row.id === created.order.id)
     ).toMatchObject({ itemCount: 1, paymentStatus: "pending" });
@@ -518,6 +537,7 @@ describe("customers, reports and the nav count", () => {
     } = detail.body as {
       events: { actorType: string; actorName: string | null }[];
     };
+
     expect(first?.actorType).toBe("staff");
     expect(first?.actorName).toBeTypeOf("string");
     expect(first?.actorName).not.toBe("");
@@ -536,8 +556,10 @@ describe("customers, reports and the nav count", () => {
       },
       status: 200,
     });
+
     const [today] = (report.body as { salesByDay: { orders: number }[] })
       .salesByDay;
+
     expect(today?.orders).toBeGreaterThanOrEqual(1);
   });
 
@@ -683,6 +705,7 @@ describe("the admin screens' flow (plan 0106, Phase 5)", () => {
   it("publishes a two-option product with a four-variant grid", async () => {
     const cookie = await adminSession(database);
     const product = await publishedProduct(cookie);
+
     expect(product.status).toBe("active");
     expect(product.variants).toHaveLength(4);
   });
@@ -778,18 +801,23 @@ describe("the command palette's search sources", () => {
     const { body, status } = await staffAnswer(
       `${path}?q=${encodeURIComponent(q)}`
     );
+
     expect(status).toBe(200);
+
     return (body as SearchBody).results;
   }
 
   async function draftProduct(title: string, slug: string): Promise<string> {
     const { body, status } = await staffAnswer("/products", { slug, title });
+
     expect(status).toBe(201);
+
     return (body as { id: string }).id;
   }
 
   it("finds a product by title and opens its editor", async () => {
     const id = await draftProduct("Indigo field jacket", "indigo-field-jacket");
+
     await expect(
       found("/products/search", "indigo FIELD")
     ).resolves.toStrictEqual([
@@ -850,6 +878,7 @@ describe("the command palette's search sources", () => {
     expect(products.map((row) => row.id)).not.toContain(plain);
     expect(orders.map((row) => row.id)).toStrictEqual([order.order.id]);
     expect(customers.map((row) => row.id)).toStrictEqual([order.customer.id]);
+
     for (const row of [...products, ...orders, ...customers]) {
       expect(`${row.title} ${row.subtitle ?? ""}`).toContain("%");
     }

@@ -308,6 +308,7 @@ describe("blank-on-purpose keys", () => {
       existing: {},
       optional: ["KV_KEY_PREFIX"],
     });
+
     expect(first).toContain(BLANK_ON_PURPOSE);
 
     const out = renderEnvExample({

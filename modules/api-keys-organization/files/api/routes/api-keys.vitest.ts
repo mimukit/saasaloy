@@ -64,7 +64,9 @@ function send(
 
 async function json<T>(res: Response, status = 200): Promise<T> {
   const text = await res.text();
+
   expect({ body: text, status: res.status }).toMatchObject({ status });
+
   return JSON.parse(text) as T;
 }
 
@@ -163,11 +165,14 @@ describe("an organization's key", () => {
   it("returns its plaintext once, and a list never does", async () => {
     const { a, u1 } = await world();
     const minted = await mintKey(u1.cookie, a);
+
     expect(minted.key).toMatch(/^sk_/);
+
     const listed = await send(`/auth/api-key/list?organizationId=${a}`, {
       cookie: u1.cookie,
     });
     const text = await listed.text();
+
     expect({ body: text, status: listed.status }).toMatchObject({
       status: 200,
     });
@@ -182,6 +187,7 @@ describe("an organization's key", () => {
       .select()
       .from(apiKeys)
       .where(eq(apiKeys.id, minted.id));
+
     expect(row?.key).not.toBe(minted.key);
     expect({
       expiresAt: row?.expiresAt ?? null,
@@ -197,12 +203,15 @@ describe("an organization's key", () => {
       organizationId: string;
       principal: { keyId: string; kind: string };
     }>(await send("/tenant", { key }));
+
     expect(tenant.organizationId).toBe(a);
     expect(tenant.principal).toMatchObject({ keyId: id, kind: "apiKey" });
+
     const [row] = await database.db
       .select()
       .from(apiKeys)
       .where(eq(apiKeys.id, id));
+
     expect(row?.lastRequest).not.toBeNull();
   });
 
@@ -213,20 +222,24 @@ describe("an organization's key", () => {
       headers: { "x-organization-id": b },
       key,
     });
+
     expect(res.status).toBe(403);
   });
 
   it("lists its own organization's rows only, and may not delete with a read scope", async () => {
     const { a, b1, u1 } = await world();
     const { key } = await mintKey(u1.cookie, a);
+
     await expect(projectNames({ key })).resolves.toStrictEqual([
       "a-one",
       "a-two",
     ]);
+
     const denied = await json<{ error: { message: string } }>(
       await send(`/projects/${b1}`, { key }, { method: "DELETE" }),
       403
     );
+
     expect(denied.error.message).toBe("permission required: project:delete");
   });
 
@@ -243,6 +256,7 @@ describe("an organization's key", () => {
         return body.organizationId;
       })
     );
+
     expect(resolved).toStrictEqual([a, b, a, b]);
     await expect(projectNames({ key: keyA })).resolves.toStrictEqual([
       "a-one",
@@ -265,13 +279,16 @@ describe("an organization's key", () => {
       await send("/tenant", { key }),
       401
     );
+
     expect(body.error.message).toBe("invalid api key");
   });
 
   it("answers 401 once its creator is banned", async () => {
     const { a, u1 } = await world();
     const { key } = await mintKey(u1.cookie, a);
+
     await expect(statusOf(send("/projects", { key }))).resolves.toBe(200);
+
     await database.db
       .update(users)
       .set({ banned: true })
@@ -280,11 +297,13 @@ describe("an organization's key", () => {
       await send("/projects", { key }),
       401
     );
+
     expect(body.error.message).toBe("invalid api key");
   });
 
   it("answers 401 for a key that does not exist", async () => {
     const res = await send("/projects", { key: "sk_not_a_real_key" });
+
     expect(res.status).toBe(401);
   });
 });
@@ -293,11 +312,14 @@ describe("minting and managing keys", () => {
   it("refuses a member a key with a scope their role lacks", async () => {
     const { a, u3 } = await world();
     const res = await mint(u3.cookie, a, { project: ["delete"] });
+
     expect(res.status).toBe(403);
+
     const rows = await database.db
       .select()
       .from(apiKeys)
       .where(eq(apiKeys.organizationId, a));
+
     expect(rows).toStrictEqual([]);
   });
 
@@ -308,22 +330,28 @@ describe("minting and managing keys", () => {
       {},
       { body: { metadata: { scope: READ }, name: "x", organizationId: a } }
     );
+
     expect(res.status).toBeGreaterThanOrEqual(400);
     expect(res.status).toBeLessThan(500);
+
     const rows = await database.db.select().from(apiKeys);
+
     expect(rows.filter((row) => row.organizationId === a)).toStrictEqual([]);
   });
 
   it("refuses another organization's owner a mint, a list and a revoke", async () => {
     const { a, u1, u2 } = await world();
     const mintRes = await mint(u2.cookie, a, READ);
+
     expect(mintRes.status).toBeGreaterThanOrEqual(400);
     expect(mintRes.status).toBeLessThan(500);
+
     const { id } = await mintKey(u1.cookie, a);
 
     const list = await send(`/auth/api-key/list?organizationId=${a}`, {
       cookie: u2.cookie,
     });
+
     await expect(list.text()).resolves.not.toContain(id);
 
     const revoke = await send(
@@ -331,11 +359,14 @@ describe("minting and managing keys", () => {
       { cookie: u2.cookie },
       { body: { keyId: id } }
     );
+
     expect(revoke.status).toBeGreaterThanOrEqual(400);
+
     const rows = await database.db
       .select()
       .from(apiKeys)
       .where(eq(apiKeys.organizationId, a));
+
     expect(rows.map((row) => row.id)).toStrictEqual([id]);
   });
 });

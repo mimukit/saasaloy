@@ -230,7 +230,9 @@ describe("runList --json (#223)", () => {
     expect(code).toBe(0);
     expect(doc.schemaVersion).toBe(1);
     expect(doc.registry).toBe(registry);
+
     const modules = doc.modules as ListedModule[];
+
     expect(modules.map((m) => m.name).toSorted()).toStrictEqual([
       "api",
       "database",
@@ -319,8 +321,11 @@ describe("runList --json against this repo's modules/", () => {
       const { code, doc } = await runListJson([]);
 
       expect(code).toBe(0);
+
       const modules = doc.modules as ListedModule[];
+
       expect(modules.length).toBeGreaterThan(40);
+
       const incomplete = modules.filter(
         (m) =>
           typeof m.description !== "string" ||
@@ -328,6 +333,7 @@ describe("runList --json against this repo's modules/", () => {
           m.stage === null ||
           !Array.isArray(m.needs)
       );
+
       expect(incomplete.map((m) => m.name)).toStrictEqual([]);
     } finally {
       process.env[REGISTRY_ENV] = registry;

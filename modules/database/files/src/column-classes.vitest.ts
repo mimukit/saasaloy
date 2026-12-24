@@ -24,6 +24,7 @@ describe("column classes", () => {
       })),
       columnClasses
     );
+
     expect(
       problems,
       `Add or edit packages/db/src/column-classes/<table>.ts, the table name in kebab-case, for:\n  ${problems.join("\n  ")}`

@@ -29,6 +29,7 @@ let phoneCounter = 0;
 /** Expect `res` to answer `status`, and return it. */
 function expectStatus(res: Response, status = 200): Response {
   expect(res.status, `${res.url} answers ${status}`).toBe(status);
+
   return res;
 }
 
@@ -47,7 +48,9 @@ function codeSentTo(phone: string): string {
     .map((entry) => String(entry[0]))
     .filter((text) => text.includes(`to:         ${phone}\n`));
   const match = /(\d{4,10}) is your /.exec(texts.at(-1) ?? "");
+
   expect(match, `a code went to ${phone}`).not.toBeNull();
+
   return match?.[1] ?? "";
 }
 
@@ -111,6 +114,7 @@ describe("the storefront", () => {
       const cart = await call(database, "/shop/cart", {
         cookie: `${session}; ${guestCart}`,
       });
+
       await expect(answer(cart)).resolves.toMatchObject({
         body: { itemCount: 2, lines: [{ quantity: 2, variantId }] },
         status: 200,
@@ -128,6 +132,7 @@ describe("the storefront", () => {
       const body = (await expectStatus(placed, 201).json()) as {
         order: { number: number; contactPhone: string; status: string };
       };
+
       expect(body.order).toMatchObject({
         contactPhone: phone,
         status: "placed",
@@ -136,6 +141,7 @@ describe("the storefront", () => {
       const page = await call(database, `/shop/orders/${body.order.number}`, {
         cookie: session,
       });
+
       await expect(answer(page)).resolves.toMatchObject({
         body: {
           holdExpiresAt: null,
@@ -154,6 +160,7 @@ describe("the storefront", () => {
       });
 
       const list = await call(database, "/shop/orders", { cookie: session });
+
       await expect(answer(list)).resolves.toMatchObject({
         body: { orders: [{ itemCount: 2, number: body.order.number }] },
         status: 200,
@@ -162,6 +169,7 @@ describe("the storefront", () => {
       const saved = await call(database, "/shop/addresses", {
         cookie: session,
       });
+
       await expect(answer(saved)).resolves.toMatchObject({
         body: { addresses: [{ line1: ADDRESS.line1, phone, zoneId }] },
       });
@@ -175,6 +183,7 @@ describe("the storefront", () => {
       const plain = await call(database, "/auth/phone-number/send-otp", {
         body: { phoneNumber: VERIFIED_PHONE },
       });
+
       await expect(answer(plain)).resolves.toMatchObject({
         body: { code: "PHONE_NUMBER_EXIST" },
         status: 409,
@@ -230,6 +239,7 @@ describe("the storefront", () => {
           instructions: { account?: { number: string }; fields: unknown[] };
         }[];
       };
+
       expect(view.holdExpiresAt).not.toBeNull();
       expect(Date.parse(view.holdExpiresAt ?? "")).toBeGreaterThan(Date.now());
       expect(view.payments[0]?.instructions.account?.number).toBe(
@@ -249,6 +259,7 @@ describe("the storefront", () => {
           cookie: session,
         }
       );
+
       await expect(answer(submitted)).resolves.toMatchObject({
         body: {
           holdExpiresAt: null,
@@ -299,6 +310,7 @@ describe("the storefront", () => {
 
     it("answers 400 for an unknown sort", async () => {
       const res = await call(database, "/shop/products?sort=title");
+
       expect(res.status).toBe(400);
     });
   });
@@ -306,6 +318,7 @@ describe("the storefront", () => {
   describe("GET /shop/payment-methods", () => {
     it("lists a wallet's public account for the checkout radio, and none for cod", async () => {
       const res = await call(database, "/shop/payment-methods");
+
       await expect(answer(res)).resolves.toMatchObject({
         body: {
           methods: expect.arrayContaining([
@@ -346,7 +359,9 @@ describe("the storefront", () => {
       };
 
       expect(res.status).toBe(200);
+
       const mine = body.categories.filter((row) => row.slug.endsWith(suffix));
+
       expect(mine.map((row) => row.name)).toStrictEqual(["Panjabi", "Saree"]);
     });
   });

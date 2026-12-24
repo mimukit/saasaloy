@@ -34,6 +34,7 @@ describe(causeChain, () => {
     const root = new Error("ECONNREFUSED");
     const middle = new Error("fetch failed", { cause: root });
     const outer = new Error("Could not fetch module", { cause: middle });
+
     expect(causeChain(outer)).toStrictEqual([middle, root]);
   });
 
@@ -46,6 +47,7 @@ describe(causeChain, () => {
     const a = new Error("a");
     const b = new Error("b", { cause: a });
     a.cause = b;
+
     expect(causeChain(a).length).toBeLessThanOrEqual(10);
   });
 });
@@ -53,6 +55,7 @@ describe(causeChain, () => {
 describe(formatFailure, () => {
   it("prints only the message when the debug switch is off", () => {
     const error = new Error("outer", { cause: new Error("inner") });
+
     expect(formatFailure(error)).toBe("outer");
   });
 
@@ -60,6 +63,7 @@ describe(formatFailure, () => {
     process.env[DEBUG_ENV] = "1";
     const error = new Error("outer", { cause: new Error("inner") });
     const text = formatFailure(error);
+
     expect(text).toContain("outer");
     expect(text).toContain("caused by:");
     expect(text).toContain("inner");
@@ -68,6 +72,7 @@ describe(formatFailure, () => {
   it("treats an empty debug value as off", () => {
     process.env[DEBUG_ENV] = "";
     const error = new Error("outer", { cause: new Error("inner") });
+
     expect(formatFailure(error)).toBe("outer");
   });
 });

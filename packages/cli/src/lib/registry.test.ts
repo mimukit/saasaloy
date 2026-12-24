@@ -97,17 +97,20 @@ describe(LocalRegistrySource, () => {
   it("reads a module descriptor by name with the folder as its dir", async () => {
     const source = new LocalRegistrySource(dir);
     const loaded = await source.readModule("hello");
+
     expect(loaded.item.name).toBe("hello");
     expect(loaded.dir).toBe(join(dir, "hello"));
   });
 
   it("lists only directories that carry a registry-item.json", async () => {
     const source = new LocalRegistrySource(dir);
+
     await expect(source.listModules()).resolves.toStrictEqual(["hello"]);
   });
 
   it("reports a local provenance (no commit SHA)", () => {
     const source = new LocalRegistrySource(dir);
+
     expect(source.provenance()).toStrictEqual({
       ref: "local",
       resolved: "local",
@@ -119,11 +122,13 @@ describe(LocalRegistrySource, () => {
   // which is what stamps its merge plan "no merge base — local install" (issue #48).
   it("resolves to the `local` sentinel instead of a commit SHA", async () => {
     const source = new LocalRegistrySource(dir);
+
     await expect(source.resolveSha()).resolves.toBe("local");
   });
 
   it("has no commit subjects to report", async () => {
     const source = new LocalRegistrySource(dir);
+
     await expect(
       source.commitSubjects("modules/hello", "local", "local")
     ).resolves.toStrictEqual([]);
@@ -131,6 +136,7 @@ describe(LocalRegistrySource, () => {
 
   it("errors clearly on an unknown module", async () => {
     const source = new LocalRegistrySource(dir);
+
     await expect(source.readModule("missing", "hello-widget")).rejects.toThrow(
       /Unknown module "missing" \(required by hello-widget\)/
     );
@@ -150,11 +156,13 @@ describe(LocalRegistrySource, () => {
     } catch (error) {
       thrown = error;
     }
+
     expect(isRefusal(thrown)).toBeTruthy();
     expect((thrown as Error).message).toMatch(
       /Module "torn" has an unreadable descriptor/
     );
     expect((thrown as Error).cause).toBeInstanceOf(SyntaxError);
+
     await rm(broken, { force: true, recursive: true });
   });
 
@@ -178,15 +186,18 @@ describe(LocalRegistrySource, () => {
     } catch (error) {
       thrown = error;
     }
+
     expect(isRefusal(thrown)).toBeTruthy();
     expect((thrown as Error).message).toMatch(
       /^Module "later" needs saasaloy >=999\.0\.0, and \S+ is installed\. Upgrade with/
     );
+
     await rm(future, { force: true, recursive: true });
   });
 
   it("errors when the registry directory does not exist", async () => {
     const source = new LocalRegistrySource(join(dir, "nope"));
+
     await expect(source.readModule("hello")).rejects.toThrow(/does not exist/);
   });
 });

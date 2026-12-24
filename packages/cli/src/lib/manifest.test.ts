@@ -48,6 +48,7 @@ describe("loadManifest — a version 1 manifest", () => {
       '{"managed": {',
       "utf-8"
     );
+
     await expect(loadManifest(root)).rejects.toThrow(RefusalError);
     await expect(loadManifest(root)).rejects.toThrow(
       /manifest\.json is invalid/
@@ -58,11 +59,13 @@ describe("loadManifest — a version 1 manifest", () => {
     await writeManifest({
       managed: { "apps/api/src/x.ts": { module: "email" } },
     });
+
     await expect(loadManifest(root)).rejects.toThrow(/"hash"/);
   });
 
   it("refuses a property the schema doesn't know", async () => {
     await writeManifest({ managed: {}, surprise: true });
+
     await expect(loadManifest(root)).rejects.toThrow(/"surprise"/);
   });
 
@@ -81,6 +84,7 @@ describe("loadManifest — a version 1 manifest", () => {
       patches: [],
       pendingNotes: [note],
     });
+
     await expect(loadManifest(root)).resolves.toStrictEqual({
       doneNotes: ["base/0002-y"],
       managed: {

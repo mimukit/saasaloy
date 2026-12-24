@@ -20,6 +20,7 @@ describe("sitemap", () => {
       new URL("https://example.com")
     );
     const locs = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+
     expect(locs).toStrictEqual([
       "https://example.com/",
       "https://example.com/privacy/",

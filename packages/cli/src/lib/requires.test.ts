@@ -48,6 +48,7 @@ describe("detectMissingRequirements — what counts as satisfied", () => {
       config: config(),
       graph: graph(mod("database", { requiresOneOf: DRIVERS })),
     });
+
     expect(missing).toStrictEqual([
       { declaredBy: "database", options: DRIVERS },
     ]);
@@ -61,6 +62,7 @@ describe("detectMissingRequirements — what counts as satisfied", () => {
         mod("database-lite", { dependsOn: ["database"] })
       ),
     });
+
     expect(missing).toStrictEqual([]);
   });
 
@@ -69,6 +71,7 @@ describe("detectMissingRequirements — what counts as satisfied", () => {
       config: config("database-postgres"),
       graph: graph(mod("database", { requiresOneOf: DRIVERS })),
     });
+
     expect(missing).toStrictEqual([]);
   });
 
@@ -77,6 +80,7 @@ describe("detectMissingRequirements — what counts as satisfied", () => {
       config: config(),
       graph: graph(mod("api"), mod("validators")),
     });
+
     expect(missing).toStrictEqual([]);
   });
 
@@ -85,6 +89,7 @@ describe("detectMissingRequirements — what counts as satisfied", () => {
       config: config(),
       graph: graph(mod("database", { requiresOneOf: [] })),
     });
+
     expect(missing).toStrictEqual([]);
   });
 
@@ -96,6 +101,7 @@ describe("detectMissingRequirements — what counts as satisfied", () => {
         mod("database", { requiresOneOf: DRIVERS })
       ),
     });
+
     expect(missing.map((m) => m.declaredBy)).toStrictEqual(["api", "database"]);
   });
 });
@@ -106,6 +112,7 @@ describe("formatMissingRequirements — the refusal text", () => {
       [{ declaredBy: "database", options: DRIVERS }],
       "database"
     );
+
     expect(message).toContain("Cannot add database");
     expect(message).toContain("database needs one of");
     expect(message).toContain("database-lite, database-postgres");
@@ -117,6 +124,7 @@ describe("formatMissingRequirements — the refusal text", () => {
       [{ declaredBy: "database", options: DRIVERS }],
       "waitlist"
     );
+
     expect(message).toContain("Cannot add waitlist");
     expect(message).toContain("database (required by waitlist)");
   });
@@ -129,6 +137,7 @@ describe("formatMissingRequirements — the refusal text", () => {
       ],
       "waitlist"
     );
+
     expect(message).toContain("unmet requirements");
     expect(message.split("\n")).toHaveLength(3);
   });
@@ -211,6 +220,7 @@ describe("settleRequirements — how `add` meets every requiresOneOf", () => {
       }),
       with: ["store-db", "api-keys-user"],
     });
+
     expect(settled).toStrictEqual({
       kind: "settled",
       requested: ["api-keys", "api-keys-user", "store-db"],
@@ -225,6 +235,7 @@ describe("settleRequirements — how `add` meets every requiresOneOf", () => {
       unmetOf: unmetFrom({ "api-keys": API_KEYS }),
       with: ["api-keys-user", "email"],
     });
+
     expect(settled).toStrictEqual({
       kind: "unanswered-with",
       names: ["email"],
@@ -246,6 +257,7 @@ describe("settleRequirements — how `add` meets every requiresOneOf", () => {
       }),
       with: [],
     });
+
     expect(settled).toStrictEqual({
       kind: "settled",
       requested: ["database", "database-postgres", "pg-extensions"],
@@ -268,6 +280,7 @@ describe("settleRequirements — how `add` meets every requiresOneOf", () => {
       unmetOf: unmetFrom({ "api-keys": API_KEYS }),
       with: [],
     });
+
     expect(asked).toStrictEqual([
       { declaredBy: "api-keys", options: API_KEYS },
     ]);
@@ -286,6 +299,7 @@ describe("settleRequirements — how `add` meets every requiresOneOf", () => {
       unmetOf: unmetFrom({ "api-keys": API_KEYS }),
       with: [],
     });
+
     expect(settled).toStrictEqual({ kind: "cancelled" });
   });
 
@@ -307,12 +321,15 @@ describe("settleRequirements — how `add` meets every requiresOneOf", () => {
         }),
         with: [],
       });
+
       expect(settled).toStrictEqual({
         kind: "unmet",
         unmet: [{ declaredBy: "api-keys", options: API_KEYS }],
       });
       expect(said).toStrictEqual(["database-postgres"]);
+
       const unmet = settled.kind === "unmet" ? settled.unmet : [];
+
       expect(formatMissingRequirements(unmet, "api-keys")).toContain(
         "Re-run as `saasaloy add api-keys --with api-keys-organization`"
       );
@@ -329,6 +346,7 @@ const item = (requiresOneOf: unknown) => ({
 describe("registry-item schema — requiresOneOf", () => {
   it("accepts a list of module names", async () => {
     const result = await validateRegistryItem(item(DRIVERS));
+
     expect(result.errors).toStrictEqual([]);
     expect(result.valid).toBeTruthy();
   });
@@ -338,6 +356,7 @@ describe("registry-item schema — requiresOneOf", () => {
       name: "database",
       type: "saasaloy:capability",
     });
+
     expect(result.errors).toStrictEqual([]);
     expect(result.valid).toBeTruthy();
   });
@@ -353,22 +372,26 @@ describe("registry-item schema — requiresOneOf", () => {
     const result = await validateRegistryItem(
       item(["database-lite", "database-lite"])
     );
+
     expect(result.valid).toBeFalsy();
   });
 
   it("accepts a single-option list — database names its one driver", async () => {
     const result = await validateRegistryItem(item(["database-postgres"]));
+
     expect(result.errors).toStrictEqual([]);
     expect(result.valid).toBeTruthy();
   });
 
   it("rejects an empty list", async () => {
     const result = await validateRegistryItem(item([]));
+
     expect(result.valid).toBeFalsy();
   });
 
   it("rejects a string in place of the list", async () => {
     const result = await validateRegistryItem(item("database-lite"));
+
     expect(result.valid).toBeFalsy();
   });
 });
@@ -435,6 +458,7 @@ describe("the first-party database driver wiring", () => {
         await loaded("auth")
       ),
     });
+
     expect(missing).toStrictEqual([]);
   });
 
@@ -455,7 +479,9 @@ describe("the first-party database driver wiring", () => {
     expect(missing).toStrictEqual([
       { declaredBy: "database", options: ["database-postgres"] },
     ]);
+
     const message = formatMissingRequirements(missing, "waitlist");
+
     expect(message).toContain("Cannot add waitlist");
     expect(message).toContain("database (required by waitlist)");
     expect(message).toContain("one of: database-postgres");
@@ -498,6 +524,7 @@ describe("the first-party ai driver wiring", () => {
         await loaded("ai-sdk")
       ),
     });
+
     expect(missing).toStrictEqual([]);
   });
 });

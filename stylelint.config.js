@@ -1,12 +1,7 @@
 import ultracite from "ultracite/stylelint";
 
-// Ultracite's Stylelint config, with the `at-rule-no-unknown` allow-list widened
-// for Tailwind v4. Its list stops at tailwind/apply/layer/variants/responsive/
-// screen/source/reference, and the design layer we ship
-// (`packages/cli/templates/base/packages/ui/src/styles/*.css` and the admin
-// module's `admin.css`) also uses `@theme` and `@custom-variant` — so without
-// these entries the config fails on every theme file. `@plugin`, `@utility` and
-// `@variant` are added for the same reason before someone reaches for them.
+// Ultracite's Stylelint config, which already allows the Tailwind v4 at-rules, with the
+// colour notation rules set to match shadcn's output.
 export default {
   ...ultracite,
 
@@ -34,11 +29,6 @@ export default {
   rules: {
     ...ultracite.rules,
 
-    // `stylelint-config-standard` wants `@import url("tailwindcss")`. Tailwind v4
-    // documents — and its build requires — the bare string form, so this rule is
-    // pointed at the convention we actually ship rather than turned off.
-    "import-notation": "string",
-
     // The colour tokens in `brand.css` come from shadcn verbatim, in oklch's
     // decimal form (`oklch(0.985 0 0)`). Rewriting 62 of them to `oklch(98.5% 0deg)`
     // is equivalent CSS that would then have to be re-applied by hand after every
@@ -46,25 +36,5 @@ export default {
     // the source of truth instead.
     "hue-degree-notation": "number",
     "lightness-notation": "number",
-    // Stylelint 17.15.0 added `at-rule-prelude-no-invalid`, which checks an at-rule's
-    // prelude against the CSS grammar. Tailwind's `@apply` takes a list of utility
-    // class names, which no grammar describes, so every use in a theme file is
-    // reported. Ignore that one at-rule rather than turning the rule off — it still
-    // validates `@media`, `@supports` and the rest.
-    "at-rule-prelude-no-invalid": [true, { ignoreAtRules: ["apply"] }],
-
-    "at-rule-no-unknown": [
-      true,
-      {
-        ignoreAtRules: [
-          ...ultracite.rules["at-rule-no-unknown"][1].ignoreAtRules,
-          "custom-variant",
-          "plugin",
-          "theme",
-          "utility",
-          "variant",
-        ],
-      },
-    ],
   },
 };

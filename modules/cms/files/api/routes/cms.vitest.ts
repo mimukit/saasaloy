@@ -48,11 +48,15 @@ async function signInAdmin(email = "admin@example.test"): Promise<string> {
     },
     env()
   );
+
   expect(res.status).toBe(200);
+
   const line = res.headers
     .getSetCookie()
     .find((header) => header.startsWith("admin.session_token="));
+
   expect(line, "the sign-in sets the admin cookie").toBeDefined();
+
   return (line ?? "").split(";")[0] ?? "";
 }
 
@@ -122,7 +126,9 @@ async function create(cookie: string, slug: string, title = "Hello") {
     slug,
     title,
   });
+
   expect(res.status).toBe(201);
+
   return ((await res.json()) as EntryBody).entry;
 }
 
@@ -131,7 +137,9 @@ describe("the admin guard", () => {
     const res = await app.request("/admin/cms/blog/entries", {}, env());
 
     expect(res.status).toBe(401);
+
     const body = (await res.json()) as { error: { code: string } };
+
     expect(body.error.code).toBe("unauthorized");
   });
 
@@ -167,10 +175,13 @@ describe("CMS audit events", () => {
     const stale = await send(`${path}/publish`, cookie, "POST", {
       version: entry.version + 1,
     });
+
     expect(stale.status).toBe(409);
+
     const published = await send(`${path}/publish`, cookie, "POST", {
       version: entry.version,
     });
+
     expect(published.status).toBe(200);
 
     const rows = await database.db
@@ -195,6 +206,7 @@ describe("GET /admin/cms/:collection/entries", () => {
     const res = await call("/admin/cms/blog/entries", cookie);
 
     expect(res.status).toBe(200);
+
     const body = (await res.json()) as {
       entries: {
         id: string;
@@ -206,6 +218,7 @@ describe("GET /admin/cms/:collection/entries", () => {
       pageCount: number;
       total: number;
     };
+
     expect(body.total).toBe(2);
     expect(body.entries.find((entry) => entry.id === WELCOME)).toMatchObject({
       authorName: "Ada Superadmin",
@@ -222,11 +235,14 @@ describe("GET /admin/cms/:collection/entries", () => {
       "POST",
       { version: 1 }
     );
+
     expect(archived.status).toBe(200);
 
     const ids = async (query: string) => {
       const res = await call(`/admin/cms/blog/entries${query}`, cookie);
+
       expect(res.status).toBe(200);
+
       const body = (await res.json()) as { entries: { id: string }[] };
       return body.entries.map((entry) => entry.id);
     };
@@ -255,9 +271,11 @@ describe("GET /admin/cms/:collection/entries", () => {
     const res = await call("/admin/cms/blog/entries?status=archived", cookie);
 
     expect(res.status).toBe(200);
+
     const body = (await res.json()) as {
       counts: Record<string, number>;
     };
+
     expect(body.counts).toStrictEqual({ archived: 0, draft: 1, published: 1 });
   });
 
@@ -300,7 +318,9 @@ describe("POST /admin/cms/:collection/entries", () => {
     });
 
     expect(res.status).toBe(400);
+
     const body = (await res.json()) as { error: { code: string } };
+
     expect(body.error.code).toBe("invalid_input");
   });
 
@@ -328,7 +348,9 @@ describe("POST /admin/cms/:collection/entries", () => {
     });
 
     expect(res.status).toBe(409);
+
     const body = (await res.json()) as { error: { code: string } };
+
     expect(body.error.code).toBe("slug_taken");
   });
 });
@@ -340,9 +362,11 @@ describe("GET /admin/cms/:collection/entries/:id", () => {
     const res = await call(`/admin/cms/blog/entries/${WELCOME}`, cookie);
 
     expect(res.status).toBe(200);
+
     const body = (await res.json()) as EntryBody & {
       entry: { data: { excerpt: string } };
     };
+
     expect(body.entry.liveSlug).toBe("welcome-to-the-blog");
     expect(body.entry.data.excerpt).toContain("What the blog is for");
   });
@@ -363,11 +387,13 @@ describe("GET /admin/cms/:collection/entries/:id", () => {
       slug: "with-images",
       title: "With images",
     });
+
     expect(res.status).toBe(201);
 
     const body = (await res.json()) as {
       entry: { mediaUrls: Record<string, string> };
     };
+
     expect(body.entry.mediaUrls).toStrictEqual({
       "t/x/public-uploads/a/cover.png":
         "http://localhost:4000/files/public/t/x/public-uploads/a/cover.png",
@@ -404,7 +430,9 @@ describe("PUT /admin/cms/:collection/entries/:id (save draft)", () => {
     );
 
     expect(res.status).toBe(200);
+
     const { entry } = (await res.json()) as EntryBody;
+
     expect(entry).toMatchObject({
       hasUnpublishedEdits: true,
       updatedByName: "Alan Admin",
@@ -417,6 +445,7 @@ describe("PUT /admin/cms/:collection/entries/:id (save draft)", () => {
       env()
     );
     const page = (await live.json()) as { entry: { title: string } };
+
     expect(page.entry.title).toBe("Welcome to the blog");
   });
 
@@ -428,7 +457,9 @@ describe("PUT /admin/cms/:collection/entries/:id (save draft)", () => {
       title: "Saved by the admin",
       version: 1,
     });
+
     expect(saved.status).toBe(200);
+
     const superadmin = await signInAdmin("superadmin@example.test");
 
     const res = await send(
@@ -444,7 +475,9 @@ describe("PUT /admin/cms/:collection/entries/:id (save draft)", () => {
     );
 
     expect(res.status).toBe(409);
+
     const body = (await res.json()) as ConflictBody;
+
     expect(body.error.code).toBe("conflict");
     expect(body.conflict).toMatchObject({
       updatedByName: "Alan Admin",
@@ -468,9 +501,11 @@ describe("POST /admin/cms/:collection/entries/:id/publish", () => {
     );
 
     expect(res.status).toBe(200);
+
     const body = (await res.json()) as EntryBody & {
       revision: { id: string; html: string };
     };
+
     expect(body.entry.status).toBe("published");
     expect(body.revision.html).toContain("<p>A draft stays in the admin app");
 
@@ -479,6 +514,7 @@ describe("POST /admin/cms/:collection/entries/:id/publish", () => {
       {},
       env()
     );
+
     expect(live.status).toBe(200);
   });
 
@@ -493,7 +529,9 @@ describe("POST /admin/cms/:collection/entries/:id/publish", () => {
     );
 
     expect(res.status).toBe(409);
+
     const body = (await res.json()) as ConflictBody;
+
     expect(body).toStrictEqual({
       conflict: {
         updatedAt: "2026-11-01T09:00:00.000Z",
@@ -529,11 +567,14 @@ describe("POST /admin/cms/:collection/entries/:id/publish", () => {
     );
 
     expect(res.status).toBe(500);
+
     const revisions = await database.db
       .select({ id: cmsRevisions.id })
       .from(cmsRevisions)
       .where(eq(cmsRevisions.entryId, DRAFT));
+
     expect(revisions, "the failed publish keeps no revision").toStrictEqual([]);
+
     const [entry] = await database.db
       .select({
         publishedRevisionId: cmsEntries.publishedRevisionId,
@@ -542,6 +583,7 @@ describe("POST /admin/cms/:collection/entries/:id/publish", () => {
       })
       .from(cmsEntries)
       .where(eq(cmsEntries.id, DRAFT));
+
     expect(entry).toStrictEqual({
       publishedRevisionId: null,
       status: "draft",
@@ -562,13 +604,17 @@ describe("unpublish and archive", () => {
     );
 
     expect(res.status).toBe(200);
+
     const { entry } = (await res.json()) as EntryBody;
+
     expect(entry.status).toBe("draft");
+
     const live = await app.request(
       "/cms/blog/entries/welcome-to-the-blog",
       {},
       env()
     );
+
     expect(live.status).toBe(404);
   });
 });
@@ -582,9 +628,13 @@ describe("DELETE /admin/cms/:collection/entries/:id", () => {
     });
 
     expect(res.status).toBe(409);
+
     const body = (await res.json()) as { error: { code: string } };
+
     expect(body.error.code).toBe("invalid_state");
+
     const still = await call(`/admin/cms/blog/entries/${WELCOME}`, cookie);
+
     expect(still.status).toBe(200);
   });
 
@@ -596,7 +646,9 @@ describe("DELETE /admin/cms/:collection/entries/:id", () => {
     });
 
     expect(res.status).toBe(204);
+
     const gone = await call(`/admin/cms/blog/entries/${DRAFT}`, cookie);
+
     expect(gone.status).toBe(404);
   });
 });
@@ -620,6 +672,7 @@ async function publishTwice(cookie: string): Promise<string> {
   ];
   for (const [path, method, body] of steps) {
     const res = await send(path, cookie, method, body);
+
     expect(res.status, `${method} ${path}`).toBe(200);
   }
   return entry.id;
@@ -634,10 +687,13 @@ describe("revisions", () => {
       `/admin/cms/blog/entries/${id}/revisions`,
       cookie
     );
+
     expect(listed.status).toBe(200);
+
     const { revisions } = (await listed.json()) as {
       revisions: { id: string; title: string; live: boolean }[];
     };
+
     expect(
       revisions.map((revision) => [revision.title, revision.live])
     ).toStrictEqual([
@@ -654,7 +710,9 @@ describe("revisions", () => {
     );
 
     expect(restored.status).toBe(200);
+
     const body = (await restored.json()) as EntryBody;
+
     expect(body.entry).toMatchObject({
       hasUnpublishedEdits: true,
       title: "First title",
@@ -669,7 +727,9 @@ describe("POST /admin/cms/rerender", () => {
     const res = await send("/admin/cms/rerender", cookie, "POST");
 
     expect(res.status).toBe(200);
+
     const body = (await res.json()) as { rerendered: number };
+
     expect(body.rerendered).toBe(1);
   });
 
@@ -685,12 +745,14 @@ describe("GET /cms/:collection/entries (public)", () => {
     const res = await app.request("/cms/blog/entries", {}, env());
 
     expect(res.status).toBe(200);
+
     const body = (await res.json()) as {
       entries: { slug: string; excerpt: string; authorName: string | null }[];
       page: number;
       pageCount: number;
       total: number;
     };
+
     expect(body.entries.map((entry) => entry.slug)).toStrictEqual([
       "welcome-to-the-blog",
     ]);
@@ -703,7 +765,9 @@ describe("GET /cms/:collection/entries (public)", () => {
     const res = await app.request("/cms/blog/entries?page=2", {}, env());
 
     expect(res.status).toBe(200);
+
     const body = (await res.json()) as { entries: unknown[]; page: number };
+
     expect(body.entries).toStrictEqual([]);
     expect(body.page).toBe(2);
   });
@@ -718,6 +782,7 @@ describe("GET /cms/:collection/entries/:slug (public)", () => {
     );
 
     expect(res.status).toBe(200);
+
     const { entry } = (await res.json()) as {
       entry: {
         title: string;
@@ -729,6 +794,7 @@ describe("GET /cms/:collection/entries/:slug (public)", () => {
         updatedAt: string;
       };
     };
+
     expect(entry.html).toContain("<h2>What you can do</h2>");
     expect(entry.seo.metaDescription).toBe(entry.excerpt);
     expect(entry).toMatchObject({
@@ -757,6 +823,7 @@ describe("GET /cms/:collection/entries/:slug (public)", () => {
       "POST",
       { version: 2 }
     );
+
     expect(archived.status).toBe(200);
 
     const res = await app.request(
@@ -781,6 +848,7 @@ describe("GET /cms/:collection/entries/:slug (public)", () => {
         version: 3,
       }),
     ];
+
     expect(steps.map((step) => step.status)).toStrictEqual([200, 200]);
 
     const res = await app.request(
@@ -791,7 +859,9 @@ describe("GET /cms/:collection/entries/:slug (public)", () => {
 
     expect(res.status).toBe(301);
     expect(res.headers.get("location")).toBe("/cms/blog/entries/hello-blog");
+
     const body = (await res.json()) as { slug: string };
+
     expect(body.slug).toBe("hello-blog");
   });
 
@@ -812,7 +882,9 @@ describe("GET /admin/cms/search (the command palette's Entries source)", () => {
       `/admin/cms/search?q=${encodeURIComponent(q)}`,
       cookie
     );
+
     expect(res.status).toBe(200);
+
     return ((await res.json()) as SearchBody).results;
   }
 
@@ -827,7 +899,9 @@ describe("GET /admin/cms/search (the command palette's Entries source)", () => {
         to: `/cms/blog/${WELCOME}`,
       },
     ]);
+
     const bySlug = await search("second-post", cookie);
+
     expect(bySlug.map((row) => row.id)).toStrictEqual([DRAFT]);
     expect(bySlug[0]?.subtitle).toBe("Blog · Draft");
   });

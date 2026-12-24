@@ -50,6 +50,7 @@ describe("available stock", () => {
     await createOrder(db, orderInput(zoneId, [{ quantity: 2, variantId }]));
 
     const levels = await stockLevels(db, [variantId]);
+
     expect(levels.get(variantId)).toMatchObject({
       available: 3,
       onHand: 5,
@@ -89,6 +90,7 @@ describe("available stock", () => {
       .select()
       .from(stockReservations)
       .where(eq(stockReservations.variantId, variantId));
+
     expect(written).toStrictEqual([]);
   });
 
@@ -127,12 +129,15 @@ describe("on hand", () => {
 
   it("changes only when the order ships", async () => {
     const { db, orderId, variantId } = await placedOrder();
+
     await expect(onHandFor(db, variantId)).resolves.toBe(5);
 
     await transitionOrder(db, { actor: staff, orderId, to: "confirmed" });
+
     await expect(onHandFor(db, variantId)).resolves.toBe(5);
 
     await transitionOrder(db, { actor: staff, orderId, to: "shipped" });
+
     await expect(onHandFor(db, variantId)).resolves.toBe(3);
     await expect(availableFor(db, variantId)).resolves.toBe(3);
   });
@@ -192,6 +197,7 @@ describe("on hand", () => {
       await transitionOrder(db, { actor: staff, orderId: id, to: "confirmed" });
       await transitionOrder(db, { actor: staff, orderId: id, to: "shipped" });
     }
+
     await expect(onHandFor(db, variantId)).resolves.toBe(2);
 
     await transitionOrder(db, {
@@ -277,6 +283,7 @@ describe("two checkouts for the last unit", () => {
 
       expect(settledWhileLocked).toBeFalsy();
       await expect(second).rejects.toMatchObject({ code: "out_of_stock" });
+
       await a.$client.end({ timeout: 5 });
       await b.$client.end({ timeout: 5 });
     });
@@ -294,9 +301,12 @@ describe("two checkouts for the last unit", () => {
       ]);
 
       expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+
       const lost = results.find((r) => r.status === "rejected");
+
       expect(lost?.reason).toMatchObject({ code: "out_of_stock" });
       await expect(availableFor(a, variantId)).resolves.toBe(0);
+
       await a.$client.end({ timeout: 5 });
       await b.$client.end({ timeout: 5 });
     });

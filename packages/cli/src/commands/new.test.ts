@@ -136,6 +136,7 @@ describe(runNew, () => {
     ]);
 
     expect(code).toBe(0);
+
     for (const path of [
       "registry-item.json",
       "files/.gitkeep",
@@ -346,12 +347,14 @@ describe(runNew, () => {
     ]);
 
     expect(code).toBe(0);
+
     const descriptor = JSON.parse(
       await readFile(
         join(repo, "modules/subscription/registry-item.json"),
         "utf-8"
       )
     ) as { dependsOn?: unknown };
+
     expect(descriptor.dependsOn ?? []).toStrictEqual([]);
   });
 

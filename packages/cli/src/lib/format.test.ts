@@ -43,6 +43,7 @@ describe(formatFiles, () => {
   it("runs nothing when no file was patched", async () => {
     const { calls, run } = recorder({ ok: true });
     await installPrettier();
+
     await expect(formatFiles(root, [], run)).resolves.toStrictEqual({
       kind: "nothing",
     });
@@ -51,6 +52,7 @@ describe(formatFiles, () => {
 
   it("reports no-prettier before the first install", async () => {
     const { calls, run } = recorder({ ok: true });
+
     await expect(
       formatFiles(root, ["apps/api/src/index.ts"], run)
     ).resolves.toStrictEqual({
@@ -72,6 +74,7 @@ describe(formatFiles, () => {
       ],
       run
     );
+
     await expect(outcome).resolves.toStrictEqual({
       files: ["packages/kv/src/index.ts", "apps/api/src/env.ts"],
       kind: "formatted",
@@ -96,6 +99,7 @@ describe(formatFiles, () => {
   it("returns a failure instead of throwing", async () => {
     const { run } = recorder({ message: "SyntaxError: x", ok: false });
     await installPrettier();
+
     await expect(formatFiles(root, ["a.ts"], run)).resolves.toStrictEqual({
       files: ["a.ts"],
       kind: "failed",
@@ -123,11 +127,13 @@ describe(formatReport, () => {
     expect(
       formatReport({ files: ["a.ts"], kind: "no-prettier" })
     ).toMatchObject({ level: "info" });
+
     const failed = formatReport({
       files: ["a.ts"],
       kind: "failed",
       message: "boom",
     });
+
     expect(failed?.level).toBe("warn");
     expect(failed?.message).toContain("pnpm format");
     expect(failed?.message).toContain("boom");
@@ -148,6 +154,7 @@ describe(formatSource, () => {
       await writeFile(bin, '#!/bin/sh\necho "$2"\ntr a-z A-Z\n', {
         mode: 0o755,
       });
+
       await expect(
         formatSource(root, "src/a.ts", "const a = 1;\n")
       ).resolves.toBe("src/a.ts\nCONST A = 1;\n");

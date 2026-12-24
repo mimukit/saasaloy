@@ -51,16 +51,20 @@ describe("planDeps + writeDeps — dependencies bucket", () => {
   it("writes an exact name@version verbatim into dependencies", async () => {
     const pkg: PackageJson = { dependencies: {}, name: "app" };
     const { added } = planDeps(pkg, ["zod@4.0.5"]);
+
     expect(added).toStrictEqual([{ name: "zod", version: "4.0.5" }]);
+
     await writePkg(pkg);
     await writeDeps(root, pkg, added);
     const written = await readPkg();
+
     expect(written.dependencies).toStrictEqual({ zod: "4.0.5" });
   });
 
   it("skips a dep already present in package.json", async () => {
     const pkg: PackageJson = { dependencies: { zod: "4.0.5" }, name: "app" };
     const { added, skipped } = planDeps(pkg, ["zod@4.0.5"]);
+
     expect(added).toStrictEqual([]);
     expect(skipped).toStrictEqual(["zod"]);
   });
@@ -74,13 +78,16 @@ describe("planDeps + writeDeps — devDependencies bucket", () => {
       ["zod@4.0.5"],
       ["@types/node@26.1.1"]
     );
+
     expect(added).toStrictEqual([{ name: "zod", version: "4.0.5" }]);
     expect(devAdded).toStrictEqual([
       { name: "@types/node", version: "26.1.1" },
     ]);
+
     await writePkg(pkg);
     await writeDeps(root, pkg, added, devAdded);
     const written = await readPkg();
+
     expect(written.dependencies).toStrictEqual({ zod: "4.0.5" });
     expect(written.devDependencies).toStrictEqual({ "@types/node": "26.1.1" });
   });
@@ -88,6 +95,7 @@ describe("planDeps + writeDeps — devDependencies bucket", () => {
   it("keeps a name in both buckets in dependencies only (dependencies wins)", () => {
     const pkg: PackageJson = { name: "app" };
     const { added, devAdded } = planDeps(pkg, ["zod@4.0.5"], ["zod@4.0.5"]);
+
     expect(added).toStrictEqual([{ name: "zod", version: "4.0.5" }]);
     expect(devAdded).toStrictEqual([]);
   });
@@ -98,6 +106,7 @@ describe("planDeps + writeDeps — devDependencies bucket", () => {
       name: "app",
     };
     const { devAdded, skipped } = planDeps(pkg, [], ["@types/node@26.1.1"]);
+
     expect(devAdded).toStrictEqual([]);
     expect(skipped).toStrictEqual(["@types/node"]);
   });

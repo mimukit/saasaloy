@@ -98,7 +98,9 @@ async function adminCookie(env: object): Promise<string> {
     },
     env
   );
+
   expect(res.status).toBe(200);
+
   const name = "admin.session_token";
   const line = res.headers
     .getSetCookie()
@@ -146,7 +148,9 @@ describe(adminWrite, () => {
 
     expect(res.status).toBe(200);
     await expect(memberName()).resolves.toBe(NEW_NAME);
+
     const rows = await testRows();
+
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       actorRole: "admin",

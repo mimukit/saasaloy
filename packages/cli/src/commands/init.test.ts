@@ -287,8 +287,10 @@ describe("runInit — the template copy", () => {
       from: "AGENTS.md",
     });
     expect(entries[".gitignore"]).toMatchObject({ from: "_gitignore" });
+
     for (const [rel, entry] of Object.entries(entries)) {
       const onDisk = await readFile(join(target, ...rel.split("/")), "utf-8");
+
       expect(entry.hash, `${rel} hash`).toBe(hashContent(onDisk));
     }
   });
@@ -361,10 +363,12 @@ describe("runInit — the testing mode (#242)", () => {
       expect(result.mode).toBe("tdd");
       expect(result.agents).toContain(TESTING_BLOCKS.tdd);
       expect(result.agents).not.toContain(TESTING_BLOCKS.off);
+
       const state = await readManifestState(result.target);
       const entries = state.kind === "v2" ? state.manifest.files : {};
       for (const rel of ["saasaloy.json", "AGENTS.md"]) {
         const onDisk = await readFile(join(result.target, rel), "utf-8");
+
         expect(entries[rel]?.hash, `${rel} hash`).toBe(hashContent(onDisk));
       }
     } finally {
@@ -487,6 +491,7 @@ describe("initGitRepo — the nesting guard (ADR 0024)", () => {
   it("initialises a directory outside any repository", async () => {
     const target = join(dir, "standalone");
     await mkdir(target, { recursive: true });
+
     await expect(initGitRepo(target)).resolves.toStrictEqual({ created: true });
     await expect(pathExists(join(target, ".git"))).resolves.toBeTruthy();
   });
@@ -501,11 +506,13 @@ describe("initGitRepo — the nesting guard (ADR 0024)", () => {
       cwd: target,
       encoding: "utf-8",
     });
+
     expect(head.trim()).toBe("refs/heads/main");
   });
 
   it("does not nest a repository where the outer one tracks the target", async () => {
     const target = join(outer, "tracked", "app");
+
     await expect(initGitRepo(target)).resolves.toStrictEqual({
       created: false,
     });
@@ -515,6 +522,7 @@ describe("initGitRepo — the nesting guard (ADR 0024)", () => {
   // `.dev/playground` inside this repository is the case this guard exists for.
   it("initialises a directory the outer repository ignores", async () => {
     const target = join(outer, "ignored", "app");
+
     await expect(initGitRepo(target)).resolves.toStrictEqual({ created: true });
     await expect(pathExists(join(target, ".git"))).resolves.toBeTruthy();
   });
@@ -567,6 +575,7 @@ describe("runInit — no terminal (#223)", () => {
     noTerminal();
     const before = await readdir(dir);
     const { code, out } = await run(["--no-install"]);
+
     expect(code).toBe(2);
     expect(out).toContain("`<name>`");
     await expect(readdir(dir)).resolves.toStrictEqual(before);
@@ -575,6 +584,7 @@ describe("runInit — no terminal (#223)", () => {
   it("refuses with neither --yes nor --no-install, naming both, before it writes", async () => {
     noTerminal();
     const { code, out } = await run(["undecided", "--no-git"]);
+
     expect(code).toBe(2);
     expect(out).toContain("`--yes`");
     expect(out).toContain("`--no-install`");
@@ -583,6 +593,7 @@ describe("runInit — no terminal (#223)", () => {
 
   it("refuses --yes with --no-install as contradictory", async () => {
     const { code, out } = await run(["both", "--yes", "--no-install"]);
+
     expect(code).toBe(2);
     expect(out).toContain("not both");
     await expect(pathExists(join(dir, "both"))).resolves.toBeFalsy();
@@ -592,6 +603,7 @@ describe("runInit — no terminal (#223)", () => {
     noTerminal();
     await fakePnpm(0);
     const { code, out } = await run(["installs", "--yes", "--no-git"]);
+
     expect(code).toBe(0);
     expect(out).toContain("Installed dependencies");
     await expect(
@@ -603,6 +615,7 @@ describe("runInit — no terminal (#223)", () => {
     noTerminal();
     await fakePnpm(1);
     const { code, out } = await run(["install-fails", "--yes", "--no-git"]);
+
     expect(code).toBe(1);
     expect(out).toContain("ERR_PNPM_FAKE the registry said no");
     expect(out).toContain("pnpm install failed");

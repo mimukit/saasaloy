@@ -36,7 +36,9 @@ function send(path: string, cookie?: string, body?: unknown) {
 
 async function ok<T>(res: Response): Promise<T> {
   const text = await res.text();
+
   expect({ body: text, status: res.status }).toMatchObject({ status: 200 });
+
   return JSON.parse(text) as T;
 }
 
@@ -94,6 +96,7 @@ describe("organization boundaries", () => {
     const res = await send(
       `/auth/organization/list-members?organizationId=${a}`
     );
+
     expect(res.status).toBe(401);
   });
 
@@ -103,6 +106,7 @@ describe("organization boundaries", () => {
       `/auth/organization/list-members?organizationId=${a}`,
       u2.cookie
     );
+
     expect(res.status).toBeGreaterThanOrEqual(400);
     await expect(res.text()).resolves.not.toContain("u1@teams.test");
   });
@@ -112,6 +116,7 @@ describe("organization boundaries", () => {
     const res = await send("/auth/organization/set-active", u2.cookie, {
       organizationId: a,
     });
+
     expect(res.status).toBe(403);
   });
 
@@ -127,6 +132,7 @@ describe("organization boundaries", () => {
       .select()
       .from(invitations)
       .where(eq(invitations.organizationId, a));
+
     expect(rows).toStrictEqual([]);
   });
 
@@ -152,11 +158,14 @@ describe("organization boundaries", () => {
       .select()
       .from(members)
       .where(eq(members.id, self?.id ?? ""));
+
     expect(after?.role).toBe("member");
+
     const rows = await database.db
       .select()
       .from(invitations)
       .where(eq(invitations.organizationId, a));
+
     expect(rows).toStrictEqual([]);
   });
 });
@@ -171,6 +180,7 @@ describe("roleLockGuard", () => {
         permission: { project: ["read"] },
         role,
       });
+
       expect(res.status).toBe(403);
     }
   );
@@ -181,12 +191,15 @@ describe("roleLockGuard", () => {
       organizationId: a,
       roleName: "admin",
     });
+
     expect(remove.status).toBe(403);
+
     const update = await send("/auth/organization/update-role", u1.cookie, {
       data: { permission: { project: ["delete"] } },
       organizationId: a,
       roleName: "member",
     });
+
     expect(update.status).toBe(403);
   });
 
@@ -204,11 +217,14 @@ describe("roleLockGuard", () => {
       permission: { project: ["read"] },
       role: "auditor",
     });
+
     expect(foreign.status).toBeGreaterThanOrEqual(400);
+
     const rows = await database.db
       .select()
       .from(organizationRoles)
       .where(eq(organizationRoles.role, "auditor"));
+
     expect(rows.map((row) => row.organizationId)).toStrictEqual([a]);
   });
 });

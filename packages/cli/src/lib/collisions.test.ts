@@ -61,6 +61,7 @@ describe("detectCollisions — a legal overlap", () => {
       ],
       modules: modules(mod("database"), mod("database-lite", ["database"])),
     });
+
     expect(found).toStrictEqual([]);
   });
 
@@ -76,6 +77,7 @@ describe("detectCollisions — a legal overlap", () => {
         mod("database-lite")
       ),
     });
+
     expect(found).toStrictEqual([]);
   });
 
@@ -91,6 +93,7 @@ describe("detectCollisions — a legal overlap", () => {
         mod("waitlist", ["database"])
       ),
     });
+
     expect(found).toStrictEqual([]);
   });
 
@@ -102,6 +105,7 @@ describe("detectCollisions — a legal overlap", () => {
       ],
       modules: modules(mod("waitlist"), mod("blog")),
     });
+
     expect(found).toStrictEqual([]);
   });
 
@@ -115,6 +119,7 @@ describe("detectCollisions — a legal overlap", () => {
       // a → b → a is a cycle resolveGraph would reject; the walk must not hang on it.
       modules: modules(mod("a", ["b"]), mod("b", ["a"]), mod("c")),
     });
+
     expect(found).toStrictEqual([]);
   });
 });
@@ -128,6 +133,7 @@ describe("detectCollisions — an illegal overlap", () => {
       ],
       modules: modules(mod("waitlist"), mod("blog")),
     });
+
     expect(found).toStrictEqual([
       {
         target: "packages/db/src/schema.ts",
@@ -147,6 +153,7 @@ describe("detectCollisions — an illegal overlap", () => {
       ],
       modules: modules(mod("database-postgres"), mod("search-meili")),
     });
+
     expect(found).toStrictEqual([
       {
         target: "compose.yaml",
@@ -169,6 +176,7 @@ describe("detectCollisions — an illegal overlap", () => {
         mod("database-postgres", ["database"])
       ),
     });
+
     expect(found).toStrictEqual([
       {
         target: "packages/db/src/client.ts",
@@ -186,6 +194,7 @@ describe("detectCollisions — an illegal overlap", () => {
       ],
       modules: modules(mod("waitlist"), mod("blog")),
     });
+
     expect(found.map((c) => c.target)).toStrictEqual([
       "packages/db/src/schema.ts",
       "apps/api/src/env.ts",
@@ -201,6 +210,7 @@ describe("detectCollisions — an illegal overlap", () => {
       ],
       modules: modules(mod("a"), mod("b"), mod("c")),
     });
+
     expect(found).toStrictEqual([
       { target: "shared.ts", module: "a", other: "b" },
       { target: "shared.ts", module: "a", other: "c" },
@@ -214,6 +224,7 @@ describe("detectCollisions — an illegal overlap", () => {
       // Both hang off `api`, which is not the same as one hanging off the other.
       modules: modules(mod("a", ["api"]), mod("b", ["api"])),
     });
+
     expect(found).toHaveLength(1);
   });
 });
@@ -243,6 +254,7 @@ describe("formatCollisions — the refusal text", () => {
 
   it("names both modules, the contested path, and conflictsWith", () => {
     const message = formatCollisions([collision], "blog");
+
     expect(message).toContain("waitlist");
     expect(message).toContain("blog");
     expect(message).toContain("packages/db/src/schema.ts");
@@ -262,6 +274,7 @@ describe("formatCollisions — the refusal text", () => {
       "blog"
     );
     const lines = message.split("\n");
+
     expect(lines[0]).toBe("Cannot add blog — file collisions:");
     expect(lines).toHaveLength(3);
     expect(lines[2]).toContain("apps/api/src/env.ts");
@@ -293,6 +306,7 @@ describe("detectOwnedCollisions — a legal claim", () => {
       [claim("packages/db/tsconfig.json", "database", "database-lite")],
       modules(mod("database"), mod("database-lite", ["database"]))
     );
+
     expect(found).toStrictEqual([]);
   });
 
@@ -303,6 +317,7 @@ describe("detectOwnedCollisions — a legal claim", () => {
       [claim("packages/db/tsconfig.json", "database-lite", "database")],
       modules(mod("database"), mod("database-lite", ["database"]))
     );
+
     expect(found).toStrictEqual([]);
   });
 
@@ -315,6 +330,7 @@ describe("detectOwnedCollisions — a legal claim", () => {
         mod("waitlist", ["database"])
       )
     );
+
     expect(found).toStrictEqual([]);
   });
 
@@ -339,6 +355,7 @@ describe("detectOwnedCollisions — an illegal claim", () => {
         mod("database-postgres", ["database"])
       )
     );
+
     expect(found).toStrictEqual([
       claim("packages/db/src/client.ts", "database-lite", "database-postgres"),
     ] satisfies OwnedCollision[]);
@@ -352,6 +369,7 @@ describe("detectOwnedCollisions — an illegal claim", () => {
       ],
       modules(mod("waitlist"), mod("blog"))
     );
+
     expect(found).toHaveLength(2);
     expect(found.map((c) => c.target)).toStrictEqual([
       "packages/db/src/schema.ts",
@@ -366,6 +384,7 @@ describe("detectOwnedCollisions — an illegal claim", () => {
       [claim("packages/db/src/client.ts", "database-lite", "blog")],
       modules(mod("blog"))
     );
+
     expect(found).toHaveLength(1);
   });
 });
@@ -379,6 +398,7 @@ describe("formatOwnedCollisions — the refusal text", () => {
 
   it("names the owner, the path, and the remove that clears it", () => {
     const message = formatOwnedCollisions([owned], "database-postgres");
+
     expect(message).toContain("database-lite");
     expect(message).toContain("packages/db/src/client.ts");
     expect(message).toContain("saasaloy remove database-lite");
@@ -402,6 +422,7 @@ describe("formatOwnedCollisions — the refusal text", () => {
       "database-postgres"
     );
     const lines = message.split("\n");
+
     expect(lines[0]).toBe(
       "Cannot add database-postgres — files owned by another module:"
     );
@@ -554,6 +575,7 @@ describe(formatSectionCollisions, () => {
       [{ key: "auth", module: "auth", other: "shop" }],
       "shop"
     );
+
     expect(message).toContain("Cannot add shop");
     expect(message).toContain("config.auth");
     expect(message).toContain("auth and shop");
@@ -564,6 +586,7 @@ describe(formatSectionCollisions, () => {
       { key: "auth", module: "auth", other: "shop" },
       { key: "app", module: "a", other: "b" },
     ]);
+
     expect(message).toContain("section keys claimed twice");
   });
 });
@@ -580,6 +603,7 @@ describe("the base template's section keys", () => {
       .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
       .map((name) => name.replace(/\.ts$/, ""))
       .toSorted();
+
     expect([...BASE_SECTION_KEYS].toSorted()).toStrictEqual(keys);
   });
 
@@ -597,8 +621,10 @@ describe(declaredSectionKey, () => {
 
   it("gives up on a key it cannot read without running the file", () => {
     expect(declaredSectionKey("defineSection(KEY, {})")).toBeUndefined();
+
     // A template literal with a placeholder, built so the source holds no `${` itself.
     const interpolated = ["defineSection(`", "{name}`, {})"].join("$");
+
     expect(declaredSectionKey(interpolated)).toBeUndefined();
     expect(declaredSectionKey("export const x = 1;")).toBeUndefined();
   });
@@ -610,6 +636,7 @@ describe(sectionFileOf, () => {
       { path: "files/a.ts", target: "@api/a.ts" },
       { path: "files/config/auth.ts", target: "@config/sections/auth.ts" },
     ];
+
     expect(sectionFileOf(files, "auth")?.path).toBe("files/config/auth.ts");
     expect(sectionFileOf(files, "shop")).toBeUndefined();
     expect(sectionFileOf(undefined, "auth")).toBeUndefined();
@@ -646,16 +673,21 @@ describe("every module's section file", () => {
       };
       for (const { key } of sectionClaims(name, item.entries)) {
         const file = sectionFileOf(item.files, key);
+
         // A section patch with no file to back it is its own failure, named here.
         expect(file?.target).toBe(`@config/sections/${key}.ts`);
+
         const source = readFileSync(
           `${modulesDir}/${name}/${file?.path}`,
           "utf-8"
         );
+
         expect(declaredSectionKey(source)).toBe(key);
+
         checked += 1;
       }
     }
+
     expect(checked).toBeGreaterThanOrEqual(2);
   });
 });

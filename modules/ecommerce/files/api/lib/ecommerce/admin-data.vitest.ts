@@ -64,15 +64,18 @@ describe("customers", () => {
       orderCount: 3,
       totalSpent: 10_000,
     });
+
     const page = await listCustomers(database.db, {
       pageSize: 10,
       query: "member@",
     });
+
     expect(page.customers).toMatchObject([{ id: BUYER, orderCount: 3 }]);
   });
 
   it("leaves a user with no order off the list", async () => {
     const page = await listCustomers(database.db, { pageSize: 50 });
+
     expect(page.customers.some((row) => row.id === BUYER)).toBeFalsy();
   });
 });
@@ -115,13 +118,16 @@ describe("zones", () => {
       rate: 15_000,
     });
     const active = await listZones(database.db, { activeOnly: true });
+
     expect(active.some((row) => row.id === zone.id)).toBeFalsy();
 
     await updateZone(database.db, zone.id, { active: true });
     const after = await listZones(database.db, { activeOnly: true });
+
     expect(after.some((row) => row.id === zone.id)).toBeTruthy();
 
     await deleteZone(database.db, zone.id);
+
     await expect(deleteZone(database.db, zone.id)).rejects.toMatchObject({
       code: "not_found",
     });

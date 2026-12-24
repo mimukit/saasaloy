@@ -101,6 +101,7 @@ describe(renderComparisons, () => {
     expect(lines[0]).toContain("STATUS");
     expect(lines[0]).toContain("CURRENT");
     expect(lines[0]).toContain("LATEST");
+
     for (const c of ALL_STATUSES) {
       expect(lines.filter((line) => line.startsWith(c.name))).toHaveLength(1);
     }

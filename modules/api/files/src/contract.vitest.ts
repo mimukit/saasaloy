@@ -52,12 +52,14 @@ const app = new Hono().route("/items", sub);
 describe("the route contract", () => {
   it("leaves a passing response as the route makes it", async () => {
     const ok = await app.request("/items?q=abc");
+
     expect(ok.status).toBe(200);
     await expect(ok.json()).resolves.toStrictEqual({ items: [{ id: "abc" }] });
   });
 
   it("leaves the validator's failure hook in charge of a refusal", async () => {
     const refused = await app.request("/items?q=");
+
     expect(refused.status).toBe(400);
     await expect(refused.json()).resolves.toStrictEqual({
       error: { code: "invalid_input", message: "q" },
@@ -76,6 +78,7 @@ describe("the route contract", () => {
 
   it("reads a callable route's statement and its validator's schema", () => {
     const [list] = routeContracts(app);
+
     expect(list?.declaration?.name).toBe("items_list");
     expect(list?.declaration?.agent).toStrictEqual({
       callable: true,
@@ -88,6 +91,7 @@ describe("the route contract", () => {
 
   it("reads a closed route, and a route with no statement", () => {
     const [, archive, undeclared] = routeContracts(app);
+
     expect(archive?.declaration?.agent).toStrictEqual({
       callable: false,
       reason: "A person archives from the app.",
@@ -109,6 +113,7 @@ describe("the route contract", () => {
       )
       .onError((_err, c) => c.text("own", 500));
     const [contract] = routeContracts(new Hono().route("/wrapped", own));
+
     expect(contract?.declaration?.name).toBe("wrapped_read");
   });
 
@@ -138,12 +143,14 @@ describe("the route contract", () => {
       (c) => c.json({}, 200)
     );
     const res = await lazy.request("/");
+
     expect(res.status).toBe(200);
   });
 
   it("writes the OpenAPI operation from the statement and the validator", async () => {
     const doc = await generateSpecs(app);
     const list = doc.paths?.["/items"]?.get;
+
     expect(list?.operationId).toBe("items_list");
     expect(list?.["x-agent"]).toStrictEqual({
       callable: true,

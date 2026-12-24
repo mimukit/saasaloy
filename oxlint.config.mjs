@@ -52,7 +52,7 @@ function mergePresets(...presets) {
   return merged;
 }
 
-// `astro` contributes an empty `rules` object in ultracite 7.10.x — composed
+// `astro` contributes an empty `rules` object in ultracite 8.4 — composed
 // anyway because it is forward-compatible and costs nothing. Real `.astro`
 // coverage comes from oxlint's native parser, not from this preset.
 const ultracite = mergePresets(core, astro, react, tanstack, vitest);
@@ -94,7 +94,10 @@ const suppressed = {
   // The CLI writes files, prompts, and hits the registry in a fixed order; the
   // maintainer scripts honour npm rate limits. `Promise.all` is not a drop-in
   // here, and `async` is kept on some functions for interface consistency.
+  // `promise/always-return` (on since Ultracite 8) wants every `.then` callback to
+  // return; the fire-and-forget chains here use the callback for its side effect.
   "no-await-in-loop": "off",
+  "promise/always-return": "off",
   "promise/avoid-new": "off",
   "promise/param-names": "off",
   "promise/prefer-await-to-callbacks": "off",
@@ -174,7 +177,7 @@ const suppressed = {
   "typescript/method-signature-style": "off",
   "typescript/parameter-properties": "off",
   "unicorn/no-nested-ternary": "off",
-  // New in ultracite 7.12. It wants a helper hoisted out of the scope it sits in, away
+  // On since ultracite 7.12. It wants a helper hoisted out of the scope it sits in, away
   // from its one caller: a `describe` block's fixture builder, a factory's closure.
   // The template config turns it off for the same reason.
   "unicorn/consistent-function-scoping": "off",
@@ -203,6 +206,8 @@ const rules = {
   // the handler never runs. That mode reports zero findings here, so the bug class
   // stays guarded for free instead of being switched off with the style tier.
   "typescript/return-await": ["error", "in-try-catch"],
+  // A chain that ends in `.finally()` after its `.catch()` handles the rejection.
+  "promise/catch-or-return": ["error", { allowFinally: true }],
 };
 
 // The template config's own path overrides, re-rooted at the template directory. Its
@@ -272,6 +277,12 @@ export default defineConfig({
     },
     {
       files: ["apps/web/src/components/**"],
+      rules: { "jsx-a11y/label-has-associated-control": "off" },
+    },
+    // The illustrations draw SVG text through their own `Label` helper. Ultracite 8 sets
+    // `labelComponents: ["Label"]`, so the rule reads that helper as a form label.
+    {
+      files: ["apps/web/src/illustrations/**"],
       rules: { "jsx-a11y/label-has-associated-control": "off" },
     },
     // A module's tests never ship: no descriptor lists a `.test.ts` file. They stay

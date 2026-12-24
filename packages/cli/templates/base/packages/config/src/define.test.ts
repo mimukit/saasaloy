@@ -22,6 +22,7 @@ describe(defineConfig, () => {
     const config = defineConfig({
       sections: defineSections({ sections: [app(), tiers()] }),
     });
+
     expect(config.app.name).toBe("Acme");
     expect(config.tiers).toStrictEqual({ free: { id: "free" } });
   });
@@ -31,6 +32,7 @@ describe(defineConfig, () => {
       sections: defineSections({ sections: [app()] }),
       overrides: { app: { name: "Ledgerly" } },
     });
+
     expect(config.app.name).toBe("Ledgerly");
     expect(config.app.locale).toBe("en");
   });
@@ -42,6 +44,7 @@ describe(defineConfig, () => {
         app: { legal: { termsPath: "/legal", privacyPath: "/legal/privacy" } },
       },
     });
+
     expect(config.app.legal).toStrictEqual({
       termsPath: "/legal",
       privacyPath: "/legal/privacy",
@@ -53,6 +56,7 @@ describe(defineConfig, () => {
       sections: defineSections({ sections: [app()] }),
       overrides: { app: { tags: ["three"] } },
     });
+
     expect(config.app.tags).toStrictEqual(["three"]);
   });
 
@@ -61,6 +65,7 @@ describe(defineConfig, () => {
       sections: defineSections({ sections: [app()] }),
       overrides: { app: { name: undefined } },
     });
+
     expect(config.app.name).toBe("Acme");
   });
 
@@ -68,6 +73,7 @@ describe(defineConfig, () => {
     const config = defineConfig({
       sections: defineSections({ sections: [app()] }),
     });
+
     expect(Object.isFrozen(config)).toBeTruthy();
     expect(Object.isFrozen(config.app)).toBeTruthy();
     expect(() => {
@@ -79,6 +85,7 @@ describe(defineConfig, () => {
     const config = defineConfig({
       sections: defineSections({ sections: [app()] }),
     });
+
     expect(Object.isFrozen(config.app.legal)).toBeTruthy();
     expect(Object.isFrozen(config.app.tags)).toBeTruthy();
     expect(() => {
@@ -93,11 +100,14 @@ describe(defineConfig, () => {
       sections: defineSections({ sections: [section] }),
       overrides: { app: { legal } },
     });
+
     expect(config.app.legal).not.toBe(legal);
     expect(config.app.tags).not.toBe(section.values.tags);
     expect(Object.isFrozen(section.values.legal)).toBeFalsy();
     expect(Object.isFrozen(legal)).toBeFalsy();
+
     legal.termsPath = "/changed";
+
     expect(config.app.legal.termsPath).toBe("/legal");
   });
 
@@ -107,6 +117,7 @@ describe(defineConfig, () => {
       sections: defineSections({ sections: [section] }),
       overrides: { app: { name: "Ledgerly" } },
     });
+
     expect(section.values.name).toBe("Acme");
   });
 

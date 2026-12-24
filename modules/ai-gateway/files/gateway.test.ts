@@ -23,6 +23,7 @@ const CALL: LanguageModelV4CallOptions = {
 };
 
 const realFetch = globalThis.fetch;
+
 afterEach(() => {
   globalThis.fetch = realFetch;
 });

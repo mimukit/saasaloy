@@ -159,8 +159,11 @@ describe("skill <name>", () => {
 
     // The run reads the name from saasaloy.json, never from the folder.
     process.chdir(project);
+
     await expect(projectNameForVars()).resolves.toBe("acme-shop");
+
     process.chdir(outside);
+
     await expect(projectNameForVars()).resolves.toBe(DEFAULT_PROJECT_NAME);
   });
 
@@ -172,6 +175,7 @@ describe("skill <name>", () => {
     expect(result.code).toBe(2);
     expect(result.out).toBe("");
     expect(result.err).toContain("nope");
+
     for (const name of await templateSkillNames()) {
       expect(result.err).toContain(name);
     }
@@ -252,9 +256,12 @@ describe("skill (no name)", () => {
 
     expect(result.code).toBe(0);
     expect(result.err).toBe("");
+
     const lines = result.out.trimEnd().split("\n");
     const names = await templateSkillNames();
+
     expect(lines.map((line) => line.split(" ")[0])).toStrictEqual(names);
+
     for (const line of lines) {
       expect(line.slice(line.split(" ")[0]!.length).trim()).not.toBe("");
     }
@@ -266,10 +273,13 @@ describe("skill (no name)", () => {
     const json = await runJson(runSkill, ["--json"]);
 
     expect(json.code).toBe(0);
+
     const skills = json.doc.skills as { name: string; description: string }[];
+
     expect(skills.map((skill) => skill.name)).toStrictEqual(
       await templateSkillNames()
     );
+
     for (const skill of skills) {
       expect(skill.description).not.toBe("");
     }

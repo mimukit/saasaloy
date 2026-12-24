@@ -33,7 +33,7 @@ export function hashContent(content: string): string {
  * `..` segment, which is how a corrupt or hand-edited manifest turns into a delete
  * outside the project. Reject the shape up front rather than trusting the result.
  *
- * @param hint appended to the refusal, naming where the bad path came from.
+ * @param hint - appended to the refusal, naming where the bad path came from.
  * @throws {Error} if the path is absolute, contains a `..`/`.`/empty segment, carries a
  *   platform-specific separator, or otherwise escapes `root`.
  */

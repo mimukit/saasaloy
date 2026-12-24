@@ -34,11 +34,15 @@ async function signIn(email: string): Promise<string> {
     },
     env()
   );
+
   expect(res.status).toBe(200);
+
   const line = res.headers
     .getSetCookie()
     .find((header) => header.startsWith("client.session_token="));
+
   expect(line, "the sign-in sets the client cookie").toBeDefined();
+
   return (line ?? "").split(";")[0] ?? "";
 }
 
@@ -67,13 +71,17 @@ async function page(cookie: string, cursor?: string): Promise<Page> {
   const query =
     cursor === undefined ? "" : `?cursor=${encodeURIComponent(cursor)}`;
   const res = await call(`/notifications${query}`, cookie);
+
   expect(res.status).toBe(200);
+
   return (await res.json()) as Page;
 }
 
 async function unread(cookie: string): Promise<number> {
   const res = await call("/notifications/unread-count", cookie);
+
   expect(res.status).toBe(200);
+
   return ((await res.json()) as { count: number }).count;
 }
 
@@ -143,6 +151,7 @@ describe("unread count", () => {
       body: JSON.stringify({ categories: { product: false } }),
       method: "PUT",
     });
+
     expect(off.status).toBe(200);
 
     await expect(unread(member)).resolves.toBe(2);
@@ -201,8 +210,10 @@ describe("cursor paging", () => {
     await database.db.insert(notifications).values(rows);
 
     const first = await page(member);
+
     expect(first.notifications).toHaveLength(20);
     expect(first.nextCursor).not.toBeNull();
+
     const second = await page(member, first.nextCursor ?? "");
     const ids = [...first.notifications, ...second.notifications].map(
       (row) => row.id
@@ -229,7 +240,9 @@ describe("cursor paging", () => {
     await database.db.insert(notifications).values(rows);
 
     const first = await page(member);
+
     expect(first.notifications).toHaveLength(20);
+
     const second = await page(member, first.nextCursor ?? "");
     const ids = [...first.notifications, ...second.notifications].map(
       (row) => row.id
@@ -244,6 +257,7 @@ describe("cursor paging", () => {
     // `9e20` is a finite number and no date: past the range a JS `Date` holds.
     for (const cursor of ["not-a-cursor", "abc.def", "9e20.x", "1e400.x"]) {
       const first = await page(member, cursor);
+
       expect(first.notifications).toHaveLength(4);
     }
   });
@@ -291,6 +305,7 @@ describe("preferences", () => {
       (
         (await res.json()) as { categories: { id: string; enabled: boolean }[] }
       ).categories.find((category) => category.id === "product")?.enabled;
+
     await expect(enabled(mine)).resolves.toBeFalsy();
     await expect(enabled(theirs)).resolves.toBeTruthy();
   });

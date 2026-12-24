@@ -43,14 +43,19 @@ afterAll(async () => {
 describe("e2e — add settles a one-option requirement (plan 0119)", () => {
   it("plans the driver in --dry-run --json with stdout one document", async () => {
     expect(initRun.code).toBe(0);
+
     const run = await cli(["add", "database", "--dry-run", "--json"]);
+
     expect(run.code).toBe(0);
+
     const plan = JSON.parse(run.stdout) as { prerequisites: string[] };
+
     expect(plan.prerequisites).toContain("database-postgres");
   });
 
   it("refuses a two-option list with no terminal", async () => {
     const run = await cli(["add", "api-keys", "--yes"]);
+
     expect(run.code).toBe(2);
     expect(run.output).toContain(
       "needs one of: api-keys-organization, api-keys-user"
@@ -59,15 +64,19 @@ describe("e2e — add settles a one-option requirement (plan 0119)", () => {
 
   it("adds database and its one driver with --yes and no terminal", async () => {
     const run = await cli(["add", "database", "--yes"]);
+
     expect(run.output).toContain(
       "database needs database-postgres; adding it."
     );
     expect(run.code).toBe(0);
 
     const config = await readJson<{ installed: string[] }>("saasaloy.json");
+
     expect(config.installed).toContain("database");
     expect(config.installed).toContain("database-postgres");
+
     const lock = await readJson<{ requested: string[] }>("saasaloy-lock.json");
+
     expect(lock.requested).toStrictEqual(
       expect.arrayContaining(["database", "database-postgres"])
     );

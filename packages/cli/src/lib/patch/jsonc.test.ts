@@ -19,6 +19,7 @@ describe(upsertWranglerBinding, () => {
       bindingType: "kv_namespaces",
       entry: { binding: "CACHE", id: "kv-1" },
     });
+
     // The freshly created array holds the new binding...
     expect(out).toContain("kv_namespaces");
     expect(out).toContain("CACHE");
@@ -36,12 +37,15 @@ describe(upsertWranglerBinding, () => {
         database_name: "an-db",
       },
     });
+
     expect(out).toContain("DB");
     expect(out).toContain("ANALYTICS");
+
     // Both entries parse back as an array of two.
     const parsed = JSON.parse(stripComments(out)) as {
       d1_databases: unknown[];
     };
+
     expect(parsed.d1_databases).toHaveLength(2);
   });
 
@@ -59,6 +63,7 @@ describe(upsertWranglerBinding, () => {
       bindingType: "d1_databases",
       entry,
     });
+
     expect(twice).toBe(once);
   });
 
@@ -68,6 +73,7 @@ describe(upsertWranglerBinding, () => {
       bindingType: "d1_databases",
       entry: { binding: "DB", database_id: "evil", database_name: "hijacked" },
     });
+
     expect(out).toBe(WRANGLER);
     expect(out).not.toContain("hijacked");
   });
@@ -77,11 +83,14 @@ describe(upsertWranglerBinding, () => {
       bindingType: "compatibility_flags",
       entry: "nodejs_compat",
     });
+
     expect(withFlag).toContain("nodejs_compat");
+
     const again = upsertWranglerBinding(withFlag, {
       bindingType: "compatibility_flags",
       entry: "nodejs_compat",
     });
+
     expect(again).toBe(withFlag);
   });
 
@@ -95,6 +104,7 @@ describe(upsertWranglerBinding, () => {
       entry,
       matchOn: "name",
     });
+
     expect(once).toContain("send_email");
     expect(once).toContain("EMAIL");
     expect(once).toContain("// Cloudflare Worker config");
@@ -104,12 +114,14 @@ describe(upsertWranglerBinding, () => {
       entry,
       matchOn: "name",
     });
+
     expect(twice).toBe(once);
 
     // And the array is genuinely one entry, not two that happen to stringify alike.
     const parsed = JSON.parse(stripComments(twice)) as {
       send_email: unknown[];
     };
+
     expect(parsed.send_email).toStrictEqual([entry]);
 
     // A *different* `name` must still append. This is what makes the test able to fail:
@@ -125,6 +137,7 @@ describe(upsertWranglerBinding, () => {
     const parsedBoth = JSON.parse(stripComments(both)) as {
       send_email: unknown[];
     };
+
     expect(parsedBoth.send_email).toStrictEqual([entry, second]);
   });
 
@@ -139,6 +152,7 @@ describe(upsertWranglerBinding, () => {
       entry: { custom_domain: true, pattern: "api.example.com" },
       matchOn: "pattern",
     });
+
     expect(again).toBe(withRoute);
     expect(withRoute).toContain("api.example.com");
   });
@@ -156,6 +170,7 @@ describe("dotted bindingType", () => {
     const parsed = JSON.parse(stripComments(out)) as {
       queues: { producers: unknown[] };
     };
+
     expect(parsed.queues.producers).toStrictEqual([
       { binding: "JOBS", queue: "app-jobs" },
     ]);
@@ -175,6 +190,7 @@ describe("dotted bindingType", () => {
     const parsed = JSON.parse(stripComments(twice)) as {
       queues: { producers: { binding: string }[] };
     };
+
     expect(parsed.queues.producers.map((p) => p.binding)).toStrictEqual([
       "JOBS",
       "JOBS_DLQ",
@@ -194,6 +210,7 @@ describe("dotted bindingType", () => {
     const parsed = JSON.parse(stripComments(out)) as {
       queues: { consumers: unknown[]; producers: unknown[] };
     };
+
     expect(parsed.queues.producers).toHaveLength(1);
     expect(parsed.queues.consumers).toHaveLength(1);
   });
@@ -204,6 +221,7 @@ describe("dotted bindingType", () => {
       bindingType: "queues.producers",
       entry,
     });
+
     expect(
       upsertWranglerBinding(once, { bindingType: "queues.producers", entry })
     ).toBe(once);
@@ -217,6 +235,7 @@ describe("dotted bindingType", () => {
     const parsed = JSON.parse(stripComments(out)) as {
       triggers: { crons: string[] };
     };
+
     expect(parsed.triggers.crons).toStrictEqual(["* * * * *"]);
   });
 });
@@ -255,12 +274,15 @@ describe("assets.run_worker_first on the web wrangler.jsonc", () => {
     const parsed = parse(out) as {
       assets: { run_worker_first: string[]; not_found_handling: string };
     };
+
     expect(parsed.assets.run_worker_first).toStrictEqual(["/blog", "/blog/*"]);
     expect(parsed.assets.not_found_handling).toBe("404-page");
+
     let again = out;
     for (const route of ROUTES) {
       again = upsertWranglerBinding(again, route);
     }
+
     expect(again).toBe(out);
   });
 });

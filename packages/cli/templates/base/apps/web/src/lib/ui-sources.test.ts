@@ -71,6 +71,7 @@ describe("globals.css", () => {
     const missing = [...rendered()]
       .filter((name) => !have.has(name))
       .toSorted();
+
     expect(
       missing,
       `Add to packages/ui/src/styles/globals.css: ${missing

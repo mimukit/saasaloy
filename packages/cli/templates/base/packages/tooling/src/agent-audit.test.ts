@@ -245,6 +245,7 @@ describe(resolveTargets, () => {
       path.join(root, "apps/web/.env.local"),
       `PUBLIC_SITE_URL=${SITE}\nPUBLIC_API_URL=${API}\n`
     );
+
     expect(resolveTargets(parseAuditArgs([]), {}, root)).toStrictEqual({
       site: SITE,
       api: API,
@@ -258,6 +259,7 @@ describe(resolveTargets, () => {
       path.join(root, "apps/web/.env.local"),
       "PUBLIC_SITE_URL=http://file:1\n"
     );
+
     expect(
       resolveTargets(
         parseAuditArgs(["--api", "http://flag:2"]),
@@ -273,6 +275,7 @@ describe(resolveTargets, () => {
 
   it("needs a site origin", () => {
     install([]);
+
     expect(() => resolveTargets(parseAuditArgs([]), {}, root)).toThrow(
       /--site/
     );
@@ -280,6 +283,7 @@ describe(resolveTargets, () => {
 
   it("needs an api origin when agent is installed", () => {
     install(["agent"]);
+
     expect(() =>
       resolveTargets(parseAuditArgs(["--site", SITE]), {}, root)
     ).toThrow(/--api/);
@@ -289,6 +293,7 @@ describe(resolveTargets, () => {
 describe(auditWeb, () => {
   it("passes every web check on a full product", async () => {
     const checks = await auditWeb(fetchFrom(product()), SITE, `${API}/mcp`);
+
     expect(checks.every((check) => check.status === "pass")).toBeTruthy();
     expect(byId(checks)).toStrictEqual({
       "web/llms.txt": "pass",
@@ -304,6 +309,7 @@ describe(auditWeb, () => {
     const routes = product();
     routes.delete(`${SITE}/llms.txt`);
     const checks = byId(await auditWeb(fetchFrom(routes), SITE, `${API}/mcp`));
+
     expect(checks["web/llms.txt"]).toBe("fail");
   });
 
@@ -311,6 +317,7 @@ describe(auditWeb, () => {
     const routes = product();
     routes.set(`${SITE}/llms.txt`, () => text(LLMS, "text/html"));
     const checks = byId(await auditWeb(fetchFrom(routes), SITE));
+
     expect(checks["web/llms.txt"]).toBe("fail");
   });
 
@@ -318,11 +325,13 @@ describe(auditWeb, () => {
     const checks = byId(
       await auditWeb(fetchFrom(product()), SITE, "http://elsewhere/mcp")
     );
+
     expect(checks["web/llms.txt-mcp"]).toBe("fail");
   });
 
   it("skips the MCP line without agent", async () => {
     const checks = byId(await auditWeb(fetchFrom(product()), SITE));
+
     expect(checks["web/llms.txt-mcp"]).toBe("skip");
   });
 
@@ -330,6 +339,7 @@ describe(auditWeb, () => {
     const routes = product();
     routes.delete(`${SITE}/privacy.md`);
     const checks = byId(await auditWeb(fetchFrom(routes), SITE));
+
     expect(checks["web/markdown"]).toBe("fail");
   });
 
@@ -339,6 +349,7 @@ describe(auditWeb, () => {
       text("User-agent: *\nDisallow: /\n", "text/plain")
     );
     const checks = byId(await auditWeb(fetchFrom(routes), SITE));
+
     expect(checks["web/robots.txt"]).toBe("fail");
   });
 
@@ -346,6 +357,7 @@ describe(auditWeb, () => {
     const routes = product();
     routes.set(`${SITE}/`, () => text("<html></html>", "text/html"));
     const checks = byId(await auditWeb(fetchFrom(routes), SITE));
+
     expect(checks["web/json-ld"]).toBe("fail");
   });
 
@@ -354,6 +366,7 @@ describe(auditWeb, () => {
       throw new TypeError("fetch failed");
     }, SITE);
     const llms = checks.find((check) => check.id === "web/llms.txt");
+
     expect(llms?.status).toBe("fail");
     expect(llms?.detail).toMatch(/fetch failed/);
   });
@@ -362,6 +375,7 @@ describe(auditWeb, () => {
 describe(auditApi, () => {
   it("passes every api check with a key", async () => {
     const checks = await auditApi(fetchFrom(product()), API, KEY, false);
+
     expect(byId(checks)).toStrictEqual({
       "api/openapi.json": "pass",
       "api/llms.txt": "pass",
@@ -376,6 +390,7 @@ describe(auditApi, () => {
     const routes = product();
     routes.set(`${API}/mcp`, (init) => mcp(init, () => true));
     const checks = byId(await auditApi(fetchFrom(routes), API, KEY, false));
+
     expect(checks["api/key-check"]).toBe("fail");
   });
 
@@ -387,6 +402,7 @@ describe(auditApi, () => {
         : mcp(init, (key) => key === `Bearer ${KEY}`)
     );
     const checks = byId(await auditApi(fetchFrom(routes), API, KEY, false));
+
     expect(checks["api/key-check"]).toBe("fail");
   });
 
@@ -402,6 +418,7 @@ describe(auditApi, () => {
         : json({ jsonrpc: "2.0", id: 1, result: { tools } })
     );
     const checks = byId(await auditApi(fetchFrom(routes), API, KEY, false));
+
     expect(checks["api/tools-list"]).toBe("pass");
     expect(checks["api/key-check"]).toBe("skip");
   });
@@ -410,6 +427,7 @@ describe(auditApi, () => {
     const checks = byId(
       await auditApi(fetchFrom(product()), API, undefined, false)
     );
+
     expect(checks["api/mcp-auth"]).toBe("pass");
     expect(checks["api/tools-list"]).toBe("skip");
   });
@@ -418,6 +436,7 @@ describe(auditApi, () => {
     const checks = byId(
       await auditApi(fetchFrom(product()), API, undefined, true)
     );
+
     expect(checks["api/tools-list"]).toBe("fail");
   });
 
@@ -425,6 +444,7 @@ describe(auditApi, () => {
     const routes = product();
     routes.set(`${API}/mcp`, () => json(TOOLS));
     const checks = byId(await auditApi(fetchFrom(routes), API, KEY, false));
+
     expect(checks["api/mcp-auth"]).toBe("fail");
   });
 
@@ -436,6 +456,7 @@ describe(auditApi, () => {
         : json({ jsonrpc: "2.0", id: 1, result: { tools: [] } })
     );
     const checks = byId(await auditApi(fetchFrom(routes), API, KEY, false));
+
     expect(checks["api/tools-list"]).toBe("fail");
   });
 
@@ -448,6 +469,7 @@ describe(auditApi, () => {
       })
     );
     const checks = byId(await auditApi(fetchFrom(routes), API, KEY, false));
+
     expect(checks["api/tools-list"]).toBe("fail");
   });
 
@@ -455,6 +477,7 @@ describe(auditApi, () => {
     const routes = product();
     routes.set(`${API}/openapi.json`, () => json({ swagger: "2.0" }));
     const checks = byId(await auditApi(fetchFrom(routes), API, KEY, false));
+
     expect(checks["api/openapi.json"]).toBe("fail");
   });
 });
@@ -496,6 +519,7 @@ describe(runAudit, () => {
       [],
       deps(product(), ["agent"], { AGENT_AUDIT_KEY: KEY })
     );
+
     expect(code).toBe(0);
     expect(lines.at(-1)).toMatch(/12 passed, 0 failed, 0 skipped/);
   });
@@ -503,6 +527,7 @@ describe(runAudit, () => {
   it("exits 1 after llms.txt is removed", async () => {
     const routes = product();
     routes.delete(`${SITE}/llms.txt`);
+
     await expect(
       runAudit([], deps(routes, ["agent"], { AGENT_AUDIT_KEY: KEY }))
     ).resolves.toBe(1);
@@ -519,6 +544,7 @@ describe(runAudit, () => {
         "text/plain"
       )
     );
+
     await expect(runAudit([], deps(routes, []))).resolves.toBe(0);
     expect(lines.some((line) => line.startsWith("SKIP api"))).toBeTruthy();
     expect(lines.join("\n")).toMatch(/agent is not installed/);
@@ -529,8 +555,11 @@ describe(runAudit, () => {
       ["--json"],
       deps(product(), ["agent"], { AGENT_AUDIT_KEY: KEY })
     );
+
     expect(code).toBe(0);
+
     const report: unknown = JSON.parse(lines.join("\n"));
+
     expect(report).toHaveProperty("ok", true);
     expect(report).toHaveProperty("agent", true);
     expect(report).toHaveProperty("checks.length", 12);

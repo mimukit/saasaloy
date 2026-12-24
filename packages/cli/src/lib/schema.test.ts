@@ -40,6 +40,7 @@ function kindEnum(schema: unknown, path: readonly string[]): string[] {
 describe("patch-kind enums agree across both schemas", () => {
   it("registry-item.schema.json lists exactly the engine's kinds", async () => {
     const schema = await readSchema("registry-item.schema.json");
+
     expect(
       kindEnum(schema, ["properties", "patches", "items", "properties", "kind"])
     ).toStrictEqual([...PATCH_KINDS]);
@@ -49,6 +50,7 @@ describe("patch-kind enums agree across both schemas", () => {
   // plan 0116 Phase 7 included, and a conversion still reads it.
   it("manifest.schema.json lists the engine's kinds and the legacy table kinds", async () => {
     const schema = await readSchema("manifest.schema.json");
+
     expect(
       kindEnum(schema, [
         "properties",
@@ -108,6 +110,7 @@ describe("every module descriptor in modules/", () => {
         await readFile(`${MODULES_DIR}${name}/registry-item.json`, "utf-8")
       ) as { name?: unknown };
       const result = await validateRegistryItem(item);
+
       expect(result.errors).toStrictEqual([]);
       expect(result.valid).toBeTruthy();
       expect(item.name).toBe(name);
@@ -122,6 +125,7 @@ describe("every module descriptor in modules/", () => {
 describe("registry-item schema — onlyWith is retired (ADR 0065)", () => {
   it("declares onlyWith on neither file-entry shape", async () => {
     const schema = await readSchema("registry-item.schema.json");
+
     expect(JSON.stringify(schema).match(/onlyWith/g)).toBeNull();
   });
 
@@ -177,6 +181,7 @@ const SAMPLE_OPS: Record<PatchKind, Record<string, unknown>> = {
 describe.each(PATCH_KINDS)("patch kind %s", (kind) => {
   it("validates in a registry item and in a manifest", async () => {
     const op = { file: "apps/api/package.json", kind, ...SAMPLE_OPS[kind] };
+
     await expect(
       validateRegistryItem({
         name: "sample",
@@ -288,6 +293,7 @@ describe("tables and entries", () => {
 describe("removal warnings", () => {
   it("validates descriptor warnings and their persisted manifest form", async () => {
     const warnings = ["The organization tables survive removal."];
+
     await expect(
       validateRegistryItem({
         name: "teams",
@@ -354,6 +360,7 @@ describe("registry-item schema — when, untested and enablesTesting (#242)", ()
       value: "drizzle-kit check",
       when: { testing: true },
     };
+
     await expect(
       validateRegistryItem({
         name: "database-lite",
@@ -424,6 +431,7 @@ describe("description, stage and needs (#223)", () => {
 
   it("mirrors the schema's stage and needs enums", async () => {
     const schema = await readSchema("registry-item.schema.json");
+
     expect(kindEnum(schema, ["properties", "stage"])).toStrictEqual(
       [...MODULE_STAGES].toSorted()
     );
@@ -449,6 +457,7 @@ describe("description, stage and needs (#223)", () => {
   it("refuses an empty or multi-line description", async () => {
     for (const description of ["", "one\ntwo"]) {
       const result = await validateRegistryItem({ ...base, description });
+
       expect(result.valid).toBeFalsy();
     }
   });
@@ -460,6 +469,7 @@ describe("description, stage and needs (#223)", () => {
       { needs: ["stripe", "stripe"] },
     ]) {
       const result = await validateRegistryItem({ ...base, ...extra });
+
       expect(result.valid).toBeFalsy();
     }
   });
@@ -471,6 +481,7 @@ describe("update-note schema (#298)", () => {
   it("describes when exactly as the descriptor schema does", async () => {
     const note = await readSchema("update-note.schema.json");
     const item = await readSchema("registry-item.schema.json");
+
     expect((note.$defs as Record<string, unknown>).when).toStrictEqual(
       (item.$defs as Record<string, unknown>).when
     );

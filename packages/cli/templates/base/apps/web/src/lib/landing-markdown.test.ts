@@ -23,6 +23,7 @@ describe(landingMarkdown, () => {
 
   it("writes each section title as an h2, in the page's order", () => {
     const titles = [...text.matchAll(/^## (.*)$/gm)].map((m) => m[1]);
+
     expect(titles).toStrictEqual([
       landing.painPoints.title,
       landing.howItWorks.title,
@@ -38,6 +39,7 @@ describe(landingMarkdown, () => {
 
   it("keeps each FAQ question and answer", () => {
     const [first] = landing.faq.items;
+
     expect(first).toBeDefined();
     expect(text).toContain(
       `### ${interpolate(first?.question ?? "", { siteName: "Acme" })}`
@@ -56,6 +58,7 @@ describe(landingMarkdown, () => {
 
   it("drops a section the page no longer renders", () => {
     const short = landingMarkdown(landing, "Acme", ["hero", "faq"]);
+
     expect(short).toContain(`## ${landing.faq.title}`);
     expect(short).not.toContain(`## ${landing.pricing.title}`);
   });
@@ -65,6 +68,7 @@ describe(landingMarkdown, () => {
       { ...landing, faq: { ...landing.faq, title: "" } },
       "Acme"
     );
+
     expect(blank).not.toContain(landing.faq.items[0]?.answer ?? "-");
   });
 

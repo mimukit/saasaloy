@@ -154,6 +154,7 @@ describe(transitionOrder, () => {
       ).rejects.toMatchObject({ code: "invalid_transition" });
     }
     const read = await getOrder(db, order.id);
+
     expect(read?.events).toHaveLength(1);
   });
 });
@@ -177,6 +178,7 @@ describe(cancelExpiredOrders, () => {
     ).resolves.toStrictEqual([order.id]);
 
     const read = await getOrder(db, order.id);
+
     expect(read?.status).toBe("cancelled");
     expect(read?.events.at(-1)).toMatchObject({
       actorType: "system",

@@ -66,6 +66,7 @@ describe("e2e — add app on a project with no admin (#227)", () => {
     const failed = steps
       .filter((s) => s.run.code !== 0)
       .map((s) => `${s.argv.join(" ")} → ${s.run.code}\n${s.run.output}`);
+
     expect(failed).toStrictEqual([]);
     expect(steps).toHaveLength(3);
   });
@@ -74,6 +75,7 @@ describe("e2e — add app on a project with no admin (#227)", () => {
     const config = JSON.parse(await read("saasaloy.json")) as {
       installed: string[];
     };
+
     expect(config.installed).toContain("app");
     expect(config.installed).toContain("shell");
     expect(config.installed).not.toContain("admin");
@@ -82,6 +84,7 @@ describe("e2e — add app on a project with no admin (#227)", () => {
   it("scaffolds apps/app on port 3002 with the SPA fallback", async () => {
     // The port reads DEV_PORT from the workspace's .env.local and falls back to 3002.
     const vite = await read("apps/app/vite.config.ts");
+
     expect(vite).toMatch(/devPort\([\s\S]*3002,/);
     expect(vite).toContain("strictPort: true");
     await expect(read("apps/app/wrangler.jsonc")).resolves.toContain(

@@ -32,7 +32,9 @@ async function signInToAcme(email: string): Promise<string> {
     },
     database.env
   );
+
   expect(res.status).toBe(200);
+
   const cookie =
     res.headers
       .getSetCookie()
@@ -47,7 +49,9 @@ async function signInToAcme(email: string): Promise<string> {
     },
     database.env
   );
+
   expect(active.status).toBe(200);
+
   return cookie;
 }
 
@@ -82,14 +86,18 @@ async function demoteMemberToNoRead(): Promise<void> {
 describe("GET /projects", () => {
   it("lists the organization's projects for a member", async () => {
     const res = await listProjects(await signInToAcme("member@example.test"));
+
     expect(res.status).toBe(200);
+
     const body = (await res.json()) as { projects: unknown[] };
+
     expect(body.projects.length).toBeGreaterThan(0);
   });
 
   it("still lists them for a member whose role holds no project:read", async () => {
     await demoteMemberToNoRead();
     const res = await listProjects(await signInToAcme("member@example.test"));
+
     expect(res.status).toBe(200);
   });
 
@@ -99,6 +107,7 @@ describe("GET /projects", () => {
       { headers: ORIGIN },
       database.env
     );
+
     expect(res.status).toBe(401);
   });
 });

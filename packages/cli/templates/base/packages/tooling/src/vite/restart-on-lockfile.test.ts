@@ -50,6 +50,7 @@ describe(findLockfile, () => {
 
   it("walks up to the lockfile at the repo root", () => {
     writeFileSync(path.join(root, "pnpm-lock.yaml"), "");
+
     expect(findLockfile(path.join(root, "apps", "admin"))).toBe(
       path.join(root, "pnpm-lock.yaml")
     );
@@ -73,6 +74,7 @@ describe(restartOnLockfile, () => {
 
   it("runs on the dev server only", () => {
     const plugin = restartOnLockfile();
+
     expect(plugin.name).toBe("saasaloy-restart-on-lockfile");
     expect(plugin.apply).toBe("serve");
   });
@@ -85,12 +87,16 @@ describe(restartOnLockfile, () => {
     start(server);
 
     expect(server.watcher.add).toHaveBeenCalledWith(lockfile);
+
     server.watcher.emit("change", lockfile);
     server.watcher.emit("add", lockfile);
     server.watcher.emit("change", lockfile);
     vi.advanceTimersByTime(299);
+
     expect(server.restart).not.toHaveBeenCalled();
+
     vi.advanceTimersByTime(1);
+
     expect(server.restart).toHaveBeenCalledOnce();
     expect(server.config.logger.info).toHaveBeenCalledOnce();
     expect(server.config.logger.info.mock.calls[0]?.[0]).toContain(
@@ -107,12 +113,14 @@ describe(restartOnLockfile, () => {
     server.watcher.emit("change", path.join(root, "apps", "admin", "x.ts"));
     server.watcher.emit("change", path.join(root, "other", "pnpm-lock.yaml"));
     vi.advanceTimersByTime(1000);
+
     expect(server.restart).not.toHaveBeenCalled();
   });
 
   it("does nothing without a lockfile", () => {
     const server = fakeServer(path.join(root, "apps", "admin"));
     start(server);
+
     expect(server.watcher.add).not.toHaveBeenCalled();
   });
 });

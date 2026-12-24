@@ -37,6 +37,7 @@ const MEMBER = "member@example.test";
 /** Add to the cart and expect it to take the line. */
 async function addToCart(cookie: string, body: Record<string, unknown>) {
   const res = await call(database, "/shop/cart/items", { body, cookie });
+
   expect(res.status).toBe(200);
 }
 
@@ -127,7 +128,9 @@ describe("POST /shop/checkout", () => {
       },
       status: 201,
     });
+
     const cart = await call(database, "/shop/cart", { cookie });
+
     await expect(answer(cart)).resolves.toMatchObject({ body: { lines: [] } });
   });
 
@@ -249,7 +252,9 @@ describe("GET /shop/orders/:number", () => {
       body: { status: "cancelled" },
       status: 200,
     });
+
     const stored = await getOrder(database.db, order.id);
+
     expect(stored?.events.at(-1)).toMatchObject({
       actorType: "system",
       fromStatus: "placed",
@@ -288,8 +293,11 @@ describe("the public catalog", () => {
     const res = await call(database, "/shop/products");
 
     const { body, status } = await answer(res);
+
     expect(status).toBe(200);
+
     const listed = (body as { products: { id: string }[] }).products;
+
     expect(listed.find((product) => product.id === productId)).toMatchObject({
       minPrice: 42_000,
     });

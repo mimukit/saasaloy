@@ -117,6 +117,7 @@ describe(printHelp, () => {
       captured.restore();
     }
     const text = captured.out.join("\n");
+
     expect(text).toContain("Exit codes:");
     expect(text).toContain("refused");
     expect(text).toContain("SAASALOY_DEBUG");
@@ -168,6 +169,7 @@ describe("main — explicit help", () => {
       } finally {
         captured.restore();
       }
+
       expect(code).toBe(0);
       expect(picker.calls).toHaveLength(0);
       expect(captured.out.join("\n")).toContain("Usage:");
@@ -185,6 +187,7 @@ describe("main — dispatch", () => {
     } finally {
       captured.restore();
     }
+
     expect(code).toBe(7);
     expect(add.calls).toStrictEqual([["waitlist", "--dry-run"]]);
   });
@@ -203,6 +206,7 @@ describe("main — dispatch", () => {
     } finally {
       captured.restore();
     }
+
     expect(code).toBe(2);
     expect(captured.err.join("\n")).toContain("nope");
     expect(captured.out.join("\n")).toContain("Usage:");
@@ -226,6 +230,7 @@ describe("main — dispatch", () => {
     } finally {
       captured.restore();
     }
+
     expect(code).toBe(2);
     expect(captured.err.join("\n")).toContain(name);
     expect(captured.out.join("\n")).toContain("Usage:");
@@ -271,6 +276,7 @@ describe("main — bare invocation without a TTY", () => {
     } finally {
       captured.restore();
     }
+
     expect(code).toBe(0);
     expect(picker.calls).toHaveLength(0);
   });
@@ -286,6 +292,7 @@ describe("main — bare invocation on a TTY", () => {
     } finally {
       captured.restore();
     }
+
     expect(picker.calls).toHaveLength(1);
     expect(picker.calls[0]?.options).toStrictEqual(
       Object.keys(registry).map((name) => ({
@@ -306,6 +313,7 @@ describe("main — bare invocation on a TTY", () => {
     } finally {
       captured.restore();
     }
+
     expect(code).toBe(7);
     expect(add.calls).toStrictEqual([[]]);
   });
@@ -319,6 +327,7 @@ describe("main — bare invocation on a TTY", () => {
     } finally {
       captured.restore();
     }
+
     expect(captured.out.join("\n")).not.toContain("Usage:");
   });
 
@@ -332,6 +341,7 @@ describe("main — bare invocation on a TTY", () => {
     } finally {
       captured.restore();
     }
+
     expect(code).toBe(1);
     expect(init.calls).toHaveLength(0);
     expect(add.calls).toHaveLength(0);
@@ -351,6 +361,7 @@ describe("main — version", () => {
       } finally {
         captured.restore();
       }
+
       expect(code).toBe(0);
       expect(captured.out.join("\n").trim()).toBe(await readVersion());
       expect(init.calls).toHaveLength(0);
@@ -388,6 +399,7 @@ describe("runCli — the report hint (#359)", () => {
         throw new Error("registry unreachable");
       }),
     });
+
     expect(code).toBe(EXIT_FAILURE);
     expect(err.split("\n")).toStrictEqual([
       "registry unreachable",
@@ -401,6 +413,7 @@ describe("runCli — the report hint (#359)", () => {
         throw new Error("registry unreachable");
       }),
     });
+
     expect(code).toBe(EXIT_FAILURE);
     expect(err).toContain("registry unreachable");
     expect(err).not.toContain(REPORT_HINT);
@@ -412,6 +425,7 @@ describe("runCli — the report hint (#359)", () => {
         throw new RefusalError("invalid saasaloy.json");
       }),
     });
+
     expect(code).toBe(EXIT_REFUSED);
     expect(err).not.toContain(REPORT_HINT);
   });
@@ -421,6 +435,7 @@ describe("runCli — the report hint (#359)", () => {
       const { code, err } = await runQuiet(["boom"], {
         registry: registryWith(() => exit),
       });
+
       expect(code).toBe(exit);
       expect(err).not.toContain(REPORT_HINT);
     }
@@ -433,6 +448,7 @@ describe("runCli — the report hint (#359)", () => {
       select: recordSelect(CANCELLED).select,
       isCancel,
     });
+
     expect(code).toBe(EXIT_FAILURE);
     expect(err).not.toContain(REPORT_HINT);
   });

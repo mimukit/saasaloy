@@ -18,6 +18,7 @@ describe(randomId, () => {
 
   it("returns a new id each call", () => {
     const ids = new Set(Array.from({ length: 100 }, () => randomId()));
+
     expect(ids.size).toBe(100);
   });
 
@@ -26,10 +27,13 @@ describe(randomId, () => {
     vi.stubGlobal("crypto", {
       getRandomValues: (bytes: Uint8Array) => bytes.fill(0xff),
     });
+
     expect(randomId()).toBe("ffffffff-ffff-4fff-bfff-ffffffffffff");
+
     vi.stubGlobal("crypto", {
       getRandomValues: (bytes: Uint8Array) => bytes.fill(0),
     });
+
     expect(randomId()).toBe("00000000-0000-4000-8000-000000000000");
   });
 
@@ -37,6 +41,7 @@ describe(randomId, () => {
     vi.stubGlobal("crypto", {
       getRandomValues: (bytes: Uint8Array) => bytes.fill(0x12),
     });
+
     expect(randomId()).toMatch(V4);
   });
 });

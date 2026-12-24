@@ -51,7 +51,9 @@ describe("GET /health/db", () => {
     );
 
     expect(res.status).toBe(503);
+
     const body = await res.text();
+
     expect(JSON.parse(body)).toStrictEqual({
       error: {
         code: "database_unavailable",

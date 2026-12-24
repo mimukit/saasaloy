@@ -87,7 +87,12 @@ const suppressed = {
   // Hono's `.onError((err, c) => …)` in `apps/api`, and the `.catch()` that
   // `database-postgres`'s `withDb` hangs on a promise it hands to `waitUntil` rather
   // than awaiting. Neither has an `await` form.
+  //
+  // `promise/always-return` (on since Ultracite 8) wants every `.then` callback to
+  // return. A click handler that runs `void signOut().then(...)` uses the callback for
+  // its side effect, and nothing reads what it would return.
   "no-await-in-loop": "off",
+  "promise/always-return": "off",
   "promise/prefer-await-to-callbacks": "off",
   "promise/prefer-await-to-then": "off",
   "require-await": "off",
@@ -142,6 +147,9 @@ export default defineConfig({
     // A type-only import is erased before the code runs, so a cycle that closes only
     // through one cannot leave a module half-initialised. The runtime cycles stay errors.
     "import/no-cycle": ["error", { ignoreTypes: true }],
+    // A chain that ends in `.finally()` after its `.catch()` handles the rejection, so
+    // the rule accepts it and still flags a chain with no `.catch()`.
+    "promise/catch-or-return": ["error", { allowFinally: true }],
   },
 
   overrides: [

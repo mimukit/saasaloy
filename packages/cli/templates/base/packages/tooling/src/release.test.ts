@@ -47,6 +47,7 @@ describe(parseReleaseArgs, () => {
 describe(releaseItOptions, () => {
   it("reads no config file, asks nothing, and publishes nothing to npm", () => {
     const options = releaseItOptions(config, { dryRun: false });
+
     expect(options).toMatchObject({
       config: false,
       ci: true,
@@ -61,6 +62,7 @@ describe(releaseItOptions, () => {
       resolveConfig({ branches: ["main", "hotfix-*", "release"] }),
       { dryRun: false }
     );
+
     expect(options.git).toMatchObject({
       requireBranch: ["main", "hotfix-*", "release"],
       requireCleanWorkingDir: true,
@@ -74,6 +76,7 @@ describe(releaseItOptions, () => {
       dryRun: true,
       increment: "minor",
     });
+
     expect(options).toMatchObject({ "dry-run": true, increment: "minor" });
     expect(options.git).toMatchObject({
       commitMessage: `chore(release): v\${version}`,
@@ -102,6 +105,7 @@ describe(releaseItOptions, () => {
 
   it("keeps the preset's own bump at 1.0 and above, or with preMajor off", () => {
     const plugin = "@release-it/conventional-changelog";
+
     expect(
       releaseItOptions(config, { dryRun: false }, "1.2.0").plugins
     ).not.toHaveProperty([plugin, "whatBump"]);
@@ -127,6 +131,7 @@ describe(releaseItOptions, () => {
       }),
       { dryRun: false }
     );
+
     expect(options.git).toMatchObject({ tagName: `release-\${version}` });
     expect(options.github).toMatchObject({ release: false });
     expect(options.plugins).toMatchObject({
@@ -145,6 +150,7 @@ describe(includeHooks, () => {
       }),
       { dryRun: false }
     );
+
     expect(options.hooks).toStrictEqual({
       "before:git:release": [
         "git add -- 'docs/release/'",
@@ -168,11 +174,13 @@ describe(includeHooks, () => {
     expect(() => checkIncludePaths(["docs/my notes.md"])).toThrow(
       /character outside/
     );
+
     for (const root of [".", "./", "./."]) {
       expect(() => checkIncludePaths([root])).toThrow(
         /names the repository root/
       );
     }
+
     expect(() =>
       releaseItOptions(
         resolveConfig({ release: { include: ["docs/'; rm -rf ~; '"] } }),
@@ -185,6 +193,7 @@ describe(includeHooks, () => {
 describe(missingIncludeProblem, () => {
   it("refuses a real release whose include path is missing, and lets a dry run through", () => {
     const none = (): boolean => false;
+
     expect(
       missingIncludeProblem(["docs/release/"], { dryRun: false }, none)
     ).toMatch(/names docs\/release\/, and nothing is there/);
@@ -198,6 +207,7 @@ describe(missingIncludeProblem, () => {
 
   it("refuses a real release whose include path git ignores", () => {
     const all = (): boolean => true;
+
     expect(
       missingIncludeProblem(["docs/release/"], { dryRun: false }, all, all)
     ).toMatch(/git ignores release\.include path docs\/release\//);
@@ -259,6 +269,7 @@ describe(findToken, () => {
 describe(tokenProblem, () => {
   it("refuses a real release with no token, and names both fixes", () => {
     const problem = tokenProblem(undefined, config, { dryRun: false }) ?? "";
+
     expect(problem).toMatch(/did not start/);
     expect(problem).toMatch(/gh auth login/);
     expect(problem).toMatch(/GITHUB_TOKEN/);

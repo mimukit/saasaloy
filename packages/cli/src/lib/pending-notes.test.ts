@@ -42,6 +42,7 @@ describe(mergePendingNotes, () => {
       },
       new Set()
     );
+
     expect(ids(merged.notes)).toStrictEqual(["base/0001-a", "api/0001-b"]);
     expect(ids(merged.mayApply)).toStrictEqual(["x/0001-c"]);
     expect(merged.pending).toStrictEqual([
@@ -57,6 +58,7 @@ describe(mergePendingNotes, () => {
       { notes: [], mayApply: [] },
       new Set()
     );
+
     expect(ids(merged.notes)).toStrictEqual(["base/0001-a"]);
     expect(ids(merged.mayApply)).toStrictEqual(["x/0001-c"]);
     expect(merged.notes[0]?.body).toBe("Body of base/0001-a\n");
@@ -68,6 +70,7 @@ describe(mergePendingNotes, () => {
       { notes: [note("base/0001-a"), note("api/0001-b")], mayApply: [] },
       new Set()
     );
+
     expect(ids(merged.notes)).toStrictEqual(["api/0001-b", "base/0001-a"]);
     expect(ids(merged.pending)).toStrictEqual(["api/0001-b", "base/0001-a"]);
   });
@@ -78,6 +81,7 @@ describe(mergePendingNotes, () => {
       { notes: [note("base/0001-a")], mayApply: [] },
       new Set(["base/0001-a"])
     );
+
     expect(ids(merged.notes)).toStrictEqual(["api/0001-b"]);
     expect(ids(merged.pending)).toStrictEqual(["api/0001-b"]);
   });

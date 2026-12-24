@@ -161,6 +161,7 @@ describe("registry floors (#205)", () => {
       return;
     }
     const current = parseVersion(cliVersion);
+
     expect(
       current && compareVersions(current, latest.semver) > 0,
       `${SCHEMA_PATH} differs from ${latest.tag}, so packages/cli/package.json has to name the release that ships it (it reads ${cliVersion}). Bump it in this PR.`
@@ -190,6 +191,7 @@ describe("registry floors (#205)", () => {
           admitted.push(`${release.version}: ${why}`);
         }
       }
+
       expect(
         admitted,
         `modules/${name} has to declare a requires.saasaloy range that excludes these releases`

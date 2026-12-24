@@ -72,6 +72,7 @@ function kv(): Promise<LoadedModule> {
 describe(renderModule, () => {
   it("renders every string in a patch entry and leaves the rest as authored", async () => {
     const rendered = renderModule(await kv(), templateVars("alpha"));
+
     expect(rendered.item.patches?.[0]).toMatchObject({
       file: "apps/api/wrangler.jsonc",
       entry: { binding: "KV", id: "alpha-kv" },
@@ -81,12 +82,14 @@ describe(renderModule, () => {
   it("is a no-op on a module it already rendered", async () => {
     const vars = templateVars("alpha");
     const once = renderModule(await kv(), vars);
+
     expect(renderModule(once, vars).item).toStrictEqual(once.item);
   });
 
   it("reads a file rendered, and raw when the module carries no vars", async () => {
     const mod = await api();
     const abs = join(mod.dir, "files/wrangler.jsonc");
+
     await expect(readModuleFile(mod, abs)).resolves.toBe(WRANGLER);
     await expect(
       readModuleFile(renderModule(mod, templateVars("alpha")), abs)

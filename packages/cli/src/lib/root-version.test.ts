@@ -34,6 +34,7 @@ describe(withRootVersion, () => {
 
   it("leaves a file with no top-level version unchanged", () => {
     const plain = '{\n  "name": "app"\n}\n';
+
     expect(withRootVersion(plain, "1.0.0")).toBe(plain);
   });
 });
