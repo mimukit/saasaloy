@@ -22,7 +22,9 @@ Code changes the new versions forced:
 Pins held back:
 
 - `better-auth`, `@better-auth/api-key` and `@better-auth/stripe` stay at 1.7.7. See Phase 2.
-- Pins published less than one day ago were stepped back one release: `vite` 8.4.5, `@cloudflare/vite-plugin` 1.72.3, `@tanstack/react-router` 1.171.0, `router-cli` 1.168.2, `router-plugin` 1.170.1, `ai` 7.1.17, `@ai-sdk/react` 4.0.213, `@ai-sdk/openai-compatible` 3.0.111, `react-email` and `@react-email/ui` 6.11.21. pnpm 12 applies a default one-day `minimumReleaseAge` in a generated project, and the first `pnpm install` then writes `minimumReleaseAgeExclude` into the project's `pnpm-workspace.yaml`, which fails `format:check`.
+- Pins published less than one day ago were stepped back one release: `vite` 8.4.5, `@tanstack/react-router` 1.171.0, `router-cli` 1.168.2, `router-plugin` 1.170.1, `ai` 7.1.17, `@ai-sdk/react` 4.0.213, `@ai-sdk/openai-compatible` 3.0.111, `react-email` and `@react-email/ui` 6.11.21. pnpm 12 applies a default one-day `minimumReleaseAge` in a generated project, and the first `pnpm install` then writes `minimumReleaseAgeExclude` into the project's `pnpm-workspace.yaml`, which fails `format:check`.
+- The template `@cloudflare/vite-plugin` pin is 1.72.4. It passed the one-day age on 2026-12-24 at 15:26 UTC, and it matches the `miniflare` that `wrangler` 4.177.0 uses.
+- `@cloudflare/workers-types` 5.20261024.1 and later add `mapVirtualHost` to `ExecutionContext`. The member names `Request`, so the imported `ExecutionContext` no longer matches the ambient one in `apps/api`, and a full scaffold fails `apps/api/src/worker.ts`. `CloudflareHandlerSet` in `modules/queue-cloudflare/files/cloudflare.ts` now types `ctx` as `unknown`, because neither handler reads it.
 
 Verification:
 
@@ -32,13 +34,18 @@ Verification:
 
 ## Phase 1: low-effort majors
 
-Each item is one PR.
+Done on 2026-12-24 on branch `hotfix-upgrade-npm-packages`, together with the Phase 0 fixes below the table. `scaffold-check --all` passes both full projects (64 modules each, 797 and 795 tests).
 
 | Package | From → to | Breaking changes that touch us | Work |
 |---|---|---|---|
 | `tsup` | 8.5.1 → 9.0.0 | Node ≥ 22.18; debug logger moves to `obug`; esbuild 0.28. `packages/cli/tsup.config.ts` uses no changed option. | Bump, `pnpm --filter saasaloy build`, smoke-test the bin. |
 | `hono` | 4.13.28 → 5.0.5 | ESM only; `c.req.routePath` removed; `c.req.json()` returns `unknown`; `c.json(undefined)` throws; non-`Error` throws reach `onError`; signed cookies include the name. Only `modules/ratelimit/files/api/middleware/ratelimit.ts:132` uses a removed API. | Use `routePath(c)` from `hono/route`, update the mock in `ratelimit.test.ts`, bump `api`, `app`, `auth`, `admin`, `waitlist`. 5.0.3 and 5.0.5 are security fixes. |
 | `@tanstack/react-hotkeys` | 0.16.0 → 1.1.0 | `RawHotkeyChord.key` is `LogicalKey`, not `string`; `Shift+<symbol>` strings are rejected; Cmd+Shift+symbol on macOS fires only bindings that name Shift. | Type `Chord.key` in `modules/command/files/ui/lib/command/registry.ts` as `LogicalKey`, fix `rawChord()` in `engine.ts`, check `?` on a Mac. |
+
+What the work found beyond the table:
+
+- The ratelimit repo test cannot load `hono/route`, because `hono` is not a repo dependency. Its resolve hook maps `hono/route` to a stand-in that reads the fake context's `req.routePath`.
+- `rawChord()` keeps an `as LogicalKey` cast with a scoped `no-unsafe-type-assertion` disable. `validateHotkey` accepts any string, so the package offers no guard.
 
 ## Phase 2: better-auth 1.7.7 → 1.7.32
 
@@ -93,3 +100,5 @@ Scope: `apps/web`, the template's `apps/web`, the `api`, `app` and `admin` modul
 - `deps:verify` fails on `HEAD` unless `PUBLIC_SITE_URL` and `PUBLIC_API_URL` are set. `play:init` should seed them or run `pnpm env:setup`.
 - `apply-run.test.ts` cases run near the 5 s default under load. Give the file a longer timeout.
 - `play:init --force` keeps a stale `pnpm-workspace.yaml` from an earlier playground.
+- `deps:verify` scaffolds the base only, so it missed the `workers-types` break. Run `scaffold-check --all` after a descriptor bump.
+- `scaffold-check` without `SCAFFOLD_DATABASE_SERVER` uses whatever Postgres listens on 127.0.0.1:5432. On this box that is another project's container, which holds `full_api_keys_*` databases from earlier runs, and the migration fails on their old schema.
