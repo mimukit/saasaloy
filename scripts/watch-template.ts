@@ -74,7 +74,7 @@ export function parseAddOutput(output: string): {
 } {
   const written = new Set<string>();
   const heldBack = new Set<string>();
-  for (const line of output.replace(ANSI, "").split("\n")) {
+  for (const line of output.replaceAll(ANSI, "").split("\n")) {
     const match = FILE_LINE.exec(line);
     if (!match) {
       continue;

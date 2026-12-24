@@ -19,6 +19,7 @@ import {
 } from "../lib/exit.js";
 import { logger } from "../lib/logger.js";
 import { select, text } from "../lib/prompts.js";
+import type { Cancelled } from "../lib/prompts.js";
 import {
   DEFAULT_TESTING_MODE,
   parseTestingMode,
@@ -115,7 +116,7 @@ export interface TestingPrompt {
   /** Whether a person can answer: stdin and stdout are terminals (`isInteractive`). */
   interactive: boolean;
   /** Ask for the mode. Resolves to clack's cancel symbol when the person backs out. */
-  ask: () => Promise<TestingMode | symbol>;
+  ask: () => Promise<TestingMode | Cancelled>;
 }
 
 /**
@@ -126,7 +127,7 @@ export interface TestingPrompt {
 export async function resolveInitTestingMode(
   flag: TestingMode | undefined,
   prompt: TestingPrompt
-): Promise<TestingMode | symbol> {
+): Promise<TestingMode | Cancelled> {
   if (flag !== undefined) {
     return flag;
   }
@@ -136,7 +137,7 @@ export async function resolveInitTestingMode(
   return prompt.ask();
 }
 
-function askTestingMode(): Promise<TestingMode | symbol> {
+function askTestingMode(): Promise<TestingMode | Cancelled> {
   return select<TestingMode>({
     answeredBy: "`--testing=<mode>`",
     message: "Testing mode?",
@@ -506,7 +507,7 @@ async function initProject(opts: InitOptions): Promise<number> {
   // `select` (not `confirm`) so each choice renders on its own line. `--yes` and
   // `--no-install` each answer it ahead of time.
   let installed = false;
-  let wantsInstall: boolean | symbol = yes;
+  let wantsInstall: boolean | Cancelled = yes;
   if (!yes && !noInstall) {
     wantsInstall = await select({
       answeredBy: "`--yes` to install, or `--no-install` to skip it",

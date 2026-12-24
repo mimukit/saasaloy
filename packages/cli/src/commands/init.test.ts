@@ -11,6 +11,7 @@ import {
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
+import { CANCEL_SYMBOL } from "@clack/prompts";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { readManifestState } from "../engine/manifest.js";
 import { BASE_MODULE } from "../lib/base.js";
@@ -20,6 +21,7 @@ import { readVersion } from "../version.js";
 import { stripAnsi } from "../lib/tui.js";
 import { TESTING_BLOCKS } from "../lib/testing.js";
 import type { TestingMode } from "../lib/testing.js";
+import type { Cancelled } from "../lib/prompts.js";
 import {
   initGitRepo,
   parseArgs,
@@ -385,7 +387,7 @@ describe("runInit — the testing mode (#242)", () => {
 });
 
 describe("resolveInitTestingMode — the attended prompt (#242)", () => {
-  function asker(answer: TestingMode | symbol) {
+  function asker(answer: TestingMode | Cancelled) {
     const calls: number[] = [];
     return {
       calls,
@@ -430,15 +432,14 @@ describe("resolveInitTestingMode — the attended prompt (#242)", () => {
   });
 
   it("passes a cancelled prompt back to the caller", async () => {
-    const cancelled = Symbol("cancel");
-    const prompt = asker(cancelled);
+    const prompt = asker(CANCEL_SYMBOL);
 
     await expect(
       resolveInitTestingMode(undefined, {
         interactive: true,
         ask: prompt.ask,
       })
-    ).resolves.toBe(cancelled);
+    ).resolves.toBe(CANCEL_SYMBOL);
   });
 });
 

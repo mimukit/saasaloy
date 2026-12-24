@@ -823,7 +823,7 @@ const ANSI_PATTERN = /\u001B\[[0-9;]*m/g;
 // 0x1b in the source makes grep treat this whole file as binary and skip it.
 const ESC = "\u001B";
 function stripAnsi(text: string): string {
-  return text.replace(ANSI_PATTERN, "");
+  return text.replaceAll(ANSI_PATTERN, "");
 }
 
 // Hard-wrap to the terminal width so a clack `note` box can't overflow the rail.

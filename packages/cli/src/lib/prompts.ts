@@ -18,6 +18,7 @@ import {
   text as clackText,
 } from "@clack/prompts";
 import type {
+  CANCEL_SYMBOL,
   CommonOptions,
   ConfirmOptions,
   MultiSelectOptions,
@@ -26,6 +27,9 @@ import type {
 } from "@clack/prompts";
 import { RefusalError } from "./exit.js";
 import { isInteractive, stripAnsi } from "./tui.js";
+
+/** What a prompt resolves to when the person backs out; `isCancel` narrows exactly this. */
+export type Cancelled = typeof CANCEL_SYMBOL;
 
 export interface Answerable {
   /**
@@ -61,7 +65,7 @@ function refuse(message: string, answeredBy: string): never {
 
 export function select<Value>(
   opts: SelectOptions<Value> & Answerable
-): Promise<Value | symbol> {
+): Promise<Value | Cancelled> {
   const { answeredBy, ...rest } = opts;
   if (!canAsk(rest.output)) {
     refuse(rest.message, answeredBy);
@@ -71,7 +75,7 @@ export function select<Value>(
 
 export function multiselect<Value>(
   opts: MultiSelectOptions<Value> & Answerable
-): Promise<Value[] | symbol> {
+): Promise<Value[] | Cancelled> {
   const { answeredBy, ...rest } = opts;
   if (!canAsk(rest.output)) {
     refuse(rest.message, answeredBy);
@@ -81,7 +85,7 @@ export function multiselect<Value>(
 
 export function confirm(
   opts: ConfirmOptions & Answerable
-): Promise<boolean | symbol> {
+): Promise<boolean | Cancelled> {
   const { answeredBy, ...rest } = opts;
   if (!canAsk(rest.output)) {
     refuse(rest.message, answeredBy);
@@ -89,7 +93,9 @@ export function confirm(
   return clackConfirm(rest);
 }
 
-export function text(opts: TextOptions & Answerable): Promise<string | symbol> {
+export function text(
+  opts: TextOptions & Answerable
+): Promise<string | Cancelled> {
   const { answeredBy, ...rest } = opts;
   if (!canAsk(rest.output)) {
     refuse(rest.message, answeredBy);

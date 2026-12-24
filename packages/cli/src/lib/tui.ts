@@ -16,7 +16,7 @@ export const TUI_ON_STDERR = { output: process.stderr } as const;
 // oxlint-disable-next-line no-control-regex
 const ANSI_PATTERN = /\u001B\[[0-9;]*m/g;
 export function stripAnsi(text: string): string {
-  return text.replace(ANSI_PATTERN, "");
+  return text.replaceAll(ANSI_PATTERN, "");
 }
 
 // Can this session hold a prompt? Both streams have to be a terminal: clack needs
