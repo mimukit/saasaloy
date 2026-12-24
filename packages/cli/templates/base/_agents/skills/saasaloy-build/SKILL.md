@@ -30,12 +30,11 @@ Open `docs/build-log.md`. If it exists and the `build/mvp` branch exists, resume
 
 1. Run `git branch --show-current`. Switch to `build/mvp` when you are on another branch.
 2. Verify the approvals below.
-3. Read the stages that have a commit from git, not from the log alone: `git log --format='%h %s' main..HEAD`. Each `feat(build): <stage>` subject is a finished stage. Each `feat(build): feature <table>` subject is a finished entity of the Feature stage, such as `feat(build): feature books`. A log from before the spec has one `feat(build): feature` subject with no table, and it counts as the one entity of [Without a spec](#without-a-spec).
-4. When a finished stage's section in the log has no `Commit:` line, write it now from that list. A stop between a stage's commit and its log edit loses only the edit, because the commit subject still names the stage.
-5. Check that each `Commit:` hash in the log is on the branch: `git merge-base --is-ancestor <sha> HEAD`.
-6. Read `## Blocked` when present. Clear an item only after you verify that its cause is gone. Stop if a blocker remains.
-7. Run `git status --porcelain`. When it prints lines, apply [A dirty tree on resume](#a-dirty-tree-on-resume).
-8. Continue at the first unfinished stage or entity in spec order. When a new approval changes completed work, apply the corrections in [Verify the approvals](#verify-the-approvals) first.
+3. Read the stages that have a commit from git, not from the log alone: `git log --format='%h %s' main..HEAD`. The commit subject is the record of a finished stage. Each `feat(build): <stage>` subject is a finished stage. Each `feat(build): feature <table>` subject is a finished entity of the Feature stage, such as `feat(build): feature books`. A log from before the spec has one `feat(build): feature` subject with no table, and it counts as the one entity of [Without a spec](#without-a-spec).
+4. Compare the log's sections with that list. A section with no commit is the unfinished stage, unless `## Blocked` names it. Ignore a `Commit: <sha>` line in an older log: a rebase makes such a hash stale.
+5. Read `## Blocked` when present. Clear an item only after you verify that its cause is gone. Stop if a blocker remains.
+6. Run `git status --porcelain`. When it prints lines, apply [A dirty tree on resume](#a-dirty-tree-on-resume).
+7. Continue at the first unfinished stage or entity in spec order. When a new approval changes completed work, apply the corrections in [Verify the approvals](#verify-the-approvals) first.
 
 When there is no build branch yet, verify the approvals before starting [Intake](#stage-intake). Keep an existing log and clear any resolved blockers.
 
@@ -51,8 +50,7 @@ On resume, if a newly approved design changes work in a completed stage, update 
 
 A session that stopped inside a stage leaves its changes uncommitted.
 
-- A change to `docs/build-log.md` alone is the last finished stage's `Commit:` line. Keep it. It rides along with the next stage's commit.
-- Any other change is the unfinished work of the next stage, or of the next entity in the Feature stage. Keep it, and run that stage or entity again from its first step over it. `saasaloy add` skips a module that is already installed, and every other step is safe to run again over its own output. Then run [The stage gate](#the-stage-gate) and commit.
+- Every change, the log's included, is the unfinished work of the next stage, or of the next entity in the Feature stage. Keep it, and run that stage or entity again from its first step over it. `saasaloy add` skips a module that is already installed, and every other step is safe to run again over its own output. Then run [The stage gate](#the-stage-gate) and commit.
 - Never discard the changes with `git checkout`, `git restore`, `git reset --hard`, `git clean` or `git stash`. When the stage still cannot pass the gate, write it under `## Blocked`, and stop.
 
 ## The stages
@@ -177,7 +175,7 @@ The Feature stage commits once for each entity instead, as `feat(build): feature
 
 Commit through the Husky and commitlint hooks, never with `--no-verify`. Never push.
 
-Then write the commit's short hash into the stage's section of `docs/build-log.md`, as the first hex string in that section: `Commit: 1a2b3c4`. An entity's commit goes into its `## Feature: <table>` section. Write no other hex string in a stage's section, because the log's reader takes the first one as the stage's commit. This edit rides along with the next stage's commit, and the Handover commit carries the last one. When a session stops before this edit, [Step 0](#step-0--read-the-log-first) writes the line again from the commit's subject.
+Finish the stage's section of `docs/build-log.md` before the commit, so the commit carries it. Write no commit hash in the log: a commit cannot hold its own hash, and a rebase changes every one. Find a stage's commit by its subject, with `git log --format='%h %s' main..HEAD`.
 
 ## The log
 
@@ -187,8 +185,6 @@ Then write the commit's short hash into the stage's section of `docs/build-log.m
 # Build log
 
 ## Intake
-
-Commit: 1a2b3c4
 
 - Moved ./product-brief.md to docs/product-brief.md.
 - The brief is complete.
@@ -200,13 +196,9 @@ Commit: 1a2b3c4
 
 ## Feature: books
 
-Commit: 5d6e7f8
-
 - Built books from the spec: 5 fields, the owner's rows only, actions list, create, update, finish.
 
 ## Feature: reading_sessions
-
-Commit: 9a0b1c2
 
 - Built reading_sessions from the spec.
 
@@ -219,7 +211,7 @@ Commit: 9a0b1c2
 - Push build/mvp. The build never pushes.
 ```
 
-- One `## <stage>` section per stage, in the order above, each with its commit and a list of what it did. The Feature stage has one `## Feature: <table>` section for each entity, in the spec's order. The commit subject (`feat(build): <stage>`, or `feat(build): feature <table>`) is the record that survives a stop; the `Commit:` line is a copy of it.
+- One `## <stage>` section per stage, in the order above, each with a list of what it did. The Feature stage has one `## Feature: <table>` section for each entity, in the spec's order. The commit subject (`feat(build): <stage>`, or `feat(build): feature <table>`) names the stage in git, and the log repeats no hash.
 - `## Blocked` lists what stopped the build. A later session clears an item when it fixes it.
 - `## Left for a human` lists each step only a person can take.
 
@@ -234,7 +226,7 @@ Under `autonomy: afk`, `AGENTS.md` "Unattended work" allows schema changes, migr
 - **`saasaloy add` refuses a module that conflicts with an installed one.** Rule 2 above picked two drivers or providers for one capability. Keep the local one.
 - **`pnpm check` fails in a file you did not touch.** Read the error first. A scaffolded file fails only when a module's wire-up step was skipped, so run the module's Wire-up section before you change the file.
 - **The dev server cannot bind its port.** Another process holds it. Stop the process you started; never stop a process you did not start, and never move a port, because the CORS lists name the fixed ports.
-- **The log names a commit that is not on the branch.** History moved under the build. Stop, and write it under `## Blocked`.
+- **The log has a section for a finished stage and the branch has no commit with its subject.** The stage stopped before its commit, or history moved under the build. When `git status --porcelain` shows the stage's work, follow [A dirty tree on resume](#a-dirty-tree-on-resume). Otherwise stop, and write it under `## Blocked`.
 - **`pnpm env:setup` fails and names a key.** That key has no value and no default. Follow [Fill a key with no default](#fill-a-key-with-no-default).
 - **`pnpm --filter @repo/db db:generate` fails with "No schema files found".** No module added a table yet. Skip the step until one does.
 - **`pnpm install` fails on a frozen lockfile.** `CI` is set. Run `pnpm install --no-frozen-lockfile`.

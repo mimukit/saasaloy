@@ -467,7 +467,7 @@ A build in which an agent works from a complete product brief that carries `auto
 _Avoid: AFK mode, autopilot. `afk` is only the field value._
 
 ### Build log
-`docs/build-log.md` in a generated project: each stage of an unattended run with its commit, what stopped the run under `## Blocked`, each step left for a person under `## Left for a human`, and the point where a new session resumes.
+`docs/build-log.md` in a generated project: each stage of an unattended run, whose commit is found by its subject, what stopped the run under `## Blocked`, each step left for a person under `## Left for a human`, and the point where a new session resumes.
 _Avoid: progress file, stop report._
 
 ### MVP bar

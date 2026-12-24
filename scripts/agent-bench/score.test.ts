@@ -67,6 +67,22 @@ describe("parseBuildLog", () => {
     ]);
   });
 
+  it("finds a stage's commit by its subject when the log names no hash", () => {
+    const log = parseBuildLog(
+      "## MVP\n\n- Added auth.\n\n## Feature: reading_sessions\n\n- Built it, a column could not be filled.\n\n## Feature: books\n\n- Started.\n",
+      ["feat(build): feature reading_sessions", "feat(build): mvp"]
+    );
+    assert.deepEqual(log.stages, [
+      { title: "MVP", commit: "feat(build): mvp", status: "done" },
+      {
+        title: "Feature: reading_sessions",
+        commit: "feat(build): feature reading_sessions",
+        status: "stopped",
+      },
+      { title: "Feature: books", commit: undefined, status: "open" },
+    ]);
+  });
+
   it("reads the blocked items and the human steps apart from the stages", () => {
     const log = parseBuildLog(LOG);
     assert.deepEqual(log.blocked, [

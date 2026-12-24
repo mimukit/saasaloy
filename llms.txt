@@ -41,7 +41,7 @@ No env file is needed. A missing `packages/env/.env` reads as empty, so every ke
 ## What the build leaves
 
 - One commit per stage, and one per spec entity, on the `build/mvp` branch. Nothing is pushed.
-- `docs/build-log.md`, with one section per stage and per entity and its commit, a `## Blocked` list, and a `## Left for a human` list. A new session reads it first and continues.
+- `docs/build-log.md`, with one section per stage and per entity, a `## Blocked` list, and a `## Left for a human` list. A new session reads it first and continues.
 - A deploy, a vendor account, a secret edit and a push stay a person's steps. A picked module that needs an account gets its local provider, and the vendor step goes to `## Left for a human`. With `deploy: preview`, the build records the choice and lists the preview deploy there too.
 - No sign-up becomes the superadmin. Locally the seed's `superadmin@example.test` opens the admin app. Production's first superadmin is a person's step before the first deploy: `pnpm db:prod:superadmin`.
 
