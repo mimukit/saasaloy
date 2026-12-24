@@ -63,7 +63,7 @@ async function runQuery(
           cut = true;
           rows.length = maxRows;
         }
-        return conn.CLOSE;
+        return sql.CLOSE;
       });
   } finally {
     try {
