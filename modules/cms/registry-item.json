@@ -60,7 +60,7 @@
       "kind": "package-json-dependency",
       "section": "devDependencies",
       "name": "postgres",
-      "range": "3.4.11",
+      "range": "4.3.0",
       "when": {
         "installed": ["database-postgres"]
       }
