@@ -28,7 +28,7 @@
       "kind": "package-json-dependency",
       "section": "dependencies",
       "name": "@better-auth/expo",
-      "range": "1.7.7"
+      "range": "1.7.32"
     }
   ],
   "files": [

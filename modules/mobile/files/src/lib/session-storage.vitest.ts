@@ -62,6 +62,7 @@ describe(createSessionStore, () => {
     const backend = memoryBackend();
     const store = createSessionStore(backend, "myapp");
     await store.setItemAsync("myapp_cookie", COOKIE);
+
     await expect(store.getItemAsync("myapp_cookie")).resolves.toBe(COOKIE);
     expect(store.getItem("myapp_cookie")).toBe(COOKIE);
   });
@@ -69,8 +70,11 @@ describe(createSessionStore, () => {
   it("reports a session once the cookie is stored", async () => {
     const backend = memoryBackend();
     const store = createSessionStore(backend, "myapp");
+
     await expect(store.hasSession()).resolves.toBeFalsy();
+
     store.setItem("myapp_cookie", COOKIE);
+
     await expect(store.hasSession()).resolves.toBeTruthy();
   });
 
@@ -78,6 +82,7 @@ describe(createSessionStore, () => {
     const backend = memoryBackend();
     backend.values.set("other_cookie", COOKIE);
     const store = createSessionStore(backend, "myapp");
+
     await expect(store.hasSession()).resolves.toBeFalsy();
   });
 
@@ -87,6 +92,7 @@ describe(createSessionStore, () => {
     await store.setItemAsync("myapp_cookie", COOKIE);
     await store.setItemAsync("myapp_session_data", '{"user":{"id":"u1"}}');
     await store.clear();
+
     await expect(store.hasSession()).resolves.toBeFalsy();
     expect(backend.values.get("myapp_cookie")).toBe("{}");
     expect(backend.values.get("myapp_session_data")).toBe("{}");

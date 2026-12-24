@@ -73,23 +73,29 @@ describe(ownerOfFile, () => {
     await symlink(join(main, REL), join(tree, REL));
 
     await expect(ownerOfFile(tree, REL)).resolves.toBe(main);
+
     await writeFile(join(main, REL), "A=1\n");
+
     await expect(ownerOfFile(tree, REL)).resolves.toBe(main);
   });
 
   it("answers the project itself for a real file and for no file", async () => {
     await expect(ownerOfFile(tree, REL)).resolves.toBe(tree);
+
     await writeFile(join(tree, REL), "A=1\n");
+
     await expect(ownerOfFile(tree, REL)).resolves.toBe(tree);
   });
 
   it("refuses a link to any other file, another file of the main checkout included", async () => {
     await writeFile(join(dir, ".env"), "A=1\n");
     await symlink(join(dir, ".env"), join(tree, REL));
+
     await expect(ownerOfFile(tree, REL)).rejects.toThrow(/is a symlink/);
 
     await rm(join(tree, REL));
     await symlink(join(main, "packages/env/.env.example"), join(tree, REL));
+
     await expect(ownerOfFile(tree, REL)).rejects.toThrow(/is a symlink/);
   });
 

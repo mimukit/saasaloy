@@ -8,7 +8,7 @@ import { config } from "@repo/config";
 //
 // `expo()` trusts `exp://` only when `NODE_ENV` is `development`, which a Worker never
 // sets, so the scheme comes from here. Better Auth merges the `trustedOrigins` an `init()`
-// returns with the instance's own (`runPluginInit`, better-auth 1.7.7).
+// returns with the instance's own (`runPluginInit`, better-auth 1.7.32).
 
 export function mobileAuth(): BetterAuthPlugin {
   return {

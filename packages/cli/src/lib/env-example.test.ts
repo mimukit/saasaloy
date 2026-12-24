@@ -337,6 +337,7 @@ describe("generated keys", () => {
       existing: {},
       generated: ["LINK_SECRET"],
     });
+
     expect(first).toContain(`${GENERATE_LOCAL}\n# Signs links.\nLINK_SECRET=`);
     expect(
       renderEnvExample({

@@ -88,6 +88,7 @@ describe(envCreateCommands, () => {
 
   it("never puts a server key or its value in a command", () => {
     const text = JSON.stringify(envCreateCommands("preview", VALUES));
+
     expect(text).not.toContain("BETTER_AUTH_SECRET");
     expect(text).not.toContain("s3cret-never-in-a-bundle");
     expect(text).not.toContain("DATABASE_URL");
@@ -144,6 +145,7 @@ describe(syncEnvironments, () => {
       { environments: ["development", "preview", "production"], dryRun: false },
       deps
     );
+
     expect(
       ran.map((command) => [command.args[4], command.args[8]])
     ).toStrictEqual([
@@ -159,6 +161,7 @@ describe(syncEnvironments, () => {
       { environments: ["development", "preview", "production"], dryRun: true },
       deps
     );
+
     expect(ran).toStrictEqual([]);
     expect(planned).toHaveLength(3);
     expect(
@@ -172,6 +175,7 @@ describe(syncEnvironments, () => {
       dev: new Map([["EXPO_PUBLIC_API_URL", "http://localhost:4000"]]),
       prod: new Map([["EXPO_PUBLIC_API_URL", ""]]),
     });
+
     await expect(
       syncEnvironments(
         { environments: ["development", "production"], dryRun: false },
@@ -185,6 +189,7 @@ describe(syncEnvironments, () => {
 
   it("throws when a call fails", async () => {
     const { deps } = fakeDeps({ dev: VALUES, prod: VALUES });
+
     await expect(
       syncEnvironments(
         { environments: ["production"], dryRun: false },
