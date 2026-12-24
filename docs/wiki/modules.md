@@ -20,4 +20,4 @@ saasaloy add <name> --dry-run
 
 To list what a registry offers, including third-party ones, see [`saasaloy list`](reference.md#saasaloy-list). `saasaloy list --json` gives each module's one-line `description`, its `stage` (`validate`, `mvp`, `teams`, `money` or `scale`) and its `needs` (`cloudflare-paid`, `stripe`, `domain`, `vendor-account`), read from the descriptor. To publish a module of your own, start at [Contribute a module](how-to/contribute-a-module.md).
 
-_Verified against `main`@`a09b072c` on 2026-12-22._
+_Verified against `main`@`bce40513` on 2026-12-24._

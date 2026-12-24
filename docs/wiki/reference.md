@@ -174,7 +174,7 @@ saasaloy env [--check [--json]] [--from-file <path>]... [--set KEY=VALUE]...
 
 Fill in the variables the installed modules declare. `env` reads each installed module's descriptor at the SHA the lock resolved and flattens its `envVars` map into declarations. A variable two modules declare is asked once. A module with no lock entry, a module installed from a local checkout, or a descriptor that cannot be read is warned about and skipped, and the run continues with the modules it did read.
 
-Every value lands in one gitignored file, `packages/env/.env`. `pnpm env:setup` then writes each service's own `.env` from it, and the descriptor's `envServices` decides which service reads which key. `env` also warns when `packages/env/.env.example` does not list a declared key, because no service would read it.
+Every value lands in one gitignored file, `packages/env/.env`. In a linked git worktree that file may be a symlink to the main checkout's `packages/env/.env`, which the project's worktree setup makes. `env` then reads and writes the main checkout's file, and it refuses a symlink to any other place. `pnpm env:setup` then writes each service's own `.env` from it, and the descriptor's `envServices` decides which service reads which key. `env` also warns when `packages/env/.env.example` does not list a declared key, because no service would read it.
 
 | Flag | Effect |
 |---|---|
@@ -531,4 +531,4 @@ descriptor's `$schema` at the matching file and your editor validates it as you 
 
 **A cold cache needs the network.** A run that must merge a file reads the payload of the old release. With no cache entry and no network it refuses with exit 2.
 
-_Verified against `main`@`98976737` on 2026-12-17._
+_Verified against `main`@`bce40513` on 2026-12-24._
