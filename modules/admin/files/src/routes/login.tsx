@@ -72,7 +72,7 @@ function LoginScreen() {
   // The card on the shell's canvas. Signing in swaps it for the full layout on the same
   // surface rather than changing the surface under it.
   return (
-    <main className="bg-background flex min-h-dvh items-center justify-center p-4">
+    <main className="bg-background auth-pattern flex min-h-dvh items-center justify-center p-4">
       <SignInCard
         onSubmit={handleSignIn}
         title={`Sign in to ${siteName} admin`}

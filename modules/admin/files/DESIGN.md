@@ -285,6 +285,8 @@ The shell primitives in `packages/ui/src/components/shell/` are the only control
 
 Lists use the data table: a muted header row, 44 px rows, the hover tone on hover and the accent tone on the selected row, and the orange sort indicator on the active column. An empty list shows the empty state, a loading page shows the page skeleton, and a failure shows the shell error state with the shared error copy. A create flow opens in a dialog, a destructive confirm uses the alert dialog, and every save reports its result in a toast through `notify` from `@repo/ui/lib/notify`. A toast sits at the bottom right in the `popover` tone, with its icon in a 28 px chip tinted with its status colour (8 % on light, 16 % on dark), a 14 px semibold title and a 13 px muted description. Only an error toast has a close button; it stays 8 seconds, against 4 for the others.
 
+The sign-in screen centres the auth card on the canvas, over the `auth-pattern` utility from `shell.css`: plus marks on a 40 px grid in `--foreground` at 18 %, faded out toward the viewport edges. Set `--auth-pattern-color: transparent` to turn it off.
+
 ## Do's and Don'ts
 
 - Read this file and `packages/ui/src/styles/admin.css` before you change the admin UI.

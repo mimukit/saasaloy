@@ -17,6 +17,7 @@
       status pill tones, the sort accent and the destructive text tone.
    3. The colour mapping that turns each of those into a Tailwind utility.
    4. The motion the primitives name: the skeleton shimmer.
+   5. The `auth-pattern` canvas behind the signed-out screens.
 
    WHY `:where()`. The defaults sit at zero specificity, so a theme file's `:root` and
    `.dark` and an app's own overrides always win, whatever the import order. A shadcn
@@ -105,6 +106,38 @@
     to {
       background-position: -200% 0;
     }
+  }
+}
+
+/* The canvas behind the signed-out screens of admin and app: small plus marks on a 40 px
+   grid that fade out toward the viewport edges, so the card sits on the strongest part.
+   The marks are a mask over a fill, not an SVG colour, because a data URI cannot read a
+   custom property: the fill derives from `--foreground` and so follows the theme and dark
+   mode. Set `--auth-pattern-color: transparent` to turn it off. The layer sits at
+   `z-index: -1` inside its own stacking context, under the card and above the canvas. */
+@utility auth-pattern {
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    position: absolute;
+    z-index: -1;
+    background-color: var(
+      --auth-pattern-color,
+      color-mix(in oklch, var(--foreground) 18%, transparent)
+    );
+    content: "";
+    inset: 0;
+    mask-composite: intersect;
+    mask-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Cpath d='M19 15h1v10h-1zM15 19h10v1H15z'/%3E%3C/svg%3E"),
+      radial-gradient(ellipse 48% 58% at 50% 50%, #000 40%, transparent 100%);
+    mask-position: center;
+    mask-repeat: repeat, no-repeat;
+    mask-size:
+      40px 40px,
+      100% 100%;
+    pointer-events: none;
   }
 }
 
