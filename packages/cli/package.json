@@ -58,7 +58,7 @@
     "@vitest/coverage-v8": "5.1.2",
     "release-it": "21.3.0",
     "rimraf": "6.1.6",
-    "tsup": "8.5.1",
+    "tsup": "9.0.0",
     "vitest": "5.1.2"
   },
   "dependencies": {

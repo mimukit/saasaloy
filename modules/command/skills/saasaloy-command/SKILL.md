@@ -164,7 +164,7 @@ With `e2e` installed, `pnpm e2e` runs `command-keyboard.spec.ts` in each SPA the
 
 ## Swapping the engine
 
-`@tanstack/react-hotkeys` is pre-1.0, so `engine.ts` is the only file that imports it, and `pnpm deps:update` treats a `0.y` to `0.z` bump as a major you opt into. To move to another key library, rewrite `engine.ts` against the same `EngineBinding` shape and change the dependency patch in this module's descriptor. Nothing else changes.
+`engine.ts` is the only file that imports `@tanstack/react-hotkeys`, so a change of key library touches one file. To move to another key library, rewrite `engine.ts` against the same `EngineBinding` shape and change the dependency patch in this module's descriptor. Nothing else changes.
 
 ## What `remove` leaves behind
 

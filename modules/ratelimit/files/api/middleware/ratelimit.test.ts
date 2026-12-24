@@ -2,11 +2,13 @@
 // the policy file, never this one.
 //
 // Two things are faked and nothing else. `hono` is not a dependency of this repo, so the
-// Hono context is a hand-built object carrying the four members the middleware actually
-// reads (`env`, `req.header`, `req.routePath`, `json`) plus the `res` it writes headers
-// onto. And `@repo/kv` is a bare specifier that only exists inside a scaffolded project,
-// so the resolve hook below points it at the real `modules/kv` core — the same code a
-// generated project gets, with no stub in between.
+// Hono context is a hand-built object carrying the members the middleware actually reads
+// (`env`, `req.header`, `json`, and the matched route path) plus the `res` it writes
+// headers onto. `hono/route` reads the route path from Hono's internal match result, so
+// the resolve hook below swaps it for a stand-in that reads the fake's `req.routePath`.
+// And `@repo/kv` is a bare specifier that only exists inside a scaffolded project, so the
+// resolve hook below points it at the real `modules/kv` core — the same code a generated
+// project gets, with no stub in between.
 //
 // The providers are the real `kv-memory` one, plus two deliberately broken ones: a
 // provider with no `consume` at all, and one whose `consume` throws.
@@ -18,8 +20,15 @@ import { afterEach, beforeEach, describe, it, mock } from "node:test";
 const KV_CORE = new URL("../../../../kv/files/src/index.ts", import.meta.url)
   .href;
 
+const ROUTE_HELPER = `data:text/javascript,${encodeURIComponent(
+  "export const routePath = (c) => c.req.routePath;"
+)}`;
+
 registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier === "hono/route") {
+      return { shortCircuit: true, url: ROUTE_HELPER };
+    }
     return specifier === "@repo/kv"
       ? nextResolve(KV_CORE, context)
       : nextResolve(specifier, context);

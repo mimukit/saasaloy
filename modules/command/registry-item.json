@@ -16,7 +16,7 @@
       "kind": "package-json-dependency",
       "section": "dependencies",
       "name": "@tanstack/react-hotkeys",
-      "range": "0.16.0"
+      "range": "1.1.0"
     },
     {
       "file": "packages/ui/package.json",

@@ -20,7 +20,7 @@
       "kind": "package-json-dependency",
       "section": "dependencies",
       "name": "hono",
-      "range": "4.13.28"
+      "range": "5.0.5"
     },
     {
       "file": "apps/web/package.json",
