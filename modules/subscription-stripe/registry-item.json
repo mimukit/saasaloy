@@ -29,7 +29,7 @@
       "kind": "package-json-dependency",
       "section": "dependencies",
       "name": "stripe",
-      "range": "23.0.0"
+      "range": "23.4.0"
     },
     {
       "file": "packages/subscription/package.json",

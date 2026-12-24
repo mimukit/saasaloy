@@ -163,7 +163,7 @@
       "kind": "package-json-dependency",
       "section": "dependencies",
       "name": "postgres",
-      "range": "3.4.9"
+      "range": "3.4.11"
     },
     {
       "file": "packages/db/package.json",
@@ -177,7 +177,7 @@
       "kind": "package-json-dependency",
       "section": "devDependencies",
       "name": "@types/node",
-      "range": "26.6.3"
+      "range": "26.6.12"
     }
   ],
   "entries": [

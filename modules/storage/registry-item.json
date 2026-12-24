@@ -31,7 +31,7 @@
       "kind": "package-json-dependency",
       "section": "dependencies",
       "name": "react-dropzone",
-      "range": "20.1.4"
+      "range": "20.2.3"
     }
   ],
   "tables": [

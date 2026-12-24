@@ -16,7 +16,7 @@
       "kind": "package-json-dependency",
       "section": "dependencies",
       "name": "@tanstack/react-table",
-      "range": "9.2.4"
+      "range": "9.3.7"
     }
   ],
   "files": [

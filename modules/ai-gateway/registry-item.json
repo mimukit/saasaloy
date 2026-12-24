@@ -31,14 +31,14 @@
       "kind": "package-json-dependency",
       "section": "dependencies",
       "name": "@ai-sdk/openai-compatible",
-      "range": "3.0.94"
+      "range": "3.0.111"
     },
     {
       "file": "packages/ai/package.json",
       "kind": "package-json-dependency",
       "section": "dependencies",
       "name": "zod",
-      "range": "4.6.5"
+      "range": "4.6.7"
     }
   ],
   "entries": [

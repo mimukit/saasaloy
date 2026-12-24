@@ -243,7 +243,7 @@ export function deriveText(source: string): string {
       // soft-wrap collapse two steps down, which exists to undo the *source file's*
       // line wrapping rather than the message's own.
       .replaceAll(/<br\s*\/?>/gi, HARD_BREAK)
-      .replace(BLOCK_END, "\n\n")
+      .replaceAll(BLOCK_END, "\n\n")
       .replaceAll(/<[^>]*>/g, "")
       .replaceAll(/&#(\d+);/g, (_match, code: string) =>
         String.fromCodePoint(Number(code))

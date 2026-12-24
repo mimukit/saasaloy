@@ -20,7 +20,7 @@
       "kind": "package-json-dependency",
       "section": "dependencies",
       "name": "hono",
-      "range": "4.13.12"
+      "range": "4.13.28"
     },
     {
       "file": "apps/web/package.json",
@@ -34,7 +34,7 @@
       "kind": "package-json-dependency",
       "section": "devDependencies",
       "name": "@cloudflare/workers-types",
-      "range": "5.20261001.1"
+      "range": "5.20261217.1"
     }
   ],
   "entries": [

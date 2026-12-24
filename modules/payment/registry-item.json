@@ -33,14 +33,14 @@
       "kind": "package-json-dependency",
       "section": "dependencies",
       "name": "drizzle-orm",
-      "range": "0.45.3"
+      "range": "0.45.4"
     },
     {
       "file": "apps/admin/package.json",
       "kind": "package-json-dependency",
       "section": "dependencies",
       "name": "zod",
-      "range": "4.6.5"
+      "range": "4.6.7"
     }
   ],
   "tables": [

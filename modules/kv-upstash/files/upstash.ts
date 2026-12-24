@@ -355,7 +355,7 @@ function scanMatch(
 
 /** Escape the characters Redis `MATCH` reads as a glob, so a literal key matches itself. */
 function escapeGlob(value: string): string {
-  return value.replace(GLOB_SPECIAL, (character) => `\\${character}`);
+  return value.replaceAll(GLOB_SPECIAL, (character) => `\\${character}`);
 }
 
 /** `[count, pttl]` out of the Lua reply, which arrives as numbers or numeric strings. */
