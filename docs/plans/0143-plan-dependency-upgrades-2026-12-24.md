@@ -121,6 +121,7 @@ Scope: `apps/web`, the template's `apps/web`, the `api`, `app` and `admin` modul
 - `apply-run.test.ts` cases run near the 5 s default under load. Give the file a longer timeout.
 - `play:init --force` keeps a stale `pnpm-workspace.yaml` from an earlier playground.
 - `deps:verify` scaffolds the base only, so it missed the `workers-types` break. Run `scaffold-check --all` after a descriptor bump.
+- `scaffold-check --all` fails on `main` since the mobile modules landed. `apps/mobile`'s tsconfig loads Expo's globals and then type-checks Worker and Node code: `packages/payment` providers through the api client types meet React Native's `FormData`, and `mobile-eas`'s `scripts/env-sync.ts` reaches `env-infisical`, whose `spawnSync` env then needs Expo's `NODE_ENV`. After the rebase onto `main`, the check passed every module except `mobile` and `mobile-eas`.
 - `scaffold-check` keeps a red run's database, and the next run on the same server fails `db:migrate`, because the new scaffold's migration has a new timestamp. Drop the database at the start of a run.
 - `release-order.test.ts` and `escape-hatches.test.ts` failed after Phase 0 and Phase 1, and the gate did not run before those commits. Run `pnpm gate`, not only `test:modules`, after a dependency bump.
 - `scaffold-check` without `SCAFFOLD_DATABASE_SERVER` uses whatever Postgres listens on 127.0.0.1:5432. On this box that is another project's container, which holds `full_api_keys_*` databases from earlier runs, and the migration fails on their old schema.
