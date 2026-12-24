@@ -177,11 +177,12 @@ The body flag is not a security check: anyone may send it. It exists so the sign
 
 #### Better Auth facts this module depends on
 
-These hold on better-auth 1.7.7. Check them again after a Better Auth upgrade, because `check-reset-code` and the login codes screen read the rows directly.
+These hold on better-auth 1.7.32. Check them again after a Better Auth upgrade, because `check-reset-code` and the login codes screen read the rows directly.
 
 - Better Auth writes the code to `verifications` before it calls the sender. A failed send leaves a live row and a `failed` `sms_messages` row.
 - `sendLoginCode()` sends one idempotency key per call, a `crypto.randomUUID()` and never the code (ADR 0078). On a `provider_error` with `retryable: true` it sends once more with the same key and no delay, so under `sms-growaloy` a timeout texts the person once. It never retries `rate_limited` or a non-retryable error. It writes one `sms_messages` row per call: `sent` when either try succeeds, `failed` only when the retry fails too. The worst case holds the request for two provider timeouts.
-- The row value is `<code>:<wrong tries>`. A wrong try deletes the row and writes it again with the same code and expiry and one more try.
+- A new code deletes the old row for its identifier first, so an identifier holds one row.
+- The row value is `<code>:<wrong tries>`. A wrong try deletes the row and writes it again with the same code, expiry and creation time and one more try. A check of an expired code leaves the row in place.
 - A right code deletes every row for its identifier.
 - Every lookup deletes every expired row in the table.
 - Without the `no_account` guard, a reset for an unknown number answers success, writes a row, and sends nothing. The guard is what stops a customer from waiting for a code that never comes.
@@ -190,7 +191,7 @@ These hold on better-auth 1.7.7. Check them again after a Better Auth upgrade, b
 
 With `admin` installed, `auth-phone` mounts `GET /admin/login-codes` with an `api.routes` row and adds a "Login codes" row under "People" in the admin nav with an `admin.nav` row. The screen lists every `login_code` SMS of the last 30 minutes, newest first: the phone, the account it belongs to, the purpose, the state, the tries left, the send result, and the send error through `maskCodes()`.
 
-The state comes from Better Auth's `verifications` row for the code. A sign-up or sign-in code sits under the identifier `<phone>`, a reset code under `<phone>-request-password-reset`, and the value is `<code>:<wrong tries>`. A request is `live` when it is the newest for its identifier and its row has tries left before `expiresAt`. A gone code is `ended` inside `codeTtlSeconds` (used, out of tries, or replaced by a newer code) and `expired` after it.
+The state comes from Better Auth's `verifications` row for the code. A sign-up or sign-in code sits under the identifier `phone-number-otp-<phone>`, a reset code under `phone-number-reset-<phone>`, and the value is `<code>:<wrong tries>`. A request is `live` when it is the newest for its identifier and its row has tries left before `expiresAt`. A gone code is `ended` inside `codeTtlSeconds` (used, out of tries, or replaced by a newer code) and `expired` after it.
 
 The screen never shows a code, and the api answer holds none: `parseLoginCodeValue()` reads the tries and drops the digits. A reveal for support waits on the admin audit log (#310) and is a follow-up issue. Do not add a code field to the route.
 

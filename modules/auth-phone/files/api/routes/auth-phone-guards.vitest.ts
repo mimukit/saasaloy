@@ -296,7 +296,7 @@ describe("auth-phone guards", () => {
           .select()
           .from(verifications)
           .where(
-            eq(verifications.identifier, `${NEW_PHONE}-request-password-reset`)
+            eq(verifications.identifier, `phone-number-reset-${NEW_PHONE}`)
           )
       ).resolves.toHaveLength(0);
       await expect(

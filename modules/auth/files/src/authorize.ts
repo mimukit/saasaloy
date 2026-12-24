@@ -280,7 +280,7 @@ export type AdminPathKind =
   | "unknown";
 
 /**
- * Every `/admin/*` endpoint better-auth 1.7.7's `admin()` plugin registers, by kind. A
+ * Every `/admin/*` endpoint better-auth 1.7.32's `admin()` plugin registers, by kind. A
  * path missing from this table is `unknown`, and only a `superadmin` may call it: an
  * endpoint a better-auth bump adds is refused for an `admin` until somebody reads it
  * and adds its line here. That is the fail-closed half of the rank rule.

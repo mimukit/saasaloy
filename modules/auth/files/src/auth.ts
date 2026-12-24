@@ -116,7 +116,7 @@ function sharedOptions(group: Audience) {
     // and the credential account of an email sign-up, an OAuth user and its account, an
     // invitation accept. A failed second insert then leaves no half-made user. It opens the
     // transaction on `authDb`, which binds it to this request's client (`./db-scope.ts`).
-    // better-auth 1.7.7 does not wrap an organization create and its owner member, so those
+    // better-auth 1.7.32 does not wrap an organization create and its owner member, so those
     // still commit one at a time.
     //
     // `scopeSessionsTo` limits every session lookup by token to this instance's audience.

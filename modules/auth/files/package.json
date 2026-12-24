@@ -23,7 +23,7 @@
     "./env-preset": "./src/env-preset.ts"
   },
   "dependencies": {
-    "better-auth": "1.7.7",
+    "better-auth": "1.7.32",
     "hono": "5.0.5",
     "@repo/config": "workspace:*",
     "@repo/db": "workspace:*",

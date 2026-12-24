@@ -1,10 +1,11 @@
 // The login code rules the admin login codes screen reads, as pure functions. No database
 // and no clock: `./login-codes.ts` calls them with the rows and the time.
 //
-// Better Auth's `phoneNumber()` plugin (1.7.7) keeps a code in `verifications`:
+// Better Auth's `phoneNumber()` plugin (1.7.32) keeps a code in `verifications`:
 //
-// - `identifier` is the E.164 phone for a sign-up or a sign-in code and
-//   `<phone>-request-password-reset` for a set-or-reset code.
+// - `identifier` is `phone-number-otp-<phone>` for a sign-up or a sign-in code and
+//   `phone-number-reset-<phone>` for a set-or-reset code. A new code deletes the old row
+//   first, so an identifier holds one row.
 // - `value` is `<code>:<wrong tries>`. A wrong try writes the row again with one more try,
 //   and a right code deletes it.
 //
@@ -28,8 +29,11 @@ const TEMPLATES = {
   sign_up: "verification-code",
 } as const satisfies Record<LoginCodePurpose, string>;
 
-/** What the plugin appends to the phone for a set-or-reset code. */
-const RESET_SUFFIX = "-request-password-reset";
+/** What the plugin puts before the phone for a sign-up or a sign-in code. */
+const CODE_PREFIX = "phone-number-otp-";
+
+/** What the plugin puts before the phone for a set-or-reset code. */
+const RESET_PREFIX = "phone-number-reset-";
 
 /** A stored value: the code's digits, a colon, and the wrong tries spent. */
 const VALUE = /^\d+:(\d{1,3})$/;
@@ -50,27 +54,29 @@ export function loginCodeIdentifier(
   phone: string,
   purpose: LoginCodePurpose
 ): string {
-  return purpose === "password_reset" ? `${phone}${RESET_SUFFIX}` : phone;
+  return `${purpose === "password_reset" ? RESET_PREFIX : CODE_PREFIX}${phone}`;
 }
 
 /**
  * The phone and purpose an identifier names, or `null` for one no login code uses. A
- * sign-in code shares the bare phone with a sign-up code, so a bare phone reads as a
- * sign-up; the SMS row's template tells the two apart.
+ * sign-in code shares its identifier with a sign-up code, so it reads as a sign-up; the
+ * SMS row's template tells the two apart.
  */
 export function parseLoginCodeIdentifier(
   identifier: string
 ): { phone: string; purpose: LoginCodePurpose } | null {
-  const phone = identifier.endsWith(RESET_SUFFIX)
-    ? identifier.slice(0, -RESET_SUFFIX.length)
-    : identifier;
-  if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
+  let purpose: LoginCodePurpose;
+  let phone: string;
+  if (identifier.startsWith(RESET_PREFIX)) {
+    purpose = "password_reset";
+    phone = identifier.slice(RESET_PREFIX.length);
+  } else if (identifier.startsWith(CODE_PREFIX)) {
+    purpose = "sign_up";
+    phone = identifier.slice(CODE_PREFIX.length);
+  } else {
     return null;
   }
-  return {
-    phone,
-    purpose: phone === identifier ? "sign_up" : "password_reset",
-  };
+  return /^\+[1-9]\d{7,14}$/.test(phone) ? { phone, purpose } : null;
 }
 
 /**

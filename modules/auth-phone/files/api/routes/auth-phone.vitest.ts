@@ -50,7 +50,7 @@ const database = testDatabase();
 const ORIGIN = { origin: "http://localhost:3000" };
 const NEW_PHONE = "+12025550150";
 const NEW_PASSWORD = "a-new-phone-password";
-const RESET_IDENTIFIER = `${PHONE_WITH_PASSWORD}-request-password-reset`;
+const RESET_IDENTIFIER = `phone-number-reset-${PHONE_WITH_PASSWORD}`;
 
 let log: MockInstance<typeof console.log>;
 

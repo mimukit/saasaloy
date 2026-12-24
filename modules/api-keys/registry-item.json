@@ -19,7 +19,7 @@
       "kind": "package-json-dependency",
       "section": "dependencies",
       "name": "@better-auth/api-key",
-      "range": "1.7.7"
+      "range": "1.7.32"
     }
   ],
   "entries": [
