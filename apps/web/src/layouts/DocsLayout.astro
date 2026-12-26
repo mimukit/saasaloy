@@ -47,7 +47,7 @@ const { title, description, current, pages, headings, tier } = Astro.props;
 
 const groups = groupPages(pages);
 const { previous, next } = neighbours(pages, current);
-const featured = new Set(docsUi.featuredModules);
+const featured = new Set<string>(docsUi.featuredModules);
 const isFeatured = (page: DocsPage) =>
   featured.has(page.slug.replace(/^modules\//, ""));
 

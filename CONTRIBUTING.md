@@ -20,6 +20,8 @@ This repository is a monorepo.
 
 Run `pnpm gate`. It runs `lint`, `typecheck`, `test`, `verify:content`, `verify:pins`, `docs:check` and `badges:check`, the same scripts in the same order as the `gate` job in `.github/workflows/ci.yml`, and stops at the first failure. `scripts/release-preflight.test.ts` fails when the root `gate` script and the CI job disagree. The `scaffold` job is not part of it; `pnpm scaffold:check` runs that one.
 
+`pnpm typecheck` covers the public site too. `apps/web` runs `astro sync` to generate the Astro types, then `tsc` with the [`@astrojs/ts-content-mapper`](https://github.com/withastro/astro/tree/main/packages/language-tools/ts-content-mapper) package, which `apps/web/tsconfig.json` registers so that TypeScript 7 reads `.astro` files. `tsc` runs that package only with `--runExternalCode`. We do not use `astro check`, because it refuses TypeScript 7. A new workspace needs its own `typecheck` script, because Turborepo skips a workspace that has none.
+
 ## Repository conventions
 
 These sections hold the reasons behind the short rules in [`AGENTS.md`](AGENTS.md).

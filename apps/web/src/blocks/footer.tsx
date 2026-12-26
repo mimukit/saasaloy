@@ -164,6 +164,9 @@ export function Footer({
           href: interpolate(landing.footer.releaseHref, {
             version: build.version,
           }),
+          title: interpolate(landing.footer.versionTitle, {
+            version: build.version,
+          }),
         }
       : undefined;
   const commit = build?.commit;
@@ -238,9 +241,7 @@ export function Footer({
                     <a
                       href={version.href}
                       {...externalLinkProps(version.href)}
-                      title={interpolate(landing.footer.versionTitle, {
-                        version: build.version,
-                      })}
+                      title={version.title}
                       className={`${HIT_AREA} normal-case underline underline-offset-4`}
                     >
                       {version.label}
