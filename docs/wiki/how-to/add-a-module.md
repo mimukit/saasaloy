@@ -151,7 +151,7 @@ The default registry moves as one release. `add` reads every default module at t
 `add` renders the whole set, so it can touch a file that is already in the project:
 
 - **A tracked file you edited** that the new render changes, such as `package.json`, merges three ways. Your lines stay. Where both sides changed the same lines, the file gets conflict markers, the run exits 3, and `add`, `remove` and `update` refuse until no marker line remains.
-- **A file at a new path that Saasaloy never wrote** gets two-way markers, unless the path is a `once` file. A `once` path that already holds a file is yours, and the run leaves it.
+- **A file at a new path that Saasaloy never wrote** gets two-way markers, unless the path is a `once` file. In `AGENTS.md` and `.gitignore` the new text goes after yours, with no markers. A `once` path that already holds a file is yours, and the run leaves it.
 - **A file with uncommitted changes** that the run must merge or delete refuses the run with exit 2. Commit first, or pass `--force`. A write of a new file needs no clean tree.
 
 The same restraint applies to skill links: a `.claude/skills/<name>` path occupied by
