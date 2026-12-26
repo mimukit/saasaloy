@@ -139,6 +139,39 @@ describe("renderRichText", () => {
     assert.equal(html, "");
   });
 
+  // The editor keeps an empty paragraph after a last block that is not a paragraph.
+  const empty = { type: "paragraph" };
+  const words = (text: string) => ({
+    type: "paragraph",
+    content: [{ type: "text", text }],
+  });
+
+  it("drops the empty paragraph the editor adds after a list or an image", () => {
+    const list = {
+      type: "bulletList",
+      content: [{ type: "listItem", content: [words("One")] }],
+    };
+    assert.equal(
+      renderRichText({ type: "doc", content: [list, empty] }, { imageUrl }),
+      "<ul><li><p>One</p></li></ul>"
+    );
+    const image = { type: "image", attrs: { storageKey: "k" } };
+    assert.equal(
+      renderRichText({ type: "doc", content: [image, empty] }, { imageUrl }),
+      '<img src="https://files.example.com/k" alt="" loading="lazy">'
+    );
+  });
+
+  it("keeps an empty paragraph the author typed", () => {
+    assert.equal(
+      renderRichText(
+        { type: "doc", content: [words("A"), empty, words("B"), empty] },
+        { imageUrl }
+      ),
+      "<p>A</p><p></p><p>B</p><p></p>"
+    );
+  });
+
   it("renders an empty document as an empty string", () => {
     assert.equal(renderRichText({ type: "doc" }, { imageUrl }), "");
   });

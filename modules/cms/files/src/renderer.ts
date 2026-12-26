@@ -56,6 +56,23 @@ function imageSource(
 }
 
 /**
+ * The document without the empty paragraph the editor keeps at the end. Tiptap adds it
+ * after a last block that is not a paragraph, such as an image or a list, so the cursor
+ * has a line to go to. A reader has no use for it.
+ */
+function withoutTrailingNode(doc: RichTextDocument): RichTextDocument {
+  const nodes = doc.content ?? [];
+  const last = nodes.at(-1);
+  const before = nodes.at(-2);
+  const added =
+    last?.type === "paragraph" &&
+    !last.content?.length &&
+    before !== undefined &&
+    before.type !== "paragraph";
+  return added ? { ...doc, content: nodes.slice(0, -1) } : doc;
+}
+
+/**
  * Render a stored body to HTML.
  *
  * Throws when the document names a node or mark the extension list does not know. The
@@ -71,7 +88,7 @@ export function renderRichText(
   }
 
   return renderToHTMLString({
-    content: doc,
+    content: withoutTrailingNode(doc),
     extensions: cmsExtensions(),
     options: {
       markMapping: {
