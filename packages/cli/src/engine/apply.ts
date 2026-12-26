@@ -11,6 +11,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { restoreLatestBackup, writeBackup } from "../lib/backup.js";
 import type { RestoreResult } from "../lib/backup.js";
 import { EXIT_OK, EXIT_WORK_PENDING, RefusalError } from "../lib/exit.js";
+import { ENV_EXAMPLE } from "../lib/env-example.js";
 import { formatSource } from "../lib/format.js";
 import {
   assertNoSymlinkPath,
@@ -26,6 +27,7 @@ import type { PendingNote } from "../lib/manifest.js";
 import type { ModuleProvenance } from "../lib/registry.js";
 import { linkAgentSkills } from "../lib/skill-links.js";
 import type { FileClass } from "./classes.js";
+import { mergeEnvExample } from "./env-merge.js";
 import { mergeJson, mergesByKey } from "./json-merge.js";
 import {
   appendsToOwner,
@@ -285,6 +287,9 @@ export async function planApply(args: PlanArgs): Promise<Plan> {
     theirsText: string
   ): Promise<MergeOutput> => {
     const input = { base: baseText, mine, path, theirs: theirsText, version };
+    if (path === ENV_EXAMPLE) {
+      return mergeEnvExample(input, merger);
+    }
     return mergesByKey(path) ? mergeJson(input, merger) : merger.merge(input);
   };
 
