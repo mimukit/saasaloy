@@ -54,6 +54,40 @@ const vitestRulesOff = Object.fromEntries(
   )
 );
 
+// Rules turned off for tests, each with its reason. The tests `saasaloy add` ships while
+// `testing.mode` is on are written to these, so turning one back on reports on them.
+export const testRules = {
+  // One test may state every field of one result, and a file of a few tests needs no
+  // `describe` around them.
+  "vitest/max-expects": "off",
+  "vitest/require-top-level-describe": "off",
+  // A table of cases may be a plain loop, which keeps each row's types and its title.
+  "vitest/prefer-each": "off",
+  // A helper that catches an error, checks its class and returns it typed holds an
+  // `expect` inside `catch`. Each one fails when nothing was thrown.
+  "vitest/no-conditional-expect": "off",
+  // A shared check is a function named `expect...` or `assert...`.
+  "vitest/expect-expect": [
+    "error",
+    { assertFunctionNames: ["expect", "expect.*", "expect*", "assert*"] },
+  ],
+  // Vitest's second argument to `expect` is the message that names a failing loop case.
+  "vitest/valid-expect": ["error", { maxArgs: 2 }],
+  // `toBe(false)` fails on `undefined`, and `toBeFalsy()` does not.
+  "vitest/prefer-to-be-falsy": "off",
+  "vitest/prefer-to-be-truthy": "off",
+  // A test that proves a `javascript:` link is refused has to write one.
+  "no-script-url": "off",
+  // Assertions read a field off an awaited call, and a delay needs a bare promise.
+  "prefer-destructuring": "off",
+  "promise/avoid-new": "off",
+  "promise/prefer-catch": "off",
+  "unicorn/no-await-expression-member": "off",
+  // A fake returns `Promise.resolve(x)`, and a one-line callback returns what `push` does.
+  "typescript/promise-function-async": "off",
+  "typescript/strict-void-return": "off",
+};
+
 // Rules turned off for the whole project, each with its reason. Ultracite enables
 // ~470, including whole families oxlint itself files under `style`, `pedantic` and
 // `restriction`. These are the ones that disagree with how the code Saasaloy ships
@@ -258,6 +292,13 @@ export default defineConfig({
     {
       files: ["packages/queue/src/index.ts", "packages/queue/src/providers/**"],
       rules: { "import/no-cycle": "off" },
+    },
+
+    // Test files, in every workspace. See `testRules` above.
+    {
+      files: ["**/*.test.{ts,tsx}"],
+      plugins: ["vitest"],
+      rules: testRules,
     },
 
     // `packages/env` runs on `node:test`, not vitest. Its tests predate the base's Vitest

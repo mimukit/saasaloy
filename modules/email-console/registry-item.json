@@ -10,7 +10,12 @@
   "dependencies": [],
   "envVars": {},
   "files": [
-    { "path": "files/console.ts", "target": "@email/providers/console.ts" }
+    { "path": "files/console.ts", "target": "@email/providers/console.ts" },
+    {
+      "path": "files/console.vitest.ts",
+      "target": "@email/providers/console.test.ts",
+      "when": { "testing": true }
+    }
   ],
   "entries": [
     {

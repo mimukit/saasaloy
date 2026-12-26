@@ -53,13 +53,15 @@ STORAGE_PROVIDER=memory  uses storage-memory
 
 ## Files and workspaces it writes
 
-- Workspace `packages/storage`, 10 files.
+- Workspace `packages/storage`, 14 files.
   - Alias `@storage` points at `packages/storage/src`.
 Files:
 - `@config/sections/storage.ts`
 - `@api/routes/storage.ts`
+- `@api/routes/storage.test.ts`
 - `@ui/components/file-drop.tsx`
 - `@ui/lib/file-drop.ts`
+- `@ui/lib/file-drop.test.ts`
 
 ## Patches it applies
 

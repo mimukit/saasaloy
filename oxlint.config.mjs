@@ -5,7 +5,9 @@ import react from "ultracite/oxlint/react";
 import tanstack from "ultracite/oxlint/tanstack";
 import vitest from "ultracite/oxlint/vitest";
 
-import template from "./packages/cli/templates/base/oxlint.config.mjs";
+import template, {
+  testRules,
+} from "./packages/cli/templates/base/oxlint.config.mjs";
 
 // oxlint config for the tool repo. Run it as `oxlint -c oxlint.config.mjs` — the
 // flag is not optional. oxlint only auto-discovers `.oxlintrc.json`, and a JSON
@@ -285,8 +287,8 @@ export default defineConfig({
       files: ["apps/web/src/illustrations/**"],
       rules: { "jsx-a11y/label-has-associated-control": "off" },
     },
-    // A module's tests never ship: no descriptor lists a `.test.ts` file. They stay
-    // repo code and take the repo's rules back. oxlint has no negated glob to skip
+    // A module's `.test.ts` file never ships: no descriptor lists one as its path. It stays
+    // repo code and takes the repo's rules back. oxlint has no negated glob to skip
     // them above, and this block resets every rule, so Ultracite's test-file blocks
     // run again after it.
     {
@@ -314,6 +316,13 @@ export default defineConfig({
         ...override,
         files: ["modules/*/files/**/*.vitest.ts"],
       })),
+    // The template's own exemptions for a test, which the project's file name matches and
+    // this one does not.
+    {
+      files: ["modules/*/files/**/*.vitest.ts"],
+      plugins: ["vitest"],
+      rules: testRules,
+    },
 
     // --- Node surfaces -----------------------------------------------------
     // The CLI's own source and the maintainer scripts. `ultracite/oxlint/core`
@@ -402,10 +411,9 @@ export default defineConfig({
     },
 
     // --- Module payload tests run on node:test, not vitest -----------------
-    // `pnpm test:modules` runs `modules/*/files/**/*.test.ts` under `node --test`,
-    // because vite cannot transform a payload file: it loads a tsconfig for every
-    // file, and a payload's `tsconfig.json` extends `@repo/tsconfig/base.json`,
-    // which resolves only inside a scaffolded project. See CONTRIBUTING.md.
+    // `pnpm test:modules` runs `modules/*/files/**/*.test.ts` under `node --test`. These
+    // are the tests that stay in this repo; a shipped one is `.vitest.ts` and runs on
+    // Vitest. See CONTRIBUTING.md.
     //
     // So these two rules are pointing the file at a runner it cannot use. Nothing
     // else in Ultracite's vitest block is turned off: the assertion-shape rules
@@ -447,20 +455,6 @@ export default defineConfig({
         "vitest/prefer-importing-vitest-globals": "off",
         "vitest/prefer-each": "off",
       },
-    },
-
-    // --- Storage provider tests reject with a vendor's error object --------
-    // A storage provider's job is to map a vendor failure onto one of six codes, so
-    // the test hands its fake binding the exact `Error` R2 throws — carrying `code`
-    // or `status` — and asserts what comes back out. The rejection reason is held in
-    // a table variable rather than written inline, which is the one shape
-    // `prefer-promise-reject-errors` cannot see through without type information,
-    // and `lint:types` does not reach a payload file (its tsconfig resolves only
-    // inside a scaffolded project). Every reason in that table is an `Error`; the
-    // tuple type says so.
-    {
-      files: ["modules/storage-*/files/**/*.test.ts"],
-      rules: { "prefer-promise-reject-errors": "off" },
     },
 
     // --- Maintainer script tests also run on node:test ---------------------

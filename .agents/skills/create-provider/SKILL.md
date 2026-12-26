@@ -81,7 +81,7 @@ A provider that reads **vendor keys** declares each one conditional on its own n
 - an `.optional()` schema on the key in the preset, so `createEnv` accepts it blank while another provider is selected.
 - `requires.saasaloy` set to `>=0.13.0`, the first CLI that reads `envRequiredWhen` (ADR 0044).
 
-The `is` value is the provider's `name`, the value `<CAP>_PROVIDER` holds to select it. For a list-valued key such as `PAYMENT_PROVIDER`, `is` holds when the list names the provider. Do not put the key in `envOptional` too; doctor reports a key in both. `scripts/env-presets.test.ts` fails when the descriptor and the preset disagree. `scripts/provider-env-keys.test.ts` reads the descriptor and checks the keys through `createEnv`, so a provider writes its own `files/env.test.ts` only for a value format or a default. A key with a default, such as `PLUNK_API_URL`, stays in `envOptional`.
+The `is` value is the provider's `name`, the value `<CAP>_PROVIDER` holds to select it. For a list-valued key such as `PAYMENT_PROVIDER`, `is` holds when the list names the provider. Do not put the key in `envOptional` too; doctor reports a key in both. `scripts/env-presets.test.ts` fails when the descriptor and the preset disagree. `scripts/provider-env-keys.test.ts` reads the descriptor and checks the keys through `createEnv`, so a provider writes its own `files/env.vitest.ts` only for a value format or a default. A key with a default, such as `PLUNK_API_URL`, stays in `envOptional`.
 
 A provider that carries a **checked-in constant** — a page size, a default the vendor does not supply — puts it in a config section rather than in its one runtime file or in an env var. That is a second file (`files/config/<capability>-<provider>.ts` → `@config/sections/…`) and a second `entries` row, in the `config.sections` table. Think twice first: a value that differs between two deployments of one project is an `envVars` entry, and a value the capability owns belongs in the *capability's* section, not the provider's. See `create-module`'s `config` bullet and ADR 0052.
 
@@ -526,8 +526,8 @@ Eight contract points that are easy to get wrong, and this capability's core doe
 **Run the shared suite.** `kvContract(name, makeProvider, options)` in
 `modules/kv/files/src/testing/contract.ts` holds the cases every provider passes. Add
 `files/<provider>.contract.vitest.ts` that calls it with a fake binding or client and the recorded
-vendor failures, plus a one-line shim at `modules/kv-<provider>/testing/contract.ts`. `pnpm test:tooling`
-runs it. Keep `files/<provider>.test.ts` for facts about your vendor alone.
+vendor failures, plus a one-line shim at `modules/kv-<provider>/testing/contract.ts`. `pnpm test:modules`
+runs it. Keep `files/<provider>.vitest.ts` for facts about your vendor alone, and ship it as `<provider>.test.ts` under `"when": { "testing": true }`. `scripts/module-tests.test.ts` fails on a provider with no shipped test and no `untested` reason.
 `modules/kv-upstash/files/upstash.contract.vitest.ts` is the example for an HTTP provider.
 
 Failure codes are `invalid_key`, `invalid_ttl`, `too_large`, `rate_limited`, `not_supported` and

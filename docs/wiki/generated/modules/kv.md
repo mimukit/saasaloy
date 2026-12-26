@@ -53,7 +53,7 @@ KV_PROVIDER=upstash  uses kv-upstash
 
 ## Files and workspaces it writes
 
-- Workspace `packages/kv`, 10 files.
+- Workspace `packages/kv`, 13 files.
   - Alias `@kv` points at `packages/kv/src`.
 
 ## Patches it applies

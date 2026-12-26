@@ -39,7 +39,7 @@ This module declares no environment variables.
 
 ## Files and workspaces it writes
 
-- Workspace `packages/cms`, 18 files.
+- Workspace `packages/cms`, 27 files.
   - Alias `@cms` points at `packages/cms/src`.
 Files:
 - `@api/routes/cms.ts`
@@ -48,6 +48,7 @@ Files:
 - `@db/schema/cms.ts`
 - `@db/repositories/cms.ts`
 - `@db/repositories/cms-rules.ts`
+- `@db/repositories/cms-rules.test.ts`
 - `@db/seed/slices/cms-entries.ts`
 - `@db/seed/slices/cms-revisions.ts`
 - `@db/seed/slices/cms-redirects.ts`
@@ -55,8 +56,10 @@ Files:
 - `@db/column-classes/cms-revisions.ts`
 - `@db/column-classes/cms-redirects.ts`
 - `@validators/cms.ts`
+- `@validators/cms.test.ts`
 - `@admin/lib/cms-api.ts`
 - `@admin/lib/cms-format.ts`
+- `@admin/lib/cms-format.test.ts`
 - `@admin/lib/cms-now.ts`
 - `@admin/lib/cms-pick-file.ts`
 - `@admin/components/cms/editor-toolbar.tsx`

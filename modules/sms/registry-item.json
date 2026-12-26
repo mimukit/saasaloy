@@ -153,16 +153,44 @@
           "target": "src/define.ts"
         },
         {
+          "path": "files/src/define.vitest.ts",
+          "target": "src/define.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/mask-codes.ts",
           "target": "src/mask-codes.ts"
+        },
+        {
+          "path": "files/src/mask-codes.vitest.ts",
+          "target": "src/mask-codes.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/provider.ts",
           "target": "src/provider.ts"
         },
         {
+          "path": "files/src/provider.vitest.ts",
+          "target": "src/provider.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/segments.ts",
           "target": "src/segments.ts"
+        },
+        {
+          "path": "files/src/segments.vitest.ts",
+          "target": "src/segments.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/templates/verification-code.ts",

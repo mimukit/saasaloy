@@ -83,6 +83,11 @@
   ],
   "files": [
     { "path": "files/bkash.ts", "target": "@payment/providers/bkash.ts" },
+    {
+      "path": "files/bkash.vitest.ts",
+      "target": "@payment/providers/bkash.test.ts",
+      "when": { "testing": true }
+    },
     { "path": "files/env.ts", "target": "@payment/env/bkash.ts" }
   ],
   "scaffolds": [],

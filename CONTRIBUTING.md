@@ -115,15 +115,9 @@ The watcher also re-scaffolds the base when `packages/cli/templates/base` change
 
 ### Unit tests over module payloads
 
-`pnpm test` is three passes. `turbo run test` runs the CLI's vitest suite, `pnpm test:modules`
-runs `node --test` over `modules/*/files/**/*.test.ts` — the security-relevant pure functions a
-module ships, such as `deriveCookieDomain` and `requireAuthSecret` in `modules/auth/files/src/env.ts` —
-and `pnpm test:scripts` runs the same runner over `scripts/**/*.test.ts`, which today covers the
-write path of `scripts/update-deps.ts`, the pin rules in `scripts/verify-pins.ts`, and the two
-release scripts' pure decisions — the `workspace:` detector in `scripts/release-smoke.ts` and the
-skip flag in `scripts/release-preflight.ts`.
+`pnpm test` runs one pass per kind of test. `turbo run test` runs the CLI's vitest suite, `pnpm test:modules` runs the tests under `modules/*/files/`, and `pnpm test:scripts` runs `node --test` over `scripts/**/*.test.ts`, which covers the maintainer scripts and the guards that read every descriptor.
 
-That last file guards its `main()` call behind a `process.argv[1]` check, because a test importing
+`scripts/release-preflight.ts` guards its `main()` call behind a `process.argv[1]` check, because a test importing
 its helpers must not start a registry scan. Keep the guard if you add another script test.
 
 `scripts/provider-selection.test.ts` checks the `<CAP>_PROVIDER` rule in every capability core: a
@@ -132,22 +126,18 @@ module with both `files/src/define.ts` and a `files/src/providers/` folder. It i
 uses. A new core fails that test until you add its row to `CORES`, with its env key, its
 `define<Cap>` export and its mode (`required`, `optional` or `list`).
 
-The second pass uses Node's own test runner rather than vitest, and the reason is mechanical.
-Vite loads a tsconfig for every file it transforms; a module payload's `tsconfig.json` extends
-`@repo/tsconfig/base.json`, which resolves only inside a scaffolded project, so vitest fails those
-files with `TSCONFIG_ERROR` before an assertion runs. Node 24 strips the types with no tsconfig at
-all — the same reason `scripts/*.ts` needs no build step.
+`pnpm test:modules` is two runs, because a module holds two kinds of test (#243):
 
-Two rules for a test under `modules/`:
+- **A test that ships is `<name>.vitest.ts`.** Its descriptor entry renames it to `<name>.test.ts` and gates it with `"when": { "testing": true }`, so a project with testing off receives none. `packages/cli/vitest.modules.config.ts` runs it here in place, with no scaffold and no network.
+- **A test that stays here is `<name>.test.ts`**, on `node --test`. Keep a test here only when it reads this repo's descriptors, matches another file's source text, or belongs to `packages/env` or `packages/e2e`, which a project's Vitest run skips.
 
-- Keep it out of the descriptor's `files` and `scaffolds[].files` lists, so `add` never copies it
-  into a user's project.
-- Import with the explicit `.ts` extension (`from "./env.ts"`). Node resolves the real file. Shipped
-  payload code keeps the extensionless style the bundler expects.
+Write a shipped test for the project it lands in. Its imports carry no extension and name the project's paths: `packages/validators/src/ecommerce.test.ts` imports `./phone`, although `phone.ts` sits in another module here. `packages/cli/test/support/module-resolver.ts` reads the descriptors and answers each import with the file a project would hold at that path. `@repo/config` resolves to every module's section, and a `*.generated` table resolves to its render with no rows.
 
-A payload file may import a sibling. `pnpm test:modules` runs with `--import ./scripts/ts-resolve-hook.ts`, a `registerHooks` resolver that appends `.ts` to an extensionless relative specifier, so `import { defineQueue } from "./define"` inside a payload resolves under `node --test` without putting a non-portable extension into every generated project. The hook touches relative specifiers only.
+- **List what the test needs in `when.installed`.** A test that imports `kv-memory` from a module that depends on `kv` alone needs `"installed": ["kv-memory"]`. The gate of the file under test counts too.
+- **Expect more modules than your own.** A capability's `./index` loads every provider, job and listener the project registered, and those can import what only a Worker has. Mock the generated tables, as `modules/queue-memory/files/memory.vitest.ts` does.
+- **A test that needs `hono`, `drizzle-orm`, `better-auth` or a database cannot run here.** Add it to `packages/cli/test/support/project-only.ts`. It runs in a generated project, through `pnpm scaffold:check` and the scheduled `modules` workflow.
 
-What still will not resolve is anything outside the payload: `cloudflare:workers`, `better-auth`, or a `@repo/*` workspace package all need a scaffolded project. Extract the pure part into its own file first, the way `auth.ts` extracted `env.ts`.
+`scripts/module-tests.test.ts` guards all of it: a logic file in a `packages/*/src` folder needs a shipped test that imports it or a reason (`untested` on a `files[]` entry, or a row in its reasons table for a scaffolded file), a shipped test imports only what its module set installs, and every test file in the repo sits in a run.
 
 ### The two suites `pnpm test` does not run
 

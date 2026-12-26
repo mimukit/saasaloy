@@ -42,6 +42,13 @@
     {
       "path": "files/cloudflare.ts",
       "target": "@email/providers/cloudflare.ts"
+    },
+    {
+      "path": "files/cloudflare.vitest.ts",
+      "target": "@email/providers/cloudflare.test.ts",
+      "when": {
+        "testing": true
+      }
     }
   ],
   "scaffolds": []

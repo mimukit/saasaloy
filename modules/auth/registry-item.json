@@ -210,6 +210,7 @@
     {
       "path": "files/email/templates/reset-password.ts",
       "target": "@email/templates/reset-password.ts",
+      "untested": "reset-password.test.ts reads the mail the route sends.",
       "when": { "installed": ["email"] }
     }
   ],
@@ -241,12 +242,26 @@
           "target": "src/db-scope.ts"
         },
         {
+          "path": "files/src/db-scope.vitest.ts",
+          "target": "src/db-scope.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/db-provider.ts",
           "target": "src/db-provider.ts"
         },
         {
           "path": "files/src/env.ts",
           "target": "src/env.ts"
+        },
+        {
+          "path": "files/src/env.vitest.ts",
+          "target": "src/env.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/scoped-adapter.ts",
@@ -274,6 +289,13 @@
           "target": "src/server.ts"
         },
         {
+          "path": "files/src/server.vitest.ts",
+          "target": "src/server.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/user-caller.ts",
           "target": "src/user-caller.ts"
         },
@@ -282,12 +304,26 @@
           "target": "src/user-caller-rules.ts"
         },
         {
+          "path": "files/src/user-caller-rules.vitest.ts",
+          "target": "src/user-caller-rules.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/client.ts",
           "target": "src/client.ts"
         },
         {
           "path": "files/src/env-preset.ts",
           "target": "src/env-preset.ts"
+        },
+        {
+          "path": "files/src/audience-rank.vitest.ts",
+          "target": "src/audience-rank.test.ts",
+          "when": {
+            "testing": true
+          }
         }
       ]
     }

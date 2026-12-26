@@ -41,6 +41,7 @@ This module declares no environment variables.
 
 Files:
 - `@queue/providers/cloudflare.ts`
+- `@queue/providers/cloudflare.test.ts`
 
 ## Patches it applies
 

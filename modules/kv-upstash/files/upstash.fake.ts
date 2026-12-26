@@ -1,7 +1,6 @@
 import type { UpstashRedisClient } from "./upstash";
 
-// The Redis stand-in behind `upstash.test.ts` and `upstash.contract.vitest.ts`. Repo-only:
-// the descriptor does not list it.
+// The Redis stand-in behind `upstash.test.ts`.
 
 export interface Call {
   args: unknown[];

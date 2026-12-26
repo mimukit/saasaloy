@@ -15,7 +15,7 @@ This project records one testing mode in `saasaloy.json`, under `testing.mode`. 
 
 The marked block under "Testing Instructions" in the root `AGENTS.md` states the same mode. Change the mode with `saasaloy testing <off|tests-after|tdd>`, never by editing either file. The command rewrites `saasaloy.json` and the block together. `saasaloy testing` with no argument prints the mode.
 
-Turning testing on also brings in the tests the installed modules ship, such as `apps/api/src/routes/auth.test.ts`. Turning it off deletes nothing.
+Turning testing on also brings in the tests the installed modules ship: a unit test beside each logic file, a route test for the api routes, and the `db:check` that fails `pnpm test` when a table changed without a migration. When you change a module's code on purpose, change its test in the same commit. A test you wrote at a path where a module later ships one stays yours, and `saasaloy update` names it. Turning testing off deletes nothing.
 
 ## The TDD loop
 

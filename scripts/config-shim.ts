@@ -38,7 +38,9 @@ function filesIn(dir: string): string[] {
   }
   return readdirSync(dir)
     .toSorted()
-    .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
+    .filter(
+      (name) => name.endsWith(".ts") && !/\.(?:test|vitest)\.ts$/.test(name)
+    )
     .map((name) => join(dir, name));
 }
 

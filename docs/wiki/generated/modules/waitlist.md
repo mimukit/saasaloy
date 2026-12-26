@@ -43,6 +43,7 @@ pnpm install
 
 Files:
 - `@api/routes/waitlist.ts`
+- `@api/routes/waitlist.test.ts`
 - `@db/schema/waitlist.ts`
 - `@validators/waitlist.ts`
 - `@ui/blocks/waitlist.tsx`
