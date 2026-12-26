@@ -213,6 +213,44 @@ describe(planApply, () => {
       expect(manifest.pendingMerges).toStrictEqual([PATH]);
     });
 
+    it.each([".gitignore", "AGENTS.md"])(
+      "both sides with no base: appends the render to the owner's %s, once",
+      async (path) => {
+        const first = await planSides({
+          mine: "ours",
+          path,
+          theirs: "theirs\n",
+        });
+        const second = await planSides({
+          mine: "ours\n\ntheirs\n",
+          path,
+          theirs: "theirs\n",
+        });
+
+        expect(first.result).toMatchObject({
+          after: "ours\n\ntheirs\n",
+          conflicts: 0,
+          kind: "both-no-base",
+        });
+        expect(first.manifest.files[path]?.hash).toBe(hashContent("theirs\n"));
+        expect(second.result.after).toBe("ours\n\ntheirs\n");
+      }
+    );
+
+    it("merges a later release into an appended AGENTS.md with no conflict", async () => {
+      const { result } = await planSides({
+        base: LINES,
+        mine: `ours\n\n${LINES}`,
+        path: "AGENTS.md",
+        theirs: LINES.replace("three", "THREE"),
+      });
+
+      expect(result).toMatchObject({
+        after: `ours\n\n${LINES.replace("three", "THREE")}`,
+        kind: "clean",
+      });
+    });
+
     it("both sides with no base: a `once` path is left as it is", async () => {
       const mine = "the owner's file\n";
       const { result, manifest } = await planSides({

@@ -244,6 +244,9 @@ export async function initGitRepo(
 /** The subject of the scaffold's first commit (plan 0109). */
 export const INITIAL_COMMIT = "chore(repo): initial commit";
 
+/** The subject init proposes in a repository that already has its own history. */
+const SCAFFOLD_COMMIT = "chore(repo): add the saasaloy scaffold";
+
 async function gitConfigValue(cwd: string, key: string): Promise<string> {
   const result = await run("git", ["config", "--get", key], cwd);
   return result.ok ? (result.stdout ?? "").trim() : "";
@@ -458,9 +461,11 @@ async function initProject(opts: InitOptions): Promise<number> {
   // Before the install: husky's `prepare` script runs during `pnpm install` and needs a
   // repository to install its hooks into.
   let gitCreated = false;
+  let insideRepo = false;
   if (!noGit) {
     const git = await initGitRepo(target);
     gitCreated = git.created;
+    insideRepo = !git.created && git.message === undefined;
     if (git.created) {
       logger.step(`Initialized a git repository ${pc.dim("(git init)")}.`);
     } else if (git.message) {
@@ -553,11 +558,12 @@ async function initProject(opts: InitOptions): Promise<number> {
   }
 
   // Write each service's `.env` from the key list's local defaults, so `pnpm check` and
-  // `pnpm dev` pass with no env step (plan 0109). Only in a repository init made: the
-  // script finds the project root through git. A failure is a warning, because the
-  // scaffold is complete and the command is the one step left to run by hand.
+  // `pnpm dev` pass with no env step (plan 0109). The script finds the project root from
+  // `pnpm-workspace.yaml`, so it runs inside another repository and with no repository. A
+  // failure is a warning, because the scaffold is complete and the command is the one step
+  // left to run by hand.
   let envWritten = false;
-  if (installed && gitCreated) {
+  if (installed) {
     const envSetup = await run("pnpm", ["env:setup"], target);
     envWritten = envSetup.ok;
     if (envSetup.ok) {
@@ -603,6 +609,9 @@ async function initProject(opts: InitOptions): Promise<number> {
     envWritten
       ? null
       : `${"pnpm env:setup".padEnd(22)}${pc.dim("# write each service's .env")}`,
+    // `saasaloy add` refuses to merge a file with uncommitted changes, and init leaves an
+    // existing repository's history to its owner.
+    insideRepo ? `git add . && git commit -m "${SCAFFOLD_COMMIT}"` : null,
     `${"/saasaloy-setup".padEnd(22)}${pc.dim("# the interview; it starts the build")}`,
   ]
     .filter((line): line is string => line !== null)
@@ -646,9 +655,11 @@ async function scaffold(
   testingMode: TestingMode
 ): Promise<number | undefined> {
   const s = spinner();
+  let conflicts: string[] = [];
   s.start(`Scaffolding ${pc.cyan(projectName)}`);
   try {
-    await scaffoldProject({ projectName, target, testingMode });
+    const report = await scaffoldProject({ projectName, target, testingMode });
+    conflicts = report.lines.filter((line) => line.startsWith("conflict  "));
   } catch (error) {
     s.stop(pc.red(`Couldn't scaffold ${projectName}`));
     cancel(errorMessage(error));
@@ -657,5 +668,8 @@ async function scaffold(
   s.stop(
     `Scaffolded ${pc.cyan(projectName)} ${pc.dim("(apps/web · packages/ui · packages/tsconfig)")}`
   );
+  for (const line of conflicts) {
+    logger.warn(`${line} — resolve the conflict markers in this file.`);
+  }
   return undefined;
 }
