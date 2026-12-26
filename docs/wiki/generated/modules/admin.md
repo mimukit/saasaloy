@@ -41,7 +41,7 @@ pnpm install
 
 ## Files and workspaces it writes
 
-- Workspace `apps/admin`, 40 files.
+- Workspace `apps/admin`, 41 files.
   - Alias `@admin` points at `apps/admin/src`.
 Files:
 - `@config/sections/admin.ts`
@@ -59,6 +59,7 @@ Files:
 - `@api/routes/admin-members.ts`
 - `@api/routes/admin-audit.ts`
 - `@api/lib/members.ts`
+- `@api/lib/contact.ts`
 - `@api/lib/record-search.ts`
 - `@api/lib/audit-query.ts`
 - `@api/routes/admin-members.test.ts`
@@ -397,6 +398,14 @@ The `shell` module writes the UI kit this app uses into `packages/ui/src/{compon
 - `UsersError` is the worked example of a route overriding the router's default error screen.
 
 Copy that split when you add a screen: **the route owns the state and the data, the blocks own the pixels.**
+
+##### Name an account by its contact
+
+`auth-phone` writes the placeholder email `<digits>@phone.invalid` for a phone sign-up. Never print `user.email` as it is. Call `contactOf(email)` from `@admin/lib/contact`: it returns `+<digits>` for a placeholder and the email otherwise. `placeholderPhone(email)` returns the phone or `null`, for a label that reads "Phone" or "Email". The Users, Members and Activity pages, the account menu and the access-denied screen use it, and so do the `payment`, `teams`, `multitenant` and `auth-phone` screens.
+
+`admin` writes the same file to `apps/api/src/lib/contact.ts`, for a search endpoint that returns a `title` or `subtitle`. The copy in `apps/admin` is written once, so a project may add its own naming helpers to it and `saasaloy update` keeps them. The file imports nothing and works with no `auth-phone` installed. `searchUsers` matches a query of `+<digits>` against the placeholder too, so the phone a screen shows also finds the account.
+
+`initialsOf` from `@repo/ui/lib/shell/initials` gives the last two digits of a name that is a phone number.
 
 #### The gate: a session is never enough
 

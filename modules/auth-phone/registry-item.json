@@ -334,13 +334,6 @@
       }
     },
     {
-      "path": "files/admin/lib/contact.ts",
-      "target": "@admin/lib/contact.ts",
-      "when": {
-        "installed": ["admin"]
-      }
-    },
-    {
       "path": "files/admin/routes/login-codes.tsx",
       "target": "@admin/routes/login-codes.tsx",
       "when": {

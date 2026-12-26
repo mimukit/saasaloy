@@ -189,6 +189,36 @@ describe("GET /admin/users/search", () => {
     expect(plain.results).toHaveLength(Math.min(all.results.length, 5));
   });
 
+  it("shows a phone sign-up by its phone, and finds it by that text", async () => {
+    const now = new Date();
+    await database.db.insert(users).values({
+      createdAt: now,
+      email: "12025550777@phone.invalid",
+      emailVerified: false,
+      id: "search-phone",
+      name: "Phone Shopper",
+      updatedAt: now,
+    });
+    const cookie = await adminCookie();
+    const answers = await Promise.all(
+      ["Phone Shopper", "+12025550777", "+1202555", "12025550777"].map(
+        async (text) => {
+          const res = await search(`?q=${encodeURIComponent(text)}`, cookie);
+          return (await res.json()) as SearchBody;
+        }
+      )
+    );
+
+    for (const body of answers) {
+      expect(body.results).toContainEqual({
+        id: "search-phone",
+        title: "Phone Shopper",
+        subtitle: "+12025550777",
+        to: "/users?user=search-phone",
+      });
+    }
+  });
+
   it("matches a typed % only as a literal %", async () => {
     await percentUsers();
     const res = await search("?q=%25", await adminCookie());

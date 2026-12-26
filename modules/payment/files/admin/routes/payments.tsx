@@ -55,6 +55,7 @@ import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 
 import { paymentsSearchExtension } from "@admin/extend/payments";
 import { api } from "@admin/lib/api";
+import { contactOf } from "@admin/lib/contact";
 
 // The Payments screen at `/payments`, shipped by `modules/payment`. The router plugin wires
 // it from the path, and the module's `admin.nav` row adds the "Payments" row under Manage.
@@ -430,7 +431,8 @@ const SETTLED_COLUMNS: readonly DataTableColumn<Payment>[] = [
 
 /** One line of the history, in words a staff member reads without the status machine. */
 function describeEvent(event: PaymentEvent, provider: string): string {
-  const by = event.actorEmail === null ? "" : ` by ${event.actorEmail}`;
+  const by =
+    event.actorEmail === null ? "" : ` by ${contactOf(event.actorEmail)}`;
   if (event.fromStatus === null) {
     return `Created, ${event.toStatus}`;
   }
@@ -832,7 +834,10 @@ function PaymentDetailView({
     items: [
       { label: "Provider", value: payment.provider },
       { label: "Reference", value: reference(payment) },
-      { label: "User", value: payment.userEmail },
+      {
+        label: "User",
+        value: payment.userEmail === null ? null : contactOf(payment.userEmail),
+      },
       {
         label: "Payment ID",
         value: (
@@ -905,7 +910,12 @@ function PaymentDetailView({
             ),
         },
         ...(isSuccessful
-          ? [{ label: "Confirmed by", value: confirmedBy ?? null }]
+          ? [
+              {
+                label: "Confirmed by",
+                value: confirmedBy ? contactOf(confirmedBy) : null,
+              },
+            ]
           : []),
       ];
 

@@ -37,6 +37,7 @@ import { rootWrappers } from "@admin/extend/root";
 import type { AdminSession } from "@admin/lib/auth";
 import { API_CREDENTIALS, API_HEADERS } from "@admin/lib/api";
 import { apiBaseUrl } from "@admin/lib/auth";
+import { contactOf } from "@admin/lib/contact";
 import { navCountQuery } from "@admin/lib/nav-count";
 
 // The router and session side of the shell. The layout itself lives in @repo/ui as
@@ -243,7 +244,8 @@ export function AppShell({
   // The page path a record screen sets through `usePageTrail`; unset, the shell derives it.
   const [trail, setTrail] = useState<readonly PageTrailStep[] | undefined>();
 
-  const name = session.user.name || session.user.email;
+  const contact = contactOf(session.user.email);
+  const name = session.user.name || contact;
 
   // A settings page sits in the Settings frame, and its path reads "Settings / <page>".
   const settings = settingsFor(pathname);
@@ -276,7 +278,7 @@ export function AppShell({
           link={ShellNavLink}
           account={{
             name,
-            email: session.user.email,
+            email: contact,
             initials: initialsOf(name),
           }}
           signOut={signOut}

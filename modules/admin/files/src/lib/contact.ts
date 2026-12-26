@@ -3,8 +3,12 @@
 // placeholder as a real address, so a screen names the account by its phone instead.
 //
 // Pure, and it imports nothing: `admin` can be installed without `auth-phone`, so the
-// `.invalid` rule lives here and not in an import from it. `auth-phone` ships this file
-// while issue #294 has not landed; #294 then owns it and uses it on the other screens.
+// `.invalid` rule lives here and not in an import from it. `admin` writes this file twice,
+// to `apps/admin/src/lib` for the screens and to `apps/api/src/lib` for the palette's user
+// search, because the api cannot import from the admin app. Change both copies together.
+//
+// The copy in `apps/admin` is written once: `saasaloy update` keeps a file that is there, so
+// a project may add its own naming helpers to it. Keep `contactOf` and `placeholderPhone`.
 
 const PHONE_PLACEHOLDER = /^(\d+)@phone\.invalid$/;
 
