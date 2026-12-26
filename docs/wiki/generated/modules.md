@@ -101,7 +101,7 @@ waitlist (feature): depends on api, database, validators
 | [`payment-manual`](modules/payment-manual.md) | provider | money | A payment provider for bKash, Nagad, Rocket and bank transfers that staff confirm by hand. |
 | [`payment-sslcommerz`](modules/payment-sslcommerz.md) | provider | money | A payment provider on the SSLCOMMERZ hosted checkout for cards and wallets in Bangladesh; needs an SSLCOMMERZ store. |
 | [`queue`](modules/queue.md) | capability | scale | Background jobs and schedules in a packages/queue workspace, with a cron matcher and the provider registry. |
-| [`queue-cloudflare`](modules/queue-cloudflare.md) | provider | scale | A queue provider on Cloudflare Queues, which needs a paid Workers plan. |
+| [`queue-cloudflare`](modules/queue-cloudflare.md) | provider | scale | A queue provider on Cloudflare Queues, which the Workers Free plan includes. |
 | [`queue-memory`](modules/queue-memory.md) | provider | scale | A queue provider that runs jobs in-process, with no binding and no env var. |
 | [`ratelimit`](modules/ratelimit.md) | feature | scale | Per-route rate limit middleware with named policies and a 429 carrying Retry-After, on kv. |
 | [`shell`](modules/shell.md) | capability | mvp | The frame, primitives and blocks every signed-in SPA renders: layout, nav, user menu, theme toggle, data table and the coss primitive set under @repo/ui/*/shell. |
