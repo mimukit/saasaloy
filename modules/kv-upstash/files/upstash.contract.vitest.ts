@@ -1,0 +1,109 @@
+import { afterEach, beforeEach, describe, vi } from "vitest";
+import { kvContract } from "../testing/contract";
+import type { KvVendorFailure } from "../testing/contract";
+import { upstash } from "./upstash";
+import { fake } from "./upstash.fake";
+
+function answer(
+  code: KvVendorFailure["code"],
+  providerCode: string,
+  message: string,
+  retryable: boolean
+): KvVendorFailure {
+  return {
+    code,
+    error: new Error(message),
+    name: message,
+    providerCode,
+    retryable,
+  };
+}
+
+function transport(error: Error, providerCode?: string): KvVendorFailure {
+  return {
+    code: "provider_error",
+    error,
+    name: `${error.name}: ${error.message}`,
+    ...(providerCode === undefined ? {} : { providerCode }),
+    retryable: true,
+  };
+}
+
+function named(name: string, message: string): Error {
+  return Object.assign(new Error(message), { name });
+}
+
+const REQUEST = "Upstash Redis request failed:";
+
+const RECORDED: KvVendorFailure[] = [
+  answer("provider_error", "401", `${REQUEST} 401 Unauthorized`, false),
+  answer("provider_error", "403", `${REQUEST} 403 Forbidden`, false),
+  answer(
+    "rate_limited",
+    "429",
+    `${REQUEST} 429 max daily request limit exceeded`,
+    true
+  ),
+  answer("too_large", "413", `${REQUEST} 413 Payload Too Large`, false),
+  answer(
+    "too_large",
+    "ERR",
+    "ERR max request size exceeded, limit is 10485760 bytes",
+    false
+  ),
+  answer("provider_error", "500", `${REQUEST} 500 Internal Server Error`, true),
+  answer("provider_error", "503", `${REQUEST} 503 Service Unavailable`, true),
+  answer(
+    "provider_error",
+    "WRONGTYPE",
+    "WRONGTYPE Operation against a key holding the wrong kind of value",
+    false
+  ),
+  transport(
+    Object.assign(new TypeError("fetch failed"), {
+      cause: Object.assign(new Error("getaddrinfo ENOTFOUND x.upstash.io"), {
+        code: "ENOTFOUND",
+      }),
+    }),
+    "ENOTFOUND"
+  ),
+  transport(new TypeError("fetch failed"), "TypeError"),
+  transport(named("TimeoutError", "The operation timed out."), "TimeoutError"),
+  transport(named("AbortError", "This operation was aborted"), "AbortError"),
+  transport(new Error("socket hang up")),
+  transport(new Error("internal error; reference = cq2s681jn930r5ntghpjcfu3")),
+];
+
+/** One client for each env the suite opens, because the client is where the keys live. */
+function provider() {
+  return upstash({ client: fake() });
+}
+
+describe("the upstash kv provider", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  kvContract("upstash", provider, {
+    advance: (seconds) => {
+      vi.setSystemTime(Date.now() + seconds * 1000);
+    },
+    failures: {
+      recorded: RECORDED,
+      subject: (error) => {
+        const fail = async () => {
+          throw error;
+        };
+        return {
+          provider: upstash({
+            client: { del: fail, eval: fail, get: fail, scan: fail, set: fail },
+          }),
+        };
+      },
+    },
+  });
+});

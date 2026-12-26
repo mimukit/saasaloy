@@ -463,6 +463,7 @@ export function upstash(): KvProvider {
   return {
     name: "upstash",       // the value KV_PROVIDER must hold to select this provider
     minTtlSeconds: 0,      // the shortest TTL this store accepts, in seconds
+    // maxValueBytes: …,   // only when the store takes less than the core's 25 MiB
     async get(env: KvEnv, key: string): Promise<string | null> { /* … */ },
     async set(env: KvEnv, key: string, value: string, options: KvSetOptions) { /* … */ },
     async delete(env: KvEnv, key: string): Promise<void> { /* … */ },
@@ -473,22 +474,26 @@ export function upstash(): KvProvider {
 }
 ```
 
-Six contract points that are easy to get wrong, and this capability's core does more for you than
+Eight contract points that are easy to get wrong, and this capability's core does more for you than
 `email`'s does:
 
 - **You store strings, and nothing else.** The core owns `JSON.stringify` / `JSON.parse`, the
-  25 MiB `too_large` check, the 512-byte key check and the namespace rules. Don't re-encode, don't
+  `too_large` check, the 512-byte key check and the namespace rules. Don't re-encode, don't
   re-measure, and don't build a key. `set` hands you a string that has already passed every check.
 - **`minTtlSeconds` is a declaration, not a clamp.** The core compares against it and throws
   `invalid_ttl` before you are called. Never round a TTL up yourself: the whole point of the floor
   is that the same call cannot expire at a different time on a different provider with nothing in
   the logs to say so. `options.ttlSeconds` arrives either absent or already legal.
+- **`maxValueBytes` is optional, and only lowers the limit.** The core refuses a value over it, or over
+  25 MiB when it is absent, before you are called. Map a size the store itself refuses to `too_large` too.
 - **A miss returns `null` from `get`. It is not an error.** `delete` on an absent key succeeds.
 - **`list` must page with a real cursor.** Return `{ keys, cursor, complete }`, where `cursor` is
   present exactly when `complete` is false and is **opaque** to the caller — pass through the
-  vendor's own token, or base64 something of your own. A `list` shipped without a paging test is a
-  `list` nobody has ever run past page one; `modules/kv-memory/files/memory.test.ts` pages 2,500
-  keys for that reason.
+  vendor's own token, or base64 something of your own.
+- **`prefix` is the start of the whole stored key, and `limit` is a hint.** Never put `KV_KEY_PREFIX`
+  in front of `prefix`: the caller built it with `client.key()`. Cap a `limit` over the vendor's
+  maximum instead of passing on a refusal. A store shared with other projects keeps `list({})` inside
+  `KV_KEY_PREFIX`.
 - **`consume` receives a resolved `Policy`, and a refusal is a value.** The core looks the policy
   name up in the table and throws `not_supported` for an unregistered one, so you never do that
   lookup. Return `{ success: false }` when the budget is spent — never throw. `remaining` and
@@ -498,6 +503,13 @@ Six contract points that are easy to get wrong, and this capability's core does 
 - **Omit `consume` entirely if the store cannot count.** The core then throws `not_supported`
   naming the provider, on the first call rather than at construction. A stub returning
   `{ success: true }` is worse than no method: it silently disables every rate limit in the project.
+
+**Run the shared suite.** `kvContract(name, makeProvider, options)` in
+`modules/kv/files/src/testing/contract.ts` holds the cases every provider passes. Add
+`files/<provider>.contract.vitest.ts` that calls it with a fake binding or client and the recorded
+vendor failures, plus a one-line shim at `modules/kv-<provider>/testing/contract.ts`. `pnpm test:tooling`
+runs it. Keep `files/<provider>.test.ts` for facts about your vendor alone.
+`modules/kv-upstash/files/upstash.contract.vitest.ts` is the example for an HTTP provider.
 
 Failure codes are `invalid_key`, `invalid_ttl`, `too_large`, `rate_limited`, `not_supported` and
 `provider_error`; the first three are usually the core's. Map the vendor's own code onto one, keep

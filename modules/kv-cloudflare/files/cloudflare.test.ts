@@ -3,9 +3,9 @@
 // `pnpm test:modules`.
 //
 // There is no Cloudflare account in the loop. What is worth checking here is the part
-// that is ours: which binding name each call reaches for, how a `list` page is mapped
-// onto `KvListResult`, and how a KV status becomes a `KvError` code. `../provider`
-// resolves through the shim beside this module to the real contract.
+// that is ours: which binding name each call reaches for and how a `list` page is mapped
+// onto `KvListResult`. `cloudflare.contract.vitest.ts` runs the cases every provider
+// shares, the status mapping included. `../provider` resolves through the shim beside this module to the real contract.
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -161,43 +161,6 @@ describe("cloudflare kv provider", () => {
         assert.ok(error instanceof KvError);
         assert.equal(error.code, "not_supported");
         assert.match(error.message, /10 or 60/);
-        return true;
-      }
-    );
-  });
-
-  it("maps a KV status onto a code, and keeps the raw one", async () => {
-    const failing = {
-      KV: {
-        get: () =>
-          Promise.reject(new Error("KV GET failed: 429 Too Many Requests")),
-      },
-    } as unknown as KvEnv;
-
-    await assert.rejects(
-      () => cloudflare().get(failing, "k"),
-      (error: unknown) => {
-        assert.ok(error instanceof KvError);
-        assert.equal(error.code, "rate_limited");
-        assert.equal(error.providerCode, "429");
-        assert.equal(error.retryable, true);
-        return true;
-      }
-    );
-  });
-
-  it("treats an unrecognized failure as non-retryable", async () => {
-    const failing = {
-      KV: { get: () => Promise.reject(new Error("something odd")) },
-    } as unknown as KvEnv;
-
-    await assert.rejects(
-      () => cloudflare().get(failing, "k"),
-      (error: unknown) => {
-        assert.ok(error instanceof KvError);
-        assert.equal(error.code, "provider_error");
-        assert.equal(error.providerCode, undefined);
-        assert.equal(error.retryable, false);
         return true;
       }
     );

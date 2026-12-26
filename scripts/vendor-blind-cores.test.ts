@@ -35,6 +35,13 @@ const TYPE_ONLY_SPECS: Readonly<Record<string, string>> = {
 const WORKERS_TYPES =
   /\b(?:KVNamespace|R2Bucket|R2Object|D1Database|DurableObjectNamespace|DurableObjectState|Fetcher|MessageBatch|ExecutionContext|ScheduledController|Hyperdrive|SendEmail|AnalyticsEngineDataset)\b|\bQueue\s*</;
 
+/**
+ * A core's provider contract suite registers its cases with Vitest, the runner every
+ * project's root holds (plan 0080). It ships only while testing is on, and no runtime file
+ * may import it, so the core still loads nothing at runtime.
+ */
+const CONTRACT_SUITE = /(?:^|\/)src\/testing\/[^/]+\.ts$/;
+
 interface Manifest {
   dependencies?: Record<string, string>;
 }
@@ -79,10 +86,19 @@ function sourceProblems(path: string, text: string): string[] {
   const problems: string[] = [];
   for (const found of sourceImports(text)) {
     const { specifier } = found;
+    if (!test && /^\.\.?\/(?:.*\/)?testing\//.test(specifier)) {
+      problems.push(
+        `${path}:${found.where}: the contract suite in src/testing/ ships only while testing is on; import it from a test file`
+      );
+      continue;
+    }
     if (specifier.startsWith(".") || specifier.startsWith("@repo/")) {
       continue;
     }
     if (test && specifier.startsWith("node:")) {
+      continue;
+    }
+    if (specifier === "vitest" && CONTRACT_SUITE.test(path)) {
       continue;
     }
     if (specOf(specifier) !== undefined) {
@@ -136,6 +152,25 @@ describe("sourceProblems", () => {
     );
     assert.equal(
       sourceProblems("src/a.ts", `import { it } from "node:test";`).length,
+      1
+    );
+  });
+
+  it("lets a contract suite under src/testing/ import vitest, and no other file", () => {
+    const text = `import { it } from "vitest";`;
+    assert.deepEqual(sourceProblems("src/testing/contract.ts", text), []);
+    assert.equal(sourceProblems("src/define.ts", text).length, 1);
+    assert.equal(
+      sourceProblems("src/testing/contract.ts", `import Stripe from "stripe";`)
+        .length,
+      1
+    );
+  });
+
+  it("rejects a runtime file that imports the contract suite", () => {
+    assert.equal(
+      sourceProblems("src/a.ts", `import { x } from "./testing/contract";`)
+        .length,
       1
     );
   });
