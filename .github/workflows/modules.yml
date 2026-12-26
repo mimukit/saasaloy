@@ -7,7 +7,8 @@
 # `fullScaffolds()`, so modules that conflict land in separate projects, and the `plan`
 # job hands their names to a matrix, one project per job. Each project runs `pnpm check`
 # with testing on, so the `*.vitest.ts` files of the modules it holds run as its tests.
-# `scripts/modules-workflow.test.ts` fails when a module directory is in no project.
+# `scripts/modules-workflow.test.ts` fails when a module directory is in no project. This is
+# the nightly full run of plan 0080 (#245), and the `e2e` job below is its browser half.
 #
 # It runs on a schedule, not on a push, for the reason smoke.yml gives: each project
 # installs from the npm registry, and a registry outage must not turn an unrelated push
@@ -118,6 +119,63 @@ jobs:
           else
             node scripts/scaffold-check.ts --all "--project=$PROJECT"
           fi
+
+  # Every journey spec the modules ship, in a real browser against one project that holds them
+  # all. `e2e.yml` runs the core flows on a pull request; the whole set takes too long there.
+  e2e:
+    name: e2e
+    if: inputs.modules == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Cache the Chromium download
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('modules/e2e/files/package.json') }}
+
+      - name: Install the browser's system libraries
+        run: pnpm exec playwright install-deps chromium
+
+      - name: Run every journey
+        run: pnpm verify:e2e
+        env:
+          E2E_DATABASE_SERVER: postgres://postgres:postgres@127.0.0.1:5432/postgres
+          E2E_DB_SETUP_ARGS: --server
+
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            .dev/playground/packages/e2e/playwright-report
+            .dev/playground/packages/e2e/test-results
+          retention-days: 7
 
   # The template's and the module descriptors' pinned dependencies against the npm
   # registry. Read-only: it reports a stale pin and changes nothing.
