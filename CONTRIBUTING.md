@@ -245,7 +245,7 @@ pnpm play:down                  # stop the dev servers play:up started
 
 The presets live in `scripts/play-presets.json`: a module list and an `env` map each. `full` is every module with a local provider, so it needs no vendor account and no network. `BETTER_AUTH_SECRET` stays unset, and Better Auth then uses its dev key on the loopback `BETTER_AUTH_URL`. Sign in as `superadmin@example.test`, `admin@example.test` or `member@example.test` with the password `saasaloy-dev-password`; `banned@example.test` is refused.
 
-`play:up` gives this checkout its own Compose project (`playground-<hash>`), removes that project's container and named volume, and refuses when another Postgres answers on 5432. Remove the container when you are done with `docker compose --project-name playground-<hash> down --volumes`, using the name `docker ps` shows.
+`play:up` gives this checkout its own Compose project (`playground-<hash>`), removes that project's container and named volume, and refuses when another Postgres answers on 5432. Remove the container when you are done with `docker compose --project-name playground-<hash> down --volumes`, using the name `docker ps` shows. Where another Postgres holds 5432, set `PLAY_DATABASE_SERVER` to a connection string with CREATEDB rights, and `play:up` replaces the playground database on that server instead of starting a container.
 
 A module can ship `modules/<name>/smoke.ts`, beside its descriptor. It is never copied into a project. It drives the api over HTTP only, and it uses the helper in `scripts/smoke.ts`, which signs a seeded user in on the client (`/auth`) or admin (`/admin/auth`) surface, keeps the cookie, and prints one `PASS` or `FAIL` line per check. `pnpm play:smoke` runs the script of every installed module in install order, prints the total, and exits 1 on any failure. Run it on a fresh seed.
 
@@ -486,6 +486,7 @@ repo's own workspace deps (root, `packages/cli`) stay on `pnpm outdated` / `pnpm
 | `pnpm deps:check` | read-only drift report, run by the scheduled `modules` workflow; non-zero exit iff a default `deps:update` would change something |
 | `pnpm deps:verify` | `verify-pins` → `play:init` (which runs `git init` and installs) → build → lint → `verify-css` → typecheck the generated project (post-update gate) |
 | `pnpm verify:a11y` | axe, overflow, reduced-motion, skip-link, island and metadata checks over the built playground at four widths in both themes (by hand, and nightly in `smoke.yml`) |
+| `pnpm verify:a11y:admin` | axe over every page of the signed-in, seeded admin, with a detail panel, a dialog and an empty state, at two widths in both themes (by hand, and nightly in `smoke.yml`) |
 | `pnpm verify:e2e` | scaffolds a clean playground with the `e2e` module and runs its Playwright suite against the running apps on Postgres (by hand, and in `e2e.yml` on a path filter) |
 
 `verify-css` (`scripts/verify-css.ts`) covers the one template break that `build` and
@@ -545,6 +546,17 @@ pnpm verify:a11y
 ```
 
 The `a11y` job in `.github/workflows/smoke.yml` runs the same steps every night.
+
+`verify-a11y-admin` (`scripts/verify-a11y-admin.ts`, run with `pnpm verify:a11y:admin`) runs the same axe engine and tags over the admin app. It is a script of its own because the landing page is a folder of static files, and the admin needs an api, a seeded database and a session. It signs in as the seeded superadmin and scans every route in the playground's generated route tree at 360 and 1280 px in both themes, so a module that adds a page needs no edit here. On each page it also opens the first dialog and the first record, and it scans `/users` with no rows. A `serious` or `critical` finding fails the run and prints the page, the rule and the element, and so does a page that answers an api error or never loads.
+
+```sh
+pnpm play:up
+pnpm exec playwright install chromium   # once per machine
+pnpm verify:a11y:admin                  # about 40 s
+pnpm play:down
+```
+
+A finding you decide to keep goes in `ACCEPTED` in the script, with its page, rule, element and a reason. An entry that matches nothing fails the run, so delete it with the fix. The `a11y-admin` job in `smoke.yml` runs these steps every night.
 
 `verify-e2e` (`scripts/verify-e2e.ts`, run with `pnpm verify:e2e`) is the gate for the **`e2e` module**. It runs `play:reset`, adds the driver plus `auth`, `admin`, `waitlist` and `e2e` through the local-registry shim, places the waitlist form the way a project owner would, writes every service's `.env` from the example's local defaults, generates the migrations, downloads Chromium, lints and typechecks `packages/e2e` in the project, and runs `pnpm e2e`. The suite migrates and seeds the database, starts the apps, signs the seeded superadmin in, submits the waitlist form and checks that a guarded route refuses an anonymous caller.
 
