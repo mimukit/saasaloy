@@ -12,7 +12,8 @@
 //   1. build the CLI;
 //   2. `saasaloy init` with testing on, which installs, writes the env files and makes
 //      the git repository;
-//   3. `saasaloy add` the Validate and MVP modules on `database-postgres`, in one call;
+//   3. `saasaloy add` the Validate and MVP modules on `database-postgres`, and `ci`, in one
+//      call;
 //   4. install, generate the migrations, set up the database, write the env files,
 //      filling each key with no default the way the build skill does;
 //   5. `pnpm check`: typecheck, lint, test and build.
@@ -82,6 +83,13 @@ export const MVP_MODULES = [
   "api-keys-user",
 ] as const;
 
+/**
+ * What a run checks by default: `MVP_MODULES` and `ci`, so the files `ci` ships go through a
+ * project's lint, typecheck and format. `ci` stays out of `MVP_MODULES`, because the agent
+ * benchmark builds its golden base from that list.
+ */
+export const DEFAULT_MODULES = [...MVP_MODULES, "ci"] as const;
+
 /** The testing mode the build sets, so the module route tests ship and run. */
 const TESTING_FLAG = "--testing=tests-after";
 
@@ -91,7 +99,7 @@ const INSTALL = ["install", "--no-frozen-lockfile"] as const;
 export interface CheckOptions {
   /** Leave `.dev/scaffold-check/` in place after a green run. */
   keep: boolean;
-  /** Check every module in `modules/`, not only `MVP_MODULES`. */
+  /** Check every module in `modules/`, not only `DEFAULT_MODULES`. */
   all: boolean;
   /** Check the named modules and their dependencies, from `--modules=a,b`. */
   modules: string[] | undefined;
@@ -217,7 +225,7 @@ export function plannedProjects(
   } else if (options.all) {
     projects = fullScaffolds(registry);
   } else {
-    projects = [{ modules: [...MVP_MODULES], name: projectName }];
+    projects = [{ modules: [...DEFAULT_MODULES], name: projectName }];
   }
   if (options.project === undefined) {
     return projects;

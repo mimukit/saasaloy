@@ -23,6 +23,7 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { ModuleEntry } from "./release-smoke.ts";
 import {
+  DEFAULT_MODULES,
   MVP_MODULES,
   StepError,
   dbSetupArgs,
@@ -182,8 +183,17 @@ describe("plannedProjects", () => {
 
   it("plans the one MVP project by default", () => {
     assert.deepEqual(plannedProjects(registry, none), [
-      { modules: [...MVP_MODULES], name: "mvp" },
+      { modules: [...DEFAULT_MODULES], name: "mvp" },
     ]);
+  });
+
+  it("checks `ci` by default, and keeps it out of the benchmark's MVP set", () => {
+    assert.deepEqual(
+      DEFAULT_MODULES.filter(
+        (name) => !(MVP_MODULES as readonly string[]).includes(name)
+      ),
+      ["ci"]
+    );
   });
 
   it("puts conflicting modules in separate projects under --all", () => {
