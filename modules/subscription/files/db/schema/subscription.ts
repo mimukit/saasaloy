@@ -153,6 +153,8 @@ export const subscriptionRenewals = pgTable(
     reason: text("reason"),
     /** open | closed | applied | refused. */
     status: text("status").notNull(),
+    /** Set under the row lock when the payer sends a transaction id. */
+    submittedAt: timestamptz("submitted_at"),
     subscriptionId: text("subscription_id")
       .notNull()
       .references(() => subscriptions.id),

@@ -1,7 +1,7 @@
 import {
   SUBSCRIPTION_EVENT_JOB,
   SubscriptionError,
-  assertNoPaymentInReview,
+  assertPlanChange,
   assertSubject,
   createSubscription,
   currentSubscription,
@@ -130,6 +130,11 @@ export const subscriptionRoute = new Hono<{
             "invalid_request",
             `Already subscribed to "${live.plan}". Change or cancel it through the subscription portal (POST /subscription/portal) — a second live subscription is not supported.`
           );
+        }
+
+        // A locked subscriber is not live here, and still has a row with rules of its own.
+        if (client.renewsByPayment) {
+          await assertPlanChange(store, subject, planId);
         }
 
         const result = await client.createCheckout(host, {
@@ -378,9 +383,7 @@ export const subscriptionRoute = new Hono<{
         // does not touch — the trial above all.
         const current = await currentSubscription(store, subject);
 
-        if (current) {
-          await assertNoPaymentInReview(store, current);
-        }
+        await assertPlanChange(store, subject, planId);
 
         const result = await client.changePlan(host, {
           cancelUrl,

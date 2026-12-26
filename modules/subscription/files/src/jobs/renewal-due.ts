@@ -51,16 +51,22 @@ export async function runRenewalDue(
 ): Promise<RenewalDueResult> {
   const result: RenewalDueResult = { due: 0, settled: 0 };
   const errors: unknown[] = [];
+  // A row whose payment could not be applied is left out of the second pass. It is paid, so
+  // marking it due, or ending it, would be wrong.
+  const failed = new Set<string>();
   const attempt = async (work: () => Promise<void>) => {
     try {
       await work();
+      return true;
     } catch (error) {
       errors.push(error);
+      return false;
     }
   };
 
   for (const { payment, renewalId } of await db.unsettledRenewals()) {
-    await attempt(async () => {
+    let subscriptionId: string | undefined;
+    const settled = await attempt(async () => {
       if (payment.status !== "successful") {
         await db.updateRenewal(renewalId, ["open"], {
           paymentId: payment.id,
@@ -70,6 +76,7 @@ export async function runRenewalDue(
         return;
       }
       const renewal = await db.findRenewal(renewalId);
+      subscriptionId = renewal?.subscriptionId;
       const row =
         renewal && (await db.findSubscription(renewal.subscriptionId));
       if (row) {
@@ -82,6 +89,9 @@ export async function runRenewalDue(
         result.settled += applied ? 1 : 0;
       }
     });
+    if (!settled && subscriptionId !== undefined) {
+      failed.add(subscriptionId);
+    }
   }
 
   const plans = paymentPlanIds(policy);
@@ -89,7 +99,7 @@ export async function runRenewalDue(
     plans.length > 0 && policy.providers.length > 0
       ? await db.renewalsDue(now, plans, policy.providers)
       : [];
-  for (const row of rows) {
+  for (const row of rows.filter((entry) => !failed.has(entry.id))) {
     await attempt(async () => {
       const { applied } = await applyEvent(
         db,

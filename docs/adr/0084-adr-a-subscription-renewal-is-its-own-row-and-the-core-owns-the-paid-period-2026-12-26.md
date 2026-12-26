@@ -8,6 +8,8 @@
 
 **On a live row that renews by payment, the core owns the status, the period and the lockout clock.** A provider's event may still change the plan, the interval and the cancel flag. `subscription-console` starts a new free period on every plan change, which is right for a simulated vendor and wrong for a period somebody paid for.
 
+**A plan change never creates paid time.** A dearer plan starts at once and shortens the time that is left, so the time is worth the same money: 30 days at 499 become 15 days at 998. A cheaper plan keeps the date and does not lengthen it, because that time may have been free. A live row cannot move to a plan that renews another way, or to one in another currency. While a payment is under review the plan is held, by the route and again by `applyEvent` under the row lock.
+
 **A row renews by payment only when its plan and its provider both say so.** The plan sets `renewal: "payment"`. The provider sets `renewsByPayment: true`, which means that it never charges for a next period itself. The core records the provider on the row in `subscriptions.provider`. Without the second half, a Stripe subscriber on a plan that is later switched to `renewal: "payment"` would pay twice. A row with no recorded provider never renews by payment.
 
 ## Status
@@ -20,6 +22,9 @@ accepted. Adds to ADR 0034 and ADR 0045, and changes neither for a vendor that b
 - **`subscription` depends on `payment`.** Rejected. A project that sells through Stripe would gain three tables and a staff queue that it never uses. The `payment` half ships with `when: { installed: ["payment"] }`.
 - **The event carries the new period.** Rejected. The period would be computed from a row that another event can change before the write.
 - **A payment for a changed plan or an ended subscription still extends.** Rejected. The subscriber did not buy that period. The renewal becomes `refused`, the error log names the payment, and staff refund it.
+
+- **A plan change keeps the paid date whatever the new plan costs.** Rejected. A subscriber could pay for the cheapest plan each month and then move to the dearest.
+- **A plan change waits until the period ends.** Rejected. It blocks an upgrade from a subscriber who wants to pay more.
 
 ## Consequences
 

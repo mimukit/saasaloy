@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import type { InferResponseType } from "hono/client";
-import { TriangleAlertIcon } from "lucide-react";
+import { ExternalLinkIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 
 import { AttributeList } from "@repo/ui/blocks/shell/attribute-list";
@@ -9,7 +9,7 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@repo/ui/components/shell/alert";
-import { Button } from "@repo/ui/components/shell/button";
+import { Button, buttonVariants } from "@repo/ui/components/shell/button";
 import {
   Card,
   CardDescription,
@@ -112,7 +112,17 @@ export function RenewalCard({
           />
         ) : null}
 
-        {renewal.canRenew ? (
+        {open?.next?.kind === "redirect" ? (
+          <a
+            href={open.next.url}
+            className={buttonVariants({ className: "justify-self-start" })}
+          >
+            <ExternalLinkIcon />
+            Continue to payment
+          </a>
+        ) : null}
+
+        {renewal.canRenew && (open === null || renewal.methods.length > 1) ? (
           <RenewForm
             key={open?.method ?? "new"}
             methods={renewal.methods}
@@ -178,7 +188,7 @@ function RenewForm({
       }
       await onChanged();
       notify.success(
-        next.kind === "settled" ? "Subscription renewed" : "Payment started",
+        next.kind === "settled" ? "Payment recorded" : "Payment started",
         next.kind === "settled"
           ? undefined
           : { description: "Send the money, then enter the transaction ID." }

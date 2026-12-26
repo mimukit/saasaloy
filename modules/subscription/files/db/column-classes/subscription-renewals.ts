@@ -19,6 +19,7 @@ export const subscriptionRenewals = defineColumnClasses(
     plan: "plain",
     reason: "plain",
     status: "plain",
+    submittedAt: "plain",
     subscriptionId: "plain",
     updatedAt: "plain",
   }

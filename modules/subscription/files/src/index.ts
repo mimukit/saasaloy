@@ -90,7 +90,7 @@ export type {
 } from "./provider";
 export {
   RENEWAL_REFERENCE_TYPE,
-  assertNoPaymentInReview,
+  assertPlanChange,
   readRenewal,
   renewsByPayment,
   renewalPolicy,

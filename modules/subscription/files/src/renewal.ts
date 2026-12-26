@@ -84,6 +84,11 @@ export interface Renewal {
   /** Null until `payment` has created the row. */
   paymentId: string | null;
   next: RenewalNext | null;
+  /**
+   * When the payer sent a transaction id. Written under the subscription's row lock before
+   * `payment` hears of it, so a plan change and a submission cannot pass each other.
+   */
+  submittedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -100,7 +105,7 @@ export type NewRenewal = Pick<
 >;
 
 export type RenewalPatch = Partial<
-  Pick<Renewal, "status" | "reason" | "paymentId" | "next">
+  Pick<Renewal, "status" | "reason" | "paymentId" | "next" | "submittedAt">
 >;
 
 /** The part of a `payments` row a renewal reads. The payments table decides; no event does. */
@@ -241,19 +246,79 @@ export function extended(
 }
 
 /**
+ * How much dearer `to` is than `from`, never below 1. Prices compare over the interval the
+ * row is on when both plans sell it, and by the month otherwise.
+ */
+function dearer(
+  from: string,
+  to: string,
+  interval: PlanInterval,
+  policy: RenewalPolicy
+): number {
+  const [old, next] = [from, to].map(
+    (id) => policy.plans.find((plan) => plan.id === id)?.price ?? {}
+  ) as [Plan["price"], Plan["price"]];
+  const monthly = (price: Plan["price"]) =>
+    price.monthly?.amount ?? (price.yearly?.amount ?? 0) / 12;
+  const [a, b] =
+    old[interval] && next[interval]
+      ? [old[interval].amount, next[interval].amount]
+      : [monthly(old), monthly(next)];
+  return a > 0 && b > a ? b / a : 1;
+}
+
+/**
+ * Whether a live payment-renewed row may move to this plan. Not to a plan that renews
+ * another way, whose provider would start a period nobody paid for, and not to another
+ * currency, in which the paid time has no value to carry over.
+ */
+export function canMoveTo(
+  row: Subscription,
+  planId: string,
+  policy: RenewalPolicy = renewalPolicy()
+): boolean {
+  if (row.plan === planId || !renewsByPayment(row, policy)) {
+    return true;
+  }
+  const currencies = (id: string) =>
+    new Set(
+      Object.values(
+        policy.plans.find((plan) => plan.id === id)?.price ?? {}
+      ).map((price) => price.currency)
+    );
+  const target = currencies(planId);
+  return (
+    paymentPlanIds(policy).includes(planId) &&
+    [...currencies(row.plan)].every((currency) => target.has(currency))
+  );
+}
+
+/**
  * A provider's projection onto a payment-renewed row that is still live. The provider names
  * the plan and whether it cancels; the paid period, the status and the lockout clock stay as
  * they are, because no provider was paid for them. Without this, `subscription-console` would
  * start a new free period on every plan change.
+ *
+ * A dearer plan shortens the paid time that is left, so it is worth the same money: 30 days
+ * at 499 become 15 days at 998. A cheaper plan does not lengthen it, because the time may
+ * have been free.
  */
 export function keepPaidPeriod(
   input: SubscriptionInput,
-  row: Subscription
+  row: Subscription,
+  now: Date,
+  policy: RenewalPolicy
 ): SubscriptionWrite {
+  const left = (row.periodEnd?.getTime() ?? 0) - now.getTime();
+  const ratio = dearer(row.plan, input.plan, intervalOf(row), policy);
+  const periodEnd =
+    row.status === "active" && left > 0 && ratio > 1
+      ? new Date(now.getTime() + Math.floor(left / ratio))
+      : (row.periodEnd ?? null);
   return {
     ...input,
-    cancelAt: input.cancelAtPeriodEnd ? dueAtOf(row) : null,
-    periodEnd: row.periodEnd ?? null,
+    cancelAt: input.cancelAtPeriodEnd ? dueAtOf({ ...row, periodEnd }) : null,
+    periodEnd,
     periodStart: row.periodStart ?? null,
     status: row.status,
     trialEnd: row.trialEnd ?? null,
@@ -344,7 +409,7 @@ export async function applyRenewalPaid(
   }
 
   if (reason) {
-    await tx.updateRenewal(renewal.id, [renewal.status], {
+    await tx.updateRenewal(renewal.id, ["open", "closed"], {
       paymentId,
       reason,
       status: "refused",
@@ -360,11 +425,20 @@ export async function applyRenewalPaid(
     subjectOf(row),
     extended(row, renewal.interval, payment.settledAt ?? new Date())
   );
-  await tx.updateRenewal(renewal.id, [renewal.status], {
+  await tx.updateRenewal(renewal.id, ["open", "closed"], {
     paymentId,
     reason: null,
     status: "applied",
   });
+  // The payer switched methods and the first payment came in after all. The attempt they
+  // left open asks for a period they now have. One already under review stays: it is money.
+  const other = await tx.latestRenewal(row.id);
+  if (other?.status === "open" && !(await inReview(tx, other, new Date()))) {
+    await tx.updateRenewal(other.id, ["open"], {
+      reason: "replaced",
+      status: "closed",
+    });
+  }
   if (row.lockedAt) {
     await tx.patchSubscription(row.id, { lockedAt: null });
   }
@@ -626,46 +700,104 @@ export async function submitRenewal(
     subject: BillableSubject;
     renewalId: string;
     submission: RenewalSubmission;
-  }
+  },
+  now: Date = new Date()
 ): Promise<void> {
-  const [row, renewal] = [
-    await store.latestSubscription(input.subject),
-    await store.findRenewal(input.renewalId),
-  ];
-  if (!row || renewal?.subscriptionId !== row.id) {
-    throw new SubscriptionError(
-      "not_found",
-      `No renewal with id "${input.renewalId}".`
-    );
+  const latest = await store.latestSubscription(input.subject);
+  const paymentId = await store.transaction(async (tx) => {
+    const row = latest && (await tx.lockSubscription({ id: latest.id }));
+    const renewal = await tx.findRenewal(input.renewalId);
+    if (!row || renewal?.subscriptionId !== row.id) {
+      throw new SubscriptionError(
+        "not_found",
+        `No renewal with id "${input.renewalId}".`
+      );
+    }
+    if (
+      renewal.status !== "open" ||
+      renewal.paymentId === null ||
+      renewal.plan !== row.plan ||
+      !isLiveStatus(row.status)
+    ) {
+      throw new SubscriptionError(
+        "conflict",
+        "This renewal is no longer open. Reload the page and start again."
+      );
+    }
+    await tx.updateRenewal(renewal.id, ["open"], { submittedAt: now });
+    return renewal.paymentId;
+  });
+  try {
+    await payments.submit(paymentId, input.submission);
+  } catch (error) {
+    // A mistyped transaction id: the payer corrects it, and nothing is under review.
+    await store.updateRenewal(input.renewalId, ["open"], { submittedAt: null });
+    throw error;
   }
-  if (
-    renewal.status !== "open" ||
-    renewal.paymentId === null ||
-    renewal.plan !== row.plan ||
-    !isLiveStatus(row.status)
-  ) {
-    throw new SubscriptionError(
-      "conflict",
-      "This renewal is no longer open. Reload the page and start again."
-    );
-  }
-  await payments.submit(renewal.paymentId, input.submission);
 }
 
-/** Refuse a plan change while staff review a payment for the current plan. */
-export async function assertNoPaymentInReview(
+/**
+ * Whether staff hold, or are about to hold, a payment for this attempt. `submittedAt` covers
+ * the moment before the payment row says so; a request that died there stops counting.
+ */
+async function inReview(
   store: SubscriptionStore,
-  row: Subscription
-): Promise<void> {
-  const renewal = await store.latestRenewal(row.id);
-  if (renewal?.status !== "open" || renewal.paymentId === null) {
-    return;
+  renewal: Renewal,
+  now: Date
+): Promise<boolean> {
+  if (renewal.status !== "open" || renewal.paymentId === null) {
+    return false;
   }
   const payment = await store.renewalPayment(renewal.paymentId);
-  if (payment?.status === "submitted" || payment?.status === "successful") {
+  return (
+    payment?.status === "submitted" ||
+    payment?.status === "successful" ||
+    (payment?.status === "pending" &&
+      renewal.submittedAt !== null &&
+      now.getTime() - renewal.submittedAt.getTime() < STARTING_MS)
+  );
+}
+
+/** Whether the subscription's newest renewal payment waits for a verdict. */
+export async function paymentInReview(
+  store: SubscriptionStore,
+  subscriptionId: string,
+  now: Date = new Date()
+): Promise<boolean> {
+  const renewal = await store.latestRenewal(subscriptionId);
+  return renewal !== undefined && (await inReview(store, renewal, now));
+}
+
+/**
+ * Refuse a checkout or a plan change that a live payment-renewed row cannot take. It reads
+ * the latest row, locked out or not: a locked subscriber picks a plan through checkout.
+ * `applyEvent` holds the same rules under the row lock; this one gives the caller a reason.
+ */
+export async function assertPlanChange(
+  store: SubscriptionStore,
+  subject: BillableSubject,
+  planId: string,
+  policy: RenewalPolicy = renewalPolicy()
+): Promise<void> {
+  const row = await store.latestSubscription(subject);
+  if (
+    !row ||
+    row.plan === planId ||
+    !isLiveStatus(row.status) ||
+    !renewsByPayment(row, policy)
+  ) {
+    return;
+  }
+  if (await paymentInReview(store, row.id)) {
     throw new SubscriptionError(
       "conflict",
       "A renewal payment for the current plan is under review. Change the plan after the result."
+    );
+  }
+  if (!canMoveTo(row, planId, policy)) {
+    throw new SubscriptionError(
+      "invalid_request",
+      `A subscription on "${row.plan}" is paid by the period and cannot move to "${planId}". Cancel it, and subscribe again once it has ended.`
     );
   }
 }

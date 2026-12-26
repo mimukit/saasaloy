@@ -13,8 +13,12 @@ import type {
 } from "./provider";
 import {
   applyRenewalPaid,
+  canMoveTo,
+  dueAtOf,
   dueWrite,
   keepPaidPeriod,
+  paymentInReview,
+  projectionOf,
   renewalPolicy,
   renewsByPayment,
 } from "./renewal";
@@ -365,18 +369,6 @@ async function notify(
   return true;
 }
 
-async function paymentInReview(
-  db: SubscriptionStore,
-  subscriptionId: string
-): Promise<boolean> {
-  const renewal = await db.latestRenewal(subscriptionId);
-  if (renewal?.status !== "open" || renewal.paymentId === null) {
-    return false;
-  }
-  const payment = await db.renewalPayment(renewal.paymentId);
-  return payment?.status === "submitted" || payment?.status === "successful";
-}
-
 /**
  * The row a provider's event writes. A vendor's word is final on every row it bills. On a
  * live row that renews by payment, the paid period is the core's; see `keepPaidPeriod`.
@@ -392,18 +384,46 @@ async function owned(
     ...project(event.type, input, now),
     provider: event.provider,
   };
+  // Only a provider that never bills on its own can be on such a row, so no vendor's event
+  // reaches the lock below.
   if (
     event.type === "subscription.deleted" ||
-    !renewsByPayment(projected, policy)
+    !policy.providers.includes(event.provider)
   ) {
     return projected;
   }
   const row = await tx.lockSubscription({
     providerSubscriptionId: input.providerSubscriptionId,
   });
-  return row && isLiveStatus(row.status)
-    ? { ...keepPaidPeriod(projected, row), provider: event.provider }
-    : projected;
+  if (
+    !row ||
+    !(renewsByPayment(row, policy) || renewsByPayment(projected, policy))
+  ) {
+    return projected;
+  }
+  if (!isLiveStatus(row.status)) {
+    // A cancel or a restore that read the row before it ended carries the old period. Only a
+    // new checkout brings a period with time in it, and it starts without the old lock.
+    const due = dueAtOf(projected);
+    if (due && due <= now) {
+      return projectionOf(row);
+    }
+    if (row.lockedAt) {
+      await tx.patchSubscription(row.id, { lockedAt: null });
+    }
+    return projected;
+  }
+  const moves =
+    row.plan === input.plan ||
+    (canMoveTo(row, input.plan, policy) &&
+      !(await paymentInReview(tx, row.id, now)));
+  const kept = moves
+    ? projected
+    : { ...projected, billingInterval: row.billingInterval, plan: row.plan };
+  return {
+    ...keepPaidPeriod(kept, row, now, policy),
+    provider: event.provider,
+  };
 }
 
 /**
