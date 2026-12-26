@@ -44,6 +44,7 @@ pnpm install
 
 Files:
 - `@email/providers/plunk.ts`
+- `@email/providers/plunk.contract.test.ts`
 - `@email/providers/plunk.test.ts`
 - `@email/env/plunk.ts`
 

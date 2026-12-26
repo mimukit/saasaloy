@@ -5,7 +5,9 @@
   "description": "An email provider on Amazon SES v2, signed with AWS Signature V4 by aws4fetch; needs an AWS account, a verified identity and an IAM key that may call ses:SendEmail.",
   "stage": "mvp",
   "needs": ["vendor-account", "domain"],
-  "requires": { "saasaloy": ">=0.13.0" },
+  "requires": {
+    "saasaloy": ">=0.13.0"
+  },
   "dependsOn": ["email"],
   "dependencies": [],
   "envVars": {
@@ -17,9 +19,18 @@
     "default": ["api"]
   },
   "envRequiredWhen": {
-    "SES_REGION": { "key": "EMAIL_PROVIDER", "is": "ses" },
-    "SES_ACCESS_KEY_ID": { "key": "EMAIL_PROVIDER", "is": "ses" },
-    "SES_SECRET_ACCESS_KEY": { "key": "EMAIL_PROVIDER", "is": "ses" }
+    "SES_REGION": {
+      "key": "EMAIL_PROVIDER",
+      "is": "ses"
+    },
+    "SES_ACCESS_KEY_ID": {
+      "key": "EMAIL_PROVIDER",
+      "is": "ses"
+    },
+    "SES_SECRET_ACCESS_KEY": {
+      "key": "EMAIL_PROVIDER",
+      "is": "ses"
+    }
   },
   "patches": [
     {
@@ -34,6 +45,13 @@
     {
       "path": "files/ses.ts",
       "target": "@email/providers/ses.ts"
+    },
+    {
+      "path": "files/ses.contract.vitest.ts",
+      "target": "@email/providers/ses.contract.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/ses.vitest.ts",

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+import { expectAccessible } from "../lib/axe.ts";
 import { SEED_ADMIN, URLS } from "../lib/project.ts";
 
 // `/payments?payment=<id>`: the link another screen uses to open one payment. The address
@@ -62,6 +63,7 @@ test.describe("payment link", { tag: ["@admin", "@auth"] }, () => {
     const { id } = await first(page, "successful");
     await page.goto(link(id));
     await expect(dock(page)).toContainText(id);
+    await expectAccessible(page);
     // The list stays on the review queue, which holds no successful payment.
     await expect(
       page.getByRole("button", { name: /^Submitted/ }).first()

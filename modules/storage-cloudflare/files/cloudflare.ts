@@ -61,8 +61,9 @@ interface R2ApiCredentials {
 
 /**
  * R2 reports a failure two ways, and this table covers both. The binding throws an
- * error carrying a numeric `code`; the S3 API answers with an XML error whose `Code` is
- * a name. Anything unlisted falls through to `provider_error` / `retryable: false`,
+ * error whose message ends in the numeric code, `get: ... (10006)`; the S3 API answers with
+ * an XML error whose `Code` is a name. Both lists are Cloudflare's:
+ * https://developers.cloudflare.com/r2/api/error-codes/. Anything unlisted falls through to `provider_error` / `retryable: false`,
  * because guessing that an unknown failure is safe to retry is the more expensive
  * mistake — a hot loop against a hard rejection, or a duplicate write. Add a row when
  * you meet a new code in the wild.
@@ -73,8 +74,14 @@ const ERROR_CODES: Record<
 > = {
   // Binding codes. 10006 is a deploy fault, not a caller fault: the bucket named in
   // wrangler.jsonc does not exist, and retrying will not create it.
+  "10001": { code: "provider_error", retryable: true },
   "10006": { code: "provider_error", retryable: false },
   "10007": { code: "not_found", retryable: false },
+  // The multipart upload was completed, aborted, or never started.
+  "10024": { code: "not_found", retryable: false },
+  "10043": { code: "provider_error", retryable: true },
+  "10058": { code: "rate_limited", retryable: true },
+  "100100": { code: "too_large", retryable: false },
   // A status, for an error that carries nothing else. Only the three that say something
   // a caller can act on.
   "429": { code: "rate_limited", retryable: true },
@@ -417,17 +424,21 @@ function normalize(cause: unknown): StorageError {
   });
 }
 
+/** The code at the end of a binding error's message, `(10006)`. The error has no `code`. */
+const BINDING_CODE = /\((\d{5,6})\)$/;
+
 /**
  * The vendor's own code, kept verbatim in `providerCode` whatever shape it arrives in:
- * a number on a binding error, a name on an S3 XML error, or an HTTP status when the
- * error carries only that.
+ * the end of a binding error's message, a name on an S3 XML error, or an HTTP status when
+ * the error carries only that.
  */
 function readCode(cause: unknown): string | undefined {
   if (typeof cause !== "object" || cause === null) {
     return undefined;
   }
-  const { code, name, status } = cause as {
+  const { code, message, name, status } = cause as {
     code?: unknown;
+    message?: unknown;
     name?: unknown;
     status?: unknown;
   };
@@ -443,5 +454,7 @@ function readCode(cause: unknown): string | undefined {
   if (typeof status === "number") {
     return String(status);
   }
-  return undefined;
+  return typeof message === "string"
+    ? BINDING_CODE.exec(message)?.[1]
+    : undefined;
 }

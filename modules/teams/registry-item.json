@@ -5,7 +5,9 @@
   "description": "Organizations, memberships, roles and copy-ID invitations on Better Auth, plus a site-admin Teams screen.",
   "stage": "teams",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": {
+    "saasaloy": ">=0.10.0"
+  },
   "dependsOn": ["api", "database", "auth", "admin"],
   "dependencies": [],
   "envVars": {},
@@ -24,7 +26,9 @@
     {
       "path": "files/api/routes/teams.vitest.ts",
       "target": "@api/routes/teams.test.ts",
-      "when": { "testing": true }
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/auth/plugins/organization.ts",
@@ -95,6 +99,13 @@
     {
       "path": "files/db/column-classes/organizations.ts",
       "target": "@db/column-classes/organizations.ts"
+    },
+    {
+      "path": "files/e2e/specs/teams-invite.spec.ts",
+      "target": "@e2e/specs/teams-invite.spec.ts",
+      "when": {
+        "installed": ["e2e"]
+      }
     }
   ],
   "entries": [

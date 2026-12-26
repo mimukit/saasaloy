@@ -31,12 +31,16 @@
     {
       "path": "files/api/routes/admin-users.vitest.ts",
       "target": "@api/routes/admin-users.test.ts",
-      "when": { "testing": true }
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/api/routes/admin-gate.vitest.ts",
       "target": "@api/routes/admin-gate.test.ts",
-      "when": { "testing": true }
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/api/lib/admin-write.ts",
@@ -71,12 +75,16 @@
     {
       "path": "files/api/routes/audit-coverage.vitest.ts",
       "target": "@api/routes/audit-coverage.test.ts",
-      "when": { "testing": true }
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/api/routes/admin-write.vitest.ts",
       "target": "@api/routes/admin-write.test.ts",
-      "when": { "testing": true }
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/db/schema/audit.ts",
@@ -134,12 +142,16 @@
     {
       "path": "files/api/routes/admin-members.vitest.ts",
       "target": "@api/routes/admin-members.test.ts",
-      "when": { "testing": true }
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/api/routes/admin-audit.vitest.ts",
       "target": "@api/routes/admin-audit.test.ts",
-      "when": { "testing": true }
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/db/repositories/members.ts",
@@ -160,7 +172,9 @@
     {
       "path": "files/e2e/specs/admin-banned.spec.ts",
       "target": "@e2e/specs/admin-banned.spec.ts",
-      "when": { "installed": ["e2e"] }
+      "when": {
+        "installed": ["e2e"]
+      }
     },
     {
       "path": "files/ui/content/admin-auth.ts",
@@ -170,6 +184,20 @@
     {
       "path": "files/ui/styles/admin.css",
       "target": "@ui/styles/admin.css"
+    },
+    {
+      "path": "files/e2e/specs/admin-login.spec.ts",
+      "target": "@e2e/specs/admin-login.spec.ts",
+      "when": {
+        "installed": ["e2e"]
+      }
+    },
+    {
+      "path": "files/e2e/specs/admin-unauthenticated.spec.ts",
+      "target": "@e2e/specs/admin-unauthenticated.spec.ts",
+      "when": {
+        "installed": ["e2e"]
+      }
     }
   ],
   "tables": [
@@ -366,7 +394,9 @@
         {
           "path": "files/src/lib/auth-env.vitest.ts",
           "target": "src/lib/auth-env.test.ts",
-          "when": { "testing": true }
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/lib/api.ts",

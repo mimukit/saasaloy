@@ -7,6 +7,9 @@
 # browser download. A path filter keeps it off a change that cannot affect it, and
 # `workflow_dispatch` runs it by hand.
 #
+# `--core` runs the flows of `admin`, `payment` and `waitlist` only. The `e2e` job of
+# `modules.yml` runs every journey the modules ship, once a night.
+#
 # One job on Postgres, the only database. Postgres comes from a service container reached
 # through `db:setup --server`.
 #
@@ -80,7 +83,7 @@ jobs:
       # `E2E_DATABASE_SERVER` is the server the job's database is created on, and `--server`
       # tells `db:setup` to create it there rather than start a container of its own.
       - name: Run the suite
-        run: pnpm verify:e2e
+        run: pnpm verify:e2e --core
         env:
           E2E_DATABASE_SERVER: postgres://postgres:postgres@127.0.0.1:5432/postgres
           E2E_DB_SETUP_ARGS: --server

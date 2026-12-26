@@ -5,16 +5,30 @@
   "description": "An email provider that logs each message instead of sending it, with no plan, domain or key.",
   "stage": "mvp",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": {
+    "saasaloy": ">=0.10.0"
+  },
   "dependsOn": ["email"],
   "dependencies": [],
   "envVars": {},
   "files": [
-    { "path": "files/console.ts", "target": "@email/providers/console.ts" },
+    {
+      "path": "files/console.ts",
+      "target": "@email/providers/console.ts"
+    },
+    {
+      "path": "files/console.contract.vitest.ts",
+      "target": "@email/providers/console.contract.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
     {
       "path": "files/console.vitest.ts",
       "target": "@email/providers/console.test.ts",
-      "when": { "testing": true }
+      "when": {
+        "testing": true
+      }
     }
   ],
   "entries": [

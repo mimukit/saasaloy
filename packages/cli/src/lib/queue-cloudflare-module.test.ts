@@ -48,7 +48,7 @@ async function readDescriptor(): Promise<Descriptor> {
 }
 
 describe("queue-cloudflare descriptor", () => {
-  it("is a valid provider module: one file and its test, into the capability's providers folder", async () => {
+  it("is a valid provider module: one file and its tests, into the capability's providers folder", async () => {
     const descriptor = await readDescriptor();
 
     await expect(
@@ -63,6 +63,11 @@ describe("queue-cloudflare descriptor", () => {
     expect(descriptor.envVars).toStrictEqual({});
     expect(descriptor.files).toStrictEqual([
       { path: "files/cloudflare.ts", target: "@queue/providers/cloudflare.ts" },
+      {
+        path: "files/cloudflare.contract.vitest.ts",
+        target: "@queue/providers/cloudflare.contract.test.ts",
+        when: { testing: true },
+      },
       {
         path: "files/cloudflare.vitest.ts",
         target: "@queue/providers/cloudflare.test.ts",

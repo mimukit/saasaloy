@@ -61,6 +61,7 @@ KV_PROVIDER=upstash  uses kv-upstash
 | File | Kind |
 |---|---|
 | `apps/api/package.json` | `package-json-dependency` |
+| `packages/kv/package.json` | `package-json-dependency` |
 
 ## Tables it owns
 
@@ -371,7 +372,7 @@ import { mine } from "./mine";
 kvContract("mine", () => mine());
 ```
 
-The third argument is optional. `env` returns the env the provider reads, such as a fake binding. `advance` moves a fake clock, so the TTL cases do not wait. `failures` takes recorded vendor failures (the `Error` a client throws, or a status and body for a provider on `fetch`) and the code each one maps to, so the error mapping is tested with no account and no network. With testing off, run `saasaloy testing tests-after` to get the file.
+The third argument is optional. `env` returns the env the provider reads, such as a fake binding. `advance` moves a fake clock, so the TTL cases do not wait. `failures` takes recorded vendor failures (the `Error` a client throws, or a status and body for a provider on `fetch`) and the code each one maps to, so the error mapping is tested with no account and no network. `http` reads one key from the real Workers runtime, for a provider that calls its store over HTTP: `upstash.contract.test.ts` shows it. With testing off, run `saasaloy testing tests-after` to get the file.
 
 Map every vendor failure onto a `KvError` code, keep the raw code in `providerCode`, and set
 `retryable` honestly. A caller's `catch` must only ever see one shape.

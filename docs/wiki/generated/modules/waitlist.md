@@ -50,6 +50,7 @@ Files:
 - `@web/components/WaitlistForm.tsx`
 - `@db/seed/slices/waitlist-entries.ts`
 - `@db/column-classes/waitlist-entries.ts`
+- `@e2e/specs/waitlist.spec.ts`
 
 ## Patches it applies
 

@@ -41,6 +41,7 @@ This module declares no environment variables.
 
 Files:
 - `@payment/providers/manual.ts`
+- `@payment/providers/manual.contract.test.ts`
 - `@payment/providers/manual.test.ts`
 
 ## Patches it applies

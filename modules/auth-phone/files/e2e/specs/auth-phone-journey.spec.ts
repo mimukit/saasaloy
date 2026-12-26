@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import { expectAccessible } from "../lib/axe.ts";
 import { URLS } from "../lib/project.ts";
 import { smsCode, smsMark, uniquePhone } from "../lib/sms.ts";
 
@@ -115,6 +116,7 @@ test.describe(
       // The old password no longer opens the account, and the new one does.
       await signIn(page, phone, FIRST_PASSWORD);
       await expect(page.getByRole("alert")).toBeVisible();
+      await expectAccessible(page);
       await expect(page).toHaveURL(new RegExp(`^${URLS.app}/phone/sign-in`));
       await signIn(page, phone, NEW_PASSWORD);
       await expect(page).toHaveURL(`${URLS.app}/`);

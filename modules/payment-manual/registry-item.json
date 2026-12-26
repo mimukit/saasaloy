@@ -5,7 +5,9 @@
   "description": "A payment provider for bKash, Nagad, Rocket and bank transfers that staff confirm by hand.",
   "stage": "money",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": {
+    "saasaloy": ">=0.10.0"
+  },
   "dependsOn": ["payment", "validators"],
   "dependencies": [],
   "envVars": {},
@@ -36,6 +38,13 @@
     {
       "path": "files/manual.ts",
       "target": "@payment/providers/manual.ts"
+    },
+    {
+      "path": "files/manual.contract.vitest.ts",
+      "target": "@payment/providers/manual.contract.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/manual.vitest.ts",

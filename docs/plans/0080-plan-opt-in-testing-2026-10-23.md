@@ -45,7 +45,7 @@ Target: in a playground scaffolded with every module and `testing.mode` set to `
 | CI is opt-in, static | A `ci` module writes a static `@root/.github/workflows/ci.yml` that runs `pnpm install --frozen-lockfile`, `pnpm ci:prepare`, `lint`, `typecheck` and `test`. Modules extend `ci:prepare` through `package-json-script` patches: `database-postgres` adds `docker compose up -d --wait` over its `compose.yaml`, and `e2e` adds `e2e:install` and an `e2e` step. The workflow file never changes after it is written. `@root` is justified because GitHub reads workflows only from the repo root. (Q3, 2026-10-23) |
 | CI with testing off | The `ci` module works and always runs `pnpm test`; the base config has `passWithNoTests`. The workflow never reads the mode. (Q16, defaulted) |
 | Deploy gate | The `ci` module patches `packages/tooling/src/deploy.config.ts` to name `ci.yml`, which turns the ADR 0048 CI gate on. |
-| Contract suite runtime | The Phase 8 spike picks Miniflare or the Workers Vitest pool for the Cloudflare providers. (Q14, defaulted) |
+| Contract suite runtime | Miniflare, through Wrangler's `createTestHarness`. (Q14, settled by the Phase 8 spike, ADR 0086) |
 | Coverage | Out of this plan. (Q13, defaulted) |
 | ADRs | Two. One for the testing mode and the `AGENTS.md` block, amending ADR 0007. One for `files[].when`, `enablesTesting` and journey ownership. (Q19, defaulted) |
 | Attended phases | None. Every phase can run unattended. (Q22, defaulted) |
@@ -161,6 +161,14 @@ Issue: #245. Blocked by #243, #155 and #172.
 
 Done when: every installed provider in the Phase 5 playground runs its capability's contract suite in `pnpm test`, and an owner-written provider can call `kvContract("mine", () => mine())`.
 
+**Done, 2026-12-26 (#245).** What the spike learned:
+
+- **Runtime:** Miniflare, through Wrangler's `createTestHarness`. The Workers Vitest pool accepts Vitest 4 only, and the template pins 5.1.2. [ADR 0086](../adr/0086-adr-provider-contract-suites-run-providers-on-miniflare-2026-12-26.md) has the measurements. One provider file that starts the runtime costs about 3 s of CPU.
+- **Recorded-response format:** `{ status, body, headers }`, or the `Error` a binding throws, next to the code, `retryable` and `providerCode` it maps to.
+- **Contract changes:** none. No provider needed a second runtime file. `kvContract` gained `http`, for one read from the real runtime.
+- **What the suites found:** `payment-bkash` and `payment-sslcommerz` followed a redirect with the merchant's credentials, and `storage-cloudflare` read an R2 code from a field the runtime does not set. Each is fixed in its own commit.
+- **Proof:** `scripts/contract-faults.test.ts` plants 80 faults, one or more for each shared case, and each one is caught.
+
 ### Phase 9: nightly full-project run (#245)
 
 Issue: #245. Blocked by #243, #155 and #172.
@@ -172,6 +180,22 @@ Issue: #245. Blocked by #243, #155 and #172.
 
 Done when: the scheduled job runs `build`, `typecheck` and `test` on both drivers and passes on `main`.
 
+**Done, 2026-12-26 (#245), with two changes to the text above.** Postgres is the only driver (ADR 0065). The nightly `modules.yml` already scaffolds every module with testing on and runs `pnpm check`, which is `typecheck`, `lint`, `test` and `build`, so it is the full run and there is no `full.yml`. It gained an `e2e` job.
+
+The time of one project with all 66 modules that install together, on an 8-core box that other work shared:
+
+| Step | `full-api-keys-user` |
+|---|---|
+| `init` and `add` | 13 s |
+| install, migrations, database, env | 4 s, from a warm package store |
+| `typecheck` | 16 s |
+| `lint` | 21 s |
+| `test`: 252 files, 3,390 tests | 62 s |
+| `build` | 18 s |
+| Total | 137 s |
+
+The second project, `full-api-keys-organization`, took 158 s.
+
 ### Phase 10: journey specs per feature module (#245)
 
 Issue: #245. Blocked by #243, #155 and #172.
@@ -182,11 +206,13 @@ Issue: #245. Blocked by #243, #155 and #172.
 
 Done when: `pnpm verify:e2e --driver=d1` and `--driver=postgres` pass with every journey spec collected, `add e2e` after the feature modules backfills each spec, and the nightly job runs them. The target in Context holds.
 
+**Done, 2026-12-26 (#245).** 16 spec files ship from 14 modules, and each one that opens a page carries an `axe` assertion. `pnpm verify:e2e` adds every module they need, then `e2e`, checks that this last `add` wrote every spec, and passes with 29 tests in 1 min 41 s. The `api-keys` spec ships in `api-keys-user`, the driver with the screen. The `storage` spec uses the `file-uploads` screen. The `billing` spec is `subscription`'s, over `subscription-console`.
+
 ## Open questions
 
 - Phase 4: how many module unit tests need a shim change to run on Vitest in place? The phase records the count.
-- Phase 8: Miniflare or the Workers Vitest pool. The spike settles it.
-- Phase 10: `billing` becomes `subscription` (owner decision, 2026-10-20). Name the spec after whichever module exists when the phase starts.
+- Phase 8: settled, Miniflare (ADR 0086).
+- Phase 10: settled, the module is `subscription`.
 
 ## Non-goals
 

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { APIRequestContext, Browser, Page } from "@playwright/test";
 
+import { expectAccessible } from "../lib/axe.ts";
 import { SEED_ADMIN, URLS } from "../lib/project.ts";
 import { smsCode, smsMark } from "../lib/sms.ts";
 
@@ -292,6 +293,7 @@ test.describe(
       await expect(
         page.getByText("Cash confirmed", { exact: true })
       ).toBeVisible();
+      await expectAccessible(page);
 
       // The result the plan names: delivered, successful, stock down by the quantity.
       await expect(buyerOrder(buyer, number)).resolves.toMatchObject({

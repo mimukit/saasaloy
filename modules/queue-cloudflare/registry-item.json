@@ -5,7 +5,9 @@
   "description": "A queue provider on Cloudflare Queues, which the Workers Free plan includes.",
   "stage": "scale",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": {
+    "saasaloy": ">=0.10.0"
+  },
   "dependsOn": ["queue"],
   "dependencies": [],
   "envVars": {},
@@ -70,6 +72,13 @@
     {
       "path": "files/cloudflare.ts",
       "target": "@queue/providers/cloudflare.ts"
+    },
+    {
+      "path": "files/cloudflare.contract.vitest.ts",
+      "target": "@queue/providers/cloudflare.contract.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/cloudflare.vitest.ts",
