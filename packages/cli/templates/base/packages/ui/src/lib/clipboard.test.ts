@@ -51,6 +51,7 @@ describe(copyText, () => {
     });
     stubBrowser(true, writeText);
     const { document } = stubTextarea(true);
+
     await expect(copyText("key_7K3M9QXD")).resolves.toBeUndefined();
     expect(writeText).toHaveBeenCalledWith("key_7K3M9QXD");
     expect(document.createElement).not.toHaveBeenCalled();
@@ -59,6 +60,7 @@ describe(copyText, () => {
   it("falls back to a hidden textarea outside a secure context", async () => {
     stubBrowser(false, vi.fn<(text: string) => Promise<void>>());
     const { area, document } = stubTextarea(true);
+
     await expect(copyText("key_7K3M9QXD")).resolves.toBeUndefined();
     expect(document.createElement).toHaveBeenCalledWith("textarea");
     expect(area.value).toBe("key_7K3M9QXD");
@@ -70,6 +72,7 @@ describe(copyText, () => {
     stubBrowser(false, vi.fn<(text: string) => Promise<void>>());
     const { area, document } = stubTextarea(true);
     await copyText("key_7K3M9QXD");
+
     expect(area.setAttribute).toHaveBeenCalledWith("readonly", "");
     expect(area.style).toStrictEqual({ position: "fixed", opacity: "0" });
     expect(document.body.insertAdjacentElement).toHaveBeenCalledWith(
@@ -82,6 +85,7 @@ describe(copyText, () => {
   it("falls back when the browser has no clipboard api", async () => {
     stubBrowser(true);
     const { document } = stubTextarea(true);
+
     await expect(copyText("x")).resolves.toBeUndefined();
     expect(document.execCommand).toHaveBeenCalledOnce();
   });
@@ -91,6 +95,7 @@ describe(copyText, () => {
       throw new Error("NotAllowedError");
     });
     const { document } = stubTextarea(true);
+
     await expect(copyText("x")).resolves.toBeUndefined();
     expect(document.execCommand).toHaveBeenCalledOnce();
   });
@@ -98,6 +103,7 @@ describe(copyText, () => {
   it("rejects when the copy command fails, and still removes the textarea", async () => {
     stubBrowser(false);
     const { area } = stubTextarea(false);
+
     await expect(copyText("x")).rejects.toThrow("Copy failed");
     expect(area.remove).toHaveBeenCalledOnce();
   });
@@ -105,6 +111,7 @@ describe(copyText, () => {
   it("rejects when the copy command throws", async () => {
     stubBrowser(false);
     const { area } = stubTextarea(new Error("SecurityError"));
+
     await expect(copyText("x")).rejects.toThrow("Copy failed");
     expect(area.remove).toHaveBeenCalledOnce();
   });

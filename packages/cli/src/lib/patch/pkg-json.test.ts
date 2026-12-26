@@ -19,10 +19,13 @@ describe(upsertPackageJsonDependency, () => {
       range: "workspace:*",
       section: "dependencies",
     });
+
     expect(out).toContain("@repo/db");
     expect(out).toContain("workspace:*");
     expect(out).toContain("hono");
+
     const parsed = JSON.parse(out) as { dependencies: Record<string, string> };
+
     expect(parsed.dependencies).toStrictEqual({
       "@repo/db": "workspace:*",
       hono: "4.12.31",
@@ -38,6 +41,7 @@ describe(upsertPackageJsonDependency, () => {
     const parsed = JSON.parse(out) as {
       peerDependencies: Record<string, string>;
     };
+
     expect(parsed.peerDependencies).toStrictEqual({ react: "^19" });
   });
 
@@ -52,6 +56,7 @@ describe(upsertPackageJsonDependency, () => {
       range: "workspace:*",
       section: "dependencies",
     });
+
     expect(twice).toBe(once);
   });
 
@@ -61,6 +66,7 @@ describe(upsertPackageJsonDependency, () => {
       range: "5.0.0",
       section: "dependencies",
     });
+
     expect(out).toBe(PACKAGE_JSON);
     expect(out).not.toContain("5.0.0");
   });
@@ -71,6 +77,7 @@ describe(upsertPackageJsonDependency, () => {
       range: "workspace:*",
       section: "dependencies",
     });
+
     expect(out).toContain('  "dependencies"');
     expect(out).toContain('    "@repo/db"');
   });

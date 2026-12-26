@@ -21,7 +21,7 @@
       "kind": "package-json-dependency",
       "section": "dependencies",
       "name": "@modelcontextprotocol/server",
-      "range": "2.4.0"
+      "range": "2.6.0"
     },
     {
       "file": "apps/api/package.json",

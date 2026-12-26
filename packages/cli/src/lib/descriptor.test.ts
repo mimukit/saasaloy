@@ -102,10 +102,12 @@ describe("a retired table patch kind in a registry at the current ref", () => {
     const load = loadModuleFolder(RETIRED, "widget");
 
     await expect(load).rejects.toThrow(RefusalError);
+
     const message = await load.then(
       () => "",
       (error: unknown) => (error as Error).message
     );
+
     expect(message).toContain('Module "widget"');
     expect(message).toContain('"plugin-array"');
     expect(message).toContain('`entries` row into a "calls" table');

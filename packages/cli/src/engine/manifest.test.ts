@@ -48,6 +48,7 @@ async function writeManifest(value: unknown): Promise<void> {
 describe("manifest version 2", () => {
   it("writes the plan's shape and reads it back", async () => {
     await saveManifestV2(root, SAMPLE);
+
     await expect(loadManifestV2(root)).resolves.toStrictEqual(SAMPLE);
     expect(
       Object.keys(JSON.parse(serializeManifestV2(SAMPLE)) as object)
@@ -68,10 +69,13 @@ describe("manifest version 2", () => {
 
   it("refuses an unknown field and a record with no class", async () => {
     await writeManifest({ ...SAMPLE, adopted: true });
+
     await expect(loadManifestV2(root)).rejects.toThrow(RefusalError);
+
     const { class: _dropped, ...noClass } =
       SAMPLE.files["apps/api/src/index.ts"] ?? {};
     await writeManifest({ ...SAMPLE, files: { "a.ts": noClass } });
+
     await expect(loadManifestV2(root)).rejects.toThrow(/class/);
   });
 
@@ -82,6 +86,7 @@ describe("manifest version 2", () => {
       patches: [],
       removeWarnings: {},
     });
+
     await expect(readManifestState(root)).resolves.toStrictEqual({
       kind: "v1",
     });
@@ -90,6 +95,7 @@ describe("manifest version 2", () => {
 
   it("is refused by the version 1 schema, so an older CLI stops on it", async () => {
     await saveManifestV2(root, SAMPLE);
+
     await expect(loadManifest(root)).rejects.toThrow(RefusalError);
     expect(
       (await validateManifest(JSON.parse(serializeManifestV2(SAMPLE)))).valid
@@ -104,13 +110,17 @@ describe("the lock's requested list", () => {
       modules: { auth: { ref: "v1", resolved: "v1", source: "test" } },
       requested: ["auth"],
     };
+
     expect((await validateLock(lock)).valid).toBeTruthy();
+
     await writeFile(join(root, "saasaloy-lock.json"), JSON.stringify(lock));
+
     expect((await loadLock(root)).requested).toStrictEqual(["auth"]);
   });
 
   it("refuses a name that is not a module name", async () => {
     const lock = { lockfileVersion: 1, modules: {}, requested: ["Bad Name"] };
+
     expect((await validateLock(lock)).valid).toBeFalsy();
   });
 });

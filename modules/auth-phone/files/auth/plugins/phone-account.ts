@@ -106,8 +106,8 @@ function triesOf(value: string | undefined): number {
   return Number.isSafeInteger(tries) && tries > 0 ? tries : 0;
 }
 
-// The plugin's own code check in better-auth 1.7.7 (`verifyPhoneNumberOTP`), with one
-// change: a right code stays in place for `reset-password`.
+// The plugin's own code check in better-auth 1.7.32 (`verifyPhoneNumberOTP` with its
+// `"restore"` disposition): a right code stays in place for `reset-password`.
 const checkResetCode = createAuthEndpoint(
   PHONE_RESET_CHECK_PATH,
   { method: "POST" },
@@ -119,7 +119,7 @@ const checkResetCode = createAuthEndpoint(
         message: "Send phoneNumber and otp.",
       });
     }
-    const identifier = `${check.phone}-request-password-reset`;
+    const identifier = `phone-number-reset-${check.phone}`;
     const adapter = context.context.internalAdapter;
     const stored = await adapter.findVerificationValue(identifier);
     if (!stored) {
@@ -129,33 +129,37 @@ const checkResetCode = createAuthEndpoint(
       });
     }
     if (stored.expiresAt < new Date()) {
-      await adapter.deleteVerificationByIdentifier(identifier);
       throw APIError.from("BAD_REQUEST", {
         code: "OTP_EXPIRED",
         message: "The code has expired.",
       });
     }
-    const [code, tries] = stored.value.split(":");
-    if (triesOf(tries) >= config["auth-phone"].codeAttempts) {
-      await adapter.deleteVerificationByIdentifier(identifier);
+    // Consuming the row is the race gate, as in the plugin: two guesses at once cannot
+    // both write the old count back.
+    const consumed = await adapter.consumeVerificationValue(identifier);
+    if (!consumed) {
+      throw APIError.from("BAD_REQUEST", {
+        code: "INVALID_OTP",
+        message: "The code is wrong.",
+      });
+    }
+    const [code, tries] = consumed.value.split(":");
+    const spent = triesOf(tries);
+    if (spent >= config["auth-phone"].codeAttempts) {
       throw APIError.from("FORBIDDEN", {
         code: "TOO_MANY_ATTEMPTS",
         message: "Too many wrong codes. Ask for a new one.",
       });
     }
-    if (code === check.otp) {
+    const right = code === check.otp;
+    await adapter.createVerificationValue({
+      createdAt: consumed.createdAt,
+      expiresAt: consumed.expiresAt,
+      identifier,
+      value: right ? consumed.value : `${code ?? ""}:${String(spent + 1)}`,
+    });
+    if (right) {
       return context.json({ status: true });
-    }
-    // Consuming the row is the race gate, as in the plugin: two wrong guesses at once
-    // cannot both write the old count back.
-    const consumed = await adapter.consumeVerificationValue(identifier);
-    if (consumed) {
-      const [kept, spent] = consumed.value.split(":");
-      await adapter.createVerificationValue({
-        expiresAt: consumed.expiresAt,
-        identifier,
-        value: `${kept ?? ""}:${String(triesOf(spent) + 1)}`,
-      });
     }
     throw APIError.from("BAD_REQUEST", {
       code: "INVALID_OTP",
@@ -177,7 +181,7 @@ function newPasswordOf(body: unknown): string | null {
   return null;
 }
 
-// `setPassword` from better-auth 1.7.7 (`api/routes/update-user`), reachable from the
+// `setPassword` from better-auth 1.7.32 (`api/routes/update-user`), reachable from the
 // browser and with a 409 for a password that is already set. `sensitiveSessionMiddleware`
 // asks for a fresh session, as Better Auth's own does, so a stolen old cookie cannot
 // put a password on an account.

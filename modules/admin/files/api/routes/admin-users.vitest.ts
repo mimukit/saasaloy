@@ -32,7 +32,9 @@ async function adminCookie(): Promise<string> {
     },
     database.env
   );
+
   expect(res.status).toBe(200);
+
   const name = "admin.session_token";
   const line = res.headers
     .getSetCookie()
@@ -56,8 +58,11 @@ interface UsersBody {
 describe("GET /admin/users", () => {
   it("answers every account up to 100 and the total with no query", async () => {
     const res = await list("", await adminCookie());
+
     expect(res.status).toBe(200);
+
     const body = (await res.json()) as UsersBody;
+
     expect(body.users).toHaveLength(Math.min(body.total, 100));
     expect(body.total).toBeGreaterThanOrEqual(3);
   });
@@ -71,16 +76,20 @@ describe("GET /admin/users", () => {
       "?limit=2&sortBy=createdAt&sortDirection=desc",
       cookie
     );
+
     expect(res.status).toBe(200);
+
     const body = (await res.json()) as UsersBody;
 
     expect(body.total).toBe(all.total);
     expect(body.users).toHaveLength(2);
+
     const newest = all.users
       .map((user) => user.createdAt)
       .toSorted()
       .toReversed()
       .slice(0, 2);
+
     expect(body.users.map((user) => user.createdAt)).toStrictEqual(newest);
   });
 
@@ -92,8 +101,11 @@ describe("GET /admin/users", () => {
     "?sortBy=name&sortDirection=up",
   ])("refuses %s with 400", async (query) => {
     const res = await list(query, await adminCookie());
+
     expect(res.status).toBe(400);
+
     const body = (await res.json()) as { error: { code: string } };
+
     expect(body.error.code).toBe("invalid_request");
   });
 });
@@ -142,12 +154,15 @@ async function percentUsers() {
 describe("GET /admin/users/search", () => {
   it("answers the matching users as palette results that open the user", async () => {
     const res = await search("?q=SUPERADMIN%40example", await adminCookie());
+
     expect(res.status).toBe(200);
+
     const body = (await res.json()) as SearchBody;
     const [found] = await database.db
       .select({ id: users.id, name: users.name })
       .from(users)
       .where(eq(users.email, "superadmin@example.test"));
+
     expect(body.results).toStrictEqual([
       {
         id: found?.id,
@@ -168,6 +183,7 @@ describe("GET /admin/users/search", () => {
     const all = await results("?q=%40&limit=10");
     const capped = await results("?q=%40&limit=2");
     const plain = await results("?q=%40");
+
     expect(all.results.length).toBeGreaterThanOrEqual(3);
     expect(capped.results).toHaveLength(2);
     expect(plain.results).toHaveLength(Math.min(all.results.length, 5));
@@ -176,12 +192,16 @@ describe("GET /admin/users/search", () => {
   it("matches a typed % only as a literal %", async () => {
     await percentUsers();
     const res = await search("?q=%25", await adminCookie());
+
     expect(res.status).toBe(200);
+
     const body = (await res.json()) as SearchBody;
+
     expect(body.results.map((result) => result.id)).toContain("search-percent");
     expect(body.results.map((result) => result.id)).not.toContain(
       "search-plain"
     );
+
     for (const result of body.results) {
       expect(`${result.title} ${result.subtitle ?? ""}`).toContain("%");
     }
@@ -195,6 +215,7 @@ describe("GET /admin/users/search", () => {
       .set({ role: "user" })
       .where(eq(users.email, "superadmin@example.test"));
     const demoted = await search("?q=admin", cookie);
+
     expect([anonymous.status, demoted.status]).toStrictEqual([401, 403]);
   });
 
@@ -205,13 +226,17 @@ describe("GET /admin/users/search", () => {
     ["a limit over 10", "?q=admin&limit=11"],
   ])("refuses %s with 400", async (_name, query) => {
     const res = await search(query, await adminCookie());
+
     expect(res.status).toBe(400);
+
     const body = (await res.json()) as { error: { code: string } };
+
     expect(body.error.code).toBe("invalid_request");
   });
 
   it("takes a q of exactly 100 characters", async () => {
     const res = await search(`?q=${"a".repeat(100)}`, await adminCookie());
+
     expect(res.status).toBe(200);
   });
 });
@@ -239,15 +264,21 @@ describe("GET /admin/users/:id", () => {
     };
     const [first] = listed.users;
     const res = await one(String(first?.id), cookie);
+
     expect(res.status).toBe(200);
+
     const body = (await res.json()) as { user: Record<string, unknown> };
+
     expect(body.user).toStrictEqual(first);
   });
 
   it("answers 404 for an id no user has", async () => {
     const res = await one("no-such-user", await adminCookie());
+
     expect(res.status).toBe(404);
+
     const body = (await res.json()) as { error: { code: string } };
+
     expect(body.error.code).toBe("not_found");
   });
 
@@ -259,6 +290,7 @@ describe("GET /admin/users/:id", () => {
       .set({ role: "user" })
       .where(eq(users.email, "superadmin@example.test"));
     const demoted = await one("no-such-user", cookie);
+
     expect([anonymous.status, demoted.status]).toStrictEqual([401, 403]);
   });
 });

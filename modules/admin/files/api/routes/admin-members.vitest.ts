@@ -26,7 +26,9 @@ const ORIGIN = { origin: "http://localhost:3000" };
 /** Sign a seeded account in on `/admin/auth` and return the session cookie pair. */
 async function cookieOf(email: string, password = PASSWORD): Promise<string> {
   const res = await signIn(email, password);
+
   expect(res.status).toBe(200);
+
   const name = "admin.session_token";
   const line = res.headers
     .getSetCookie()
@@ -87,7 +89,9 @@ interface MembersBody {
 
 async function listMembers(cookie: string): Promise<MembersBody> {
   const res = await call("GET", "/admin/members", cookie);
+
   expect(res.status).toBe(200);
+
   return (await res.json()) as MembersBody;
 }
 
@@ -123,9 +127,11 @@ describe("POST /admin/members", () => {
     });
 
     expect(res.status).toBe(201);
+
     const { member } = (await res.json()) as { member: { id: string } };
     const rows = await rowsOf("member.add");
     const row = rows.find((candidate) => candidate.targetId === member.id);
+
     expect(row).toMatchObject({
       actorUserId: SUPERADMIN,
       after: {
@@ -172,7 +178,9 @@ describe("POST /admin/members", () => {
     });
 
     expect(res.status).toBe(400);
+
     const body = await listMembers(cookie);
+
     expect(body.members.map((member) => member.email)).not.toContain(
       NEWCOMER.email
     );
@@ -181,6 +189,7 @@ describe("POST /admin/members", () => {
   it("answers 409 member_removed for the email of a removed member", async () => {
     const cookie = await cookieOf("superadmin@example.test");
     const removal = await call("DELETE", `/admin/members/${ADMIN}`, cookie);
+
     expect(removal.status).toBe(200);
 
     const res = await call("POST", "/admin/members", cookie, {
@@ -189,10 +198,12 @@ describe("POST /admin/members", () => {
     });
 
     expect(res.status).toBe(409);
+
     const body = (await res.json()) as {
       error: { code: string };
       member: { id: string };
     };
+
     expect(body.error.code).toBe("member_removed");
     expect(body.member.id).toBe(ADMIN);
   });
@@ -255,7 +266,9 @@ describe("DELETE /admin/members/:id and POST /admin/members/:id/restore", () => 
         targetId: ADMIN,
       }),
     ]);
+
     const after = await listMembers(cookie);
+
     expect(after.removed).toStrictEqual([]);
     await expect(
       signIn("admin@example.test", PASSWORD)

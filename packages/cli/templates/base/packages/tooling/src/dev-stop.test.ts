@@ -39,6 +39,7 @@ describe(inCheckout, () => {
 
   it("refuses a folder under another checkout nested inside this one", () => {
     const foreign = (dir: string) => dir === `${ROOT}/.dev/playground`;
+
     expect(
       inCheckout(`${ROOT}/.dev/playground/apps/web`, ROOT, foreign)
     ).toBeFalsy();
@@ -69,6 +70,7 @@ describe(isDevProcess, () => {
       "node /w/shop/node_modules/.bin/../vite/bin/vite.js dev --host";
     const astro = "node /w/shop/node_modules/astro/astro.js dev";
     const pnpm = "node /usr/lib/pnpm/bin/pnpm.cjs dev";
+
     expect(isDevProcess(proc(1, 0, "node", ROOT, vite))).toBeTruthy();
     expect(isDevProcess(proc(1, 0, "node", ROOT, astro))).toBeTruthy();
     expect(isDevProcess(proc(1, 0, "node", ROOT, pnpm))).toBeTruthy();
@@ -77,6 +79,7 @@ describe(isDevProcess, () => {
   it("leaves an editor, a shell, a type server and a test watcher alone", () => {
     const tsserver = "node /w/shop/node_modules/typescript/lib/tsserver.js";
     const vitest = "node /w/shop/node_modules/vitest/vitest.mjs";
+
     expect(isDevProcess(proc(1, 0, "node", ROOT, tsserver))).toBeFalsy();
     expect(isDevProcess(proc(1, 0, "node", ROOT, vitest))).toBeFalsy();
     expect(isDevProcess(proc(1, 0, "zsh", ROOT, "-zsh"))).toBeFalsy();
@@ -117,6 +120,7 @@ describe(selectTargets, () => {
       listeners: [],
       isForeign: () => false,
     });
+
     expect(pids(targets)).toStrictEqual([11, 12, 13, 14, 15]);
   });
 
@@ -128,6 +132,7 @@ describe(selectTargets, () => {
       listeners: [],
       isForeign: () => false,
     });
+
     expect(pids(targets)).not.toContain(20);
     expect(pids(targets)).not.toContain(21);
     expect(pids(targets)).not.toContain(22);
@@ -147,6 +152,7 @@ describe(selectTargets, () => {
       listeners: [],
       isForeign: (dir) => dir === nested,
     });
+
     expect(pids(targets)).toStrictEqual([11, 12, 13, 14, 15]);
   });
 
@@ -161,6 +167,7 @@ describe(selectTargets, () => {
       listeners: [50],
       isForeign: () => false,
     });
+
     expect(pids(targets)).toStrictEqual([50]);
   });
 
@@ -172,6 +179,7 @@ describe(selectTargets, () => {
       listeners: [31],
       isForeign: () => false,
     });
+
     expect(pids(targets)).not.toContain(31);
   });
 
@@ -183,6 +191,7 @@ describe(selectTargets, () => {
       listeners: [],
       isForeign: () => false,
     });
+
     expect(targets).toStrictEqual([]);
   });
 });
@@ -195,6 +204,7 @@ describe(portsToStop, () => {
       cookiePrefix: "wt5ddad8",
       services: { web: 13_670, api: 13_675 },
     });
+
     expect(portsToStop(record, [3000, 4000])).toStrictEqual([13_670, 13_675]);
   });
 
@@ -223,6 +233,7 @@ describe("parsers", () => {
       "   0: 00000000:0BB8 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 4242 1 0000000000000000 100 0 0 10 0",
       "   1: 0100007F:0FA0 0100007F:A1B2 01 00000000:00000000 00:00000000 00000000  1000        0 4343 1 0000000000000000 100 0 0 10 0",
     ].join("\n");
+
     expect(parseProcNetTcp(text)).toStrictEqual([
       { port: 3000, inode: "4242" },
     ]);
@@ -230,6 +241,7 @@ describe("parsers", () => {
 
   it("reads ps output", () => {
     const text = "  1     0 /sbin/launchd\n 77     1 node /x/vite.js dev\n";
+
     expect(parsePs(text)).toStrictEqual([
       { pid: 1, ppid: 0, name: "launchd", args: "/sbin/launchd" },
       { pid: 77, ppid: 1, name: "node", args: "node /x/vite.js dev" },
@@ -238,6 +250,7 @@ describe("parsers", () => {
 
   it("reads lsof cwd output", () => {
     const text = "p77\nfcwd\nn/w/shop/apps/web\np78\nfcwd\nn/\n";
+
     expect(parseLsofCwd(text)).toStrictEqual(
       new Map([
         [77, "/w/shop/apps/web"],
@@ -249,6 +262,7 @@ describe("parsers", () => {
   it("reads lsof listener output", () => {
     const text =
       "p77\nf21\nn*:3000\nf22\nn[::1]:3001\np78\nf5\nn127.0.0.1:4000\n";
+
     expect(parseLsofListeners(text)).toStrictEqual([
       { pid: 77, port: 3000 },
       { pid: 77, port: 3001 },

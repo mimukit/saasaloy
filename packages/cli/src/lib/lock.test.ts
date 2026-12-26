@@ -42,6 +42,7 @@ describe(upsertLock, () => {
   it("records each installed module under one source's provenance", () => {
     const lock = emptyLock();
     upsertLock(lock, PROVENANCE, ALL, graph());
+
     expect(Object.keys(lock.modules).toSorted()).toStrictEqual([
       "api",
       "database",
@@ -56,6 +57,7 @@ describe(upsertLock, () => {
   it("records only the modules that were installed, not the whole graph", () => {
     const lock = emptyLock();
     upsertLock(lock, PROVENANCE, ["hello-widget"], graph());
+
     expect(Object.keys(lock.modules)).toStrictEqual(["hello-widget"]);
   });
 
@@ -70,6 +72,7 @@ describe(upsertLock, () => {
     upsertLock(lock, older, ["database"], graph());
     // Now hello-widget is installed at a newer SHA; database is skipped, not re-fetched.
     upsertLock(lock, PROVENANCE, ["hello-widget"], graph());
+
     expect(lock.modules.database?.resolved).toBe("b".repeat(40));
     expect(lock.modules["hello-widget"]?.resolved).toBe(PROVENANCE.resolved);
   });
@@ -77,6 +80,7 @@ describe(upsertLock, () => {
   it("omits dependsOn for a module that declares none", () => {
     const lock = emptyLock();
     upsertLock(lock, PROVENANCE, ALL, graph());
+
     expect(lock.modules.database).toStrictEqual(PROVENANCE);
     expect(lock.modules.database).not.toHaveProperty("dependsOn");
   });
@@ -90,6 +94,7 @@ describe(upsertLock, () => {
       ]),
     };
     upsertLock(lock, PROVENANCE, ["database-pg"], withConflict);
+
     expect(lock.modules["database-pg"]).toStrictEqual({
       ...PROVENANCE,
       conflictsWith: ["database-lite"],
@@ -110,6 +115,7 @@ describe(upsertLock, () => {
       order: ["database"],
       modules: new Map([["database", core]]),
     });
+
     expect(lock.modules.database).toStrictEqual({
       ...PROVENANCE,
       requiresOneOf: ["database-lite", "database-postgres"],
@@ -120,6 +126,7 @@ describe(upsertLock, () => {
   it("omits conflictsWith for a module that declares none", () => {
     const lock = emptyLock();
     upsertLock(lock, PROVENANCE, ALL, graph());
+
     expect(lock.modules.api).not.toHaveProperty("conflictsWith");
   });
 
@@ -132,6 +139,7 @@ describe(upsertLock, () => {
       resolved: "a".repeat(40),
     };
     upsertLock(lock, next, ALL, graph());
+
     expect(lock.modules.api?.resolved).toBe("a".repeat(40));
   });
 });
@@ -141,6 +149,7 @@ describe("lockfile shape", () => {
     const lock = emptyLock();
     upsertLock(lock, PROVENANCE, ALL, graph());
     const result = await validateLock(lock);
+
     expect(result.errors).toStrictEqual([]);
     expect(result.valid).toBeTruthy();
   });
@@ -152,6 +161,7 @@ describe("lockfile shape", () => {
       conflictsWith: ["database-lite"],
     };
     const result = await validateLock(lock);
+
     expect(result.errors).toStrictEqual([]);
     expect(result.valid).toBeTruthy();
     expect(lock.lockfileVersion).toBe(1);
@@ -215,6 +225,7 @@ describe("loadLock / saveLock", () => {
     upsertLock(lock, PROVENANCE, ALL, graph());
     await saveLock(root, lock);
     const reloaded = await loadLock(root);
+
     expect(reloaded.lockfileVersion).toBe(1);
     expect(reloaded.modules).toStrictEqual(lock.modules);
   });
@@ -237,6 +248,7 @@ describe("loadLock — validation on load", () => {
   // reaches `exitCodeFor` as a plain failure (1) and never names the file.
   it("refuses a lock that isn't valid JSON, as a refusal", async () => {
     await writeFile(join(bad, "saasaloy-lock.json"), '{"modules": {', "utf-8");
+
     await expect(loadLock(bad)).rejects.toThrow(RefusalError);
     await expect(loadLock(bad)).rejects.toThrow(
       /saasaloy-lock\.json is invalid/
@@ -252,6 +264,7 @@ describe("loadLock — validation on load", () => {
       }),
       "utf-8"
     );
+
     await expect(loadLock(bad)).rejects.toThrow(/"resolved"/);
   });
 
@@ -261,6 +274,7 @@ describe("loadLock — validation on load", () => {
       JSON.stringify({ lockfileVersion: 99, modules: {} }),
       "utf-8"
     );
+
     await expect(loadLock(bad)).rejects.toThrow(
       /saasaloy-lock\.json is invalid/
     );
@@ -276,6 +290,7 @@ describe("loadLock — validation on load", () => {
       "utf-8"
     );
     const lock = await loadLock(bad);
+
     expect(lock.modules.email?.conflictsWith).toStrictEqual(["email-ses"]);
   });
 
@@ -290,6 +305,7 @@ describe("loadLock — validation on load", () => {
       },
     };
     const result = await validateLock(lock);
+
     expect(result.errors).toStrictEqual([]);
   });
 
@@ -303,6 +319,7 @@ describe("loadLock — validation on load", () => {
         adoptedAt: "",
       },
     };
+
     expect((await validateLock(lock)).valid).toBeFalsy();
   });
 });

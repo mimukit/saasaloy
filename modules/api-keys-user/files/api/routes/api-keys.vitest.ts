@@ -72,7 +72,9 @@ function send(
 
 async function json<T>(res: Response, status = 200): Promise<T> {
   const text = await res.text();
+
   expect({ body: text, status: res.status }).toMatchObject({ status });
+
   return JSON.parse(text) as T;
 }
 
@@ -116,6 +118,7 @@ describe("user-owned keys", () => {
       const u2 = await signUp("u2");
       const k1 = await mintKey(u1.cookie);
       const k2 = await mintKey(u2.cookie);
+
       await expect(
         json(await send("/test-key-probe", { key: k1.key }))
       ).resolves.toStrictEqual({ kind: "apiKey", userId: u1.id });
@@ -132,6 +135,7 @@ describe("user-owned keys", () => {
     it("refuses a scope the key does not hold", async () => {
       const u1 = await signUp("u1");
       const { key } = await mintKey(u1.cookie);
+
       await expect(
         statusOf(send("/test-key-probe", { key }, { method: "DELETE" }))
       ).resolves.toBe(403);
@@ -151,19 +155,23 @@ describe("user-owned keys", () => {
         await send("/test-key-probe", { key }),
         401
       );
+
       expect(body.error.message).toBe("invalid api key");
     });
 
     it("answers 401 once its owner is banned", async () => {
       const u1 = await signUp("u1");
       const { key } = await mintKey(u1.cookie);
+
       await expect(statusOf(send("/test-key-probe", { key }))).resolves.toBe(
         200
       );
+
       await database.db
         .update(users)
         .set({ banned: true })
         .where(eq(users.id, u1.id));
+
       await expect(statusOf(send("/test-key-probe", { key }))).resolves.toBe(
         401
       );
@@ -176,6 +184,7 @@ describe("user-owned keys", () => {
         .update(users)
         .set({ banExpires: new Date(Date.now() - 60_000), banned: true })
         .where(eq(users.id, u1.id));
+
       await expect(statusOf(send("/test-key-probe", { key }))).resolves.toBe(
         200
       );
@@ -190,6 +199,7 @@ describe("user-owned keys", () => {
       await mintKey(u2.cookie);
       const res = await send("/auth/api-key/list", { cookie: u2.cookie });
       const text = await res.text();
+
       expect({ body: text, status: res.status }).toMatchObject({ status: 200 });
       expect(text).not.toContain(k1.id);
     });
@@ -203,6 +213,7 @@ describe("user-owned keys", () => {
         { cookie: u2.cookie },
         { body: { keyId: k1.id } }
       );
+
       expect(res.status).toBeGreaterThanOrEqual(400);
       await expect(keyIds(u1.id)).resolves.toStrictEqual([k1.id]);
       await expect(
@@ -216,6 +227,7 @@ describe("user-owned keys", () => {
         {},
         { body: { name: "anonymous" } }
       );
+
       expect(res.status).toBeGreaterThanOrEqual(400);
       expect(res.status).toBeLessThan(500);
     });
@@ -227,6 +239,7 @@ describe("user-owned keys", () => {
         { cookie: u1.cookie },
         { body: { name: "admin-side", userId: u1.id } }
       );
+
       expect(res.status).toBe(403);
       await expect(keyIds(u1.id)).resolves.toStrictEqual([]);
     });

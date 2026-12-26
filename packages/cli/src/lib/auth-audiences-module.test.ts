@@ -59,7 +59,9 @@ function elementsIn(source: string, exportName: string): string[] {
   const array = parseModule(source).exports[exportName]?.$args?.[0]?.plugins as
     { $ast?: { elements?: Record<string, unknown>[] } } | undefined;
   const elements = array?.$ast?.elements;
+
   expect(elements, `${exportName} has a plugins array`).toBeDefined();
+
   return (elements ?? []).map((element) => {
     const node =
       element.type === "SpreadElement"
@@ -75,6 +77,7 @@ describe("modules that add a Better Auth plugin", () => {
     "%s adds each plugin to a table and its twin",
     async (module) => {
       const rows = await pluginRows(module);
+
       expect(rows.length).toBeGreaterThan(0);
 
       for (const row of rows.filter((candidate) => candidate.table in TWINS)) {

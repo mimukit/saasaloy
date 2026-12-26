@@ -73,7 +73,7 @@
       "kind": "package-json-dependency",
       "section": "dependencies",
       "name": "lucide-react",
-      "range": "1.49.0"
+      "range": "1.96.0"
     },
     {
       "file": "apps/web/wrangler.jsonc",

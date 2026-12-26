@@ -131,6 +131,7 @@ describe(postgresMajor, () => {
 describe(dumpCommand, () => {
   it("runs pg_dump in the matching postgres image, with the URL in the environment", () => {
     const { command, args } = dumpCommand({ local: false, major: "18" });
+
     expect(command).toBe("docker");
     expect(args).toContain("postgres:18");
     expect(
@@ -251,7 +252,9 @@ describe(runProduction, () => {
     await expect(runProduction("migrate", deps)).resolves.toBeUndefined();
 
     expect(recorded.migrated).toStrictEqual([PRODUCTION]);
+
     const said = recorded.said.join("\n");
+
     expect(said).toContain("Migrated acme_shop_production.");
     expect(said).toMatch(
       /read-only grants failed \(permission denied\).*migration stands.*pnpm db:prod:readonly-grants/

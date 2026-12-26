@@ -216,7 +216,7 @@ async function main(): Promise<void> {
     browser = await chromium.launch();
   } catch (error) {
     close();
-    return fail(
+    fail(
       "Chromium did not start.",
       "Install it once with `pnpm exec playwright install chromium`.",
       String(error).split("\n")[0] ?? ""

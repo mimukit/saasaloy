@@ -184,9 +184,12 @@ export type EnvAccessor<Values> = (source?: Record<string, unknown>) => Values;
  * pays a map lookup.
  */
 export function createEnv<
+  // A group the caller leaves out has no keys, so its output type is `{}` on purpose.
+  /* oxlint-disable typescript/no-generated-empty-object-type */
   const Server extends SchemaRecord = Record<never, never>,
   const Client extends SchemaRecord = Record<never, never>,
   const Shared extends SchemaRecord = Record<never, never>,
+  /* oxlint-enable typescript/no-generated-empty-object-type */
 >(
   options: CreateEnvOptions<Server, Client, Shared>
 ): EnvAccessor<EnvOutput<Server, Client, Shared>> {

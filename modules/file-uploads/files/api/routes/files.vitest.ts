@@ -54,11 +54,15 @@ async function signIn(email: string): Promise<string> {
     },
     env()
   );
+
   expect(res.status).toBe(200);
+
   const line = res.headers
     .getSetCookie()
     .find((header) => header.startsWith("client.session_token="));
+
   expect(line, "the sign-in sets the client cookie").toBeDefined();
+
   return (line ?? "").split(";")[0] ?? "";
 }
 
@@ -93,7 +97,9 @@ async function upload(
     }),
     method: "POST",
   });
+
   expect(started.status).toBe(201);
+
   const {
     id,
     key,
@@ -109,18 +115,23 @@ async function upload(
     { body: bytes, headers: target.headers, method: "PUT" },
     env()
   );
+
   expect(put.ok).toBeTruthy();
 
   const done = await call(`/files/uploads/${id}/complete`, cookie, {
     method: "POST",
   });
+
   expect(done.status).toBe(200);
+
   return { id, key };
 }
 
 async function listedIds(cookie: string): Promise<string[]> {
   const res = await call("/files", cookie);
+
   expect(res.status).toBe(200);
+
   const body = (await res.json()) as { objects: { id: string }[] };
   return body.objects.map((row) => row.id);
 }
@@ -197,6 +208,7 @@ describe("with no session", () => {
       await call(`/files/${mine.id}/download`, ""),
       await call(`/files/${mine.id}`, "", { method: "DELETE" }),
     ];
+
     expect(anonymous.map((res) => res.status)).toStrictEqual([
       401, 401, 401, 401,
     ]);
@@ -256,10 +268,12 @@ describe("two organizations", () => {
     await expect(
       statusOf(call(`/files/${theirs}`, member, { method: "DELETE" }))
     ).resolves.toBe(404);
+
     const [row] = await database.db
       .select()
       .from(storageObjects)
       .where(eq(storageObjects.id, theirs));
+
     expect(row?.status).toBe("ready");
   });
 });
@@ -274,7 +288,9 @@ describe("POST /files/uploads/:id/complete", () => {
     });
 
     expect(res.status).toBe(409);
+
     const body = (await res.json()) as { error: { code: string } };
+
     expect(body.error.code).toBe("conflict");
   });
 });
@@ -291,6 +307,7 @@ describe("GET /files", () => {
       }),
       method: "POST",
     });
+
     expect(started.status).toBe(201);
 
     const res = await call("/files", member);

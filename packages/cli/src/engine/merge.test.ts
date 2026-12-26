@@ -39,6 +39,7 @@ describe(createTextMerger, () => {
       theirs: BASE.replace("five", "FIVE"),
       version: "0.10.0",
     });
+
     expect(out.conflicts).toBe(0);
     expect(out.content).toBe(
       BASE.replace("one", "ONE").replace("five", "FIVE")
@@ -52,6 +53,7 @@ describe(createTextMerger, () => {
       theirs: BASE.replace("three", "their three"),
       version: "0.10.0",
     });
+
     expect(out.conflicts).toBe(1);
     expect(out.content).toContain("<<<<<<< mine\nmine three\n");
     expect(out.content).toContain("||||||| base\nthree\n");
@@ -67,6 +69,7 @@ describe(createTextMerger, () => {
       theirs: "shared\ntheirs\n",
       version: "0.10.0",
     });
+
     expect(out.conflicts).toBeGreaterThan(0);
     expect(out.content).toContain("<<<<<<< mine");
     expect(out.content).toContain(">>>>>>> saasaloy 0.10.0");
@@ -75,6 +78,7 @@ describe(createTextMerger, () => {
 
   it("refuses with exit 2 when a merge needs git and git is missing", async () => {
     const noGit = createTextMerger({ git: "/nonexistent/git" });
+
     await expect(
       noGit.merge({
         base: "a\n",

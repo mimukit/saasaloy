@@ -62,7 +62,9 @@ describe("applyEvent over the Postgres store", () => {
     const result = await applyEvent(store(), changed("evt_test_ok"));
 
     expect(result).toMatchObject({ applied: true, duplicate: false });
+
     const rows = await eventRows("evt_test_ok");
+
     expect(rows).toHaveLength(1);
     expect(rows[0]?.processedAt).toBeInstanceOf(Date);
   });
@@ -97,10 +99,12 @@ describe("applyEvent over the Postgres store", () => {
     const redelivered = await applyEvent(store(), event);
 
     expect(redelivered).toMatchObject({ applied: true, duplicate: false });
+
     const [row] = await database.db
       .select({ plan: subscriptions.plan, status: subscriptions.status })
       .from(subscriptions)
       .where(eq(subscriptions.providerSubscriptionId, "sub_test_372"));
+
     expect(row).toStrictEqual({ plan: "pro", status: "active" });
   });
 });

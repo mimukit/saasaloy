@@ -38,6 +38,7 @@ describe("the prompt guard with no terminal", () => {
         options: [{ label: "Yes", value: true }],
       })
     );
+
     expect(error).toBeInstanceOf(RefusalError);
     expect(isRefusal(error)).toBeTruthy();
     expect(exitCodeFor(error)).toBe(EXIT_REFUSED);
@@ -55,6 +56,7 @@ describe("the prompt guard with no terminal", () => {
         options: [{ label: "waitlist", value: "waitlist" }],
       })
     );
+
     expect(error).toBeInstanceOf(RefusalError);
     expect((error as Error).message).toBe(
       'No terminal to answer "Pick modules to add" — pass one or more module names.'
@@ -66,6 +68,7 @@ describe("the prompt guard with no terminal", () => {
     const error = await refusal(() =>
       confirm({ answeredBy: "`--yes`", message: "Proceed?" })
     );
+
     expect((error as Error).message).toContain("pass `--yes`");
   });
 
@@ -77,6 +80,7 @@ describe("the prompt guard with no terminal", () => {
         message: "\u001B[36mProject name?\u001B[39m\nA second line of help",
       })
     );
+
     expect((error as Error).message).toBe(
       'No terminal to answer "Project name?" — pass `<name>`.'
     );
@@ -88,6 +92,7 @@ describe("the prompt guard with no terminal", () => {
     const error = await refusal(() =>
       confirm({ answeredBy: "`--yes`", message: "Proceed?" })
     );
+
     expect(error).toBeInstanceOf(RefusalError);
   });
 
@@ -102,6 +107,7 @@ describe("the prompt guard with no terminal", () => {
     const error = await refusal(() =>
       confirm({ answeredBy: "`--yes`", message: "Proceed?", output })
     );
+
     expect(error).toBeInstanceOf(RefusalError);
   });
 });
@@ -164,7 +170,9 @@ describe("commands import prompts only through the guard", () => {
     const files = (await readdir(COMMANDS_DIR)).filter(
       (file) => file.endsWith(".ts") && !file.endsWith(".test.ts")
     );
+
     expect(files.length).toBeGreaterThan(0);
+
     const offenders: string[] = [];
     for (const file of files) {
       const source = await readFile(join(COMMANDS_DIR, file), "utf-8");
@@ -174,6 +182,7 @@ describe("commands import prompts only through the guard", () => {
         }
       }
     }
+
     expect(
       offenders,
       "import prompts from ../lib/prompts.js so they refuse with no terminal"

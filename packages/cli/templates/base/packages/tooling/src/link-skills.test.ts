@@ -46,6 +46,7 @@ describe("link-skills", () => {
         path.relative(path.dirname(linkPath("a")), target),
         linkPath("a")
       );
+
       expect(classifyLink(linkPath("a"), target)).toBe("correct");
     });
 
@@ -53,6 +54,7 @@ describe("link-skills", () => {
       const target = skill("a");
       mkdirSync(linkPath("a"), { recursive: true });
       symlinkSync(skill("b"), linkPath("b-elsewhere"));
+
       expect(classifyLink(linkPath("a"), target)).toBe("conflict");
       expect(classifyLink(linkPath("b-elsewhere"), target)).toBe("conflict");
     });

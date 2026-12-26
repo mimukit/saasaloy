@@ -33,7 +33,9 @@ async function adminCookie(env: object): Promise<string> {
     },
     env
   );
+
   expect(res.status).toBe(200);
+
   const line = res.headers
     .getSetCookie()
     .find((header) => header.startsWith("admin.session_token="));
@@ -59,8 +61,11 @@ describe("GET /admin/sms", () => {
     const cookie = await adminCookie(database.env);
 
     const res = await list(database.env, "?status=failed", cookie);
+
     expect(res.status).toBe(200);
+
     const body = (await res.json()) as SmsPage;
+
     expect(body.messages.map((row) => row.error)).toStrictEqual([
       'provider refused "•••••• is your verification code"',
     ]);
@@ -71,6 +76,7 @@ describe("GET /admin/sms", () => {
 
     const res = await list(database.env, "?status=sent", cookie);
     const body = (await res.json()) as SmsPage;
+
     expect(body.total).toBe(1);
     expect(body.messages.map((row) => row.status)).toStrictEqual(["sent"]);
   });
@@ -89,6 +95,7 @@ describe("GET /admin/sms", () => {
 
     const res = await list(database.env, "", cookie);
     const body = (await res.json()) as SmsPage;
+
     expect(body.messages[0]?.id).toBe("newest");
     expect(body.total).toBe(3);
   });
@@ -97,6 +104,7 @@ describe("GET /admin/sms", () => {
     const cookie = await adminCookie(database.env);
 
     const res = await list(database.env, "?page=0", cookie);
+
     expect(res.status).toBe(400);
   });
 });

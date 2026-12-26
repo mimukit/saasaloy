@@ -75,6 +75,7 @@ describe("e2e — an agent builds a project with flags only (#223)", () => {
     const failed = steps
       .filter((s) => s.run.code !== 0)
       .map((s) => `${s.argv.join(" ")} → ${s.run.code}\n${s.run.output}`);
+
     expect(failed).toStrictEqual([]);
     expect(steps).toHaveLength(6);
   });
@@ -99,6 +100,7 @@ describe("e2e — an agent builds a project with flags only (#223)", () => {
 
   it("refuses a --with module that answers no requirement", async () => {
     const run = await cli(["add", "validators", "--with", "email", "--yes"]);
+
     expect(run.code).toBe(2);
     expect(run.output).toContain("--with email answers no unmet requirement");
   });
@@ -121,7 +123,9 @@ describe("e2e — env --from-file and --set (#223)", () => {
     ]);
 
     expect(run.code).toBe(0);
+
     const env = await readFile(join(project, "packages/env/.env"), "utf-8");
+
     expect(env).toContain("BETTER_AUTH_SECRET=from-flag");
     expect(env).toContain("EMAIL_FROM=hello@example.com");
     expect(env).not.toContain("from-file");
@@ -148,12 +152,14 @@ describe("e2e — update with flags only (#223, #365)", () => {
 
     // `--force`: the project's files are all uncommitted, which `update` refuses.
     const run = await cli(["update", "--yes", "--force"]);
+
     expect(run.code).toBe(0);
     await expect(readFile(route, "utf-8")).resolves.toBe(edited);
   });
 
   it("refuses a module name, because one update moves every module", async () => {
     const run = await cli(["update", "waitlist", "--yes", "--force"]);
+
     expect(run.code).toBe(2);
     expect(run.output).toContain("update takes no module name");
   });
@@ -166,6 +172,7 @@ describe("e2e — update with flags only (#223, #365)", () => {
       "--yes",
       "--force",
     ]);
+
     expect(run.code).toBe(2);
   });
 });

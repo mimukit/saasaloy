@@ -85,6 +85,7 @@ describe("e2e — several modules in one add run (#233)", () => {
 
     assertOk(run);
     const doc = JSON.parse(run.stdout) as Record<string, unknown>;
+
     expect(doc).toMatchObject({
       requested: ["waitlist", "teams"],
       schemaVersion: 3,
@@ -106,6 +107,7 @@ describe("e2e — several modules in one add run (#233)", () => {
 
     assertOk(run);
     const applied = /Applied (.+) \(/.exec(run.output)?.[1] ?? "";
+
     expect(applied).toContain("admin");
     expect(applied).toContain("teams");
 
@@ -113,6 +115,7 @@ describe("e2e — several modules in one add run (#233)", () => {
       (await cli(["list", "--installed", "--json"])).stdout
     ) as { modules: { name: string }[] };
     const names = listed.modules.map((module) => module.name);
+
     expect(names).toStrictEqual(
       expect.arrayContaining(["admin", "teams", "auth", "database-postgres"])
     );
@@ -122,6 +125,7 @@ describe("e2e — several modules in one add run (#233)", () => {
     const run = await cli(["add", "admin", "teams", "--yes"]);
 
     assertOk(run);
+
     expect(run.output).toContain("Nothing to do");
   });
 });

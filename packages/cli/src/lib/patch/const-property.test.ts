@@ -26,12 +26,14 @@ describe(setConstProperty, () => {
 
   it("is a no-op on a second run", () => {
     const once = setConstProperty(CONFIG, CI);
+
     expect(setConstProperty(once, CI)).toBe(once);
     expect(constPropertyRefusal(once, CI)).toBeUndefined();
   });
 
   it("leaves a value the owner set alone and says why", () => {
     const owned = CONFIG.replace("undefined", '"release.yml"');
+
     expect(setConstProperty(owned, CI)).toBe(owned);
     expect(constPropertyRefusal(owned, CI)).toContain('"release.yml"');
   });
@@ -50,6 +52,7 @@ describe("const-property through the engine", () => {
   it("applies with a diff", () => {
     const patch = { kind: "const-property", ...CI } as const;
     const applied = applyPatch(CONFIG, patch, "deploy.config.ts");
+
     expect(applied.changed).toBeTruthy();
     expect(applied.diff).toContain('+  ciWorkflow: "ci.yml",');
   });

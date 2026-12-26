@@ -105,6 +105,7 @@ describe(normalizeRetiredKeys, () => {
       scaffolds: [{ files: [], workspace: "packages/plain" }],
       type: "saasaloy:feature",
     };
+
     expect(normalizeRetiredKeys(raw)).toStrictEqual(raw);
     expect(normalizeRetiredKeys("not a descriptor")).toBe("not a descriptor");
   });
@@ -146,6 +147,7 @@ describe(normalizeRetiredKeys, () => {
     };
     const before = structuredClone(raw);
     normalizeRetiredKeys(raw);
+
     expect(raw).toStrictEqual(before);
   });
 });
@@ -223,6 +225,7 @@ describe("the v0.9.0 auth descriptor", () => {
     const old = await loadModuleFolder(OLD_AUTH, "auth", undefined, {
       atOldRef: true,
     });
+
     expect(old.item.name).toBe("auth");
     expect(JSON.stringify(old.item)).not.toContain("onlyWith");
 
@@ -256,6 +259,7 @@ describe("the v0.9.0 auth descriptor", () => {
         note(posix.join(scaffold.workspace, file.target), file);
       }
     }
+
     expect(twins.size).toBe(2);
 
     const { item } = await loadModuleFolder(OLD_AUTH, "auth", undefined, {
@@ -285,6 +289,7 @@ describe("the v0.9.0 auth descriptor", () => {
       expect(bare.has(target)).toBeFalsy();
     }
     const sources = [...selected.values()].map((file) => file.from);
+
     expect(
       sources.filter((from) => /\.(sqlite|d1)\.ts$/.test(from))
     ).toStrictEqual([]);

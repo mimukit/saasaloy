@@ -41,6 +41,7 @@ describe(compilePattern, () => {
 
   it("matches an unanchored pattern at any depth", () => {
     const rule = compilePattern(".env")!;
+
     expect(rule.test.test("apps/api/.env")).toBeTruthy();
     expect(rule.test.test(".env")).toBeTruthy();
     expect(rule.test.test("apps/api/.envX")).toBeFalsy();
@@ -48,6 +49,7 @@ describe(compilePattern, () => {
 
   it("anchors a pattern carrying a slash to the .gitignore's own directory", () => {
     const rule = compilePattern("/apps/api/.dev.vars")!;
+
     expect(rule.test.test("apps/api/.dev.vars")).toBeTruthy();
     expect(rule.test.test("nested/apps/api/.dev.vars")).toBeFalsy();
   });
@@ -80,6 +82,7 @@ describe(parseGitignore, () => {
 describe(isPathIgnored, () => {
   it("says yes for the file `env` writes, from the base template's ignore", async () => {
     await write(".gitignore", BASE_IGNORE);
+
     await expect(
       isPathIgnored(root, "packages/env/.env")
     ).resolves.toBeTruthy();
@@ -88,6 +91,7 @@ describe(isPathIgnored, () => {
 
   it("honours a later negation over an earlier match", async () => {
     await write(".gitignore", BASE_IGNORE);
+
     await expect(
       isPathIgnored(root, "packages/env/.env.example")
     ).resolves.toBeFalsy();
@@ -103,6 +107,7 @@ describe(isPathIgnored, () => {
         .filter((line) => line !== ".env")
         .join("\n")
     );
+
     await expect(isPathIgnored(root, "packages/env/.env")).resolves.toBeFalsy();
     await expect(
       isPathIgnored(root, "apps/web/.env.local")
@@ -112,12 +117,14 @@ describe(isPathIgnored, () => {
   it("reads a nested .gitignore, which can re-include what the root excluded", async () => {
     await write(".gitignore", BASE_IGNORE);
     await write("apps/api/.gitignore", "!.env");
+
     await expect(isPathIgnored(root, "apps/api/.env")).resolves.toBeFalsy();
     await expect(isPathIgnored(root, "apps/web/.env")).resolves.toBeTruthy();
   });
 
   it("ignores everything under an ignored directory", async () => {
     await write(".gitignore", BASE_IGNORE);
+
     await expect(
       isPathIgnored(root, "node_modules/x/index.js")
     ).resolves.toBeTruthy();
@@ -126,6 +133,7 @@ describe(isPathIgnored, () => {
   it("treats a project with no .git as not ignored, so `env` refuses", async () => {
     await write(".gitignore", BASE_IGNORE);
     await rm(join(root, ".git"), { force: true, recursive: true });
+
     await expect(isPathIgnored(root, "packages/env/.env")).resolves.toBeFalsy();
   });
 

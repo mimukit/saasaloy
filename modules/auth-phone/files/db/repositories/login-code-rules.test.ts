@@ -32,22 +32,35 @@ describe("loginCodePurposeOf", () => {
 });
 
 describe("loginCodeIdentifier", () => {
-  it("keeps a sign-in code under the bare phone, as the plugin stores it", () => {
-    assert.equal(loginCodeIdentifier(PHONE, "sign_in"), PHONE);
-    assert.equal(loginCodeIdentifier(PHONE, "sign_up"), PHONE);
+  it("keeps a sign-in and a sign-up code under one identifier, as the plugin stores it", () => {
+    assert.equal(
+      loginCodeIdentifier(PHONE, "sign_in"),
+      `phone-number-otp-${PHONE}`
+    );
+    assert.equal(
+      loginCodeIdentifier(PHONE, "sign_up"),
+      `phone-number-otp-${PHONE}`
+    );
+  });
+
+  it("keeps a reset code under the reset identifier", () => {
+    assert.equal(
+      loginCodeIdentifier(PHONE, "password_reset"),
+      `phone-number-reset-${PHONE}`
+    );
   });
 });
 
 describe("parseLoginCodeIdentifier", () => {
   it("reads a sign-up and a reset identifier", () => {
-    assert.deepEqual(parseLoginCodeIdentifier(PHONE), {
+    assert.deepEqual(parseLoginCodeIdentifier(`phone-number-otp-${PHONE}`), {
       phone: PHONE,
       purpose: "sign_up",
     });
-    assert.deepEqual(
-      parseLoginCodeIdentifier(`${PHONE}-request-password-reset`),
-      { phone: PHONE, purpose: "password_reset" }
-    );
+    assert.deepEqual(parseLoginCodeIdentifier(`phone-number-reset-${PHONE}`), {
+      phone: PHONE,
+      purpose: "password_reset",
+    });
   });
 
   it("round-trips what loginCodeIdentifier writes", () => {
@@ -64,8 +77,10 @@ describe("parseLoginCodeIdentifier", () => {
       "",
       "user@example.com",
       "reset-password:abc123",
-      "-request-password-reset",
-      "12025550101",
+      "phone-number-otp-",
+      "phone-number-reset-12025550101",
+      PHONE,
+      `${PHONE}-request-password-reset`,
       `${PHONE}-change-email`,
     ]) {
       assert.equal(parseLoginCodeIdentifier(identifier), null, identifier);

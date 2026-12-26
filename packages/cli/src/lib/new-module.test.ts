@@ -217,6 +217,7 @@ describe(writeModule, () => {
     const written = await writeModule(target, spec());
 
     expect(written).toHaveLength(3);
+
     for (const path of written) {
       await expect(
         pathExists(join(target, ...path.split("/")))

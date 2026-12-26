@@ -29,6 +29,7 @@ describe("mergeGraph — folding a second resolution in", () => {
         mod("database-lite", ["database"])
       )
     );
+
     expect(merged.order).toStrictEqual(["api", "database", "database-lite"]);
     expect([...merged.modules.keys()]).toStrictEqual([
       "api",
@@ -40,6 +41,7 @@ describe("mergeGraph — folding a second resolution in", () => {
   it("keeps the base descriptor when both graphs carry the same module", () => {
     const base = graph(mod("database", ["api"]));
     const merged = mergeGraph(base, graph(mod("database", ["something-else"])));
+
     expect(merged.modules.get("database")?.item.dependsOn).toStrictEqual([
       "api",
     ]);
@@ -48,6 +50,7 @@ describe("mergeGraph — folding a second resolution in", () => {
   it("leaves the base graph untouched", () => {
     const base = graph(mod("api"));
     mergeGraph(base, graph(mod("logger")));
+
     expect(base.order).toStrictEqual(["api"]);
     expect(base.modules.has("logger")).toBeFalsy();
   });
@@ -68,6 +71,7 @@ describe("mergeGraph — folding a second resolution in", () => {
         mod("database-postgres", ["database"])
       )
     );
+
     expect(merged.order.indexOf("database")).toBeLessThan(
       merged.order.indexOf("database-postgres")
     );

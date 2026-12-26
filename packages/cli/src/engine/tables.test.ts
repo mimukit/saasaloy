@@ -74,6 +74,7 @@ describe(sortEntries, () => {
       { entry: { call: "b1", table: "t" }, module: "beta" },
       { entry: { call: "z0", order: 2000, table: "t" }, module: "zeta" },
     ];
+
     expect(sortEntries(placed).map(({ entry }) => entry.call)).toStrictEqual([
       "a1",
       "b2",
@@ -220,6 +221,7 @@ describe(printTableFile, () => {
     "prints %s in a layout Prettier keeps",
     async (_, tables, entries) => {
       const printed = printTableFile("src/x.generated.ts", tables, entries);
+
       expect(printed.startsWith(`${GENERATED_HEADER}\n`)).toBeTruthy();
       await expect(prettierFormat(printed)).resolves.toBe(printed);
     }
@@ -252,6 +254,7 @@ describe(printTableFile, () => {
         { ...call("a", "./a"), module: "other" },
       ])
     );
+
     expect(printed).toContain("export const emailProviders = [a()];");
   });
 
@@ -297,6 +300,7 @@ describe(renderTables, () => {
         },
       ],
     });
+
     expect(out.files.map(({ owner, path }) => ({ owner, path }))).toStrictEqual(
       [{ owner: "email", path: "packages/email/src/providers.generated.ts" }]
     );
@@ -315,6 +319,7 @@ describe(renderTables, () => {
         },
       ],
     });
+
     expect(out.files).toStrictEqual([]);
     expect(out.warnings).toStrictEqual([
       "email-console: row for table email.providers not written — no module in the set owns that table.",
@@ -359,7 +364,9 @@ describe("the template's generated tables", () => {
         { owner: "base", path, table },
       ]);
     }
+
     expect(byFile.size).toBeGreaterThan(0);
+
     for (const [path, tables] of byFile) {
       // oxlint-disable-next-line vitest/valid-expect -- the message names the file
       await expect(readFile(`${TEMPLATE}${path}`, "utf-8"), path).resolves.toBe(

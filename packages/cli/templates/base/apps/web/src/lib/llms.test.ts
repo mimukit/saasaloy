@@ -43,6 +43,7 @@ function doc(sections: AgentSection[] = []): AgentDocument {
 describe(llmsTxt, () => {
   it("opens with the name and the summary, in the llmstxt.org shape", () => {
     const text = llmsTxt(doc());
+
     expect(
       text.startsWith("# Acme\n\n> Acme keeps the books for small shops.\n")
     ).toBeTruthy();
@@ -50,6 +51,7 @@ describe(llmsTxt, () => {
 
   it("links the Markdown copy of each public page, absolute on the site", () => {
     const text = llmsTxt(doc());
+
     expect(text).toContain("## Pages");
     expect(text).toContain(
       "- [Acme: ledgers for shops](https://acme.test/index.md)"
@@ -65,6 +67,7 @@ describe(llmsTxt, () => {
 
   it("writes one section per registered entry, with its links and notes", () => {
     const text = llmsTxt(doc([API]));
+
     expect(text).toContain(
       "## API for agents\n\nCall Acme's tools with a key.\n\n- [MCP server](https://api.acme.test/mcp): Streamable HTTP."
     );
@@ -76,6 +79,7 @@ describe(llmsTxt, () => {
 
   it("leaves out an entry with no links", () => {
     const text = llmsTxt(doc([{ title: "Empty", links: [] }]));
+
     expect(text).not.toContain("## Empty");
   });
 });
@@ -83,6 +87,7 @@ describe(llmsTxt, () => {
 describe(llmsFullTxt, () => {
   it("holds every page's Markdown with its source address", () => {
     const text = llmsFullTxt(doc([API]));
+
     expect(text.startsWith("# Acme\n\n> Acme keeps the books")).toBeTruthy();
     expect(text).toContain("# Ledgers for shops\n\nAcme keeps the books.");
     expect(text).toContain("# Privacy Policy\n\nWe keep little.");
@@ -91,6 +96,7 @@ describe(llmsFullTxt, () => {
 
   it("holds each entry's links and full text", () => {
     const text = llmsFullTxt(doc([API]));
+
     expect(text).toContain("## API for agents");
     expect(text).toContain("https://api.acme.test/mcp");
     expect(text).toContain("Send `Authorization: Bearer <key>`.");
@@ -127,6 +133,7 @@ describe(siteJsonLd, () => {
       "@context": string;
       "@graph": Record<string, unknown>[];
     };
+
     expect(parsed["@context"]).toBe("https://schema.org");
     expect(parsed["@graph"]).toStrictEqual([
       {
@@ -154,6 +161,7 @@ describe(siteJsonLd, () => {
       logoPath: "/favicon.svg",
       description: "",
     });
+
     expect(text).not.toContain("</script>");
     expect(JSON.parse(text)).toBeTruthy();
   });

@@ -42,10 +42,12 @@ describe(writeBackup, () => {
     });
 
     expect(rel.startsWith(BACKUP_DIR)).toBeTruthy();
+
     const record = await readBackupRecord(
       root,
       rel.slice(BACKUP_DIR.length + 1)
     );
+
     expect(record.cliVersion).toBe("1.2.3");
     expect(record.files).toContain("AGENTS.md");
     expect(record.files).toContain("saasaloy.json");
@@ -95,7 +97,9 @@ describe(restoreLatestBackup, () => {
     await write("a.txt", "three\n");
 
     await expect(listBackups(root)).resolves.toHaveLength(2);
+
     await restoreLatestBackup(root);
+
     await expect(readFile(join(root, "a.txt"), "utf-8")).resolves.toBe("two\n");
   });
 

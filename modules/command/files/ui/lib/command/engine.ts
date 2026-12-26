@@ -5,6 +5,7 @@ import {
   useHotkeys,
 } from "@tanstack/react-hotkeys";
 import type {
+  LogicalKey,
   RawHotkeyChord,
   UseHotkeyDefinition,
 } from "@tanstack/react-hotkeys";
@@ -16,9 +17,9 @@ import {
 } from "@repo/ui/lib/command/registry";
 import type { Chord, Platform } from "@repo/ui/lib/command/registry";
 
-// The key engine. This is the ONLY file that imports `@tanstack/react-hotkeys`: the
-// package is pre-1.0, so a swap to another engine (tinykeys, say) rewrites this file and
-// nothing else. Everything above it speaks the registry's `Chord`.
+// The key engine. This is the ONLY file that imports `@tanstack/react-hotkeys`, so a
+// swap to another engine (tinykeys, say) rewrites this file and nothing else. Everything
+// above it speaks the registry's `Chord`.
 //
 // - Every binding is a logical key: it follows the typed character, so `?` works on every
 //   layout. `Mod` is Cmd on macOS and Ctrl elsewhere.
@@ -61,7 +62,11 @@ const SEQUENCE_TIMEOUT_MS = 2500;
 
 function rawChord(chord: Chord): RawHotkeyChord {
   return {
-    key: chord.key,
+    // `parseShortcut` reads a free-form string, so the registry types a key as `string`,
+    // and the engine exports no guard that proves a string is a `LogicalKey`. The engine
+    // warns about a key it does not know when the binding registers.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    key: chord.key as LogicalKey,
     mod: chord.mod,
     ctrl: chord.ctrl,
     alt: chord.alt,

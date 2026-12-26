@@ -73,6 +73,7 @@ describe(selectBaseNotes, () => {
       recorded: "0.8.0",
       running: "0.9.0",
     });
+
     expect(ids(picked.notes)).toStrictEqual(["base/0002-note-2"]);
     expect(picked.mayApply).toStrictEqual([]);
   });
@@ -82,6 +83,7 @@ describe(selectBaseNotes, () => {
       recorded: "0.7.0",
       running: "1.0.0",
     });
+
     expect(ids(picked.notes)).toStrictEqual([
       "base/0001-note-1",
       "base/0003-note-3",
@@ -95,6 +97,7 @@ describe(selectBaseNotes, () => {
       recorded: "0.9.0",
       running: "0.9.0",
     });
+
     expect(picked).toStrictEqual({ notes: [], mayApply: [] });
   });
 
@@ -103,6 +106,7 @@ describe(selectBaseNotes, () => {
       recorded: "unknown",
       running: "0.9.0",
     });
+
     expect(picked.notes).toStrictEqual([]);
     expect(ids(picked.mayApply)).toStrictEqual([
       "base/0001-note-1",
@@ -124,12 +128,14 @@ describe(selectModuleNotes, () => {
       [moduleNote("email", 1), moduleNote("email", 2)],
       [moduleNote("email", 1)]
     );
+
     expect(ids(picked.notes)).toStrictEqual(["email/0002-note-2"]);
     expect(picked.mayApply).toStrictEqual([]);
   });
 
   it("selects every note when the old folder is empty", () => {
     const picked = selectModuleNotes([moduleNote("shell", 1)], []);
+
     expect(ids(picked.notes)).toStrictEqual(["shell/0001-note-1"]);
   });
 
@@ -137,6 +143,7 @@ describe(selectModuleNotes, () => {
     // `undefined` is the "no merge base" value under test, not a default.
     // oxlint-disable-next-line unicorn/no-useless-undefined
     const picked = selectModuleNotes([moduleNote("email", 1)], undefined);
+
     expect(picked.notes).toStrictEqual([]);
     expect(ids(picked.mayApply)).toStrictEqual(["email/0001-note-1"]);
   });

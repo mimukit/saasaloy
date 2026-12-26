@@ -60,7 +60,9 @@ function send(
 
 async function json<T>(res: Response, status: number): Promise<T> {
   const text = await res.text();
+
   expect({ body: text, status: res.status }).toMatchObject({ status });
+
   return JSON.parse(text) as T;
 }
 
@@ -71,14 +73,18 @@ async function signUp(name: string): Promise<{ cookie: string; id: string }> {
     { body: { email: `${name}@tenant.test`, name, password: PASSWORD } }
   );
   const body = await json<{ user: { id: string; role: string } }>(res, 200);
+
   // No sign-up is promoted, the first one included, so every account starts plain.
   expect(body.user.role).toBe("user");
+
   const cookie =
     res.headers
       .getSetCookie()
       .find((line) => line.startsWith("client.session_token="))
       ?.split(";")[0] ?? "";
+
   expect(cookie).not.toBe("");
+
   return { cookie, id: body.user.id };
 }
 
@@ -89,9 +95,11 @@ async function adminCookie(name: string): Promise<string> {
     {},
     { body: { email: `${name}@tenant.test`, password: PASSWORD } }
   );
+
   expect({ body: await res.clone().text(), status: res.status }).toMatchObject({
     status: 200,
   });
+
   return (
     res.headers
       .getSetCookie()
@@ -182,6 +190,7 @@ describe("GET /tenant", () => {
       await send("/tenant", { cookie }),
       403
     );
+
     expect(body.error.message).toBe("no active organization");
     await expect(statusOf(send("/projects", { cookie }))).resolves.toBe(403);
   });
@@ -192,12 +201,15 @@ describe("GET /tenant", () => {
       organizationId: string;
       principal: { kind: string };
     }>(await send("/tenant", { cookie: u1.cookie }), 200);
+
     expect(owner.organizationId).toBe(a);
     expect(owner.principal.kind).toBe("member");
+
     const member = await json<{
       organizationId: string;
       principal: { kind: string; role: string };
     }>(await send("/tenant", { cookie: u3.cookie }), 200);
+
     expect(member.organizationId).toBe(a);
     expect(member.principal.role).toBe("member");
   });
@@ -213,6 +225,7 @@ describe("x-organization-id", () => {
       }),
       403
     );
+
     expect(body.error.message).toBe("forbidden");
     await expect(
       statusOf(
@@ -230,6 +243,7 @@ describe("x-organization-id", () => {
       cookie: u1.cookie,
       headers: { "x-organization-id": b },
     });
+
     expect(res.status).toBe(403);
   });
 
@@ -240,6 +254,7 @@ describe("x-organization-id", () => {
       cookie: u1.cookie,
       headers: { "x-organization-id": b },
     });
+
     expect(res.status).toBe(403);
   });
 
@@ -257,6 +272,7 @@ describe("x-organization-id", () => {
       }),
       200
     );
+
     expect(crossed.organizationId).toBe(b);
     await expect(
       projectNames({
@@ -264,6 +280,7 @@ describe("x-organization-id", () => {
         headers: { ...admin.headers, "x-organization-id": b },
       })
     ).resolves.toStrictEqual(["b-one"]);
+
     const typo = await json<{ error: { message: string } }>(
       await send("/tenant", {
         ...admin,
@@ -274,6 +291,7 @@ describe("x-organization-id", () => {
       }),
       404
     );
+
     expect(typo.error.message).toBe("unknown organization");
   });
 });
@@ -281,6 +299,7 @@ describe("x-organization-id", () => {
 describe("/projects isolation", () => {
   it("lists only the caller's organization's rows", async () => {
     const { u1, u2, u3 } = await world();
+
     await expect(projectNames({ cookie: u1.cookie })).resolves.toStrictEqual([
       "a-one",
       "a-two",
@@ -301,6 +320,7 @@ describe("/projects isolation", () => {
       .select()
       .from(projects)
       .where(eq(projects.id, b1));
+
     expect(row?.name).toBe("b-one");
     await expect(projectNames({ cookie: u2.cookie })).resolves.toStrictEqual([
       "b-one",
@@ -321,6 +341,7 @@ describe("/projects isolation", () => {
       .select()
       .from(projects)
       .where(eq(projects.id, project.id));
+
     expect(row?.organizationId).toBe(a);
   });
 });
@@ -336,21 +357,25 @@ describe("requirePermission on /projects", () => {
       ),
       403
     );
+
     expect(denied.error.message).toBe("permission required: project:delete");
     await expect(
       statusOf(
         send("/projects", { cookie: u3.cookie }, { body: { name: "no" } })
       )
     ).resolves.toBe(403);
+
     const [row] = await database.db
       .select()
       .from(projects)
       .where(eq(projects.id, a1));
+
     expect(row?.name).toBe("a-one");
   });
 
   it("lets the owner delete its own organization's row", async () => {
     const { a1, u1 } = await world();
+
     await expect(
       statusOf(
         send(`/projects/${a1}`, { cookie: u1.cookie }, { method: "DELETE" })

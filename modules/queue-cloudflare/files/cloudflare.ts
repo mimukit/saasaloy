@@ -1,5 +1,4 @@
 import type {
-  ExecutionContext,
   Message,
   MessageBatch,
   Queue,
@@ -25,10 +24,10 @@ import type {
 // in packages/queue/src/index.ts, and `cloudflareQueueHandlers()` is the consumer half
 // that registers in the `handlers` array in apps/api/src/worker.ts.
 //
-// `Queue`, `Message`, `MessageBatch`, `ScheduledController` and `ExecutionContext` are
-// imported from @cloudflare/workers-types, never read as ambient globals. The barrel
-// imports this file, so every workspace that imports `@repo/queue` compiles it, and none
-// of them should need Worker types of its own. packages/queue already carries the
+// `Queue`, `Message`, `MessageBatch` and `ScheduledController` are imported from
+// @cloudflare/workers-types, never read as ambient globals. The barrel imports this
+// file, so every workspace that imports `@repo/queue` compiles it, and none of them
+// should need Worker types of its own. packages/queue already carries the
 // devDependency, because its job registry compiles Workers-only feature code (see its
 // tsconfig.json). Nothing is imported at runtime.
 //
@@ -67,17 +66,21 @@ export interface QueueMessageBody {
  * One module's non-`fetch` Worker exports, structurally identical to `HandlerSet` in
  * apps/api/src/worker.ts. Declared here rather than imported because `packages/queue`
  * does not depend on `@repo/api` and must not start (ADR 0033, ADR 0020).
+ *
+ * `ctx` is `unknown` because neither handler reads it. Typed as the imported
+ * `ExecutionContext`, it stops matching the ambient one `apps/api` passes once
+ * workers-types gives the context a member that names `Request` (`mapVirtualHost`).
  */
 export interface CloudflareHandlerSet {
   queue: (
     batch: MessageBatch<unknown>,
     env: unknown,
-    ctx: ExecutionContext
+    ctx: unknown
   ) => Promise<void>;
   scheduled: (
     event: ScheduledController,
     env: unknown,
-    ctx: ExecutionContext
+    ctx: unknown
   ) => Promise<void>;
 }
 

@@ -27,6 +27,7 @@ describe("the toast api", () => {
         description: "Your name is updated.",
         duration: 2000,
       });
+
       expect(sonner[type]).toHaveBeenCalledExactlyOnceWith("Profile saved", {
         description: "Your name is updated.",
         duration: 2000,
@@ -38,6 +39,7 @@ describe("the toast api", () => {
     "%s keeps Sonner's duration and has no close button",
     (type) => {
       notify[type]("Profile saved");
+
       expect(sonner[type]).toHaveBeenCalledExactlyOnceWith("Profile saved", {
         description: undefined,
         duration: undefined,
@@ -49,6 +51,7 @@ describe("the toast api", () => {
     notify.error("The member was not removed", {
       description: "The api answered 503.",
     });
+
     expect(sonner.error).toHaveBeenCalledExactlyOnceWith(
       "The member was not removed",
       {
@@ -62,6 +65,7 @@ describe("the toast api", () => {
 
   it("error takes the caller's duration, and the countdown line follows it", () => {
     notify.error("Payment failed", { duration: 3000 });
+
     expect(sonner.error).toHaveBeenCalledExactlyOnceWith("Payment failed", {
       closeButton: true,
       description: undefined,

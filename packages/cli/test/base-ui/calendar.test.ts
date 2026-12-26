@@ -67,6 +67,7 @@ describe("parseDay and formatDay", () => {
 describe("parseDateTime and formatDateTime", () => {
   it("round-trips a local date-time to the minute", () => {
     const time = new Date(2026, 9, 31, 9, 5, 42);
+
     expect(formatDateTime(time)).toBe("2026-10-31T09:05");
     expect(parseDateTime("2026-10-31T09:05")).toStrictEqual(
       new Date(2026, 9, 31, 9, 5)
@@ -166,6 +167,7 @@ describe("parseTyped and formatShown", () => {
     (locale) => {
       for (let month = 1; month <= 12; month += 1) {
         const shown = formatShown(day(2026, month, 28), locale);
+
         expect(key(parseTyped(shown, locale))).toBe(
           formatDay(day(2026, month, 28))
         );
@@ -182,6 +184,7 @@ describe(firstDayOfWeek, () => {
     weekInfo?: unknown;
   };
   const saved = proto.getWeekInfo;
+
   afterEach(() => {
     proto.getWeekInfo = saved;
     delete proto.weekInfo;
@@ -202,11 +205,13 @@ describe(firstDayOfWeek, () => {
       configurable: true,
       get: () => ({ firstDay: 6 }),
     });
+
     expect(firstDayOfWeek("en-US")).toBe(6);
   });
 
   it("starts on Monday when the runtime gives no week info", () => {
     delete proto.getWeekInfo;
+
     expect(firstDayOfWeek("en-US")).toBe(1);
   });
 });
@@ -249,9 +254,12 @@ describe(monthGrid, () => {
     [2026, 5, 6],
   ])("puts the first of %i-%i after %i outside days", (year, month, before) => {
     const grid = monthGrid(day(year, month, 15), SATURDAY);
+
     expect(grid).toHaveLength(6);
     expect(grid.every((week) => week.length === 7)).toBeTruthy();
+
     const cells = grid.flat();
+
     expect(cells[0]?.date.getDay()).toBe(6);
     expect(cells.findIndex((cell) => !cell.outside)).toBe(before);
     expect(cells[before]?.key).toBe(formatDay(day(year, month, 1)));
@@ -262,6 +270,7 @@ describe(monthGrid, () => {
 
   it("marks the days of the months before and after as outside", () => {
     const cells = monthGrid(day(2026, 10, 1), SATURDAY).flat();
+
     expect(cells[0]).toMatchObject({ key: "2026-09-26", outside: true });
     expect(cells[6]).toMatchObject({ key: "2026-10-02", outside: false });
     expect(cells[41]).toMatchObject({ key: "2026-11-06", outside: true });
@@ -272,6 +281,7 @@ describe(monthGrid, () => {
       monthGrid(day(year, 2, 1), SATURDAY)
         .flat()
         .filter((cell) => !cell.outside).length;
+
     expect(inside(2024)).toBe(29);
     expect(inside(2025)).toBe(28);
     expect(inside(2100)).toBe(28);
@@ -279,6 +289,7 @@ describe(monthGrid, () => {
 
   it("crosses a year end", () => {
     const cells = monthGrid(day(2026, 12, 1), SATURDAY).flat();
+
     expect(cells.at(-1)?.key).toBe("2027-01-08");
     expect(cells.at(-1)?.outside).toBeTruthy();
   });
@@ -286,10 +297,12 @@ describe(monthGrid, () => {
   it("starts each week on the weekday it is given", () => {
     for (const start of [0, 1, 6] as const) {
       const grid = monthGrid(day(2026, 10, 15), start);
+
       expect(
         grid.every((week) => week[0]?.date.getDay() === start)
       ).toBeTruthy();
     }
+
     // 1 Oct 2026 is a Thursday: three outside days from Monday, four from Sunday.
     expect(monthGrid(day(2026, 10, 1), 1)[0]?.[0]?.key).toBe("2026-09-28");
     expect(monthGrid(day(2026, 10, 1), 0)[0]?.[0]?.key).toBe("2026-09-27");
@@ -332,6 +345,7 @@ describe("min and max", () => {
 
   it("reads only the day of a limit with a time", () => {
     const max = new Date(2026, 9, 20, 9, 30);
+
     expect(isDisabled(new Date(2026, 9, 20, 23, 0), { max })).toBeFalsy();
   });
 
@@ -343,6 +357,7 @@ describe("min and max", () => {
 
   it("checks a day value against day limits", () => {
     const limits = { min: "2026-10-05", max: "2026-10-20" };
+
     expect(checkDay("2026-10-05", limits)).toBe("ok");
     expect(checkDay("2026-10-20", limits)).toBe("ok");
     expect(checkDay("2026-10-04", limits)).toBe("early");
@@ -353,6 +368,7 @@ describe("min and max", () => {
 
   it("checks a date-time value to the minute", () => {
     const limits = { min: "2026-10-05T09:30", max: "2026-10-20T17:00" };
+
     expect(checkDateTime("2026-10-05T09:30", limits)).toBe("ok");
     expect(checkDateTime("2026-10-05T09:29", limits)).toBe("early");
     expect(checkDateTime("2026-10-20T17:00", limits)).toBe("ok");
@@ -386,21 +402,26 @@ describe(moveFocus, () => {
 
   it("keeps Home and End on a Saturday and a Friday", () => {
     const move = { weekStartsOn: SATURDAY };
+
     expect(key(moveFocus(day(2026, 10, 10), "Home", move))).toBe("2026-10-10");
     expect(key(moveFocus(day(2026, 10, 16), "End", move))).toBe("2026-10-16");
   });
 
   it("moves Home and End to the given week start", () => {
     const monday = { weekStartsOn: 1 } as const;
+
     expect(key(moveFocus(from, "Home", monday))).toBe("2026-10-12");
     expect(key(moveFocus(from, "End", monday))).toBe("2026-10-18");
+
     const sunday = { weekStartsOn: 0 } as const;
+
     expect(key(moveFocus(from, "Home", sunday))).toBe("2026-10-11");
     expect(key(moveFocus(from, "End", sunday))).toBe("2026-10-17");
   });
 
   it("clamps the day of the month on a month move", () => {
     const move = { weekStartsOn: SATURDAY };
+
     expect(key(moveFocus(day(2026, 3, 31), "PageUp", move))).toBe("2026-02-28");
     expect(
       key(moveFocus(day(2024, 2, 29), "PageDown", { ...move, shiftKey: true }))
@@ -410,6 +431,7 @@ describe(moveFocus, () => {
   it("stops at min and max", () => {
     const bounds = { min: day(2026, 10, 12), max: day(2026, 10, 16) };
     const move = { weekStartsOn: SATURDAY, bounds };
+
     expect(key(moveFocus(from, "ArrowUp", move))).toBe("2026-10-12");
     expect(key(moveFocus(from, "PageDown", move))).toBe("2026-10-16");
   });
@@ -541,6 +563,7 @@ describe("localized date display", () => {
     for (let month = 1; month <= 12; month++) {
       const date = day(2026, month, 5);
       const shown = formatShown(date, locale);
+
       expect(shown).toContain("2026");
       expect(parseTyped(shown, locale)).toStrictEqual(date);
     }

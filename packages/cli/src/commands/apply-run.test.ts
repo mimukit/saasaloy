@@ -291,6 +291,7 @@ describe("add and remove on the render engine (local registry)", () => {
       version: number;
       files: Record<string, { class: string }>;
     };
+
     expect(manifest.version).toBe(2);
     expect(manifest.files["saasaloy.json"]?.class).toBe("merged");
     expect(manifest.files["README.md"]?.class).toBe("once");
@@ -299,6 +300,7 @@ describe("add and remove on the render engine (local registry)", () => {
 
   it("--dry-run writes nothing", async () => {
     const before = await read(project, ".saasaloy/manifest.json");
+
     await expect(runAdd(["alpha", "--dry-run"])).resolves.toBe(EXIT_OK);
     await expect(
       pathExists(join(project, "apps/api/src/index.ts"))
@@ -312,7 +314,9 @@ describe("add and remove on the render engine (local registry)", () => {
     const { code, stdout } = await captured(() =>
       runAdd(["beta", "--dry-run", "--json"])
     );
+
     expect(code).toBe(EXIT_OK);
+
     const doc = JSON.parse(stdout) as {
       schemaVersion: number;
       requested: string[];
@@ -320,6 +324,7 @@ describe("add and remove on the render engine (local registry)", () => {
       prerequisites: string[];
       files: { target: string; action: string; class: string }[];
     };
+
     expect(doc.schemaVersion).toBe(3);
     expect(doc.requested).toStrictEqual(["beta"]);
     expect(doc.install).toStrictEqual(["alpha", "beta"]);
@@ -354,6 +359,7 @@ describe("add and remove on the render engine (local registry)", () => {
 
   it("--abort puts back the files the last add wrote", async () => {
     const before = await read(project, "package.json");
+
     await expect(runAdd(["beta", "--yes"])).resolves.toBe(EXIT_OK);
     await expect(read(project, "package.json")).resolves.toContain("zod");
     await expect(runAdd(["--abort"])).resolves.toBe(EXIT_OK);
@@ -367,7 +373,9 @@ describe("add and remove on the render engine (local registry)", () => {
 
   it("passes over an uncommitted new file, refuses a merge over uncommitted changes, and --force overrides", async () => {
     await writeFile(join(project, "notes.txt"), "mine\n", "utf-8");
+
     await expect(runAdd(["alpha", "--yes"])).resolves.toBe(EXIT_OK);
+
     commit(project);
     // `beta` adds a dependency to the root package.json, which the project changed.
     const pkg = JSON.parse(await read(project, "package.json")) as {
@@ -378,19 +386,24 @@ describe("add and remove on the render engine (local registry)", () => {
       join(project, "package.json"),
       `${JSON.stringify(pkg, null, 2)}\n`
     );
+
     await expect(runAdd(["beta", "--yes"])).resolves.toBe(EXIT_REFUSED);
     await expect(
       pathExists(join(project, "apps/api/src/beta.ts"))
     ).resolves.toBeFalsy();
     await expect(runAdd(["beta", "--yes", "--force"])).resolves.toBe(EXIT_OK);
+
     const merged = await read(project, "package.json");
+
     expect(merged).toContain("echo mine");
     expect(merged).toContain("zod");
   });
 
   it("--force on an installed module writes its deleted files again", async () => {
     await expect(runAdd(["alpha", "--yes"])).resolves.toBe(EXIT_OK);
+
     await unlink(join(project, "apps/api/src/extra.ts"));
+
     await expect(runAdd(["alpha", "--yes"])).resolves.toBe(EXIT_OK);
     await expect(
       pathExists(join(project, "apps/api/src/extra.ts"))
@@ -412,17 +425,22 @@ describe("add and remove on the render engine (local registry)", () => {
     commit(project, "owner alias");
 
     await expect(runAdd(["beta", "--yes"])).resolves.toBe(EXIT_OK);
+
     const added = await loadConfig(project);
+
     expect(added.installed).toStrictEqual(["alpha", "beta"]);
     expect(added.aliases["@api"]).toBe("apps/api/src");
     expect(added.aliases["@mine"]).toBe("packages/mine");
     await expect(read(project, "packages/env/.env.example")).resolves.toContain(
       "BETA_URL"
     );
+
     commit(project, "add beta");
 
     await expect(runRemove(["beta", "--yes"])).resolves.toBe(EXIT_OK);
+
     const removed = await loadConfig(project);
+
     expect(removed.installed).toStrictEqual([]);
     expect(removed.aliases["@api"]).toBeUndefined();
     expect(removed.aliases["@mine"]).toBe("packages/mine");
@@ -433,7 +451,9 @@ describe("add and remove on the render engine (local registry)", () => {
 
   it("remove refuses a module another one needs, and removes it once alone", async () => {
     await expect(runAdd(["beta", "--yes"])).resolves.toBe(EXIT_OK);
+
     commit(project);
+
     await expect(runRemove(["alpha", "--yes"])).resolves.toBe(EXIT_REFUSED);
     await expect(runRemove(["beta", "--dry-run"])).resolves.toBe(EXIT_OK);
     await expect(
@@ -456,8 +476,11 @@ describe("add and remove on the render engine (local registry)", () => {
     const { code, stdout } = await captured(() =>
       runAdd(["widget", "--dry-run", "--json"])
     );
+
     expect(code).toBe(EXIT_REFUSED);
+
     const doc = JSON.parse(stdout) as { error: { message: string } };
+
     expect(doc.error.message).toContain('Module "widget"');
     expect(doc.error.message).toContain(
       '"plugin-array" is a retired patch kind'
@@ -468,6 +491,7 @@ describe("add and remove on the render engine (local registry)", () => {
   it("add, remove and update refuse with exit 2 while a journal is left", async () => {
     await writeTree(project, { [JOURNAL_FILE]: "{}\n" });
     commit(project);
+
     await expect(runAdd(["alpha", "--yes"])).resolves.toBe(EXIT_REFUSED);
     await expect(runRemove(["alpha", "--yes"])).resolves.toBe(EXIT_REFUSED);
     await expect(runUpdate(["--yes"])).resolves.toBe(EXIT_REFUSED);
@@ -478,6 +502,7 @@ describe("add and remove on the render engine (local registry)", () => {
 
   it("add, remove and update refuse with exit 2 while a merge is pending", async () => {
     await expect(runAdd(["alpha", "--yes"])).resolves.toBe(EXIT_OK);
+
     const manifestPath = join(project, ".saasaloy/manifest.json");
     const manifest = JSON.parse(await readFile(manifestPath, "utf-8")) as {
       pendingMerges: string[];
@@ -489,6 +514,7 @@ describe("add and remove on the render engine (local registry)", () => {
       "<<<<<<< mine\na\n=======\nb\n>>>>>>> saasaloy 0.9.0\n"
     );
     commit(project);
+
     await expect(runAdd(["beta", "--yes"])).resolves.toBe(EXIT_REFUSED);
     await expect(runRemove(["alpha", "--yes"])).resolves.toBe(EXIT_REFUSED);
     await expect(runUpdate(["--yes"])).resolves.toBe(EXIT_REFUSED);
@@ -499,6 +525,7 @@ describe("add and remove on the render engine (local registry)", () => {
 
   it("refuses with exit 2, not a parse error, while saasaloy.json holds markers", async () => {
     await expect(runAdd(["alpha", "--yes"])).resolves.toBe(EXIT_OK);
+
     const manifestPath = join(project, ".saasaloy/manifest.json");
     const manifest = JSON.parse(await readFile(manifestPath, "utf-8")) as {
       pendingMerges: string[];
@@ -511,6 +538,7 @@ describe("add and remove on the render engine (local registry)", () => {
       `<<<<<<< mine\n${config}=======\n${config}>>>>>>> saasaloy 0.9.0\n`
     );
     commit(project);
+
     await expect(runAdd(["beta", "--yes"])).resolves.toBe(EXIT_REFUSED);
     await expect(runRemove(["alpha", "--yes"])).resolves.toBe(EXIT_REFUSED);
     await expect(runUpdate(["--yes"])).resolves.toBe(EXIT_REFUSED);
@@ -519,8 +547,10 @@ describe("add and remove on the render engine (local registry)", () => {
 
   it("testing writes a gated test file, and off keeps it on disk, untracked (ADR 0053)", async () => {
     await expect(runAdd(["gamma", "--yes"])).resolves.toBe(EXIT_OK);
+
     commit(project);
     const test = join(project, "apps/api/src/gamma.test.ts");
+
     await expect(pathExists(test)).resolves.toBeFalsy();
 
     await expect(runTesting(["tests-after"])).resolves.toBe(EXIT_OK);
@@ -531,6 +561,7 @@ describe("add and remove on the render engine (local registry)", () => {
     await expect(read(project, "AGENTS.md")).resolves.toContain(
       "saasaloy:testing"
     );
+
     const tracked = async (): Promise<string[]> =>
       Object.keys(
         (
@@ -539,7 +570,9 @@ describe("add and remove on the render engine (local registry)", () => {
           }
         ).files
       );
+
     await expect(tracked()).resolves.toContain("apps/api/src/gamma.test.ts");
+
     commit(project);
 
     await expect(runTesting(["off"])).resolves.toBe(EXIT_OK);
@@ -548,6 +581,7 @@ describe("add and remove on the render engine (local registry)", () => {
       "apps/api/src/gamma.test.ts"
     );
     expect((await loadConfig(project)).testing?.mode).toBe("off");
+
     commit(project);
 
     // Back on: the file on disk equals the render, so it is tracked again.
@@ -620,7 +654,9 @@ describe("update on the render engine (two releases in the user cache)", () => {
 
   it("refuses a dirty tree, and a CLI older than the lock", async () => {
     await writeFile(join(project, "apps/api/src/index.ts"), "// mine\n");
+
     await expect(runUpdate(["--yes"])).resolves.toBe(EXIT_REFUSED);
+
     git(project, "checkout", "--", ".");
     const lock = await lockOf(project);
     await writeFile(
@@ -628,6 +664,7 @@ describe("update on the render engine (two releases in the user cache)", () => {
       `${JSON.stringify({ ...lock, base: { ...lock.base, cliVersion: "99.0.0" } }, null, 2)}\n`
     );
     commit(project);
+
     await expect(runUpdate(["--dry-run"])).resolves.toBe(EXIT_REFUSED);
   });
 
@@ -648,11 +685,13 @@ describe("update on the render engine (two releases in the user cache)", () => {
 
     // A preview writes nothing and prints the report.
     const preview = await captured(() => runUpdate(["--dry-run"]));
+
     expect(preview.code).toBe(EXIT_OK);
     expect(preview.stdout).toContain("apps/api/src/seed.ts");
     expect((await lockOf(project)).base?.cliVersion).toBe(OLD);
 
     const first = await captured(() => runUpdate(["--yes"]));
+
     expect(first.code).toBe(EXIT_WORK_PENDING);
     expect(first.stdout).toContain(`# saasaloy update ${OLD} → ${cliVersion}`);
     expect(first.stdout).toContain("## Written once, changed upstream");
@@ -665,8 +704,10 @@ describe("update on the render engine (two releases in the user cache)", () => {
     );
     expect(first.stdout).toContain("### alpha/0001-size: The size doubles");
     expect(first.stdout.trimEnd().split("\n").at(-1)).toContain("pnpm check");
+
     // The merged file holds both changes; the once file is the owner's.
     const merged = await read(project, "apps/api/src/index.ts");
+
     expect(merged).toContain("one = 100");
     expect(merged).toContain("three = 33");
     await expect(read(project, "apps/api/src/seed.ts")).resolves.toContain(
@@ -679,21 +720,27 @@ describe("update on the render engine (two releases in the user cache)", () => {
       pathExists(join(project, "apps/api/src/extra.ts"))
     ).resolves.toBeFalsy();
     expect((await lockOf(project)).base?.cliVersion).toBe(cliVersion);
+
     const manifest = JSON.parse(
       await read(project, ".saasaloy/manifest.json")
     ) as {
       files: Record<string, { version: string }>;
       pendingNotes: { id: string }[];
     };
+
     expect(manifest.files["apps/api/src/seed.ts"]?.version).toBe(OLD);
+
     const pending = manifest.pendingNotes.map((note) => note.id);
+
     expect(pending).toContain("alpha/0001-size");
+
     commit(project, "update");
 
     // An unknown note id refuses.
     await expect(
       runUpdate(["--done", "alpha/9999-nope", "--yes"])
     ).resolves.toBe(EXIT_REFUSED);
+
     // `--merge` takes the base at 0.8.0, the release that wrote the once file.
     const second = await captured(() =>
       runUpdate([
@@ -705,14 +752,18 @@ describe("update on the render engine (two releases in the user cache)", () => {
         "--yes",
       ])
     );
+
     expect(second.code).toBe(EXIT_OK);
+
     const seedAfter = await read(project, "apps/api/src/seed.ts");
+
     expect(seedAfter).toContain("'hello'");
     expect(seedAfter).toContain("size = 2");
     expect(seedAfter).not.toContain("<<<<<<<");
     await expect(read(project, "apps/api/src/extra.ts")).resolves.toBe(
       "export const extra = 2;\n"
     );
+
     const after = JSON.parse(
       await read(project, ".saasaloy/manifest.json")
     ) as {
@@ -720,6 +771,7 @@ describe("update on the render engine (two releases in the user cache)", () => {
       pendingNotes: unknown[];
       doneNotes: string[];
     };
+
     expect(after.files["apps/api/src/seed.ts"]?.version).toBe(cliVersion);
     expect(after.pendingNotes).toStrictEqual([]);
     expect(after.doneNotes).toContain("alpha/0001-size");
@@ -733,6 +785,7 @@ describe("update on the render engine (two releases in the user cache)", () => {
 
   it("--abort puts back the files the last update changed", async () => {
     const before = await read(project, "apps/api/src/index.ts");
+
     await expect(runUpdate(["--yes"])).resolves.toBe(EXIT_WORK_PENDING);
     await expect(read(project, "apps/api/src/index.ts")).resolves.not.toBe(
       before
@@ -796,30 +849,38 @@ describe("update on the render engine (two releases in the user cache)", () => {
 
     // A preview converts in memory and writes nothing.
     const preview = await captured(() => runUpdate(["--dry-run"]));
+
     expect(preview.code).toBe(EXIT_OK);
     await expect(read(project, ".saasaloy/manifest.json")).resolves.toBe(
       v1Manifest
     );
 
     const run = await captured(() => runUpdate(["--yes"]));
+
     expect(run.code).toBe(EXIT_WORK_PENDING);
+
     const merged = await read(project, "apps/api/src/index.ts");
+
     expect(merged).toContain("one = 100");
     expect(merged).toContain("three = 33");
     expect(merged).not.toContain("<<<<<<<");
+
     const after = JSON.parse(
       await read(project, ".saasaloy/manifest.json")
     ) as {
       version: number;
       files: Record<string, { version: string; class: string }>;
     };
+
     expect(after.version).toBe(2);
     expect(after.files["apps/api/src/index.ts"]?.version).toBe(cliVersion);
     expect(after.files["apps/api/src/seed.ts"]).toMatchObject({
       class: "once",
       version: OLD,
     });
+
     const lock = await lockOf(project);
+
     expect(lock.requested).toStrictEqual(["alpha"]);
     expect(lock.base?.cliVersion).toBe(cliVersion);
 
@@ -838,6 +899,7 @@ describe("update on the render engine (two releases in the user cache)", () => {
     );
     commit(project, "the old engine's state");
     const add = await captured(() => runAdd(["alpha", "--yes"]));
+
     expect(add.code).toBe(EXIT_REFUSED);
   });
 });

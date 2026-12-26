@@ -357,12 +357,14 @@ describe(convertProject, () => {
     ).toBeUndefined();
     // A deleted file no candidate renders keeps no record.
     expect(files["apps/web/src/gone.ts"]).toBeUndefined();
+
     // No record holds a hash that no render of the candidates produced.
     for (const record of Object.values(files)) {
       expect(record.hash).not.toBe(MANAGED["apps/web/src/old.ts"]?.hash);
     }
 
     const found = conversion.files.filter((file) => file.version !== undefined);
+
     expect(found).toHaveLength(6);
     expect(conversion.files).toHaveLength(10);
 
@@ -378,15 +380,20 @@ describe(convertProject, () => {
   it("writes nothing until asked, then a manifest the render engine reads", async () => {
     await writeVersion1Project(MANAGED);
     const conversion = await convert();
+
     await expect(readManifestState(root)).resolves.toStrictEqual({
       kind: "v1",
     });
+
     await writeConversion(root, conversion);
     const state = await readManifestState(root);
+
     expect(state.kind).toBe("v2");
+
     const lock = JSON.parse(
       await readFile(join(root, "saasaloy-lock.json"), "utf-8")
     ) as { requested?: string[] };
+
     expect(lock.requested).toStrictEqual(["drv", "notes"]);
   });
 
@@ -396,6 +403,7 @@ describe(convertProject, () => {
       "apps/web/src/notes.ts": { hash: sha(NOTES["0.1.0"]), module: "notes" },
     });
     const refusal = convert();
+
     await expect(refusal).rejects.toThrow(RefusalError);
     await expect(refusal).rejects.toThrow(
       `pnpm dlx saasaloy@${LAST_OLD_ENGINE_CLI} update`
@@ -413,6 +421,7 @@ describe(convertProject, () => {
     } catch (error) {
       caught = error;
     }
+
     expect(exitCodeFor(caught)).toBe(EXIT_REFUSED);
   });
 
@@ -455,6 +464,7 @@ describe("an update after the conversion", () => {
     const notes = withBase.results.find(
       (result) => result.path === "apps/web/src/notes.ts"
     );
+
     expect(notes?.kind).toBe("clean");
     expect(notes?.after).toBe(OWNER_NOTES.replace("e = 5", "e = 500"));
     // The version 1 files on disk are untouched by a dry run.
@@ -464,6 +474,7 @@ describe("an update after the conversion", () => {
 
     // With the old lock's render alone, the same file has no base.
     const without = await run();
+
     expect(
       without.results.find((result) => result.path === "apps/web/src/notes.ts")
         ?.kind
@@ -473,6 +484,7 @@ describe("an update after the conversion", () => {
     const kinds = Object.fromEntries(
       withBase.results.map((result) => [result.path, result.kind])
     );
+
     expect(kinds["apps/web/src/extra.ts"]).toBe("both-no-base");
     // No base either, and the disk already holds the new render.
     expect(kinds["saasaloy.json"]).toBe("already-equal");
@@ -500,10 +512,15 @@ describe("an update after the conversion", () => {
       state: { lock: conversion.lock, manifest: conversion.manifest },
       version: "0.3.0",
     });
+
     expect(report.backup).toBeDefined();
+
     const state = await readManifestState(root);
+
     expect(state.kind).toBe("v2");
+
     await abortApply(root);
+
     await expect(
       readFile(join(root, ".saasaloy/manifest.json"), "utf-8")
     ).resolves.toBe(before);

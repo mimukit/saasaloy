@@ -52,7 +52,9 @@ function post(path: string, body: Record<string, unknown>) {
 /** The cookie pair a sign-in set, under the instance's cookie name. */
 async function signIn(path: string, email: string, prefix: string) {
   const res = await post(path, { email, password: "saasaloy-dev-password" });
+
   expect(res.status).toBe(200);
+
   const line = res.headers
     .getSetCookie()
     .find((header) => header.startsWith(`${prefix}session_token=`));
@@ -78,7 +80,9 @@ function codeSentTo(phone: string): string {
     .map((call) => String(call[0]))
     .findLast((block) => block.includes(`to:         ${phone}\n`));
   const match = new RegExp(`(\\d{${digits}}) is your `).exec(text ?? "");
+
   expect(match, `a code went to ${phone}`).not.toBeNull();
+
   return match?.[1] ?? "";
 }
 
@@ -87,14 +91,18 @@ async function sendSignUpCode(): Promise<string> {
   const res = await post("/auth/phone-number/send-otp", {
     phoneNumber: NEW_PHONE,
   });
+
   expect(res.status).toBe(200);
+
   return codeSentTo(NEW_PHONE);
 }
 
 /** The list as an admin sees it, and the raw body text. */
 async function adminList(): Promise<{ body: LoginCodesBody; raw: string }> {
   const res = await list(await adminCookie());
+
   expect(res.status).toBe(200);
+
   const raw = await res.text();
   return { body: JSON.parse(raw) as LoginCodesBody, raw };
 }
@@ -166,6 +174,7 @@ describe("GET /admin/login-codes", () => {
       code: wrong,
       phoneNumber: NEW_PHONE,
     });
+
     expect(res.status).toBe(400);
 
     const { body, raw } = await adminList();
@@ -183,6 +192,7 @@ describe("GET /admin/login-codes", () => {
       code,
       phoneNumber: NEW_PHONE,
     });
+
     expect(res.status).toBe(200);
 
     const { body, raw } = await adminList();
@@ -204,6 +214,7 @@ describe("GET /admin/login-codes", () => {
     const first = codeSentTo(PHONE_WITH_PASSWORD);
     const sentSecond = await send();
     const second = codeSentTo(PHONE_WITH_PASSWORD);
+
     expect([sentFirst.status, sentSecond.status]).toStrictEqual([200, 200]);
 
     const { body, raw } = await adminList();
@@ -223,7 +234,9 @@ describe("GET /admin/login-codes", () => {
       phoneNumber: PHONE_WITH_PASSWORD,
       signIn: true,
     });
+
     expect(sent.status).toBe(200);
+
     const code = codeSentTo(PHONE_WITH_PASSWORD);
 
     const { body, raw } = await adminList();

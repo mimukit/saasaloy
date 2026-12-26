@@ -13,7 +13,7 @@ import { resetPassword } from "@repo/email/templates/reset-password";
 //
 // It is a plugin rather than a line in `auth.ts` because no table row edits an options
 // object, and a plugin can: Better Auth merges what `init()` returns into the instance's
-// options before the first request (`runPluginInit`, better-auth 1.7.7), so this sets
+// options before the first request (`runPluginInit`, better-auth 1.7.32), so this sets
 // `emailAndPassword.sendResetPassword` and `auth.ts` names no email code at all.
 //
 // Only the client instance carries it. `adminAuth` reads the same `accounts` table, so a

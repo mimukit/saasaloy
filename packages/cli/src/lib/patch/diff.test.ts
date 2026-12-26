@@ -8,6 +8,7 @@ describe(toDiff, () => {
 
   it("produces a unified diff carrying the filename and the changed lines", () => {
     const diff = toDiff("a\n", "b\n", "wrangler.jsonc");
+
     expect(diff).toContain("wrangler.jsonc");
     expect(diff).toContain("-a");
     expect(diff).toContain("+b");

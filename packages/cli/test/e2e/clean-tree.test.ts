@@ -67,6 +67,7 @@ describe("e2e — add on the render engine and the clean-tree rule", () => {
     const manifest = JSON.parse(
       await readFile(join(project, ".saasaloy/manifest.json"), "utf-8")
     ) as { version: number };
+
     expect(manifest.version).toBe(2);
   });
 
@@ -80,13 +81,17 @@ describe("e2e — add on the render engine and the clean-tree rule", () => {
       "--yes",
     ]);
     assertCode(run, 0);
+
     await expect(readFile(join(project, "scratch.md"), "utf-8")).resolves.toBe(
       "my notes\n"
     );
+
     const lock = JSON.parse(
       await readFile(join(project, "saasaloy-lock.json"), "utf-8")
     ) as { requested: string[] };
+
     expect(lock.requested).toStrictEqual(["database-postgres", "waitlist"]);
+
     git("add", "-A");
     git("commit", "-q", "-m", "add waitlist");
   });
@@ -102,6 +107,7 @@ describe("e2e — add on the render engine and the clean-tree rule", () => {
     await writeFile(manifest, edited, "utf-8");
     const run = await cli(["add", "feature-flags", "--yes"]);
     assertCode(run, 2);
+
     expect(run.output).toContain("apps/api/package.json");
     await expect(readFile(manifest, "utf-8")).resolves.toBe(edited);
     expect(git("status", "--porcelain")).not.toContain(

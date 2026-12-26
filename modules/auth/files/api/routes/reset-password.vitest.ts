@@ -59,7 +59,9 @@ describe("POST /auth/request-password-reset", () => {
 
     expect(res.status).toBe(200);
     expect(sent).toHaveLength(1);
+
     const [mail] = sent;
+
     expect(mail?.to).toBe("member@example.test");
     expect(mail?.subject).toBe(`Reset your ${config.app.name} password`);
     expect(mail?.html).toContain("/auth/reset-password/");
@@ -70,7 +72,9 @@ describe("POST /auth/request-password-reset", () => {
     await requestReset(database.env, "member@example.test");
 
     expect(sent[0]?.html).toContain("Grace&#32;Member");
+
     const rows = await database.db.select().from(verifications);
+
     expect(
       rows.filter((row) => row.identifier.startsWith("reset-password:"))
     ).toHaveLength(1);

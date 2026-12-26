@@ -34,6 +34,7 @@ const SUBSCRIPTION_CUSTOMER = {
 describe(insertDrizzleColumn, () => {
   it("adds the column to the table's columns object", () => {
     const out = insertDrizzleColumn(SQLITE, SUBSCRIPTION_CUSTOMER);
+
     expect(out).toContain(
       'subscriptionCustomerId: text("subscription_customer_id")'
     );
@@ -48,6 +49,7 @@ describe(insertDrizzleColumn, () => {
 
   it("is a byte-for-byte no-op on a second apply", () => {
     const once = insertDrizzleColumn(SQLITE, SUBSCRIPTION_CUSTOMER);
+
     expect(insertDrizzleColumn(once, SUBSCRIPTION_CUSTOMER)).toBe(once);
   });
 
@@ -56,6 +58,7 @@ describe(insertDrizzleColumn, () => {
       ...SUBSCRIPTION_CUSTOMER,
       value: 'text("subscription_customer_id").notNull()',
     });
+
     expect(insertDrizzleColumn(edited, SUBSCRIPTION_CUSTOMER)).toBe(edited);
   });
 
@@ -70,6 +73,7 @@ describe(insertDrizzleColumn, () => {
 
   it("leaves the source untouched when the export is not a table call", () => {
     const notATable = 'export const users = "nope";\n';
+
     expect(insertDrizzleColumn(notATable, SUBSCRIPTION_CUSTOMER)).toBe(
       notATable
     );
@@ -82,6 +86,7 @@ describe(insertDrizzleColumn, () => {
       value: 'timestamp("locked_at")',
       import: { name: "timestamp", from: "drizzle-orm/pg-core" },
     });
+
     expect(out).toContain('import { timestamp } from "drizzle-orm/pg-core"');
     expect(out).toContain('lockedAt: timestamp("locked_at")');
   });
@@ -91,6 +96,7 @@ describe(insertDrizzleColumn, () => {
       ...SUBSCRIPTION_CUSTOMER,
       import: { name: "text", from: "drizzle-orm/sqlite-core" },
     });
+
     expect(out.match(/from "drizzle-orm\/sqlite-core"/gu)).toHaveLength(1);
   });
 
@@ -107,6 +113,7 @@ describe(insertDrizzleColumn, () => {
       'import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";',
       'import { integer, sqliteTable } from "drizzle-orm/sqlite-core";\nimport text from "./legacy.js";'
     );
+
     expect(
       insertDrizzleColumn(repointed, {
         ...SUBSCRIPTION_CUSTOMER,
@@ -149,6 +156,7 @@ describe(drizzleColumnInsertRefusal, () => {
       ...SUBSCRIPTION_CUSTOMER,
       value: 'text("subscription_customer_id").notNull()',
     });
+
     expect(drizzleColumnInsertRefusal(edited, SUBSCRIPTION_CUSTOMER)).toMatch(
       /holds text\("subscription_customer_id"\)\.notNull\(\)/u
     );
@@ -159,6 +167,7 @@ describe(drizzleColumnInsertRefusal, () => {
       'import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";',
       'import { integer, sqliteTable } from "drizzle-orm/sqlite-core";\nimport text from "./legacy.js";'
     );
+
     expect(
       drizzleColumnInsertRefusal(repointed, {
         ...SUBSCRIPTION_CUSTOMER,

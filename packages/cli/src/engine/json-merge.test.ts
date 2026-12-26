@@ -45,6 +45,7 @@ describe(mergeJson, () => {
       { base, mine, theirs, version: "1.0.0" },
       noText
     );
+
     expect(out.conflicts).toBe(0);
     expect(JSON.parse(out.content)).toStrictEqual({
       name: "demo",
@@ -68,6 +69,7 @@ describe(mergeJson, () => {
       { base, mine: base, theirs, version: "1.0.0" },
       noText
     );
+
     expect(JSON.parse(out.content)).not.toHaveProperty("scripts.lint");
   });
 
@@ -86,11 +88,14 @@ describe(mergeJson, () => {
       { base, mine, theirs, version: "1.0.0" },
       createTextMerger()
     );
+
     expect(out.conflicts).toBe(1);
+
     const lines = out.content.split("\n");
     const start = lines.indexOf("<<<<<<< mine");
     const end = lines.findIndex((line) => line.startsWith(">>>>>>> "));
     const region = lines.slice(start, end + 1).join("\n");
+
     expect(region).toContain('"lint": "oxlint --mine"');
     expect(region).toContain('"lint": "oxlint --theirs"');
     expect(region).not.toContain("dev");
@@ -116,6 +121,7 @@ describe(mergeJson, () => {
       },
       noText
     );
+
     expect(out.content).toContain("// the worker");
     expect(out.content).toContain('"main": "src/worker.ts"');
     expect(out.content).toContain('"vars": {}');
@@ -126,6 +132,7 @@ describe(mergeJson, () => {
       { base, mine: "{ not json", theirs: base, version: "1.0.0" },
       createTextMerger()
     );
+
     expect(out.content).toBe("{ not json");
   });
 });

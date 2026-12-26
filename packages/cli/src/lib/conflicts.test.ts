@@ -60,6 +60,7 @@ describe("detectConflicts — forward direction (incoming descriptor declares it
       config: config("database-pg"),
       lock: lockFor(mod("database-pg")),
     });
+
     expect(report.conflicts).toStrictEqual([
       {
         declaredBy: "database-lite",
@@ -75,6 +76,7 @@ describe("detectConflicts — forward direction (incoming descriptor declares it
       config: config("api"),
       lock: lockFor(mod("api")),
     });
+
     expect(report.conflicts).toStrictEqual([]);
   });
 
@@ -84,6 +86,7 @@ describe("detectConflicts — forward direction (incoming descriptor declares it
       config: config("api"),
       lock: lockFor(mod("api")),
     });
+
     expect(report.conflicts).toStrictEqual([]);
   });
 
@@ -97,6 +100,7 @@ describe("detectConflicts — forward direction (incoming descriptor declares it
       config: config("database-pg"),
       lock: lockFor(mod("database-pg")),
     });
+
     expect(report.conflicts).toStrictEqual([
       {
         declaredBy: "database-lite",
@@ -116,6 +120,7 @@ describe("detectConflicts — forward direction (incoming descriptor declares it
       config: config(),
       lock: emptyLock(),
     });
+
     // No `installed` key — neither side is on disk, so there's nothing to remove.
     expect(report.conflicts).toStrictEqual([
       { declaredBy: "database-lite", conflictsWith: "database-pg" },
@@ -128,6 +133,7 @@ describe("detectConflicts — forward direction (incoming descriptor declares it
       config: config("database-lite"),
       lock: lockFor(mod("database-lite", { conflictsWith: ["database-lite"] })),
     });
+
     expect(report.conflicts).toStrictEqual([]);
   });
 });
@@ -140,6 +146,7 @@ describe("detectConflicts — reverse direction (installed module declared it)",
       config: config("database-pg"),
       lock: lockFor(mod("database-pg", { conflictsWith: ["database-lite"] })),
     });
+
     expect(report.conflicts).toStrictEqual([
       {
         declaredBy: "database-pg",
@@ -178,6 +185,7 @@ describe("detectConflicts — reverse direction (installed module declared it)",
       config: config("database-pg"),
       lock: lockFor(mod("database-pg", { conflictsWith: ["database-lite"] })),
     });
+
     expect(report.conflicts).toHaveLength(1);
     // The fresh descriptor wins the attribution over the recorded copy.
     expect(report.conflicts[0]?.declaredBy).toBe("database-lite");
@@ -192,6 +200,7 @@ describe("detectConflicts — reverse direction (installed module declared it)",
       config: config(), // pg was removed; only its lock entry lingers
       lock,
     });
+
     expect(report.conflicts).toStrictEqual([]);
   });
 
@@ -201,6 +210,7 @@ describe("detectConflicts — reverse direction (installed module declared it)",
       config: config("legacy"),
       lock: emptyLock(),
     });
+
     expect(report.conflicts).toStrictEqual([]);
     expect(report.missingLockEntries).toStrictEqual(["legacy"]);
   });
@@ -211,6 +221,7 @@ describe("detectConflicts — reverse direction (installed module declared it)",
       config: config("api"),
       lock: emptyLock(),
     });
+
     expect(report.missingLockEntries).toStrictEqual([]);
   });
 
@@ -223,6 +234,7 @@ describe("detectConflicts — reverse direction (installed module declared it)",
       config: config("api"),
       lock: lockFor(mod("api")),
     });
+
     expect(report.missingLockEntries).toStrictEqual([]);
   });
 
@@ -232,6 +244,7 @@ describe("detectConflicts — reverse direction (installed module declared it)",
       config: config("api"),
       lock: emptyLock(),
     });
+
     expect(report.missingLockEntries).toStrictEqual(["api"]);
   });
 });
@@ -249,6 +262,7 @@ describe(formatConflicts, () => {
       },
       "database-lite"
     );
+
     expect(text).toContain("database-lite");
     expect(text).toContain("database-pg");
     expect(text).toContain("`saasaloy remove database-pg`");
@@ -263,6 +277,7 @@ describe(formatConflicts, () => {
       },
       "database-lite"
     );
+
     expect(text).toContain(
       "database-pg is already installed and declares a conflict with database-lite"
     );
@@ -277,6 +292,7 @@ describe(formatConflicts, () => {
       },
       "waitlist"
     );
+
     expect(text).toContain("database-lite (required by waitlist)");
     expect(text).toContain("`saasaloy remove database-pg`");
   });
@@ -286,6 +302,7 @@ describe(formatConflicts, () => {
       { declaredBy: "database-lite", conflictsWith: "database-pg" },
       "bundle"
     );
+
     expect(text).toContain("Add only one of them.");
     expect(text).not.toContain("saasaloy remove");
   });
@@ -298,6 +315,7 @@ describe(formatConflicts, () => {
       ],
       "a"
     );
+
     expect(text.split("\n")).toHaveLength(3);
     expect(text.split("\n")[0]).toBe("Cannot add a — module conflicts:");
   });
@@ -316,6 +334,7 @@ describe(formatConflicts, () => {
       "waitlist",
       "update"
     );
+
     expect(text.split("\n")[0]).toBe(
       "Cannot update waitlist — module conflict:"
     );
@@ -328,6 +347,7 @@ describe(formatConflicts, () => {
       "bundle",
       "update"
     );
+
     expect(text).toContain("updating bundle installs both");
   });
 });
@@ -343,6 +363,7 @@ describe("registry-item schema — conflictsWith", () => {
     const result = await validateRegistryItem(
       item(["database-pg", "database-mysql"])
     );
+
     expect(result.errors).toStrictEqual([]);
     expect(result.valid).toBeTruthy();
   });
@@ -352,6 +373,7 @@ describe("registry-item schema — conflictsWith", () => {
       name: "database-lite",
       type: "saasaloy:feature",
     });
+
     expect(result.errors).toStrictEqual([]);
     expect(result.valid).toBeTruthy();
   });
@@ -394,6 +416,7 @@ describe("conflictsWith — across two runs, through the lockfile on disk", () =
       config: config(),
       lock: emptyLock(),
     });
+
     expect(first.conflicts).toStrictEqual([]);
 
     const lock = emptyLock();
@@ -403,6 +426,7 @@ describe("conflictsWith — across two runs, through the lockfile on disk", () =
     // Run 2: `add database-pg`. Its own descriptor declares nothing, and `database-lite`'s
     // descriptor is long gone — the refusal has to come out of the lockfile.
     const reloaded = await loadLock(root);
+
     expect(reloaded.modules["database-lite"]?.conflictsWith).toStrictEqual([
       "database-pg",
     ]);
@@ -413,6 +437,7 @@ describe("conflictsWith — across two runs, through the lockfile on disk", () =
       config: config("database-lite"),
       lock: reloaded,
     });
+
     expect(report.missingLockEntries).toStrictEqual([]);
     expect(report.conflicts).toStrictEqual([
       {

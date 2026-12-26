@@ -50,7 +50,7 @@ const database = testDatabase();
 const ORIGIN = { origin: "http://localhost:3000" };
 const NEW_PHONE = "+12025550150";
 const NEW_PASSWORD = "a-new-phone-password";
-const RESET_IDENTIFIER = `${PHONE_WITH_PASSWORD}-request-password-reset`;
+const RESET_IDENTIFIER = `phone-number-reset-${PHONE_WITH_PASSWORD}`;
 
 let log: MockInstance<typeof console.log>;
 
@@ -117,7 +117,9 @@ async function signUpByCode(): Promise<string> {
     code: codeSentTo(NEW_PHONE),
     phoneNumber: NEW_PHONE,
   });
+
   expect(res.status).toBe(200);
+
   return sessionCookie(res);
 }
 
@@ -134,7 +136,9 @@ function codeSentTo(phone: string): string {
   const match = new RegExp(`(\\d{${digits}}) is your `).exec(
     textsTo(phone).at(-1) ?? ""
   );
+
   expect(match, `a code went to ${phone}`).not.toBeNull();
+
   return match?.[1] ?? "";
 }
 
@@ -155,7 +159,9 @@ async function resetCode(phone: string): Promise<string> {
   const res = await post("/phone-number/request-password-reset", {
     phoneNumber: phone,
   });
+
   expect(res.status).toBe(200);
+
   return codeSentTo(phone);
 }
 
@@ -199,7 +205,9 @@ describe("phone sign-in", () => {
       const sent = await post("/phone-number/send-otp", {
         phoneNumber: NEW_PHONE,
       });
+
       expect(sent.status).toBe(200);
+
       const res = await post("/phone-number/verify", {
         code: codeSentTo(NEW_PHONE),
         phoneNumber: NEW_PHONE,
@@ -225,10 +233,12 @@ describe("phone sign-in", () => {
       });
 
       expect(res.status).toBe(200);
+
       const [row] = await database.db
         .select()
         .from(users)
         .where(eq(users.email, "first@example.test"));
+
       expect(row).toMatchObject({ role: "user" });
     });
 
@@ -270,12 +280,14 @@ describe("phone sign-in", () => {
       const mine = rows.filter((row) =>
         [NEW_PHONE, PHONE_WITH_PASSWORD].includes(row.toPhone)
       );
+
       expect(
         mine.map((row) => [row.toPhone, row.template]).toSorted()
       ).toStrictEqual([
         [PHONE_WITH_PASSWORD, "password-reset-code"],
         [NEW_PHONE, "verification-code"],
       ]);
+
       for (const row of mine) {
         expect(row).toMatchObject({
           provider: "console",
@@ -316,6 +328,7 @@ describe("phone sign-in", () => {
 
       expect(send.status).toBe(200);
       expect(verify.status).toBe(200);
+
       const session = await app.request(
         "/auth/get-session",
         { headers: { cookie: sessionCookie(verify), ...ORIGIN } },
@@ -323,6 +336,7 @@ describe("phone sign-in", () => {
       );
       const body = (await session.json()) as { user?: { id?: string } };
       const owner = await userByPhone(PHONE_WITH_PASSWORD);
+
       expect(body.user?.id).toBe(owner?.id);
     });
 
@@ -342,6 +356,7 @@ describe("phone sign-in", () => {
         .select()
         .from(smsMessages)
         .where(eq(smsMessages.toPhone, PHONE_WITH_PASSWORD));
+
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({
         purpose: "login_code",
@@ -396,7 +411,9 @@ describe("phone sign-in", () => {
         phoneNumber: PHONE_WITH_PASSWORD,
         signIn: true,
       });
+
       expect(send.status).toBe(200);
+
       await database.db
         .update(users)
         .set({ banned: true })
@@ -441,17 +458,22 @@ describe("phone sign-in", () => {
       const code = await resetCode(PHONE_WITH_PASSWORD);
 
       const check = await checkResetCode(code);
+
       expect(check.status).toBe(200);
+
       const reset = await post("/phone-number/reset-password", {
         newPassword: NEW_PASSWORD,
         otp: code,
         phoneNumber: PHONE_WITH_PASSWORD,
       });
+
       expect(reset.status).toBe(200);
+
       const signIn = await post("/sign-in/phone-number", {
         password: NEW_PASSWORD,
         phoneNumber: PHONE_WITH_PASSWORD,
       });
+
       expect(signIn.status).toBe(200);
     });
 
@@ -486,6 +508,7 @@ describe("phone sign-in", () => {
       await expect(userByPhone(PHONE_WITHOUT_PASSWORD)).resolves.toMatchObject({
         phoneNumberVerified: false,
       });
+
       const code = await resetCode(PHONE_WITHOUT_PASSWORD);
 
       const res = await post("/phone-number/reset-password", {
@@ -512,10 +535,12 @@ describe("phone sign-in", () => {
       );
 
       expect(res.status).toBe(200);
+
       const signIn = await post("/sign-in/phone-number", {
         password: NEW_PASSWORD,
         phoneNumber: NEW_PHONE,
       });
+
       expect(signIn.status).toBe(200);
     });
 
@@ -537,10 +562,12 @@ describe("phone sign-in", () => {
       await expect(res.json()).resolves.toMatchObject({
         code: "PASSWORD_ALREADY_SET",
       });
+
       const signIn = await post("/sign-in/phone-number", {
         password: NEW_PASSWORD,
         phoneNumber: NEW_PHONE,
       });
+
       expect(signIn.status).toBe(200);
     });
 

@@ -1267,6 +1267,7 @@ describe(checkRetiredInfra, () => {
 
   it("warns against pulumi destroy and points at the runbook", () => {
     const [found] = checkRetiredInfra(true);
+
     expect(found?.module).toBe("deploy");
     expect(found?.message).toContain("Never run pulumi destroy");
     expect(found?.message).toContain(INFRA_RUNBOOK);
@@ -1286,7 +1287,9 @@ describe(hasRetiredInfra, () => {
 
   it("sees an infra/ directory left from the Pulumi deploy", async () => {
     await expect(hasRetiredInfra(root)).resolves.toBeFalsy();
+
     await mkdir(join(root, "infra", "state"), { recursive: true });
+
     await expect(hasRetiredInfra(root)).resolves.toBeTruthy();
   });
 });
@@ -1378,6 +1381,7 @@ describe(checkDeploy, () => {
 
   it("says nothing about the release when the script is there, or the wrapper is not", () => {
     const none = { turbo: undefined, deployable: [], targets: undefined };
+
     expect(
       checkDeploy({ ...none, releaseWrapper: true, releaseScript: true })
     ).toStrictEqual([]);
@@ -1511,6 +1515,7 @@ describe(checkConfigValues, () => {
     const [found] = checkConfigValues({
       envFiles: { "apps/api/.env": 'BILLING_APP_NAME="Acme"' },
     });
+
     expect(found?.module).toBe("subscription");
     expect(found?.where).toBe("/env/BILLING_APP_NAME");
     expect(found?.message).toContain("apps/api/.env");
@@ -1533,6 +1538,7 @@ describe(checkConfigValues, () => {
     const found = checkConfigValues({
       envFiles: { "packages/env/.env": `${key}=1` },
     });
+
     expect(found).toHaveLength(1);
     expect(found[0]?.module).toBe(module);
     expect(found[0]?.where).toBe(`/env/${key}`);
@@ -1556,6 +1562,7 @@ describe(checkConfigValues, () => {
           "STORAGE_MAX_UPLOAD_BYTES=1\nFLAGS_ISOLATE_TTL_SECONDS=0\n",
       },
     });
+
     expect(found.map((f) => f.where)).toStrictEqual([
       "/env/FLAGS_ISOLATE_TTL_SECONDS",
       "/env/STORAGE_MAX_UPLOAD_BYTES",
@@ -1579,6 +1586,7 @@ describe(checkConfigValues, () => {
         "apps/api/.env": "BILLING_APP_NAME=Acme",
       },
     });
+
     expect(found.map((f) => f.message.split(" ")[0])).toStrictEqual([
       "packages/env/.env",
     ]);
@@ -1592,6 +1600,7 @@ describe(checkConfigValues, () => {
         "apps/api/.env": "BILLING_APP_NAME=Acme",
       },
     });
+
     expect(found.map((f) => f.message.split(" ")[0])).toStrictEqual([
       "apps/api/.env",
       "apps/web/.env",
@@ -1612,6 +1621,7 @@ describe(readConfigState, () => {
         "BILLING_APP_NAME=Acme"
       );
       const state = await readConfigState(root);
+
       expect(Object.keys(state.envFiles ?? {}).toSorted()).toStrictEqual([
         "apps/api/.env",
         "packages/env/.env",

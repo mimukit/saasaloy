@@ -204,6 +204,7 @@ describe("auth-phone guards", () => {
   describe("send limits", () => {
     it("answers 429 to a resend inside the wait, and sends nothing", async () => {
       const first = await sendCode(NEW_PHONE);
+
       expect(first.status).toBe(200);
 
       const res = await sendCode(NEW_PHONE);
@@ -219,7 +220,9 @@ describe("auth-phone guards", () => {
     it("answers 429 to a 6th code in an hour, and lets the 5th go", async () => {
       await codesSent(NEW_PHONE, 4, 2);
       const fifth = await sendCode(NEW_PHONE);
+
       expect(fifth.status).toBe(200);
+
       await database.db
         .update(smsMessages)
         .set({ createdAt: new Date(Date.now() - 90_000) })
@@ -247,6 +250,7 @@ describe("auth-phone guards", () => {
         { phoneNumber: PHONE_WITH_PASSWORD, signIn: true },
         { smsProvider: "gateway" }
       );
+
       expect(first.status).toBe(200);
 
       const res = await resetCode(PHONE_WITH_PASSWORD);
@@ -296,7 +300,7 @@ describe("auth-phone guards", () => {
           .select()
           .from(verifications)
           .where(
-            eq(verifications.identifier, `${NEW_PHONE}-request-password-reset`)
+            eq(verifications.identifier, `phone-number-reset-${NEW_PHONE}`)
           )
       ).resolves.toHaveLength(0);
       await expect(
@@ -368,6 +372,7 @@ describe("auth-phone guards", () => {
           WRONG_PASSWORD,
           "203.0.113.7"
         );
+
         expect(res.status).toBe(401);
       }
 
@@ -386,6 +391,7 @@ describe("auth-phone guards", () => {
           WRONG_PASSWORD,
           `2001:db8::${String(i + 1)}`
         );
+
         expect(res.status).toBe(401);
       }
 
@@ -427,7 +433,9 @@ describe("auth-phone guards", () => {
         .flatMap((spy) => spy.mock.calls)
         .map((call) => JSON.stringify(call))
         .filter((line) => !line.includes("to:         "));
+
       expect(authResults().length).toBeGreaterThan(0);
+
       for (const phone of [NEW_PHONE, PHONE_WITHOUT_PASSWORD, FAILING_PHONE]) {
         const digits = phone.slice(1);
         for (const line of lines) {

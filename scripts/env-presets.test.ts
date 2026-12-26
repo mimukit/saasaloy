@@ -151,6 +151,7 @@ describe("env presets and descriptors agree", () => {
           `${module} has no envVars but ships ${files.join(", ")}.`
         );
       });
+
       continue;
     }
 

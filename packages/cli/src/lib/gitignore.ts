@@ -60,7 +60,7 @@ function globToRegex(glob: string): string {
     } else if (char === "?") {
       out += "[^/]";
     } else {
-      out += char.replace(REGEX_SPECIAL, "\\$&");
+      out += char.replaceAll(REGEX_SPECIAL, "\\$&");
     }
     index += 1;
   }

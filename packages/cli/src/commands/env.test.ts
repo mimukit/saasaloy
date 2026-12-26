@@ -521,7 +521,9 @@ describe("runEnv — in a linked worktree", () => {
     await expect(readProject(LOCAL)).resolves.toBe(
       "KEEP_ME=yes\nPLUNK_API_KEY=k\n"
     );
+
     const link = await lstat(join(worktree, LOCAL));
+
     expect(link.isSymbolicLink()).toBeTruthy();
   });
 

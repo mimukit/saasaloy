@@ -107,4 +107,4 @@ this.
 Until then, the cheap prevention is `saasaloy doctor modules` or step 2, run *before* the merge. See
 [Contribute a module](../how-to/contribute-a-module.md#test-it-before-you-open-the-pr).
 
-_Verified against `main`@`b932e741` on 2026-12-24._
+_Verified against `main`@`9c25fd4d` on 2026-12-24._

@@ -188,6 +188,7 @@ describe("copyTemplate — the two conventions it applies", () => {
     );
 
     const expected = `# app\n\n${TESTING_BLOCK_START}\n${TESTING_BLOCKS.tdd}\n${TESTING_BLOCK_END}\n`;
+
     await expect(readFile(join(dest, "AGENTS.md"), "utf-8")).resolves.toBe(
       expected
     );

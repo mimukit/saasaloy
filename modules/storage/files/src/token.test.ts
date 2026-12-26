@@ -35,7 +35,7 @@ describe("signToken / verifyToken", () => {
     )
       .replaceAll("+", "-")
       .replaceAll("/", "_")
-      .replace(/=+$/, "");
+      .replace(/[=]+$/, "");
     await assert.rejects(
       () => verifyToken(env, `${forged}.${signature}`),
       isInvalidKey

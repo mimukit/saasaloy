@@ -214,6 +214,7 @@ describe(yearChoices, () => {
 
   it("lists ten years either side of today without limits", () => {
     const years = yearChoices(today, {}, today);
+
     expect(years[0]).toBe(2016);
     expect(years.at(-1)).toBe(2036);
     expect(years).toHaveLength(21);
@@ -233,6 +234,7 @@ describe(yearChoices, () => {
 describe(monthOutside, () => {
   it("is true only when the whole month is past a limit", () => {
     const bounds = { min: day(2026, 10, 31), max: day(2026, 12, 1) };
+
     expect(monthOutside(day(2026, 9, 1), bounds)).toBeTruthy();
     expect(monthOutside(day(2026, 10, 1), bounds)).toBeFalsy();
     expect(monthOutside(day(2026, 12, 1), bounds)).toBeFalsy();
@@ -255,6 +257,7 @@ describe(dayState, () => {
 
   it("marks the ends and the middle of a range", () => {
     const range = { from: "2026-10-05", to: "2026-10-08" };
+
     expect(dayState(range, "2026-10-05")).toStrictEqual({
       selected: true,
       start: true,

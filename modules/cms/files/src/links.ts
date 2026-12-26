@@ -29,7 +29,7 @@ export function isSafeHref(href: string | null | undefined): boolean {
   if (typeof href !== "string") {
     return false;
   }
-  const value = href.replace(IGNORED, "");
+  const value = href.replaceAll(IGNORED, "");
   if (value.length === 0) {
     return false;
   }

@@ -34,7 +34,7 @@ function toE164(raw: string): string | null {
   if (!ALLOWED.test(raw)) {
     return null;
   }
-  const compact = raw.replace(SEPARATORS, "");
+  const compact = raw.replaceAll(SEPARATORS, "");
   const match = FORMS.exec(compact);
   return match ? `+880${match[1]}` : null;
 }

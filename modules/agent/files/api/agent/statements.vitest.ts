@@ -39,6 +39,7 @@ describe("every api route states whether an agent may call it", () => {
       ),
     ];
     const names = statements.map((statement) => statement.name);
+
     expect(
       names.filter((name) => !/^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/.test(name))
     ).toStrictEqual([]);
@@ -77,6 +78,7 @@ describe("every api route states whether an agent may call it", () => {
   it("builds one tool for each callable route", async () => {
     const callable = contracts.filter((c) => c.declaration?.agent.callable);
     const tools = await agentTools(app);
+
     expect(tools.map((tool) => tool.name).toSorted()).toStrictEqual(
       callable.map((c) => c.declaration?.name).toSorted()
     );

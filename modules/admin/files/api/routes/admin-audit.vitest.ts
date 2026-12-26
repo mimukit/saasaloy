@@ -31,7 +31,9 @@ async function adminCookie(): Promise<string> {
     },
     database.env
   );
+
   expect(res.status).toBe(200);
+
   const name = "admin.session_token";
   const line = res.headers
     .getSetCookie()
@@ -70,7 +72,9 @@ interface Page {
 
 async function page(path: string, cookie: string): Promise<Page> {
   const res = await get(path, cookie);
+
   expect(res.status).toBe(200);
+
   return (await res.json()) as Page;
 }
 
@@ -117,7 +121,9 @@ describe("GET /admin/audit-events", () => {
 
     expect(second.events).toHaveLength(7);
     expect(second.nextCursor).toBeNull();
+
     const ids = [...first.events, ...second.events].map((event) => event.id);
+
     expect(new Set(ids).size).toBe(57);
   });
 
@@ -188,7 +194,9 @@ describe("GET /admin/audit-events/people", () => {
     const res = await get("/admin/audit-events/people", await adminCookie());
 
     expect(res.status).toBe(200);
+
     const { people } = (await res.json()) as { people: { id: string }[] };
+
     expect(people.map((person) => person.id)).toStrictEqual(
       expect.arrayContaining([ADMIN, SUPERADMIN])
     );

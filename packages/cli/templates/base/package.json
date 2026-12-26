@@ -34,23 +34,22 @@
     "typecheck": "turbo run typecheck --concurrency=4"
   },
   "devDependencies": {
-    "@commitlint/cli": "21.2.3",
-    "@commitlint/config-conventional": "21.2.3",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "husky": "9.1.7",
-    "lint-staged": "17.6.0",
-    "oxlint": "1.86.0",
-    "oxlint-tsgolint": "7.0.2003",
-    "prettier": "3.9.9",
-    "prettier-plugin-astro": "1.1.0",
+    "lint-staged": "17.7.1",
+    "oxlint": "1.98.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "prettier": "3.10.3",
+    "prettier-plugin-astro": "1.1.2",
     "prettier-plugin-tailwindcss": "0.8.1",
-    "rimraf": "6.1.3",
-    "stylelint": "17.15.0",
-    "stylelint-config-idiomatic-order": "10.0.0",
-    "stylelint-config-standard": "40.0.0",
-    "stylelint-prettier": "5.0.3",
-    "turbo": "2.11.6",
-    "typescript": "7.0.2",
-    "ultracite": "7.12.2",
-    "vitest": "5.0.5"
+    "rimraf": "6.1.6",
+    "stylelint": "18.2.0",
+    "stylelint-config-standard": "41.1.0",
+    "stylelint-order": "9.0.0",
+    "turbo": "2.11.17",
+    "typescript": "7.1.2",
+    "ultracite": "8.4.0",
+    "vitest": "5.1.2"
   }
 }

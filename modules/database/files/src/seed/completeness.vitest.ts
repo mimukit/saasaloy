@@ -19,6 +19,7 @@ describe("seed slices", () => {
       tables.map((table) => ({ name: getTableName(table) })),
       slices.map((slice) => ({ table: getTableName(slice.table) }))
     );
+
     expect(
       missing,
       `Add a slice under packages/db/src/seed/slices/ for: ${missing.join(", ")}`

@@ -545,11 +545,13 @@ describe("runDoctor --json (#223)", () => {
     const { code, doc } = await runJson(runDoctor, [BROKEN, "--json"]);
 
     expect(code).toBe(2);
+
     const modules = doc.modules as {
       module: string;
       findings: { where: string; message: string }[];
     }[];
     const missingFile = modules.find((m) => m.module === "missing-file");
+
     expect(missingFile?.findings.map((f) => f.where)).toStrictEqual([
       "/files/1/path",
     ]);
@@ -567,10 +569,12 @@ describe("runDoctor --json (#223)", () => {
     ]);
 
     expect(code).toBe(2);
+
     const [widget] = doc.modules as {
       module: string;
       findings: { where: string; message: string }[];
     }[];
+
     expect(widget?.module).toBe("widget");
     expect(widget?.findings.map((f) => f.where)).toStrictEqual([
       "/patches/0/kind",

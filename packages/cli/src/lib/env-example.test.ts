@@ -308,6 +308,7 @@ describe("blank-on-purpose keys", () => {
       existing: {},
       optional: ["KV_KEY_PREFIX"],
     });
+
     expect(first).toContain(BLANK_ON_PURPOSE);
 
     const out = renderEnvExample({
@@ -336,6 +337,7 @@ describe("generated keys", () => {
       existing: {},
       generated: ["LINK_SECRET"],
     });
+
     expect(first).toContain(`${GENERATE_LOCAL}\n# Signs links.\nLINK_SECRET=`);
     expect(
       renderEnvExample({

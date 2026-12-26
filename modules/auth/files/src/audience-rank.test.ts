@@ -167,7 +167,7 @@ describe("decide with an audience", () => {
 });
 
 describe("adminPathKind", () => {
-  it("names every endpoint better-auth 1.7.7's admin() plugin registers", () => {
+  it("names every endpoint better-auth 1.7.32's admin() plugin registers", () => {
     assert.deepEqual(Object.keys(ADMIN_PATHS).toSorted(), [
       "/admin/ban-user",
       "/admin/create-user",

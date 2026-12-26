@@ -74,9 +74,13 @@ describe("e2e — --json (#223)", () => {
 
     assertOk(run);
     const doc = parsed(run);
+
     expect(doc.schemaVersion).toBe(1);
+
     const modules = doc.modules as Record<string, unknown>[];
+
     expect(modules.length).toBeGreaterThan(40);
+
     for (const module of modules) {
       expect(Object.keys(module).toSorted()).toStrictEqual([
         "conflictsWith",
@@ -93,6 +97,7 @@ describe("e2e — --json (#223)", () => {
       ]);
       expect(module.installed).toBeFalsy();
     }
+
     expect(run.stderr).toContain("saasaloy list");
   });
 
@@ -110,11 +115,13 @@ describe("e2e — --json (#223)", () => {
     assertOk(human);
     assertOk(json);
     const doc = parsed(json);
+
     expect(doc).toMatchObject({ requested: ["waitlist"], schemaVersion: 3 });
     expect(doc.install).toContain("database-postgres");
 
     const files = doc.files as PlanFile[];
     const text = collapse(human.stdout);
+
     expect(files.length).toBeGreaterThan(0);
 
     // Every file line the human plan prints, by label and target, so nothing in the
@@ -123,12 +130,16 @@ describe("e2e — --json (#223)", () => {
       (file) =>
         !text.includes(collapse(`${ACTION_LABEL[file.action]}  ${file.target}`))
     );
+
     expect(missingFiles).toStrictEqual([]);
+
     const lines = human.stdout.match(/│\s+(create|update)\s{2}\S/g) ?? [];
+
     expect(lines).toHaveLength(files.length);
 
     // A dry run writes nothing, so the project still has no module installed.
     const listed = parsed(await cli(["list", "--installed", "--json"]));
+
     expect(listed.modules).toStrictEqual([]);
   });
 
@@ -143,6 +154,7 @@ describe("e2e — --json (#223)", () => {
       name: string;
       installed: boolean;
     }[];
+
     expect(modules.map((m) => m.name).toSorted()).toStrictEqual([
       "api",
       "database",
@@ -158,6 +170,7 @@ describe("e2e — --json (#223)", () => {
 
     assertOk(run);
     const doc = parsed(run);
+
     expect(doc.install).toContain("waitlist");
     // The installed driver answers `database`'s choice, so no `--with` is needed and
     // neither the capability nor the driver is planned again.
@@ -186,9 +199,13 @@ describe("e2e — --json (#223)", () => {
 
     expect(parsed(doctor)).toMatchObject({ mode: "project", schemaVersion: 1 });
     expect(doctor.code).toBe(parsed(doctor).problems === 0 ? 0 : 2);
+
     assertOk(outdated);
+
     expect(parsed(outdated)).toMatchObject({ drift: 0, schemaVersion: 1 });
+
     const envDoc = parsed(env);
+
     expect(envDoc.schemaVersion).toBe(1);
     expect(env.code).toBe((envDoc.missing as string[]).length > 0 ? 2 : 0);
   });

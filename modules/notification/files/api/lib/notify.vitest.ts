@@ -54,6 +54,7 @@ describe(notify, () => {
     );
 
     const page = await inDb((db) => listNotifications(db, member));
+
     expect(result).toMatchObject({ written: true });
     expect(page.rows[0]).toMatchObject({
       body: "Two of three files went through.",

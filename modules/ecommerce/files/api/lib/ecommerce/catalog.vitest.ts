@@ -144,7 +144,9 @@ describe("the variant grid", () => {
       "S",
       "L",
     ]);
+
     const kept = second.variants.find((variant) => variant.title === "S");
+
     expect(kept?.id).toBe(small?.id);
     expect(kept?.prices).toStrictEqual([{ amount: 100, currency: "BDT" }]);
   });
@@ -162,6 +164,7 @@ describe("storefront reads", () => {
     });
 
     const row = page.products.find((product) => product.id === productId);
+
     expect(row).toMatchObject({
       available: 4,
       maxPrice: 45_050,

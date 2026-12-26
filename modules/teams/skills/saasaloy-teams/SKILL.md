@@ -60,7 +60,7 @@ The reason is the merge. `dynamicAccessControl` makes `hasPermission` load an or
 
 The guard and the switch ship together, in this module, because a project that enables `dynamicAccessControl` without the guard is the exact hole above.
 
-Better Auth refuses the three names on its own in `1.7.7`: `createRole` and `updateRole` call `checkIfRoleNameIsTakenByPreDefinedRole`, and `deleteRole` answers `CANNOT_DELETE_A_PRE_DEFINED_ROLE`. So `roleLockGuard()` is defence in depth rather than the only guard. Keep it. It gives one message (`base role is locked: <name>`) for all three endpoints, and the plugin's check is a library behaviour that a minor upgrade can change.
+Better Auth refuses the three names on its own in `1.7.32`: `createRole` and `updateRole` call `checkIfRoleNameIsTakenByPreDefinedRole`, and `deleteRole` answers `CANNOT_DELETE_A_PRE_DEFINED_ROLE`. So `roleLockGuard()` is defence in depth rather than the only guard. Keep it. It gives one message (`base role is locked: <name>`) for all three endpoints, and the plugin's check is a library behaviour that a minor upgrade can change.
 
 To change what a base role holds, edit `access.ts`. That is a code change, and it is reviewed.
 

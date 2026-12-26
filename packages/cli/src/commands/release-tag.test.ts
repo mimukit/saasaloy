@@ -156,6 +156,7 @@ describe("a CLI reads the default registry at its release tag (ADR 0062)", () =>
     await expect(webFile("waitlist")).resolves.toBe(
       "export const waitlist = 1;\n"
     );
+
     // The default registry moves as one release, so the lock names the tag (plan 0116).
     const lock = await loadLock(project);
     for (const name of ["email", "waitlist"]) {
@@ -203,7 +204,9 @@ describe("a CLI whose release tag the registry lacks (ADR 0062)", () => {
     const { code, doc } = await runJson(runList, ["--json"]);
 
     expect(code).toBe(2);
+
     const message = (doc.error as { message: string }).message;
+
     expect(message).toContain(`has no tag ${TAG} for saasaloy ${VERSION}`);
     expect(message).toContain("saasaloy add <module>@main");
   });

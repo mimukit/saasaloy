@@ -17,6 +17,7 @@
 
 import { createKv, KvError } from "@repo/kv";
 import type { Context, MiddlewareHandler, Next } from "hono";
+import { routePath } from "hono/route";
 import type { ConsumeResult, KvClient, Policy } from "@repo/kv";
 
 /** Prefix on every key this middleware builds, so a limiter key cannot collide with a cache key. */
@@ -129,7 +130,7 @@ function defaultKey(store: KvClient, policy: string, c: Context): string {
   const ip = c.req.header(CLIENT_IP_HEADER) ?? "unknown";
   return store.key({
     namespace: RATE_LIMIT_NAMESPACE,
-    parts: [policy, safePart(c.req.routePath), safePart(ip)],
+    parts: [policy, safePart(routePath(c)), safePart(ip)],
   });
 }
 

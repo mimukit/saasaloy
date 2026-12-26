@@ -143,7 +143,9 @@ async function rpc(
     { id: 1, jsonrpc: "2.0", method, params },
     { ...MCP_HEADERS, authorization: key }
   );
+
   expect(res.status).toBe(200);
+
   const text = await res.text();
   const data = /^data: (.*)$/m.exec(text)?.[1] ?? text;
   return JSON.parse(data) as {
@@ -172,7 +174,9 @@ interface Document {
 
 async function openApi(): Promise<Document> {
   const res = await app.request("/openapi.json", {}, ENV);
+
   expect(res.status).toBe(200);
+
   return (await res.json()) as Document;
 }
 
@@ -186,6 +190,7 @@ describe("the agent surface", () => {
   describe("GET /openapi.json", () => {
     it("answers an OpenAPI document for the origin that asks", async () => {
       const doc = await openApi();
+
       expect(doc.openapi).toMatch(/^3\./);
       expect(doc.servers).toStrictEqual([{ url: "http://localhost" }]);
     });
@@ -193,6 +198,7 @@ describe("the agent surface", () => {
     it("writes each callable route with its statement and its input", async () => {
       const doc = await openApi();
       const create = doc.paths["/test-notes"]?.post;
+
       expect(create?.operationId).toBe("test_note_create");
       expect(create?.["x-agent"]).toStrictEqual({
         callable: true,
@@ -205,6 +211,7 @@ describe("the agent surface", () => {
 
     it("leaves every closed route out, the agent surface included", async () => {
       const doc = await openApi();
+
       expect(doc.paths["/mcp"]).toBeUndefined();
       expect(doc.paths["/openapi.json"]).toBeUndefined();
     });
@@ -213,13 +220,16 @@ describe("the agent surface", () => {
   describe("GET /llms.txt", () => {
     async function llms(): Promise<string> {
       const res = await app.request("/llms.txt", {}, ENV);
+
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toMatch(/^text\/plain/);
+
       return res.text();
     }
 
     it("names the document, the MCP address and how to send a key", async () => {
       const text = await llms();
+
       expect(text).toContain("http://localhost/openapi.json");
       expect(text).toContain("http://localhost/mcp");
       expect(text).toContain("Authorization: Bearer <key>");
@@ -227,6 +237,7 @@ describe("the agent surface", () => {
 
     it("names each tool with its scope", async () => {
       const text = await llms();
+
       expect(text).toContain("`test_note_create`");
       expect(text).toContain("needs scope `notes:delete`");
     });
@@ -235,6 +246,7 @@ describe("the agent surface", () => {
   describe("GET /mcp/server-card", () => {
     it("answers its own media type to any origin, with no key", async () => {
       const res = await app.request("/mcp/server-card", {}, ENV);
+
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toBe(
         "application/mcp-server-card+json"
@@ -245,6 +257,7 @@ describe("the agent surface", () => {
     it("says where to connect, and lists no tools", async () => {
       const res = await app.request("/mcp/server-card", {}, ENV);
       const card = (await res.json()) as Record<string, unknown>;
+
       expect(card.$schema).toBe(
         "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json"
       );
@@ -262,6 +275,7 @@ describe("the agent surface", () => {
         { id: 1, jsonrpc: "2.0", method: "tools/list", params: {} },
         MCP_HEADERS
       );
+
       expect(res.status).toBe(401);
       await expect(res.json()).resolves.toMatchObject({
         error: { code: "unauthorized" },
@@ -277,6 +291,7 @@ describe("the agent surface", () => {
           host: "evil.example",
         }
       );
+
       expect(res.status).toBe(403);
       await expect(res.json()).resolves.toStrictEqual({
         error: { code: "forbidden", message: "Invalid Host: evil.example" },
@@ -293,6 +308,7 @@ describe("the agent surface", () => {
         },
         ENV
       );
+
       expect(res.status).toBe(400);
       await expect(res.json()).resolves.toMatchObject({
         error: { code: "invalid_input" },
@@ -308,6 +324,7 @@ describe("the agent surface", () => {
         inputSchema: { required?: string[] };
       }[];
       const create = tools.find((t) => t.name === "test_note_create");
+
       expect(create?.annotations).toMatchObject({
         destructiveHint: false,
         readOnlyHint: false,
@@ -324,6 +341,7 @@ describe("the agent surface", () => {
         _meta: Record<string, unknown>;
       }[];
       const remove = tools.find((t) => t.name === "test_note_delete");
+
       expect(remove?.annotations.destructiveHint).toBeTruthy();
       expect(remove?._meta).toStrictEqual({
         "saasaloy/confirm": true,
@@ -333,10 +351,12 @@ describe("the agent surface", () => {
 
     it("runs the route in process: a create, then a list that holds it", async () => {
       const created = await callTool("test_note_create", { title: "from mcp" });
+
       expect(created.isError).toBeFalsy();
       expect(created.structuredContent).toMatchObject({ title: "from mcp" });
 
       const listed = await callTool("test_notes_list", {}, "Bearer test-read");
+
       expect(listed.isError).toBeFalsy();
       expect(listed.structuredContent.notes).toContainEqual(
         created.structuredContent
@@ -349,6 +369,7 @@ describe("the agent surface", () => {
         { title: "no" },
         "Bearer test-read"
       );
+
       expect(refused.isError).toBeTruthy();
       expect(refused.structuredContent).toStrictEqual({
         error: {
@@ -360,6 +381,7 @@ describe("the agent surface", () => {
 
     it("answers a key that fails with the route's own 401", async () => {
       const refused = await callTool("test_notes_list", {}, "Bearer nobody");
+
       expect(refused.isError).toBeTruthy();
       expect(refused.structuredContent).toMatchObject({
         error: { code: "unauthorized" },
@@ -369,6 +391,7 @@ describe("the agent surface", () => {
     it("refuses a path value that would leave the route", async () => {
       for (const id of ["..", ".", ""]) {
         const refused = await callTool("test_note_delete", { id });
+
         expect(refused.isError).toBeTruthy();
         expect(refused.structuredContent).toStrictEqual({
           error: {
@@ -381,6 +404,7 @@ describe("the agent surface", () => {
 
     it("leaves a wrong argument to the route's validator", async () => {
       const refused = await callTool("test_note_create", { title: "" });
+
       expect(refused.isError).toBeTruthy();
       expect(refused.structuredContent).toStrictEqual({
         error: { code: "invalid_input", message: "title" },
@@ -415,6 +439,7 @@ describe(toolRequest, () => {
       "http://localhost:4000",
       from
     );
+
     expect(request.headers.get("authorization")).toBe("Bearer test-read");
     expect(request.headers.get("cf-connecting-ip")).toBe("203.0.113.7");
     expect(request.headers.get("cf-ray")).toBe("8f00000000000000-DAC");
@@ -437,6 +462,7 @@ describe(toolRequest, () => {
       "http://localhost:4000",
       from
     );
+
     expect(new URL(request.url).searchParams.getAll("tag")).toStrictEqual([
       "a",
       "b",

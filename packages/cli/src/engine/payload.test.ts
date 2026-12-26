@@ -101,8 +101,11 @@ describe(loadPayload, () => {
       requested: ["app"],
       source: "acme/kit",
     });
+
     expect(calls).toStrictEqual(["acme/kit@v1.0.0"]);
+
     const entry = join(cache, "acme", "kit@v1.0.0");
+
     await expect(pathExists(join(entry, CACHE_COMPLETE))).resolves.toBeTruthy();
     await expect(
       readFile(join(entry, "modules", "app", "files", "index.ts"), "utf-8")
@@ -124,6 +127,7 @@ describe(loadPayload, () => {
       requested: ["app"],
       source: "acme/kit",
     });
+
     expect(second).toStrictEqual(first);
   });
 
@@ -139,6 +143,7 @@ describe(loadPayload, () => {
         source: "acme/kit",
       });
     }
+
     expect(calls).toStrictEqual(["acme/kit@v1.0.0", "acme/kit@v2.0.0"]);
   });
 
@@ -147,6 +152,7 @@ describe(loadPayload, () => {
       await write(join(modulesDir, "half", "registry-item.json"), "{");
       throw new Error("network down");
     };
+
     await expect(
       loadPayload({
         env: { [CACHE_DIR_ENV]: cache },
@@ -176,6 +182,7 @@ describe(loadPayload, () => {
       ref: "ignored",
       requested: ["app"],
     });
+
     expect(payload.source).toBe("local");
     expect([...payload.modules.keys()]).toStrictEqual(["app", "core"]);
     // The base comes from the template bundled with this CLI.

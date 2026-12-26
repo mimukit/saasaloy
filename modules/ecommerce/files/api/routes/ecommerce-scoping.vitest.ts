@@ -64,16 +64,21 @@ describe("another buyer's order", () => {
     const { body, status } = await answer(
       await call(database, "/shop/orders", { cookie })
     );
+
     expect(status).toBe(200);
+
     const numbers = (body as { orders: { number: number }[] }).orders.map(
       (row) => row.number
     );
+
     expect(numbers).not.toContain(order.number);
+
     const own = await answer(
       await call(database, "/shop/orders", {
         cookie: await clientByEmail(database, "member@example.test"),
       })
     );
+
     expect(
       (own.body as { orders: { number: number }[] }).orders.map(
         (row) => row.number
@@ -89,12 +94,15 @@ describe("another buyer's order", () => {
       body: { paymentMethod: "cod" },
       cookie,
     });
+
     expect(pay.status).toBe(404);
+
     const submit = await call(
       database,
       `/shop/orders/${order.number}/payments/${crypto.randomUUID()}/submit`,
       { body: { transactionId: "TX123", sender: "01700000000" }, cookie }
     );
+
     expect(submit.status).toBe(404);
     await expect(paymentCount()).resolves.toBe(before);
   });
@@ -117,6 +125,7 @@ describe("another buyer's saved address", () => {
     const cookie = await clientByPhone(database);
     const res = await call(database, "/shop/addresses", { cookie });
     const text = await res.text();
+
     expect({ body: text, status: res.status }).toMatchObject({ status: 200 });
     expect(text).not.toContain("Buyer's own house");
     await expect(statusOf(call(database, "/shop/addresses"))).resolves.toBe(
@@ -136,6 +145,7 @@ describe("another buyer's cart", () => {
         cookie: `shop_cart=${cart.id}`,
       })
     );
+
     expect(signedOut.status).toBe(200);
     expect((signedOut.body as { lines: unknown[] }).lines).toStrictEqual([]);
 
@@ -145,6 +155,7 @@ describe("another buyer's cart", () => {
         cookie: `${phone}; shop_cart=${cart.id}`,
       })
     );
+
     expect(signedIn.status).toBe(200);
     expect(signedIn.body).toMatchObject({
       lines: [],
@@ -152,6 +163,7 @@ describe("another buyer's cart", () => {
     });
 
     const after = await getCartView(database.db, cart.id);
+
     expect(after.lines.map((line) => line.quantity)).toStrictEqual([2]);
   });
 });

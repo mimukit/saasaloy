@@ -79,6 +79,7 @@ describe(fixedOrder, () => {
         moduleOf({ name: "m" }),
       ].map((mod) => [mod.name, mod])
     );
+
     expect(fixedOrder(modules, ["z", "a", "m"])).toStrictEqual(["m", "a", "z"]);
   });
 
@@ -89,6 +90,7 @@ describe(fixedOrder, () => {
         moduleOf({ dependsOn: ["a"], name: "b" }),
       ].map((mod) => [mod.name, mod])
     );
+
     expect(() => fixedOrder(modules, ["a", "b"])).toThrow(/cycle/);
   });
 });
@@ -96,6 +98,7 @@ describe(fixedOrder, () => {
 describe(render, () => {
   it("renames `_name`, fills tokens and sets the testing block", () => {
     const result = renderOf(payloadOf([]), []);
+
     expect(result.files.get(".gitignore")?.content).toBe("node_modules\n");
     expect(result.files.has("_gitignore")).toBeFalsy();
     expect(result.files.get(".gitignore")?.from).toBe("_gitignore");
@@ -103,9 +106,11 @@ describe(render, () => {
     expect(result.files.get("AGENTS.md")?.content).toContain(
       "Testing mode: `off`."
     );
+
     const config = JSON.parse(
       result.files.get("saasaloy.json")?.content ?? "{}"
     ) as Record<string, unknown>;
+
     expect(config).toMatchObject({ name: "demo", testing: { mode: "off" } });
   });
 
@@ -131,6 +136,7 @@ describe(render, () => {
         file && { class: file.class, from: file.from, module: file.module }
       );
     };
+
     expect(pick("apps/web/src/a.ts")).toStrictEqual({
       class: "merged",
       from: "files/a.ts",
@@ -168,6 +174,7 @@ describe(render, () => {
         }
       ).scripts
     );
+
     expect(scripts).toStrictEqual([
       ["alpha:run", "run alpha demo"],
       ["zeta:run", "run zeta demo"],
@@ -184,6 +191,7 @@ describe(render, () => {
         { files: [{ path: "files/x.ts", target: "@web/x.ts" }], name },
         { "files/x.ts": name }
       );
+
     expect(() =>
       renderOf(payloadOf([writer("one"), writer("two")]), ["one", "two"])
     ).toThrow(RefusalError);
@@ -194,6 +202,7 @@ describe(render, () => {
   it("refuses an unmet one-option requirement rather than add the option", () => {
     const core = moduleOf({ name: "core", requiresOneOf: ["driver"] });
     const driver = moduleOf({ name: "driver" });
+
     expect(() => renderOf(payloadOf([core, driver]), ["core"])).toThrow(
       "core needs one of: driver"
     );
@@ -216,6 +225,7 @@ describe(render, () => {
       { "files/x.ts": "driver\n" }
     );
     const result = renderOf(payloadOf([core, driver]), ["driver"]);
+
     expect(result.files.get("apps/web/src/x.ts")).toMatchObject({
       content: "driver\n",
       module: "driver",
@@ -334,6 +344,7 @@ describe("generated tables (plan 0116, Phase 7)", () => {
     const payload = payloadOf([owner, provider("plunk"), provider("console")]);
     const result = renderOf(payload, ["plunk", "console"]);
     const file = result.files.get("apps/web/src/providers.generated.ts");
+
     expect(file).toMatchObject({ class: "generated", module: "email" });
     expect(file?.content).toContain(
       "export const emailProviders = [consoleEmail(), plunkEmail()];"
@@ -357,6 +368,7 @@ describe("generated tables (plan 0116, Phase 7)", () => {
       ],
     });
     const payload = payloadOf([owner, first, provider("alpha")]);
+
     expect(
       renderOf(payload, ["zeta", "alpha"]).files.get(
         "apps/web/src/providers.generated.ts"
@@ -371,6 +383,7 @@ describe("generated tables (plan 0116, Phase 7)", () => {
 
   it("writes an empty table when no module adds a row", () => {
     const result = renderOf(payloadOf([owner]), ["email"]);
+
     expect(
       result.files.get("apps/web/src/providers.generated.ts")?.content
     ).toContain("export const emailProviders = [];");
@@ -393,6 +406,7 @@ describe("generated tables (plan 0116, Phase 7)", () => {
       ],
     });
     const result = renderOf(payloadOf([owner, gated]), ["gated"]);
+
     expect(
       result.files.get("apps/web/src/providers.generated.ts")?.content
     ).toContain("export const emailProviders = [];");
@@ -410,6 +424,7 @@ describe("generated tables (plan 0116, Phase 7)", () => {
       },
       { "files/p.ts": "x\n" }
     );
+
     expect(() => renderOf(payloadOf([owner, clash]), ["clash"])).toThrow(
       RefusalError
     );
@@ -448,7 +463,9 @@ describe("render of a shuffled module list", () => {
 
   it("gives the same bytes for the full preset in any order", () => {
     const sorted = renderOf(payload, requested.toSorted());
+
     expect(sorted.files.size).toBeGreaterThan(500);
+
     // The closure of the set, shuffled, from a payload whose map holds the modules in
     // reverse, so neither input order can leak into the result.
     const reversed: Payload = {
@@ -457,8 +474,10 @@ describe("render of a shuffled module list", () => {
     };
     for (const seed of [1, 7, 42]) {
       const result = renderOf(reversed, shuffled(sorted.order, seed));
+
       expect(result.order).toStrictEqual(sorted.order);
       expect([...result.files.keys()]).toStrictEqual([...sorted.files.keys()]);
+
       // One comparison: the paths whose file differs in content, class, module or source.
       const differing = [...sorted.files]
         .filter(([path, file]) => {
@@ -471,6 +490,7 @@ describe("render of a shuffled module list", () => {
           );
         })
         .map(([path]) => path);
+
       expect(differing).toStrictEqual([]);
     }
     // Three renders of the whole preset, under the full suite's load and coverage.

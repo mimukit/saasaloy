@@ -41,6 +41,7 @@ describe(variantIdentity, () => {
 
   it("suffixes the ids and the name of a preview build", () => {
     const preview = variantIdentity(IDENTITY, "preview");
+
     expect(preview.androidPackage).toBe("com.acme.app.preview");
     expect(preview.name).toBe("Acme (Preview)");
   });

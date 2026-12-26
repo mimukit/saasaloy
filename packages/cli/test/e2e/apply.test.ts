@@ -175,6 +175,7 @@ describe("e2e — add writes the artifacts a project is made of", () => {
     }>(join(project, ".saasaloy", "manifest.json"));
 
     const entry = manifest.files["apps/api/src/beta.ts"];
+
     expect(manifest.version).toBe(2);
     expect(entry?.module).toBe("beta");
     expect(entry?.class).toBe("merged");

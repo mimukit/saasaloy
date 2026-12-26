@@ -128,7 +128,9 @@ describe(rewriteTestingBlock, () => {
     const result = rewriteTestingBlock(doc, "tdd");
 
     expect(result.found).toBeTruthy();
+
     const content = result.found ? result.content : "";
+
     expect(content).toBe(doc.replace("old text", TESTING_BLOCKS.tdd.trimEnd()));
   });
 

@@ -166,6 +166,7 @@ describe("every command with no terminal", () => {
       // writes) cannot change what the next one sees.
       const cwd = await mkdtemp(join(dir, `${name}-${stdin}-`));
       const run = await runWithoutTty(cwd, [name], stdin);
+
       expect(outcomeOf(run)).toBe("a defined exit code");
     },
     TIMEOUT_MS + 10_000
@@ -176,6 +177,7 @@ describe("every command with no terminal", () => {
     async () => {
       const cwd = await mkdtemp(join(dir, "init-name-"));
       const run = await runWithoutTty(cwd, ["init"], "closed");
+
       expect(run.code).toBe(EXIT_REFUSED);
       expect(run.output).toContain("`<name>`");
       await expect(readdir(cwd)).resolves.toStrictEqual([]);
@@ -206,6 +208,7 @@ describe("every command with no terminal, inside a project", () => {
     "`saasaloy %s` with stdin %s exits in time with a code from lib/exit.ts",
     async (_line, stdin, argv) => {
       const run = await runWithoutTty(project, argv, stdin);
+
       expect(outcomeOf(run)).toBe("a defined exit code");
     },
     TIMEOUT_MS + 10_000
@@ -215,6 +218,7 @@ describe("every command with no terminal, inside a project", () => {
     "`saasaloy add beta` in a project without it, with stdin %s, exits in time with a code from lib/exit.ts",
     async (stdin) => {
       const run = await runWithoutTty(bare, ["add", INSTALLED], stdin);
+
       expect(outcomeOf(run)).toBe("a defined exit code");
     },
     TIMEOUT_MS + 10_000
@@ -231,6 +235,7 @@ describe("every command with no terminal, inside a project", () => {
         ["new", "module", "x", "--type", "saasaloy:feature"],
         stdin
       );
+
       expect(outcomeOf(run)).toBe("a defined exit code");
     },
     TIMEOUT_MS + 10_000

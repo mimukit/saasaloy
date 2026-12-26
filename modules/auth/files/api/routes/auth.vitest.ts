@@ -58,7 +58,9 @@ function cookieValue(res: Response, name: string): string {
   const line = res.headers
     .getSetCookie()
     .find((header) => header.startsWith(`${name}=`));
+
   expect(line, `the response sets ${name}`).toBeDefined();
+
   return (line ?? "").slice(name.length + 1).split(";")[0] ?? "";
 }
 
@@ -69,7 +71,9 @@ async function sessionCookie(
   base: "/auth" | "/admin/auth"
 ): Promise<string> {
   const res = await signIn(env, email, base);
+
   expect(res.status).toBe(200);
+
   const name =
     base === "/auth" ? "client.session_token" : "admin.session_token";
   return `${name}=${cookieValue(res, name)}`;
@@ -134,7 +138,9 @@ async function sessionUser(
   cookie: string
 ): Promise<string | null> {
   const res = await call(env, `${base}/get-session`, cookie);
+
   expect(res.status).toBe(200);
+
   const body = (await res.json()) as { user?: { id: string } } | null;
   return body?.user?.id ?? null;
 }
@@ -144,9 +150,13 @@ describe("POST /auth/sign-in/email", () => {
     const res = await signIn(database.env);
 
     expect(res.status).toBe(200);
+
     const body = (await res.json()) as { user: { id: string } };
+
     expect(body.user.id).toBe(SUPERADMIN);
+
     const rows = await database.db.select().from(sessions);
+
     expect(rows.filter((row) => row.userId === SUPERADMIN)).toHaveLength(1);
   });
 
@@ -162,8 +172,10 @@ describe("two instances, two cookies", () => {
     const res = await signIn(database.env, "member@example.test", "/auth");
 
     expect(res.status).toBe(200);
+
     cookieValue(res, "client.session_token");
     const rows = await database.db.select().from(sessions);
+
     expect(rows.map((row) => row.audience)).toStrictEqual(["client"]);
   });
 
@@ -171,8 +183,10 @@ describe("two instances, two cookies", () => {
     const res = await signIn(database.env, "admin@example.test", "/admin/auth");
 
     expect(res.status).toBe(200);
+
     cookieValue(res, "admin.session_token");
     const rows = await database.db.select().from(sessions);
+
     expect(rows.map((row) => row.audience)).toStrictEqual(["admin"]);
   });
 
@@ -211,6 +225,7 @@ describe("two instances, two cookies", () => {
     const both = `${client}; ${admin}`;
 
     const out = await call(database.env, "/admin/auth/sign-out", both, {});
+
     expect(out.status).toBe(200);
 
     await expect(sessionUser(database.env, "/auth", both)).resolves.toBe(
@@ -271,7 +286,9 @@ describe("the admin instance", () => {
     );
 
     expect(res.status).toBe(401);
+
     const body = (await res.json()) as { code?: string };
+
     expect(body.code).toBe("INVALID_EMAIL_OR_PASSWORD");
     await expect(database.db.select().from(sessions)).resolves.toHaveLength(0);
   });
@@ -302,6 +319,7 @@ describe("the admin instance", () => {
     );
 
     const res = await call(database.env, "/auth/admin/list-users", client);
+
     expect(res.status).toBe(403);
   });
 
@@ -318,26 +336,33 @@ describe("the admin instance", () => {
       superadmin,
       { role: "user", userId: MEMBER }
     );
+
     expect(setRole.status).toBe(404);
+
     const list = await call(
       database.env,
       "/admin/auth/admin/list-users",
       superadmin
     );
+
     expect(list.status).toBe(404);
+
     const encoded = await call(
       database.env,
       "/admin/auth/%61dmin/set-role",
       superadmin,
       { role: "user", userId: MEMBER }
     );
+
     expect(encoded.status).toBe(404);
+
     const impersonate = await call(
       database.env,
       "/admin/auth/admin/impersonate-user",
       superadmin,
       { userId: MEMBER }
     );
+
     expect(impersonate.status).toBe(404);
   });
 
@@ -351,6 +376,7 @@ describe("the admin instance", () => {
     const profile = await call(database.env, "/admin/auth/update-user", admin, {
       name: "Changed name",
     });
+
     expect(profile.status).toBe(404);
 
     const password = await call(
@@ -362,6 +388,7 @@ describe("the admin instance", () => {
         newPassword: "a-new-password",
       }
     );
+
     expect(password.status).toBe(404);
   });
 
@@ -465,7 +492,9 @@ describe("password length", () => {
     const res = await signUp(database.env, "elevenchars");
 
     expect(res.status).toBe(400);
+
     const body = (await res.json()) as { code?: string };
+
     expect(body.code).toBe("PASSWORD_TOO_SHORT");
   });
 
@@ -480,12 +509,14 @@ describe("password length", () => {
   // `auth.ts` has no promotion hook left; this proves the stored role through the route.
   it("stores a new sign-up with the role user", async () => {
     const res = await signUp(database.env, "twelve-chars");
+
     expect(res.status).toBe(200);
 
     const [row] = await database.db
       .select({ role: users.role })
       .from(users)
       .where(eq(users.email, "new@example.test"));
+
     expect(row?.role).toBe("user");
   });
 
@@ -508,10 +539,12 @@ describe("password length", () => {
     const res = await signUp(database.env, "twelve-chars");
 
     expect(res.ok).toBeFalsy();
+
     const rows = await database.db
       .select({ id: users.id })
       .from(users)
       .where(eq(users.email, "new@example.test"));
+
     expect(rows, "the failed sign-up keeps no user row").toStrictEqual([]);
   });
 });

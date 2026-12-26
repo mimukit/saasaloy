@@ -36,6 +36,7 @@ const SCRIPT_PATCH: Patch = {
 describe(applyPatch, () => {
   it("applies a wrangler-binding patch, reporting changed=true and a diff", () => {
     const result = applyPatch(WRANGLER, BINDING_PATCH, "wrangler.jsonc");
+
     expect(result.changed).toBeTruthy();
     expect(result.content).toContain("DB");
     expect(result.diff).toContain("wrangler.jsonc");
@@ -48,6 +49,7 @@ describe(applyPatch, () => {
       DEPENDENCY_PATCH,
       "package.json"
     );
+
     expect(result.changed).toBeTruthy();
     expect(result.content).toContain("@repo/db");
     expect(result.diff).toContain("package.json");
@@ -56,6 +58,7 @@ describe(applyPatch, () => {
 
   it("applies a package-json-script patch, reporting changed=true and a diff", () => {
     const result = applyPatch(API_PACKAGE_JSON, SCRIPT_PATCH, "package.json");
+
     expect(result.changed).toBeTruthy();
     expect(result.content).toContain("db:generate");
     expect(result.content).toContain("drizzle-kit generate");
@@ -66,6 +69,7 @@ describe(applyPatch, () => {
   it("re-running any patch is a no-op: changed=false, empty diff, identical content", () => {
     const first = applyPatch(WRANGLER, BINDING_PATCH, "wrangler.jsonc");
     const again = applyPatch(first.content, BINDING_PATCH, "wrangler.jsonc");
+
     expect(again.changed).toBeFalsy();
     expect(again.diff).toBe("");
     expect(again.content).toBe(first.content);
@@ -78,6 +82,7 @@ describe(applyPatch, () => {
       "package.json"
     );
     const again = applyPatch(first.content, DEPENDENCY_PATCH, "package.json");
+
     expect(again.changed).toBeFalsy();
     expect(again.diff).toBe("");
   });
@@ -85,6 +90,7 @@ describe(applyPatch, () => {
   it("re-running a package-json-script patch is likewise a clean no-op", () => {
     const first = applyPatch(API_PACKAGE_JSON, SCRIPT_PATCH, "package.json");
     const again = applyPatch(first.content, SCRIPT_PATCH, "package.json");
+
     expect(again.changed).toBeFalsy();
     expect(again.diff).toBe("");
     expect(again.content).toBe(first.content);
@@ -96,6 +102,7 @@ describe(applyPatch, () => {
       { kind: "package-json-script", name: "postinstall", value: "node x.js" },
       "package.json"
     );
+
     expect(result.changed).toBeFalsy();
     expect(result.content).toBe(API_PACKAGE_JSON);
     expect(result.reason).toBeDefined();
@@ -103,10 +110,13 @@ describe(applyPatch, () => {
 
   it("carries no reason for the kinds that can only ever no-op", () => {
     const applied = applyPatch(API_PACKAGE_JSON, SCRIPT_PATCH, "package.json");
+
     expect(
       applyPatch(applied.content, SCRIPT_PATCH, "package.json").reason
     ).toBeUndefined();
+
     const bound = applyPatch(WRANGLER, BINDING_PATCH, "wrangler.jsonc");
+
     expect(
       applyPatch(bound.content, BINDING_PATCH, "wrangler.jsonc").reason
     ).toBeUndefined();
