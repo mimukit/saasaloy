@@ -21,9 +21,29 @@
       "kind": "package-json-script",
       "name": "e2e:install",
       "value": "pnpm --filter @repo/e2e e2e:install"
+    },
+    {
+      "file": "package.json",
+      "kind": "package-json-script",
+      "name": "ci:prepare:e2e",
+      "value": "node packages/e2e/ci-prepare.ts && pnpm env:setup && pnpm e2e:install --with-deps",
+      "when": { "installed": ["ci"] }
+    },
+    {
+      "file": "package.json",
+      "kind": "package-json-script",
+      "name": "ci:e2e",
+      "value": "pnpm e2e",
+      "when": { "installed": ["ci"] }
     }
   ],
-  "files": [],
+  "files": [
+    {
+      "path": "files/ci-prepare.ts",
+      "target": "@e2e/ci-prepare.ts",
+      "when": { "installed": ["ci"] }
+    }
+  ],
   "scaffolds": [
     {
       "workspace": "packages/e2e",

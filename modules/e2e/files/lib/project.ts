@@ -125,6 +125,19 @@ export function serveMode(env: { E2E_SERVE?: string; CI?: string }): ServeMode {
   );
 }
 
+/**
+ * The environment `prepare.ts` runs the project's own commands with. On CI it holds no
+ * `DATABASE_URL`: a job sets that to a Postgres server, `db:seed` reads it ahead of
+ * `apps/api/.env`, and the seed belongs in the database `db:setup` just wrote there.
+ */
+export function projectEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  if (env.CI !== "true") {
+    return env;
+  }
+  const { DATABASE_URL: _server, ...rest } = env;
+  return rest;
+}
+
 /** This run's serve mode. */
 export const SERVE: ServeMode = serveMode(process.env);
 
