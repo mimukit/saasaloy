@@ -261,12 +261,14 @@ describe("the value size cap", () => {
     assert.equal(await codeOf(() => store.set("a", "👋👋👋")), "too_large");
   });
 
-  it("keeps 25 MiB for a provider that declares more", async () => {
-    const { kv, writes } = registry({ maxValueBytes: MAX_VALUE_BYTES * 2 });
-    const store = kv.create({ KV_PROVIDER: "stub" });
+  it("keeps 25 MiB for a provider that declares more, or no number", async () => {
     const big = "x".repeat(MAX_VALUE_BYTES);
-    assert.equal(await codeOf(() => store.set("a", big)), "too_large");
-    assert.equal(writes.length, 0);
+    for (const maxValueBytes of [MAX_VALUE_BYTES * 2, Number.NaN]) {
+      const { kv, writes } = registry({ maxValueBytes });
+      const store = kv.create({ KV_PROVIDER: "stub" });
+      assert.equal(await codeOf(() => store.set("a", big)), "too_large");
+      assert.equal(writes.length, 0);
+    }
   });
 
   it("refuses a value that JSON cannot encode", async () => {

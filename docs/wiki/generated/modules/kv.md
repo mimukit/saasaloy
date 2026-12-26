@@ -331,7 +331,7 @@ KV_KEY_PREFIX=app:
 
 A `list` prefix is the one `client.key()` produced, so it already carries `KV_KEY_PREFIX`, the same as on the other providers. The provider keeps the `SCAN` glob inside `KV_KEY_PREFIX`: a shorter prefix, or none, scans the project's keys only, and a prefix outside it returns no keys without a request. It prepends `KV_KEY_PREFIX` to every limiter bucket, and escapes the glob characters, so a key holding a `*` or a `[` matches itself and nothing else.
 
-**3. Know the value limit.** Upstash limits one request to 10 MB on the Free and Pay as you go plans, so the provider declares 10 MiB and the core refuses a larger value with `too_large` before a request leaves. The request escapes every quote in the value, so one just under the limit can still be refused by Upstash. That refusal is `too_large` too. On a plan with a larger max request size, register the provider yourself, before the generated rows, because the first provider with a name wins:
+**3. Know the value limit.** Upstash limits one request to 10 MB on the Free and Pay as you go plans, so the provider declares 10 MiB and the core refuses a larger value with `too_large` before a request leaves. The request escapes every quote in the value, so one just under the limit can still be refused by Upstash. That refusal is `too_large` too. On a plan with a larger max request size, register the provider yourself. This is the one entry of your own that goes before the generated rows, because the first provider with a name wins:
 
 ```ts
 // packages/kv/src/index.ts
@@ -371,7 +371,7 @@ import { mine } from "./mine";
 kvContract("mine", () => mine());
 ```
 
-The third argument is optional. `env` returns the env the provider reads, such as a fake binding. `advance` moves a fake clock, so the TTL cases do not wait. `failures` takes recorded vendor errors and the code each one maps to, so the error mapping is tested with no account and no network. With testing off, run `saasaloy testing tests-after` to get the file.
+The third argument is optional. `env` returns the env the provider reads, such as a fake binding. `advance` moves a fake clock, so the TTL cases do not wait. `failures` takes recorded vendor failures (the `Error` a client throws, or a status and body for a provider on `fetch`) and the code each one maps to, so the error mapping is tested with no account and no network. With testing off, run `saasaloy testing tests-after` to get the file.
 
 Map every vendor failure onto a `KvError` code, keep the raw code in `providerCode`, and set
 `retryable` honestly. A caller's `catch` must only ever see one shape.

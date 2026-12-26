@@ -292,10 +292,9 @@ function encode<T>(provider: KvProvider, key: string, value: T): string {
   }
 
   const bytes = encoder.encode(encoded).length;
-  const limit = Math.min(
-    provider.maxValueBytes ?? MAX_VALUE_BYTES,
-    MAX_VALUE_BYTES
-  );
+  // Compared this way round so a `NaN` keeps the core's limit instead of removing it.
+  const declared = provider.maxValueBytes ?? MAX_VALUE_BYTES;
+  const limit = declared < MAX_VALUE_BYTES ? declared : MAX_VALUE_BYTES;
   if (bytes > limit) {
     throw new KvError(
       "too_large",

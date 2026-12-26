@@ -189,6 +189,31 @@ describe("upstash kv provider", () => {
     ]);
   });
 
+  it("counts a fixed window in consume, and reports remaining and resetAt", async () => {
+    const redis = fake();
+    const store = client(redis);
+    const before = Date.now();
+
+    const first = await store.consume({ key: "1.2.3.4", policy: "strict" });
+    assert.equal(first.success, true);
+    assert.equal(first.remaining, 2);
+    assert.ok((first.resetAt ?? 0) > before);
+
+    assert.equal(
+      (await store.consume({ key: "1.2.3.4", policy: "strict" })).remaining,
+      1
+    );
+    assert.equal(
+      (await store.consume({ key: "1.2.3.4", policy: "strict" })).remaining,
+      0
+    );
+
+    const fourth = await store.consume({ key: "1.2.3.4", policy: "strict" });
+    // A refusal is a value, never a throw.
+    assert.equal(fourth.success, false);
+    assert.equal(fourth.remaining, 0);
+  });
+
   it("puts KV_KEY_PREFIX and the policy name in the bucket key", async () => {
     const redis = fake();
     const store = client(redis);

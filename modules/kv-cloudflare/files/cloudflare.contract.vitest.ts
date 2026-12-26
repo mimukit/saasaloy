@@ -21,14 +21,14 @@ describe("the cloudflare kv provider", () => {
       recorded: [
         {
           code: "rate_limited",
-          error: new Error("KV PUT failed: 429 Too Many Requests"),
+          answer: new Error("KV PUT failed: 429 Too Many Requests"),
           name: "429 over the write limit",
           providerCode: "429",
           retryable: true,
         },
         {
           code: "too_large",
-          error: new Error(
+          answer: new Error(
             "KV PUT failed: 413 Value length of 26214401 exceeds limit of 26214400."
           ),
           name: "413 over the value limit",
@@ -37,21 +37,27 @@ describe("the cloudflare kv provider", () => {
         },
         {
           code: "provider_error",
-          error: new Error("KV GET failed: 503 Service Unavailable"),
+          answer: new Error("KV GET failed: 503 Service Unavailable"),
           name: "503 from the platform",
           providerCode: "503",
           retryable: true,
         },
         {
           code: "provider_error",
-          error: new Error("KV GET failed: 400 Invalid key_count_limit of 0."),
+          answer: new Error("KV GET failed: 400 Invalid key_count_limit of 0."),
           name: "400 on a bad argument",
           providerCode: "400",
           retryable: false,
         },
+        {
+          answer: new Error("something odd"),
+          code: "provider_error",
+          name: "a failure nobody has recorded",
+          retryable: false,
+        },
       ],
-      subject: (error) => ({
-        env: failingEnv(CONTRACT_POLICIES, error),
+      subject: (answer) => ({
+        env: failingEnv(CONTRACT_POLICIES, answer),
         provider: cloudflare(),
       }),
     },

@@ -20,12 +20,18 @@ import type { KvEnv, KvErrorCode, KvProvider } from "../provider";
 //
 // This file ships only while the project's testing mode is on. Import it from test files.
 
-/** One vendor failure, and what the provider must turn it into. */
-export interface KvVendorFailure {
+/**
+ * One vendor failure, and what the provider must turn it into. Record one that the
+ * provider does not know too: it must become `provider_error` and not be retryable.
+ */
+export interface KvVendorFailure<Answer = Error> {
   /** What happened, for the test name, such as "429 over the write limit". */
   name: string;
-  /** What the vendor's client throws, with the message copied from a real answer. */
-  error: Error;
+  /**
+   * What the vendor gives back, copied from a real failure: the `Error` its client throws,
+   * or for a provider on plain `fetch` the status and the body.
+   */
+  answer: Answer;
   code: KvErrorCode;
   retryable: boolean;
   /** Omit when the failure carries no code of the vendor's own. */
@@ -38,7 +44,7 @@ export interface KvContractSubject {
   env?: KvEnv;
 }
 
-export interface KvContractOptions {
+export interface KvContractOptions<Answer = Error> {
   /**
    * The env the provider reads: its binding, its secrets. Called once for each case, so a
    * fake store starts empty. The suite sets `KV_PROVIDER`, and sets `KV_KEY_PREFIX` unless
@@ -53,9 +59,9 @@ export interface KvContractOptions {
   advance?: (seconds: number) => void | Promise<void>;
   /** Recorded vendor failures. They need no account and no network. */
   failures?: {
-    /** A provider for which **every** vendor call rejects with `error`. */
-    subject: (error: Error) => KvContractSubject;
-    recorded: KvVendorFailure[];
+    /** A provider for which **every** vendor call fails with `answer`. */
+    subject: (answer: Answer) => KvContractSubject;
+    recorded: KvVendorFailure<Answer>[];
   };
 }
 
@@ -77,10 +83,10 @@ const MAX_WAIT_SECONDS = 2;
 const MAX_PAGES = 10_000;
 
 /** Register the shared cases for one provider. */
-export function kvContract(
+export function kvContract<Answer = Error>(
   name: string,
   makeProvider: () => KvProvider,
-  options: KvContractOptions = {}
+  options: KvContractOptions<Answer> = {}
 ): void {
   const { advance, failures } = options;
 
@@ -106,7 +112,6 @@ export function kvContract(
       const limit = declared.maxValueBytes ?? MAX_VALUE_BYTES;
       expect(Number.isInteger(limit)).toBeTruthy();
       expect(limit).toBeGreaterThan(0);
-      expect(limit).toBeLessThanOrEqual(MAX_VALUE_BYTES);
     });
 
     describe("get, set and delete", () => {
@@ -196,10 +201,23 @@ export function kvContract(
     });
 
     describe("the value limit", () => {
+      // Not the exact limit: a store may count the whole request, not the value alone.
+      it("stores a value close to it", async () => {
+        const { store } = await open();
+        const key = newKey(store);
+        const limit = valueLimit(declared);
+        const value = "x".repeat(Math.floor(limit * 0.9));
+
+        await store.set(key, value);
+        // Compared outside `expect`, which would print megabytes on a failure.
+        const stored = await store.get<string>(key);
+        expect(stored === value).toBeTruthy();
+      });
+
       it("refuses a value over it and keeps the old one", async () => {
         const { provider, store } = await open();
         const key = newKey(store);
-        const limit = provider.maxValueBytes ?? MAX_VALUE_BYTES;
+        const limit = valueLimit(provider);
 
         await store.set(key, "old");
         // JSON adds two quotes, so this is one byte over.
@@ -342,28 +360,19 @@ export function kvContract(
       describe("vendor failures", () => {
         it.each(failures.recorded)(
           "maps $name to $code on every call",
-          async ({ code, error, providerCode, retryable }) => {
-            const { env, provider } = failures.subject(error);
+          async ({ answer, code, providerCode, retryable }) => {
+            const { env, provider } = failures.subject(answer);
             for (const failure of await failEach(provider, env)) {
               expect(failure).toBeInstanceOf(KvError);
               expect(failure).toMatchObject({ code, retryable });
               expect((failure as KvError).providerCode).toBe(providerCode);
-              expect((failure as KvError).cause).toBe(error);
+              // The original stays reachable when the vendor's client threw one.
+              if (answer instanceof Error) {
+                expect((failure as KvError).cause).toBe(answer);
+              }
             }
           }
         );
-
-        it("reports an unknown failure as provider_error, not retryable", async () => {
-          const error = new Error("a failure nobody has recorded");
-          const { env, provider } = failures.subject(error);
-          for (const failure of await failEach(provider, env)) {
-            expect(failure).toBeInstanceOf(KvError);
-            expect(failure).toMatchObject({
-              code: "provider_error",
-              retryable: false,
-            });
-          }
-        });
       });
     }
   });
@@ -374,6 +383,11 @@ function connect(provider: KvProvider, env: KvEnv = {}): KvClient {
     policies: CONTRACT_POLICIES,
     providers: [provider],
   }).create({ KV_KEY_PREFIX: "contract:", ...env, KV_PROVIDER: provider.name });
+}
+
+/** The limit the core holds this provider to. */
+function valueLimit(provider: KvProvider): number {
+  return Math.min(provider.maxValueBytes ?? MAX_VALUE_BYTES, MAX_VALUE_BYTES);
 }
 
 /** What each call of the provider rejects with. A call that resolves gives `undefined`. */

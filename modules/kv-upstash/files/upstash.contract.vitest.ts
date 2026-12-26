@@ -4,7 +4,7 @@ import type { KvVendorFailure } from "../testing/contract";
 import { upstash } from "./upstash";
 import { fake } from "./upstash.fake";
 
-function answer(
+function reply(
   code: KvVendorFailure["code"],
   providerCode: string,
   message: string,
@@ -12,7 +12,7 @@ function answer(
 ): KvVendorFailure {
   return {
     code,
-    error: new Error(message),
+    answer: new Error(message),
     name: message,
     providerCode,
     retryable,
@@ -21,8 +21,8 @@ function answer(
 
 function transport(error: Error, providerCode?: string): KvVendorFailure {
   return {
+    answer: error,
     code: "provider_error",
-    error,
     name: `${error.name}: ${error.message}`,
     ...(providerCode === undefined ? {} : { providerCode }),
     retryable: true,
@@ -36,24 +36,24 @@ function named(name: string, message: string): Error {
 const REQUEST = "Upstash Redis request failed:";
 
 const RECORDED: KvVendorFailure[] = [
-  answer("provider_error", "401", `${REQUEST} 401 Unauthorized`, false),
-  answer("provider_error", "403", `${REQUEST} 403 Forbidden`, false),
-  answer(
+  reply("provider_error", "401", `${REQUEST} 401 Unauthorized`, false),
+  reply("provider_error", "403", `${REQUEST} 403 Forbidden`, false),
+  reply(
     "rate_limited",
     "429",
     `${REQUEST} 429 max daily request limit exceeded`,
     true
   ),
-  answer("too_large", "413", `${REQUEST} 413 Payload Too Large`, false),
-  answer(
+  reply("too_large", "413", `${REQUEST} 413 Payload Too Large`, false),
+  reply(
     "too_large",
     "ERR",
     "ERR max request size exceeded, limit is 10485760 bytes",
     false
   ),
-  answer("provider_error", "500", `${REQUEST} 500 Internal Server Error`, true),
-  answer("provider_error", "503", `${REQUEST} 503 Service Unavailable`, true),
-  answer(
+  reply("provider_error", "500", `${REQUEST} 500 Internal Server Error`, true),
+  reply("provider_error", "503", `${REQUEST} 503 Service Unavailable`, true),
+  reply(
     "provider_error",
     "WRONGTYPE",
     "WRONGTYPE Operation against a key holding the wrong kind of value",
@@ -71,6 +71,12 @@ const RECORDED: KvVendorFailure[] = [
   transport(named("TimeoutError", "The operation timed out."), "TimeoutError"),
   transport(named("AbortError", "This operation was aborted"), "AbortError"),
   transport(new Error("socket hang up")),
+  {
+    answer: new Error("unexpected reply shape"),
+    code: "provider_error",
+    name: "a failure nobody has recorded",
+    retryable: false,
+  },
   transport(new Error("internal error; reference = cq2s681jn930r5ntghpjcfu3")),
 ];
 
@@ -94,9 +100,9 @@ describe("the upstash kv provider", () => {
     },
     failures: {
       recorded: RECORDED,
-      subject: (error) => {
+      subject: (answer) => {
         const fail = async () => {
-          throw error;
+          throw answer;
         };
         return {
           provider: upstash({
