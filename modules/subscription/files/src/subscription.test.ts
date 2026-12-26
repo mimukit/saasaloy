@@ -10,6 +10,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { noRenewals } from "./renewal.fake.ts";
 import { setSubscriptionNotifier } from "./notify.ts";
 import type {
   SubscriptionNotification,
@@ -60,6 +61,7 @@ function fakeStore(seed: Subscription[] = []) {
   };
 
   const store: SubscriptionStore = {
+    ...noRenewals,
     async transaction(body) {
       const result = await body(store);
       timeline.push("commit");

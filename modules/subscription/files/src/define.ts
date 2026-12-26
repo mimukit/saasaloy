@@ -9,6 +9,7 @@ import type {
   Invoice,
   Plan,
   PlanConfig,
+  PlanPrice,
   PortalInput,
   QuantityInput,
   SubjectInput,
@@ -18,6 +19,15 @@ import type {
 // This file holds everything that is true of *every* provider — selection and error
 // normalization — so a provider module only ever ships the contract methods.
 
+// The renewal job runs from a cron tick and has to know which providers leave renewal to a
+// payment. It cannot import `./index` for the registry, because that file imports the job.
+let paymentRenewed: readonly string[] = [];
+
+/** The names of the registered providers that set `renewsByPayment`. */
+export function paymentRenewedProviders(): readonly string[] {
+  return paymentRenewed;
+}
+
 export interface SubscriptionConfig {
   providers: SubscriptionProvider[];
 }
@@ -26,6 +36,8 @@ export interface SubscriptionConfig {
 export interface SubscriptionClient {
   /** The selected provider's name — handy in logs and in a `doctor` check. */
   provider: string;
+  /** Whether the selected provider leaves a payment-renewed plan's renewal to `payment`. */
+  renewsByPayment: boolean;
   createCheckout(
     ctx: HostContext,
     input: CheckoutInput
@@ -57,6 +69,9 @@ export function defineSubscription(
   config: SubscriptionConfig
 ): SubscriptionRegistry {
   const { providers } = config;
+  paymentRenewed = providers
+    .filter((provider) => provider.renewsByPayment === true)
+    .map((provider) => provider.name);
 
   return {
     create(env: SubscriptionEnv): SubscriptionClient {
@@ -98,6 +113,7 @@ export function defineSubscription(
             Promise.resolve(provider.listInvoices(env, ctx, input))
           ),
         provider: provider.name,
+        renewsByPayment: provider.renewsByPayment === true,
         restore: (ctx, input) =>
           call("restore", () =>
             Promise.resolve(provider.restore(env, ctx, input))
@@ -113,8 +129,8 @@ export function defineSubscription(
 }
 
 /**
- * Declare the project's plans. Exactly one plan carries no `providerIds`, and that is the
- * default — what a subject with no live subscription, or a locked one, resolves to. Both
+ * Declare the project's plans. Exactly one plan carries neither `providerIds` nor a `price`,
+ * and that is the default — what a subject with no live subscription, or a locked one, resolves to. Both
  * "none" and "more than one" throw here, at module load, rather than resolving to an
  * undefined plan inside a request.
  */
@@ -123,11 +139,13 @@ export function definePlans(configs: PlanConfig[]): Plan[] {
     features: config.features ?? {},
     id: config.id,
     isDefault:
-      config.providerIds === undefined ||
-      Object.keys(config.providerIds).length === 0,
+      Object.keys(config.providerIds ?? {}).length === 0 &&
+      Object.keys(config.price ?? {}).length === 0,
     limits: config.limits ?? {},
     name: config.name,
+    price: checkPrices(config),
     providerIds: config.providerIds ?? {},
+    renewal: config.renewal ?? "vendor",
     ...(config.trialDays === undefined ? {} : { trialDays: config.trialDays }),
   }));
 
@@ -145,17 +163,55 @@ export function definePlans(configs: PlanConfig[]): Plan[] {
     throw new SubscriptionError(
       "invalid_request",
       defaults.length === 0
-        ? "No default plan: every plan in plans.ts carries providerIds. Exactly one plan must carry none — it is what an unsubscribed subject resolves to."
+        ? "No default plan: every plan in plans.ts carries providerIds or a price. Exactly one plan must carry neither — it is what an unsubscribed subject resolves to."
         : `More than one default plan: ${defaults
             .map((plan) => plan.id)
-            .join(", ")} all carry no providerIds. Exactly one must.`
+            .join(
+              ", "
+            )} all carry neither providerIds nor a price. Exactly one must.`
     );
   }
 
   return plans;
 }
 
-/** The one plan with no `providerIds`. `definePlans` has already proved it exists. */
+/** The largest amount the `payments.amount` column holds. */
+const MAX_AMOUNT = 2_147_483_647;
+
+/** Refuse, at module load, a price or a renewal mode that would charge wrongly later. */
+function checkPrices(config: PlanConfig): Plan["price"] {
+  const price = config.price ?? {};
+  const entries = Object.entries(price) as [string, PlanPrice][];
+  const refuse = (why: string) =>
+    new SubscriptionError("invalid_request", `Plan "${config.id}": ${why}`);
+
+  for (const [interval, { amount, currency }] of entries) {
+    if (!Number.isSafeInteger(amount) || amount <= 0 || amount > MAX_AMOUNT) {
+      throw refuse(
+        `price.${interval}.amount has to be a positive whole number of minor units, at most ${MAX_AMOUNT}. 499 BDT is 49900.`
+      );
+    }
+    if (!/^[A-Z]{3}$/.test(currency)) {
+      throw refuse(
+        `price.${interval}.currency has to be an upper-case ISO 4217 code, e.g. "BDT".`
+      );
+    }
+  }
+
+  if (config.renewal === "payment") {
+    if (entries.length === 0) {
+      throw refuse('renewal: "payment" needs a price to charge.');
+    }
+    if (Object.keys(config.providerIds ?? {}).length > 0) {
+      throw refuse(
+        'renewal: "payment" and providerIds exclude each other. The vendor behind a price id charges every period itself, so the subscriber would pay twice.'
+      );
+    }
+  }
+  return price;
+}
+
+/** The one plan with neither `providerIds` nor a `price`. `definePlans` has already proved it exists. */
 export function defaultPlan(plans: Plan[]): Plan {
   const plan = plans.find((candidate) => candidate.isDefault);
   if (!plan) {

@@ -1,6 +1,6 @@
 ---
 name: saasaloy-subscription
-description: Runbook for the subscription capability — provider-agnostic subscriptions in packages/subscription, with a plan file, a projection table, a billable-subject file, plan entitlements and per-provider modules. Use when adding a plan, adding a plan feature or a numeric limit, gating an API route with requireFeature or requireWithinLimit, reading the 402 it returns, working out why a subject resolves to the free plan, wiring a checkout or portal route, reading a SubscriptionError, choosing or switching SUBSCRIPTION_PROVIDER, registering a webhook in the vendor's dashboard, writing a third subscription provider, or upgrading a project that still has `billing` installed.
+description: Runbook for the subscription capability — provider-agnostic subscriptions in packages/subscription, with a plan file, a projection table, a billable-subject file, plan entitlements and per-provider modules. Use when adding a plan, adding a plan feature or a numeric limit, gating an API route with requireFeature or requireWithinLimit, reading the 402 it returns, working out why a subject resolves to the free plan, wiring a checkout or portal route, reading a SubscriptionError, choosing or switching SUBSCRIPTION_PROVIDER, registering a webhook in the vendor's dashboard, writing a third subscription provider, renewing a plan through the payment capability (bKash, Nagad, bank transfer, SSLCOMMERZ) with a price and renewal "payment", or upgrading a project that still has `billing` installed.
 ---
 
 # subscription — provider-agnostic subscriptions from `packages/subscription`
@@ -21,6 +21,7 @@ interface SubscriptionProvider {
   restore(env, ctx, { subject });
   setQuantity(env, ctx, { subject, seats });
   listInvoices(env, ctx, { subject });
+  renewsByPayment?: boolean;
   authPlugin?: unknown;
 }
 ```
@@ -29,7 +30,7 @@ interface SubscriptionProvider {
 
 `createSubscription(env)` throws a plain `Error` when `SUBSCRIPTION_PROVIDER` is unset or names a provider that is not installed. Required even with one provider installed, and there is no fallback in either direction: a silent default would either stop taking payments in production or start charging a real card in a test.
 
-Every contract method throws exactly one error type, `SubscriptionError`, with a stable `code`: `invalid_request`, `not_found`, `card_declined`, `rate_limited`, `webhook_invalid`, `provider_error`. The vendor's own code stays in `providerCode` and `retryable` is set honestly. The core never retries; `retryable` is what the `subscription.event` consumer reads to decide between another delivery and the dead-letter queue.
+Every contract method throws exactly one error type, `SubscriptionError`, with a stable `code`: `invalid_request`, `conflict`, `not_found`, `card_declined`, `rate_limited`, `webhook_invalid`, `provider_error`. The vendor's own code stays in `providerCode` and `retryable` is set honestly. The core never retries; `retryable` is what the `subscription.event` consumer reads to decide between another delivery and the dead-letter queue.
 
 ## `HostContext`
 
@@ -49,9 +50,9 @@ The default bills the signed-in user: `customerType` is `"user"`, `referenceId` 
 
 ## The plan file
 
-`packages/subscription/src/plans.ts` is the file you edit. A plan carries `id`, `name`, `features` (booleans), `limits` (numbers), `trialDays?` and `providerIds` mapping a provider name to its price ids per interval.
+`packages/subscription/src/plans.ts` is the file you edit. A plan carries `id`, `name`, `features` (booleans), `limits` (numbers), `trialDays?` and `providerIds` mapping a provider name to its price ids per interval. A plan that the subscriber pays for by hand takes `price` and `renewal: "payment"` instead; see [Renew a plan through a payment](#renew-a-plan-through-a-payment).
 
-**Exactly one plan carries no `providerIds`, and that one is the default** — what a subject with no live subscription resolves to, and what a locked subject falls back to. `definePlans` throws at module load when that stops being true, so the failure is a deploy that will not boot rather than a request that resolves to `undefined`.
+**Exactly one plan carries neither `providerIds` nor a `price`, and that one is the default** — what a subject with no live subscription resolves to, and what a locked subject falls back to. `definePlans` throws at module load when that stops being true, so the failure is a deploy that will not boot rather than a request that resolves to `undefined`.
 
 Nothing seeds a table and nothing reads a plan back from a vendor. `stripeAuthPlugin()` maps this list into the plugin's own shape: `providerIds.stripe.monthly` → `priceId`, `.yearly` → `annualDiscountPriceId`, `trialDays` → `freeTrial.days`.
 
@@ -145,13 +146,15 @@ Edit `plans.ts` and nothing else. There is no table to seed, no migration, and n
 
 ## The routes
 
-`modules/subscription` mounts seven endpoints at `/subscription` in `apps/api`, all behind the session that `x-auth-audience` names (the client session unless the admin app calls):
+`modules/subscription` mounts nine endpoints at `/subscription` in `apps/api`, all behind the session that `x-auth-audience` names (the client session unless the admin app calls):
 
 | Route | Body | Answers |
 |---|---|---|
 | `POST /subscription/checkout` | `planId`, `interval`, `successUrl`, `cancelUrl` | `{ url }` |
 | `POST /subscription/portal` | `returnUrl` | `{ url }` |
-| `GET /subscription/subscription` | — | `{ subscription, plan, plans }` |
+| `GET /subscription/subscription` | — | `{ subscription, plan, plans, renewal }` |
+| `POST /subscription/renew` | `method`, `returnUrl` | `{ next, renewalId }` |
+| `POST /subscription/renew/submit` | `renewalId`, `transactionId`, `senderAccount`, `amount` | `{ submitted }` |
 | `POST /subscription/cancel` | — | `{ url }` |
 | `POST /subscription/restore` | — | `{ url }` |
 | `POST /subscription/change-plan` | `planId`, `interval`, `successUrl`, `cancelUrl` | `{ url }` |
@@ -161,7 +164,7 @@ Edit `plans.ts` and nothing else. There is no table to seed, no migration, and n
 
 `POST /subscription/checkout` **refuses when a live subscription already exists**, with `invalid_request` and a message pointing at the portal. One live subscription per subject is the settled rule; the table keeps history rows, and add-ons are a follow-up issue.
 
-A `SubscriptionError` is rendered as the api's `{ error: { code, message } }` envelope with a status per code: 400 for `invalid_request` and `webhook_invalid`, 402 for `card_declined`, 404 for `not_found`, 429 for `rate_limited`, 502 for `provider_error`.
+A `SubscriptionError` is rendered as the api's `{ error: { code, message } }` envelope with a status per code: 400 for `invalid_request` and `webhook_invalid`, 402 for `card_declined`, 409 for `conflict`, 404 for `not_found`, 429 for `rate_limited`, 502 for `provider_error`.
 
 ## The projection, and who writes it
 
@@ -171,7 +174,7 @@ A `SubscriptionError` is rendered as the api's `{ error: { code, message } }` en
 
 `applyEvent` takes a `SubscriptionStore` port rather than a Drizzle client, because the core has zero npm dependencies. `apps/api/src/subscription-store.ts` builds that port over the request's client, owns the `AsyncLocalStorage` scope, and registers a reader for it with `setSubscriptionStoreResolver` at module load. A job handler — which gets only `(payload, ctx)` — reads the port back with `requireSubscriptionStore()`. The scope lives in `apps/api` rather than in the core because `node:async_hooks` would force `"types": ["node"]` on every workspace that imports `@repo/subscription`, `packages/queue` first. Same arrangement as `packages/auth/src/db-scope.ts`, and for the same reason.
 
-A job opens the scope itself. Both job bodies wrap their work in `inSubscriptionStore(...)`, which reuses the scope a subscription route already opened and otherwise calls the runner `apps/api/src/subscription-store.ts` registers with `setSubscriptionStoreRunner` — a `withDb` over the importable Workers `env` that closes its client when the message settles. That is what makes the three request-less paths work: the Workers queue consumer, the daily cron tick, and a vendor webhook posting to the endpoint the auth plugin mounts under `/auth/*`. A consumer needs to wrap nothing, and `queue-memory` running the job inline inside a route keeps writing through that request's own client.
+A job opens the scope itself. Every job body wraps its work in `inSubscriptionStore(...)`, which reuses the scope a subscription route already opened and otherwise calls the runner `apps/api/src/subscription-store.ts` registers with `setSubscriptionStoreRunner` — a `withDb` over the importable Workers `env` that closes its client when the message settles. That is what makes the three request-less paths work: the Workers queue consumer, the daily cron tick, and a vendor webhook posting to the endpoint the auth plugin mounts under `/auth/*`. A consumer needs to wrap nothing, and `queue-memory` running the job inline inside a route keeps writing through that request's own client.
 
 ## The event path
 
@@ -259,7 +262,7 @@ Normalized statuses: `trialing`, `active`, `past_due`, `canceled`, `unpaid`, `in
 
 Clearing the lock does not need a projected row on the event. Stripe's `invoice.paid` carries an invoice and no subscription, so `applyEvent` reads the subject's current row back for `payment.succeeded`, `payment.failed` and `trial.ending` when the event brings none. That is the whole reason the one event that ends a lockout can end one.
 
-## Trials, dunning, and the three emails
+## Trials, dunning, and the four emails
 
 Every subscription side effect runs as a queue consumer or a scheduled job. None of them runs in a request handler, and that is a rule rather than a preference: a route that sent the payment-failed email would send it again on each webhook redelivery, and would send nothing at all when the charge fails while nobody is signed in — which is the normal case.
 
@@ -268,13 +271,79 @@ Every subscription side effect runs as a queue consumer or a scheduled job. None
 | `trial.ending` (Stripe's `customer.subscription.trial_will_end`, three days out) | `subscription.event` consumer | Sends `trial-ending`, stamps `reminderSentAt`. Once per subscription, not once per delivery: a vendor that sends the event twice under two ids still sends one email. |
 | `payment.failed` (`invoice.payment_failed`) | `subscription.event` consumer | Sends `payment-failed`, naming the date the lockout would run. Once per distinct failure, because dunning is a sequence. |
 | `subscription.past-due-lockout`, daily at 03:00 UTC | `queue.schedules` → `queue.jobs` | Sets `lockedAt` on `past_due` rows last touched more than `config.subscription.lockoutDays` days ago, and sends `account-locked`. Idempotent: a locked row is out of the next sweep's set. |
+| `subscription.renewal-due`, daily at 02:00 UTC | `queue.schedules` → `queue.jobs` | Only for a plan with `renewal: "payment"`. Marks a row whose period ended `past_due` and sends `renewal-due`, or ends it when it was set to cancel. |
 | `payment.succeeded` (`invoice.paid`) | `subscription.event` consumer | Clears `lockedAt`. |
 
-The three templates ship into `@email/templates/` and are ordinary email templates — edit them there. `apps/api/src/subscription-store.ts` chooses which one to render and fills in the app name — `config.subscription.appName`, falling back to `config.app.name`, both in `packages/config/src/project.ts` — and `SUBSCRIPTION_APP_URL` (an absolute `https:` URL, or `http://localhost:*`; the renderer refuses anything else).
+The four templates ship into `@email/templates/` and are ordinary email templates — edit them there. `apps/api/src/subscription-store.ts` chooses which one to render and fills in the app name — `config.subscription.appName`, falling back to `config.app.name`, both in `packages/config/src/project.ts` — and `SUBSCRIPTION_APP_URL` (an absolute `https:` URL, or `http://localhost:*`; the renderer refuses anything else).
 
 `packages/subscription` sends nothing itself. It decides *when* an email is owed and *to whom* through two ports — `setSubscriptionNotifier` in `src/notify.ts` and `SubscriptionStore.recipientFor` — and `apps/api/src/subscription-store.ts` supplies both, next to the store resolver and the enqueuer. That is what keeps `@repo/email` out of the core. A subject with no resolvable address is a skip, not a failure: the state write has already happened, and a job that retried forever over a deleted user's trial reminder would be worse.
 
 The lockout window is `config.subscription.lockoutDays`, a checked-in value, not an env var: two deployments of one project give a past-due customer the same grace. The sweep and `apps/api/src/subscription-store.ts`, which computes the date the `payment-failed` email names, both import it from `@repo/config`, so a job handler with no `env` still reads it. Until #162 it was the `SUBSCRIPTION_LOCKOUT_DAYS` env var, which nothing reads now; `saasaloy doctor` reports a `.env` that still sets it. The cron stays the literal `0 3 * * *` in `src/jobs/past-due-lockout.ts`, because a bad cron string would pass `typecheck` and fail on every tick.
+
+## Renew a plan through a payment
+
+bKash, Nagad, a bank transfer and SSLCOMMERZ have no subscription object, so nobody charges the next period. For such a plan the subscriber pays each period through the `payment` capability, and the payment extends the subscription (ADR 0045, ADR 0084).
+
+### Set it up
+
+1. Run `saasaloy add payment payment-manual` (or another payment provider) beside `subscription`. Configure it as the `saasaloy-payment` skill says.
+2. Give the plan a `price` per interval, in minor units, and `renewal: "payment"`, in `packages/subscription/src/plans.ts`:
+
+   ```ts
+   {
+     id: "pro",
+     name: "Pro",
+     price: { monthly: { amount: 49900, currency: "BDT" } }, // 499.00 BDT
+     renewal: "payment",
+   }
+   ```
+
+3. Set `SUBSCRIPTION_PROVIDER` to a provider that sets `renewsByPayment: true`. `subscription-console` does. Stripe does not, because it charges on its own, and checkout refuses the plan there.
+4. Give `apps/api` a queue provider that runs schedules in production, such as `queue-cloudflare`. `queue-memory` has no clock.
+
+`definePlans` refuses `renewal: "payment"` with no price, or beside `providerIds`, because the vendor behind a price id would charge as well.
+
+**The first period is not charged.** `subscription-console` completes checkout for free. Use `trialDays` for an honest free start: the subscriber then owes the first payment when the trial ends. Do not sell a plan this way to subscribers you do not trust until your own checkout collects the first payment, because an ended subscriber can check out again.
+
+### What happens
+
+| When | What |
+|---|---|
+| `config.subscription.renewalWindowDays` (7) before the period ends | The subscription screen shows **Renew**. `POST /subscription/renew` opens one payment, with the price from `plans.ts`. |
+| The payer sends a transaction id (a manual method) | The payment waits on the admin Payments page as `subscription`. |
+| Staff confirm it, or the gateway reports it | The period grows by one interval, from the old end. A lock clears. |
+| Staff reject it | Nothing changes. The screen says so and offers **Renew** again. |
+| The period ends unpaid | The 02:00 UTC job sets `past_due` and sends `renewal-due`. The plan stays until the lockout, as for any `past_due` row. |
+
+### The rules that protect the money
+
+- **One open payment per subscription.** A partial unique index on `subscription_renewals` refuses a second. A second request gets the open one back, or `conflict` while staff review it.
+- **One payment extends once.** The payment id is the event's dedupe key, and `applyEvent` reads the `payments` row again under the subscription's row lock.
+- **The price is the quote.** A price change in `plans.ts` replaces an unpaid attempt and honours a paid one.
+- **Grace days count as used, and locked days do not.** A subscriber locked for 6 days before staff confirm gets those 6 days back.
+- **The core owns the period of a live row.** A plan change, a cancel or a restore cannot start a new free period or restart the lockout clock.
+- **A subscriber can act only on their own.** The routes take the subscription from `resolveSubject(c)` and check `assertSubject(user, subject, "manage")`. When you replace `subject.ts` to bill an organization, `authorizeSubject` decides which members may pay.
+
+### A payment that extends nothing
+
+A payment confirmed after the subscription ended, or after the plan changed, does not extend it. The renewal becomes `refused`, and the api logs `Refund it on the Payments page` with the payment id. Find them all:
+
+```sql
+select payment_id, reason, updated_at from subscription_renewals where status = 'refused';
+```
+
+Refund each one on the Payments page. A refund never shortens a period, so to take back an applied renewal, refund it and cancel the subscription.
+
+### When a payment does not show
+
+The payment listener is the fast path. If it fails, the payment stays `successful` and the 02:00 UTC job applies it. To see what the job will pick up:
+
+```sql
+select p.id, p.status, r.status from payments p join subscription_renewals r on r.id = p.reference_id
+where p.reference_type = 'subscription' and p.status = 'successful' and r.status in ('open', 'closed');
+```
+
+A project whose `PAYMENT_APP_URL` names a shop on another origin than the subscription screen still renews. The payer of a hosted checkout then finishes on the provider's page instead of coming back.
 
 ## Upgrading from `billing`
 

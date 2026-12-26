@@ -17,7 +17,7 @@
   },
   "envOptional": ["SUBSCRIPTION_APP_URL"],
   "removeWarnings": [
-    "The deployed subscriptions and subscription_events tables survive this removal, and so does the users.subscription_customer_id column the schema file loses. Run db:generate and review the resulting drop migration before you apply it.",
+    "The deployed subscriptions, subscription_events and subscription_renewals tables survive this removal, and so does the users.subscription_customer_id column the schema file loses. Run db:generate and review the resulting drop migration before you apply it.",
     "Removing this module does not cancel anything at the payment provider. Cancel live subscriptions in the vendor's own dashboard first.",
     "Any route still wrapped in requireFeature() or requireWithinLimit() loses its import when this module goes. Search apps/api for both names before you remove it."
   ],
@@ -51,6 +51,14 @@
       "range": "workspace:*"
     },
     {
+      "file": "packages/payment/package.json",
+      "kind": "package-json-dependency",
+      "section": "dependencies",
+      "name": "@repo/subscription",
+      "range": "workspace:*",
+      "when": { "installed": ["payment"] }
+    },
+    {
       "file": "packages/db/src/schema/auth.ts",
       "kind": "drizzle-column",
       "exportName": "users",
@@ -74,6 +82,11 @@
     {
       "id": "subscription.envPresets",
       "file": "@subscription/env-preset.generated.ts",
+      "shape": "calls"
+    },
+    {
+      "id": "subscription.payments",
+      "file": "@api/lib/subscription-payments.generated.ts",
       "shape": "calls"
     }
   ],
@@ -120,6 +133,40 @@
       }
     },
     {
+      "table": "queue.jobs",
+      "call": "renewalDueJob",
+      "import": {
+        "name": "renewalDueJob",
+        "from": "@repo/subscription"
+      }
+    },
+    {
+      "table": "queue.schedules",
+      "call": "renewalDueSchedule",
+      "import": {
+        "name": "renewalDueSchedule",
+        "from": "@repo/subscription"
+      }
+    },
+    {
+      "table": "payment.listeners",
+      "call": "renewalPaymentListener",
+      "import": {
+        "name": "renewalPaymentListener",
+        "from": "@repo/subscription/payment-listener"
+      },
+      "when": { "installed": ["payment"] }
+    },
+    {
+      "table": "subscription.payments",
+      "call": "paymentRenewals",
+      "import": {
+        "name": "paymentRenewals",
+        "from": "../subscription-payment-renewals"
+      },
+      "when": { "installed": ["payment"] }
+    },
+    {
       "table": "admin.nav",
       "area": "/",
       "group": "Payments",
@@ -151,6 +198,20 @@
       "target": "@api/subscription-store.ts"
     },
     {
+      "path": "files/api/lib/subscription-payments.ts",
+      "target": "@api/lib/subscription-payments.ts"
+    },
+    {
+      "path": "files/api/subscription-payment-renewals.ts",
+      "target": "@api/subscription-payment-renewals.ts",
+      "when": { "installed": ["payment"] }
+    },
+    {
+      "path": "files/api/subscription-renewal.vitest.ts",
+      "target": "@api/subscription-renewal.test.ts",
+      "when": { "testing": true, "installed": ["payment-manual"] }
+    },
+    {
       "path": "files/api/subscription-store.vitest.ts",
       "target": "@api/subscription-store.test.ts",
       "when": { "testing": true }
@@ -169,6 +230,10 @@
       "target": "@api/middleware/require-feature.ts"
     },
     {
+      "path": "files/admin/components/subscription-renewal.tsx",
+      "target": "@admin/components/subscription-renewal.tsx"
+    },
+    {
       "path": "files/admin/routes/subscription.tsx",
       "target": "@admin/routes/subscription.tsx"
     },
@@ -179,6 +244,10 @@
     {
       "path": "files/email/templates/payment-failed.ts",
       "target": "@email/templates/payment-failed.ts"
+    },
+    {
+      "path": "files/email/templates/renewal-due.ts",
+      "target": "@email/templates/renewal-due.ts"
     },
     {
       "path": "files/email/templates/account-locked.ts",
@@ -195,6 +264,14 @@
     {
       "path": "files/db/seed/subscription-events.ts",
       "target": "@db/seed/slices/subscription-events.ts"
+    },
+    {
+      "path": "files/db/seed/subscription-renewals.ts",
+      "target": "@db/seed/slices/subscription-renewals.ts"
+    },
+    {
+      "path": "files/db/column-classes/subscription-renewals.ts",
+      "target": "@db/column-classes/subscription-renewals.ts"
     },
     {
       "path": "files/db/column-classes/subscription-events.ts",
@@ -259,6 +336,18 @@
         {
           "path": "files/src/notify.ts",
           "target": "src/notify.ts"
+        },
+        {
+          "path": "files/src/renewal.ts",
+          "target": "src/renewal.ts"
+        },
+        {
+          "path": "files/src/payment-listener.ts",
+          "target": "src/payment-listener.ts"
+        },
+        {
+          "path": "files/src/jobs/renewal-due.ts",
+          "target": "src/jobs/renewal-due.ts"
         },
         {
           "path": "files/src/jobs/event.ts",

@@ -9,7 +9,23 @@ import type {
   SubscriptionEvent,
   Subscription,
   SubscriptionInput,
+  SubscriptionWrite,
 } from "./provider";
+import {
+  applyRenewalPaid,
+  dueWrite,
+  keepPaidPeriod,
+  renewalPolicy,
+  renewsByPayment,
+} from "./renewal";
+import type {
+  NewRenewal,
+  Renewal,
+  RenewalPatch,
+  RenewalPayment,
+  RenewalPolicy,
+  RenewalStatus,
+} from "./renewal";
 
 // Reading the projection, and writing it from a normalized event. Everything that touches
 // `subscriptions` and `subscription_events` goes through here, so the dedupe rule lives in
@@ -71,8 +87,17 @@ export interface SubscriptionStore {
    */
   upsertSubscription(
     subject: BillableSubject,
-    input: SubscriptionInput
+    input: SubscriptionWrite
   ): Promise<Subscription>;
+  /** One row by its own id. */
+  findSubscription(id: string): Promise<Subscription | undefined>;
+  /**
+   * The row, held with a row lock until the transaction ends. Call it inside `transaction`.
+   * Whatever is computed from it is still true when it is written.
+   */
+  lockSubscription(
+    by: { id: string } | { providerSubscriptionId: string }
+  ): Promise<Subscription | undefined>;
   /** Write the core-only columns on one row. */
   patchSubscription(id: string, patch: SubscriptionPatch): Promise<void>;
   /**
@@ -85,6 +110,38 @@ export interface SubscriptionStore {
    * step for no extra truth.
    */
   pastDueSince(before: Date): Promise<Subscription[]>;
+  /**
+   * The payment-renewed rows whose period ended at or before `at`: `active` and `trialing`
+   * ones, and `past_due` ones that are set to cancel.
+   */
+  renewalsDue(
+    at: Date,
+    plans: readonly string[],
+    providers: readonly string[]
+  ): Promise<Subscription[]>;
+  /**
+   * Insert an `open` renewal, or answer `undefined` when the subscription already has one.
+   * The database decides, through a partial unique index.
+   */
+  insertRenewal(input: NewRenewal): Promise<Renewal | undefined>;
+  findRenewal(id: string): Promise<Renewal | undefined>;
+  /** The newest attempt. When any attempt is open, it is this one. */
+  latestRenewal(subscriptionId: string): Promise<Renewal | undefined>;
+  /** Write only while the status is one of `from`. Answers whether it wrote. */
+  updateRenewal(
+    id: string,
+    from: readonly RenewalStatus[],
+    patch: RenewalPatch
+  ): Promise<boolean>;
+  /** The `payments` row, or nothing when there is none or `payment` is not installed. */
+  renewalPayment(paymentId: string): Promise<RenewalPayment | undefined>;
+  /**
+   * Renewals whose payment has a verdict they do not show: paid and not yet applied, or
+   * failed and still open.
+   */
+  unsettledRenewals(): Promise<
+    { payment: RenewalPayment; renewalId: string }[]
+  >;
   /**
    * Where a subscription email for this subject goes, or nothing when the project can no longer
    * resolve one — a deleted user, an organization with no subscription contact.
@@ -120,7 +177,10 @@ export async function currentSubscription(
 
 /** What `applyEvent` reports back to its caller. */
 export interface ApplyEventResult {
-  /** False only when the event was already recorded, so no side effect ran. */
+  /**
+   * False when no side effect ran: the event was already recorded, or it was a
+   * `renewal.due` for a row that moved since the job read it.
+   */
   applied: boolean;
   /** True when `(provider, providerEventId)` was already in `subscription_events`. */
   duplicate: boolean;
@@ -162,9 +222,21 @@ const NEEDS_CURRENT_ROW = new Set<SubscriptionEvent["type"]>([
 export async function applyEvent(
   db: SubscriptionStore,
   event: SubscriptionEvent,
-  now: Date = new Date()
+  now: Date = new Date(),
+  policy: RenewalPolicy = renewalPolicy()
 ): Promise<ApplyEventResult> {
   const written = await db.transaction(async (tx) => {
+    // Checked under the row lock and before the event is recorded, so a due date that moved
+    // leaves no dedupe row behind to block the next sweep.
+    const held =
+      event.type === "renewal.due" && event.due
+        ? await tx.lockSubscription({ id: event.due.subscriptionId })
+        : undefined;
+    const due = dueWrite(held, event, now, policy);
+    if (event.type === "renewal.due" && !due) {
+      return "moved";
+    }
+
     const fresh = await tx.recordEvent({
       provider: event.provider,
       providerEventId: event.providerEventId,
@@ -178,10 +250,14 @@ export async function applyEvent(
 
     let row: Subscription | undefined;
 
-    if (event.subscription) {
+    if (due) {
+      row = await tx.upsertSubscription(event.subject, due);
+    } else if (event.renewal) {
+      row = await applyRenewalPaid(tx, event.renewal.id, event.providerEventId);
+    } else if (event.subscription) {
       row = await tx.upsertSubscription(
         event.subject,
-        project(event.type, event.subscription, now)
+        await owned(tx, event, event.subscription, now, policy)
       );
     } else if (NEEDS_CURRENT_ROW.has(event.type)) {
       // No projected row on the event, but the side effect below needs one. See
@@ -192,7 +268,8 @@ export async function applyEvent(
     // A successful payment is the one event that clears a lockout: the subject paid, so
     // whatever the daily job locked is released. `lockedAt` is core-only, so no provider
     // can set or clear it by accident.
-    if (row && event.type === "payment.succeeded" && row.lockedAt) {
+    // A renewal payment clears it in `applyRenewalPaid`, and only when it bought a period.
+    if (row?.lockedAt && event.type === "payment.succeeded" && !event.renewal) {
       await tx.patchSubscription(row.id, { lockedAt: null });
       row = { ...row, lockedAt: null };
     }
@@ -201,8 +278,8 @@ export async function applyEvent(
     return { subscription: row };
   });
 
-  if (!written) {
-    return { applied: false, duplicate: true };
+  if (!written || written === "moved") {
+    return { applied: false, duplicate: !written };
   }
 
   let { subscription } = written;
@@ -225,6 +302,19 @@ export async function applyEvent(
         await db.patchSubscription(subscription.id, { reminderSentAt: now });
         subscription = { ...subscription, reminderSentAt: now };
         notified = "trial.ending";
+      }
+    }
+
+    // Once per due date, because the event id carries it. Nothing goes to a subscriber who
+    // cancelled, or whose payment for this period already waits for a review.
+    if (
+      event.type === "renewal.due" &&
+      subscription.status === "past_due" &&
+      !(await paymentInReview(db, subscription.id))
+    ) {
+      const sent = await notify(db, "renewal.due", event.subject, subscription);
+      if (sent) {
+        notified = "renewal.due";
       }
     }
 
@@ -273,6 +363,47 @@ async function notify(
   }
   await notifySubscription({ kind, subject, subscription, to });
   return true;
+}
+
+async function paymentInReview(
+  db: SubscriptionStore,
+  subscriptionId: string
+): Promise<boolean> {
+  const renewal = await db.latestRenewal(subscriptionId);
+  if (renewal?.status !== "open" || renewal.paymentId === null) {
+    return false;
+  }
+  const payment = await db.renewalPayment(renewal.paymentId);
+  return payment?.status === "submitted" || payment?.status === "successful";
+}
+
+/**
+ * The row a provider's event writes. A vendor's word is final on every row it bills. On a
+ * live row that renews by payment, the paid period is the core's; see `keepPaidPeriod`.
+ */
+async function owned(
+  tx: SubscriptionStore,
+  event: SubscriptionEvent,
+  input: SubscriptionInput,
+  now: Date,
+  policy: RenewalPolicy
+): Promise<SubscriptionWrite> {
+  const projected = {
+    ...project(event.type, input, now),
+    provider: event.provider,
+  };
+  if (
+    event.type === "subscription.deleted" ||
+    !renewsByPayment(projected, policy)
+  ) {
+    return projected;
+  }
+  const row = await tx.lockSubscription({
+    providerSubscriptionId: input.providerSubscriptionId,
+  });
+  return row && isLiveStatus(row.status)
+    ? { ...keepPaidPeriod(projected, row), provider: event.provider }
+    : projected;
 }
 
 /**

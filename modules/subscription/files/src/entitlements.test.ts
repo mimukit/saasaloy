@@ -10,6 +10,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { noRenewals } from "./renewal.fake.ts";
 import { consoleSubscription } from "../../../subscription-console/files/console.ts";
 import { memory } from "../../../queue-memory/files/memory.ts";
 import { defineQueue } from "../../../queue/files/src/define.ts";
@@ -51,6 +52,7 @@ function fakeStore(seed: Subscription[] = []) {
   const calls = { latest: 0 };
 
   const store: SubscriptionStore = {
+    ...noRenewals,
     transaction(body) {
       return body(store);
     },

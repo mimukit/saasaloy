@@ -1,4 +1,4 @@
-// Tests that the three subscription emails render, and that each one carries the fact it exists
+// Tests that the four subscription emails render, and that each one carries the fact it exists
 // to deliver. Repo-only, and it runs on `node:test` via `pnpm test:modules`.
 //
 // `./render.ts` and `./provider.ts` beside this file are resolution shims, not shipped
@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { accountLocked } from "./templates/account-locked.ts";
 import { paymentFailed } from "./templates/payment-failed.ts";
+import { renewalDue } from "./templates/renewal-due.ts";
 import { trialEnding } from "./templates/trial-ending.ts";
 
 const SUBSCRIPTION_URL = "https://admin.example.com/subscription";
@@ -76,10 +77,35 @@ describe("accountLocked", () => {
   });
 });
 
+describe("renewalDue", () => {
+  it("asks for the next period and claims no declined card", () => {
+    const message = renewalDue({
+      appName: "Acme",
+      subscriptionUrl: SUBSCRIPTION_URL,
+      lockoutOn: "2026-10-14",
+      name: "Ada",
+      planName: "Pro",
+    });
+
+    assert.match(message.html, /2026-10-14/);
+    assert.match(message.html, /do not\s+charge you automatically/);
+    assert.doesNotMatch(message.html, /declined|card/);
+    assert.throws(() =>
+      renewalDue({
+        appName: "Acme",
+        subscriptionUrl: "javascript:alert(1)",
+        lockoutOn: "2026-10-14",
+        name: "Ada",
+        planName: "Pro",
+      })
+    );
+  });
+});
+
 describe("every subscription template", () => {
   it("refuses a link that is not an absolute https URL", () => {
     // `safeUrl` throws rather than render a link an inbox cannot resolve or should not
-    // follow. Checked here because all three templates put a caller's URL in an `href`.
+    // follow. Checked here because all four templates put a caller's URL in an `href`.
     for (const url of [
       "/subscription",
       "javascript:alert(1)",

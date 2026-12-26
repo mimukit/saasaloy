@@ -8,6 +8,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { noRenewals } from "../renewal.fake.ts";
 import { config } from "@repo/config";
 import { setSubscriptionNotifier } from "../notify.ts";
 import type {
@@ -64,6 +65,12 @@ function fakeStore(seed: Subscription[] = []) {
   };
 
   const store: SubscriptionStore = {
+    ...noRenewals,
+    lockSubscription(by) {
+      return Promise.resolve(
+        rows.find((candidate) => "id" in by && candidate.id === by.id)
+      );
+    },
     transaction(body) {
       return body(store);
     },

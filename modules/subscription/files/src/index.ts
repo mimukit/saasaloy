@@ -35,6 +35,15 @@ export type {
   LockoutResult,
   RegisteredSchedule,
 } from "./jobs/past-due-lockout";
+export {
+  SUBSCRIPTION_RENEWAL_DUE_CRON,
+  SUBSCRIPTION_RENEWAL_DUE_JOB,
+  SUBSCRIPTION_RENEWAL_DUE_SCHEDULE,
+  renewalDueJob,
+  renewalDueSchedule,
+  runRenewalDue,
+} from "./jobs/renewal-due";
+export type { RenewalDueResult } from "./jobs/renewal-due";
 export { notifySubscription, setSubscriptionNotifier } from "./notify";
 export type {
   SubscriptionNotification,
@@ -42,6 +51,15 @@ export type {
   SubscriptionNotifier,
   SubscriptionRecipient,
 } from "./notify";
+export {
+  setRenewalPaymentHandler,
+  settleRenewalPayment,
+  renewalPaymentListener,
+} from "./payment-listener";
+export type {
+  RenewalPaymentChange,
+  RenewalPaymentHandler,
+} from "./payment-listener";
 export { plans } from "./plans";
 export { SubscriptionError, isLiveStatus, LIVE_STATUSES } from "./provider";
 export type {
@@ -60,13 +78,39 @@ export type {
   Plan,
   PlanConfig,
   PlanInterval,
+  PlanPrice,
+  PlanRenewal,
   PortalInput,
   QuantityInput,
   SubjectInput,
   Subscription,
   SubscriptionInput,
   SubscriptionStatus,
+  SubscriptionWrite,
 } from "./provider";
+export {
+  RENEWAL_REFERENCE_TYPE,
+  assertNoPaymentInReview,
+  readRenewal,
+  renewsByPayment,
+  renewalPolicy,
+  startRenewal,
+  submitRenewal,
+} from "./renewal";
+export type {
+  NewRenewal,
+  Renewal,
+  RenewalMethod,
+  RenewalNext,
+  RenewalPatch,
+  RenewalPayment,
+  RenewalPayments,
+  RenewalPolicy,
+  RenewalReason,
+  RenewalStatus,
+  RenewalSubmission,
+  RenewalView,
+} from "./renewal";
 export {
   inSubscriptionStore,
   requireSubscriptionStore,

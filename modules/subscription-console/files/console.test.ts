@@ -11,6 +11,7 @@
 
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
+import { noRenewals } from "../../subscription/files/src/renewal.fake.ts";
 import { consoleSubscription } from "./console.ts";
 import {
   applyEvent,
@@ -39,6 +40,7 @@ function fakeStore(): SubscriptionStore & { rows: Subscription[] } {
   const rows: Subscription[] = [];
 
   const store: SubscriptionStore & { rows: Subscription[] } = {
+    ...noRenewals,
     transaction(body) {
       return body(store);
     },

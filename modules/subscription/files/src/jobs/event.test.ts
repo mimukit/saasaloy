@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { noRenewals } from "../renewal.fake.ts";
 import type {
   BillableSubject,
   Subscription,
@@ -49,6 +50,7 @@ function fakeStore() {
   const calls = { record: 0, upsert: 0 };
 
   const store: SubscriptionStore = {
+    ...noRenewals,
     transaction(body) {
       return body(store);
     },

@@ -38,6 +38,7 @@ import { PageBody } from "@repo/ui/containers/shell/page-body";
 import { PageLayout } from "@repo/ui/containers/shell/page-layout";
 import { errors } from "@repo/ui/content/errors";
 
+import { RenewalCard } from "@admin/components/subscription-renewal";
 import { api } from "@admin/lib/api";
 
 // The subscription screen at `/subscription`, shipped by `modules/subscription` and reachable the moment
@@ -170,6 +171,7 @@ function Subscription() {
   const live = subscription.data?.subscription ?? null;
   const plan = subscription.data?.plan;
   const planList = subscription.data?.plans ?? [];
+  const renewal = subscription.data?.renewal ?? null;
   const invoiceRows = useMemo(
     () => invoices.data?.invoices ?? [],
     [invoices.data]
@@ -185,9 +187,15 @@ function Subscription() {
   // branch is about which endpoint to call and nothing more.
   const buy = useMutation({
     mutationFn: async (planId: string) => {
+      const intervals =
+        planList.find((candidate) => candidate.id === planId)?.intervals ?? [];
       const json = {
         cancelUrl: `${window.location.origin}/subscription`,
-        interval: "monthly" as const,
+        // Monthly, unless the plan is sold by the year only.
+        interval:
+          intervals.includes("yearly") && !intervals.includes("monthly")
+            ? ("yearly" as const)
+            : ("monthly" as const),
         planId,
         successUrl: `${window.location.origin}/subscription`,
       };
@@ -379,6 +387,16 @@ function Subscription() {
             </CardPanel>
           </Card>
 
+          {renewal === null ? null : (
+            <RenewalCard
+              renewal={renewal}
+              formatAmount={formatAmount}
+              onChanged={() =>
+                queryClient.invalidateQueries({ queryKey: ["subscription"] })
+              }
+            />
+          )}
+
           <Card>
             <CardHeader>
               <CardTitle>Plans</CardTitle>
@@ -387,8 +405,7 @@ function Subscription() {
                 <code className="font-mono">
                   packages/subscription/src/plans.ts
                 </code>
-                . The default plan carries no price ids, so it has nothing to
-                buy.
+                . The default plan carries no price, so it has nothing to buy.
               </CardDescription>
             </CardHeader>
             <CardPanel className="px-0 pt-0 pb-2">
