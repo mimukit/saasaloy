@@ -10,6 +10,7 @@ import { QueueError } from "./provider.ts";
 import type {
   EnqueueOptions,
   Job,
+  QueueBatchItem,
   QueueEnv,
   QueueProvider,
   StandardSchema,
@@ -299,6 +300,171 @@ describe("enqueue", () => {
       () => queue.create({ QUEUE_PROVIDER: "memory" }).enqueue("greet"),
       (error: unknown) => error === mapped
     );
+  });
+});
+
+describe("enqueueBatch", () => {
+  const jobs = [
+    defineJob<{ message: string }>({
+      handler: noop,
+      name: "greet",
+      schema: stringMessage,
+    }),
+    defineJob({ handler: noop, name: "plain" }),
+  ];
+
+  function clientFor(provider: QueueProvider) {
+    return defineQueue({ jobs, providers: [provider], schedules: [] }).create({
+      QUEUE_PROVIDER: "memory",
+    });
+  }
+
+  /** The error of a batch that must fail. */
+  async function failureOf(batch: Promise<void>): Promise<QueueError> {
+    try {
+      await batch;
+    } catch (error) {
+      assert.ok(error instanceof QueueError);
+      return error;
+    }
+    return assert.fail("the batch did not fail");
+  }
+
+  /** A provider with a batch call of its own, which `enqueue` must not replace. */
+  function batchRecorder(run: () => Promise<void> = () => Promise.resolve()) {
+    const calls: { env: QueueEnv; items: readonly QueueBatchItem[] }[] = [];
+    const provider: QueueProvider = {
+      enqueue: () => Promise.reject(new Error("enqueue was called")),
+      enqueueBatch(env, items) {
+        calls.push({ env, items });
+        return run();
+      },
+      name: "memory",
+    };
+    return { calls, provider };
+  }
+
+  it("hands the provider one call with looked-up jobs and each item's options", async () => {
+    const { calls, provider } = batchRecorder();
+
+    await clientFor(provider).enqueueBatch([
+      {
+        job: "greet",
+        options: { delaySeconds: 30 },
+        payload: { message: "a" },
+      },
+      { job: "plain" },
+    ]);
+
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0]?.env, { QUEUE_PROVIDER: "memory" });
+    assert.deepEqual(calls[0]?.items, [
+      {
+        job: jobs[0],
+        options: { delaySeconds: 30 },
+        payload: { message: "a" },
+      },
+      { job: jobs[1], options: {}, payload: undefined },
+    ]);
+  });
+
+  it("loops enqueue in order for a provider with no enqueueBatch", async () => {
+    const { provider, sent } = recorder();
+    assert.equal(provider.enqueueBatch, undefined);
+
+    await clientFor(provider).enqueueBatch([
+      { job: "greet", options: { delaySeconds: 5 }, payload: { message: "a" } },
+      { job: "plain", payload: 2 },
+    ]);
+
+    assert.deepEqual(sent, [
+      { job: "greet", options: { delaySeconds: 5 }, payload: { message: "a" } },
+      { job: "plain", options: {}, payload: 2 },
+    ]);
+  });
+
+  it("does nothing for an empty list", async () => {
+    const { calls, provider } = batchRecorder();
+    await clientFor(provider).enqueueBatch([]);
+    assert.equal(calls.length, 0);
+  });
+
+  it("sends nothing when any item is invalid, and names the item", async () => {
+    const { provider, sent } = recorder();
+    const good = { job: "greet", payload: { message: "a" } };
+
+    const invalid = await failureOf(
+      clientFor(provider).enqueueBatch([
+        good,
+        good,
+        { job: "greet", payload: { message: 42 } },
+      ])
+    );
+    assert.equal(invalid.code, "invalid_job");
+    assert.equal(invalid.retryable, false);
+    assert.match(invalid.message, /Batch item 2: .*message must be a string/);
+    assert.deepEqual(invalid.unsent, [0, 1, 2]);
+
+    const unknown = await failureOf(
+      clientFor(provider).enqueueBatch([good, { job: "nope" }])
+    );
+    assert.equal(unknown.code, "unknown_job");
+    assert.match(unknown.message, /Batch item 1: No job named "nope"/);
+    assert.deepEqual(unknown.unsent, [0, 1]);
+
+    assert.equal(sent.length, 0);
+  });
+
+  it("lists the unsent items when the loop fails part way", async () => {
+    const accepted: unknown[] = [];
+    const provider: QueueProvider = {
+      enqueue(_env, _job, payload) {
+        if (payload === 2) {
+          return Promise.reject(
+            new QueueError("rate_limited", "slow down", {
+              providerCode: "E_TOO_FAST",
+              retryable: true,
+            })
+          );
+        }
+        accepted.push(payload);
+        return Promise.resolve();
+      },
+      name: "memory",
+    };
+
+    const error = await failureOf(
+      clientFor(provider).enqueueBatch(
+        [0, 1, 2, 3].map((payload) => ({ job: "plain", payload }))
+      )
+    );
+
+    assert.deepEqual(accepted, [0, 1]);
+    assert.deepEqual(error.unsent, [2, 3]);
+    assert.equal(error.code, "rate_limited");
+    assert.equal(error.retryable, true);
+    assert.equal(error.providerCode, "E_TOO_FAST");
+    assert.match(error.message, /2 of 4 batch items were sent/);
+  });
+
+  it("keeps the provider's own error, and never guesses what was sent", async () => {
+    const own = new QueueError("rate_limited", "full", { unsent: [1] });
+    const known = batchRecorder(() => Promise.reject(own));
+    assert.equal(
+      await failureOf(
+        clientFor(known.provider).enqueueBatch([{ job: "plain" }])
+      ),
+      own
+    );
+
+    const raw = new TypeError("fetch failed");
+    const unknown = batchRecorder(() => Promise.reject(raw));
+    const error = await failureOf(
+      clientFor(unknown.provider).enqueueBatch([{ job: "plain" }])
+    );
+    assert.equal(error.code, "provider_error");
+    assert.equal(error.cause, raw);
+    assert.equal(error.unsent, undefined);
   });
 });
 

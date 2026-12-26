@@ -344,7 +344,7 @@ guessing at it.
 binding flavour, `queue-memory` is the local one, and the capability's runbook is
 `modules/queue/skills/saasaloy-queue/SKILL.md`.
 
-The interface itself is one method:
+The interface itself is one required method:
 
 ```ts
 import { QueueError } from "../provider";
@@ -369,6 +369,13 @@ What a provider copied from `email` gets wrong here:
 - **`enqueue` returns void, and returns fast.** There is no message id in the contract, on purpose,
   because a provider that batches has no single id to give back. Never run the handler, retry, or
   sleep inside `enqueue` on a provider that has a real service behind it; the caller is a request.
+- **`enqueueBatch(env, items)` is optional. Add it only when the service has a batch call.** Without
+  it the core calls `enqueue` once per item and reports the unsent ones. With it, you own the
+  service's limits: split the list, and refuse an item that can never be sent before the first call.
+  When a later call fails, throw a `QueueError` whose `unsent` lists the index of every item the
+  service did not confirm. `batchError(failure, sent, total)` from `../provider` builds it for a
+  provider that sends in order. Never leave `unsent` out: the caller then cannot tell what to send
+  again.
 - **Refuse `job.durable` unless you can actually checkpoint.** A handler asking for a durable run
   and getting a plain message still runs, but it loses the replay it asked for, and it loses it
   silently. Throw `QueueError("provider_error")` naming the limitation. `queue-memory` is the one

@@ -83,6 +83,35 @@ describe("memory() — the inline run", () => {
     assert.equal(provider.failed.length, 0);
   });
 
+  it("runs each item of a batch inline and in order, past a failed handler", async () => {
+    const provider = memory();
+    queue.providers.push(provider);
+    withJob("batched", (payload) => {
+      if (payload === 1) {
+        throw new Error("upstream is down");
+      }
+    });
+
+    await createQueue(ENV).enqueueBatch([
+      { job: "batched", payload: 0 },
+      { job: "batched", options: { delaySeconds: 60 }, payload: 1 },
+      { job: "batched", payload: 2 },
+    ]);
+
+    assert.deepEqual(
+      provider.ran.map((run) => [run.payload, run.delaySeconds]),
+      [
+        [0, undefined],
+        [1, 60],
+        [2, undefined],
+      ]
+    );
+    assert.deepEqual(
+      provider.failed.map((run) => run.payload),
+      [1]
+    );
+  });
+
   it("records step names and sleep durations in order", async () => {
     const provider = memory();
     queue.providers.length = 0;

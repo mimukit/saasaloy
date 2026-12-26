@@ -113,6 +113,22 @@ export interface EnqueueOptions {
   delaySeconds?: number;
 }
 
+/** One entry of a caller's `enqueueBatch` list: the arguments of one `enqueue` call. */
+export interface EnqueueItem {
+  /** The registered job's name. */
+  job: string;
+  payload?: unknown;
+  /** This item's own options. A delay on one item does not hold the others. */
+  options?: EnqueueOptions;
+}
+
+/** One entry of the list a provider gets: the job is looked up, the payload validated. */
+export interface QueueBatchItem {
+  readonly job: Job;
+  readonly payload: unknown;
+  readonly options: EnqueueOptions;
+}
+
 export interface QueueProvider {
   /** The value `QUEUE_PROVIDER` must hold to select this provider (e.g. "cloudflare"). */
   name: string;
@@ -127,6 +143,15 @@ export interface QueueProvider {
     payload: unknown,
     options: EnqueueOptions
   ): Promise<void>;
+  /**
+   * Hand many items to the service in as few calls as it allows. Optional: without it the
+   * core calls `enqueue` once per item. The list is never empty.
+   *
+   * Refuse an item the service can never take before the first call. When a later call
+   * fails, throw a `QueueError` whose `unsent` lists every item the service did not
+   * confirm; `batchError` builds one for a provider that sends in order.
+   */
+  enqueueBatch?(env: QueueEnv, items: readonly QueueBatchItem[]): Promise<void>;
 }
 
 /**
@@ -155,11 +180,13 @@ export interface QueueErrorOptions {
   retryable?: boolean;
   /** The provider's own code, verbatim (e.g. "QUEUE_FULL"). */
   providerCode?: string;
+  /** See `QueueError.unsent`. */
+  unsent?: readonly number[];
   cause?: unknown;
 }
 
 /**
- * The one error `enqueue` and `dispatch` throw, including the validation the core does
+ * The one error `enqueue`, `enqueueBatch` and `dispatch` throw, including the validation the core does
  * before a provider is reached, so a caller's `catch` only ever has one shape to handle.
  * (Selecting the provider happens earlier, in `createQueue(env)`, and a bad
  * `QUEUE_PROVIDER` throws a plain `Error` there: it is a deploy-time misconfiguration,
@@ -173,6 +200,14 @@ export class QueueError extends Error {
   readonly code: QueueErrorCode;
   readonly retryable: boolean;
   readonly providerCode?: string;
+  /**
+   * Set by `enqueueBatch`: the indexes, in the caller's list, of the items the service did
+   * not confirm. Every other item was sent, so send only these again. An item of the call
+   * that failed can have arrived all the same, which is one more reason for an idempotent
+   * handler. `undefined` after a failed batch means the provider did not say, so any item
+   * may have been sent.
+   */
+  readonly unsent?: readonly number[];
 
   constructor(
     code: QueueErrorCode,
@@ -184,5 +219,27 @@ export class QueueError extends Error {
     this.code = code;
     this.retryable = options.retryable ?? false;
     this.providerCode = options.providerCode;
+    this.unsent = options.unsent;
   }
+}
+
+/**
+ * The error of a batch sent in order that stopped after `sent` of `total` items. It keeps
+ * the failure's code, `retryable` and `providerCode`, and lists the rest in `unsent`.
+ */
+export function batchError(
+  failure: QueueError,
+  sent: number,
+  total: number
+): QueueError {
+  return new QueueError(
+    failure.code,
+    `${failure.message} (${sent} of ${total} batch items were sent)`,
+    {
+      cause: failure,
+      providerCode: failure.providerCode,
+      retryable: failure.retryable,
+      unsent: Array.from({ length: total - sent }, (_, index) => sent + index),
+    }
+  );
 }

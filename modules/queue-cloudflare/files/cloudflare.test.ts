@@ -207,6 +207,188 @@ describe("cloudflare() — the producer", () => {
   });
 });
 
+interface SentMessage {
+  body: { job: string; payload: unknown };
+  delaySeconds?: number;
+}
+
+/** A `Queue` binding that records its batches, and fails on the call given. */
+function stubBatchQueue(failOnCall?: number) {
+  const batches: SentMessage[][] = [];
+  let calls = 0;
+  return {
+    batches,
+    send: () => Promise.reject(new Error("send was called")),
+    sendBatch(messages: Iterable<SentMessage>) {
+      calls += 1;
+      if (calls === failOnCall) {
+        return Promise.reject(
+          Object.assign(new Error("backlog"), { code: "QUEUE_FULL" })
+        );
+      }
+      batches.push([...messages]);
+      return Promise.resolve();
+    },
+  };
+}
+
+/** `count` items of the `example` job, each with a message of `size` characters. */
+function exampleItems(count: number, size = 1) {
+  return Array.from({ length: count }, (_, index) => ({
+    job: "example",
+    payload: { message: String(index % 10).repeat(size) },
+  }));
+}
+
+describe("cloudflare() — the batch producer", () => {
+  function clientFor(JOBS: unknown) {
+    return queue.create({ JOBS, QUEUE_PROVIDER: "cloudflare" });
+  }
+
+  async function failureOf(batch: Promise<void>): Promise<QueueError> {
+    try {
+      await batch;
+    } catch (error) {
+      assert.ok(error instanceof QueueError);
+      return error;
+    }
+    return assert.fail("the batch did not fail");
+  }
+
+  it("sends one sendBatch call and gives a delay to its own message only", async () => {
+    const JOBS = stubBatchQueue();
+    await clientFor(JOBS).enqueueBatch([
+      { job: "example", payload: { message: "a" } },
+      {
+        job: "example",
+        options: { delaySeconds: 0 },
+        payload: { message: "b" },
+      },
+      {
+        job: "example",
+        options: { delaySeconds: 45 },
+        payload: { message: "c" },
+      },
+    ]);
+
+    assert.deepEqual(JOBS.batches, [
+      [
+        { body: { job: "example", payload: { message: "a" } } },
+        {
+          body: { job: "example", payload: { message: "b" } },
+          delaySeconds: 0,
+        },
+        {
+          body: { job: "example", payload: { message: "c" } },
+          delaySeconds: 45,
+        },
+      ],
+    ]);
+  });
+
+  it("splits at 100 messages and keeps the order", async () => {
+    const JOBS = stubBatchQueue();
+    const items = exampleItems(250);
+    await clientFor(JOBS).enqueueBatch(items);
+
+    assert.deepEqual(
+      JOBS.batches.map((batch) => batch.length),
+      [100, 100, 50]
+    );
+    assert.deepEqual(
+      JOBS.batches.flat().map(({ body }) => body),
+      items
+    );
+  });
+
+  it("splits at 256 KB, and counts UTF-8 bytes and metadata", async () => {
+    const JOBS = stubBatchQueue();
+    // "é" is 2 bytes in UTF-8, so each body is just over 85 KB: two fit, three do not.
+    const payload = { message: "é".repeat(42_650) };
+    await clientFor(JOBS).enqueueBatch(
+      Array.from({ length: 5 }, () => ({ job: "example", payload }))
+    );
+
+    assert.deepEqual(
+      JOBS.batches.map((batch) => batch.length),
+      [2, 2, 1]
+    );
+  });
+
+  it("refuses a message over 128 KB before the first call", async () => {
+    const JOBS = stubBatchQueue();
+    const error = await failureOf(
+      clientFor(JOBS).enqueueBatch([
+        ...exampleItems(150),
+        ...exampleItems(1, 128_000),
+      ])
+    );
+
+    assert.equal(error.code, "too_large");
+    assert.equal(error.retryable, false);
+    assert.match(error.message, /Batch item 150 .*128000 bytes a message/);
+    assert.equal(error.unsent?.length, 151);
+    assert.deepEqual(JOBS.batches, []);
+  });
+
+  it("stops at a failed chunk and lists only the items that were not sent", async () => {
+    const JOBS = stubBatchQueue(2);
+    const items = exampleItems(250);
+    const error = await failureOf(clientFor(JOBS).enqueueBatch(items));
+
+    assert.equal(JOBS.batches.length, 1);
+    assert.equal(error.code, "rate_limited");
+    assert.equal(error.retryable, true);
+    assert.equal(error.providerCode, "QUEUE_FULL");
+    assert.match(error.message, /100 of 250 batch items were sent/);
+    assert.deepEqual(
+      error.unsent,
+      Array.from({ length: 150 }, (_, index) => index + 100)
+    );
+
+    // The documented retry: send the unsent items, and each item arrives once.
+    await clientFor(JOBS).enqueueBatch(
+      items.filter((_, index) => error.unsent?.includes(index))
+    );
+    assert.deepEqual(
+      JOBS.batches.flat().map(({ body }) => body),
+      items
+    );
+  });
+
+  it("refuses a durable job and a missing binding with nothing sent", async () => {
+    const JOBS = stubBatchQueue();
+    queue.jobs.push(
+      defineJob({ durable: true, handler: () => {}, name: "long" })
+    );
+    const durable = await failureOf(
+      clientFor(JOBS).enqueueBatch([...exampleItems(150), { job: "long" }])
+    );
+    assert.match(durable.message, /#131/);
+    assert.equal(durable.unsent?.length, 151);
+    assert.deepEqual(JOBS.batches, []);
+
+    const unbound = await failureOf(
+      clientFor(undefined).enqueueBatch(exampleItems(2))
+    );
+    assert.match(unbound.message, /No `JOBS` Queues binding/);
+    assert.deepEqual(unbound.unsent, [0, 1]);
+  });
+
+  it("sends to the binding of an env that a project derived from its own", async () => {
+    const JOBS = stubBatchQueue();
+    const JOBS_OTP = stubBatchQueue();
+    const env = Object.create(
+      { JOBS, JOBS_OTP, QUEUE_PROVIDER: "cloudflare" },
+      { JOBS: { enumerable: true, value: JOBS_OTP } }
+    );
+    await queue.create(env).enqueueBatch(exampleItems(2));
+
+    assert.equal(JOBS.batches.length, 0);
+    assert.equal(JOBS_OTP.batches[0]?.length, 2);
+  });
+});
+
 describe("cloudflareQueueHandlers() — the consumer", () => {
   const ctx = {} as never;
 
