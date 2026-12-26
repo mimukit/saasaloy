@@ -381,12 +381,15 @@ What a provider copied from `email` gets wrong here:
   seen and let the rest fall through to `provider_error` / `retryable: false`. A wrong
   `retryable: true` means the job runs twice.
 
-**The second export, when the platform delivers rather than being polled.** A provider whose service pushes work back into the Worker (a Queues consumer, a Cron Trigger) ships a *second* factory in the same file returning `{ queue?, scheduled? }`, and registers it with a second `entries` row, in the `worker.handlers` table that `apps/api/src/worker.ts` spreads from `./worker.generated.ts`. That is the handler table from ADR 0033, and it is the only route for a non-`fetch` Worker export. Two rules bind that half:
+**The second export, when the platform delivers rather than being polled.** A provider whose service pushes work back into the Worker (a Queues consumer, a Cron Trigger) ships a *second* factory in the same file returning `{ queue?, scheduled? }`, and registers it with a second `entries` row, in the `worker.handlers` table that `apps/api/src/worker.ts` spreads from `./worker.generated.ts`. That is the handler table from ADR 0033, and it is the only route for a non-`fetch` Worker export. Four rules bind that half:
 
 - **Gate on `QUEUE_PROVIDER` and return with one warn line when it names another provider.** The
   module installs as a unit, so a project that switched providers without removing yours would
   otherwise run every job twice. Warn rather than throw: the handlers are the Worker's, and
   throwing fails a batch another provider is legitimately handling.
+- **Handle your own queue only.** The Worker has one `queue` export for every queue it consumes, and
+  `defineWorker` gives each batch to every handler set. Compare `batch.queue` with your queue's
+  name and return for any other, or you settle messages that belong to the project's own consumer.
 - **Settle every message on every branch** — ack, retry, or dead-letter. A message left unsettled
   is redelivered when the visibility timeout expires, which reads as a job that ran twice for no
   reason. Read `QueueError.retryable` to choose; the core never retries for you.

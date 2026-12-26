@@ -1,6 +1,6 @@
 ---
 name: saasaloy-queue
-description: Runbook for the queue capability — provider-agnostic background work in packages/queue, with a job table, a schedule table and per-provider modules. Use when enqueueing a job from a route, writing a job handler, scheduling one with cron, choosing or switching QUEUE_PROVIDER, reading a QueueError, or writing a custom queue provider.
+description: Runbook for the queue capability — provider-agnostic background work in packages/queue, with a job table, a schedule table and per-provider modules. Use when enqueueing a job from a route, writing a job handler, scheduling one with cron, choosing or switching QUEUE_PROVIDER, reading a QueueError, reading the dead-letter queue, or writing a custom queue provider.
 ---
 
 # queue — provider-agnostic background work from `packages/queue`
@@ -116,6 +116,60 @@ Everything else in the consumer entry is Cloudflare's default and is fine. These
 - **`max_retries: 3`** in `apps/api/wrangler.jsonc`. How many deliveries a message gets before the platform routes it to `<project>-jobs-dlq` itself. Raise it for work that fails on a flaky upstream; lower it for work whose retry costs money.
 - **`backoffBaseSeconds`**, the first retry delay, passed to `cloudflareQueueHandlers({ backoffBaseSeconds: 30 })`. Each attempt doubles it, so the default gives 30, 60 and 120 seconds under `max_retries: 3`. A retryable failure is asked for again with that delay; a non-retryable one is sent to `JOBS_DLQ` and acked at once, without burning the attempts.
 
+### Read the dead-letter queue
+
+`<project>-jobs-dlq` has a producer binding and no consumer, so a failed job waits there until Cloudflare deletes it. The [default](https://developers.cloudflare.com/queues/configuration/dead-letter-queues/) is four days. To store or report failed jobs, consume that queue in the same Worker.
+
+1. Add a consumer to `queues.consumers` in `apps/api/wrangler.jsonc`, next to the one for `<project>-jobs`:
+
+   ```jsonc
+   { "queue": "<project>-jobs-dlq", "max_batch_size": 10, "max_retries": 3 }
+   ```
+
+2. Write a handler set, for example in `apps/api/src/dead-letters.ts`:
+
+   ```ts
+   import type { HandlerSet } from "./worker";
+
+   export function deadLetterHandlers(): HandlerSet {
+     return {
+       async queue(batch) {
+         if (batch.queue !== "<project>-jobs-dlq") {
+           return;
+         }
+         for (const message of batch.messages) {
+           try {
+             await saveFailedJob(message.id, message.body); // your own function
+             message.ack();
+           } catch (error) {
+             console.error(`[dead-letters] ${message.id} was not saved`, error);
+             message.retry({ delaySeconds: 60 });
+           }
+         }
+       },
+     };
+   }
+   ```
+
+3. Add it after the spread in `apps/api/src/worker.ts`: `handlers: [...workerHandlers, deadLetterHandlers()]`.
+
+**Check `batch.queue` first.** A Worker has one `queue` export, and `defineWorker` gives every batch to every handler set. Without the check, your handler also acks messages of `<project>-jobs`. `cloudflareQueueHandlers()` does the same check and handles `<project>-jobs` only.
+
+A message in the dead-letter queue has one of two shapes:
+
+| Who sent it | When | Body |
+| --- | --- | --- |
+| the provider's handler | the failure is not retryable, or the message names no job | `{ body, failedAt, failure: { code, message, providerCode? }, messageId }`, where `body` is the original `{ job, payload }` |
+| Cloudflare | the retries ran out | the original `{ job, payload }`, with no failure detail |
+
+Three rules for the handler:
+
+- **Make the save idempotent.** Delivery is at-least-once here too, so use `message.id` as the unique key.
+- **Expect to lose a message that keeps failing.** This consumer has no dead-letter queue of its own, so Cloudflare deletes a message when its retries run out.
+- **Run a job again only on purpose.** Fix the cause, then call `createQueue(env).enqueue(job, payload)` from a route or a script. A handler that enqueues every dead letter again makes a loop.
+
+**A renamed queue needs its name in two places.** The provider knows its queue by the `MAIN_QUEUE` constant in `packages/queue/src/providers/cloudflare.ts`. If you change the queue name in `apps/api/wrangler.jsonc`, set `MAIN_QUEUE` to the same name, or the handler skips every job and Cloudflare acks it. `saasaloy update` keeps your edit.
+
 ### What the tick costs
 
 The Cron Trigger fires every minute, which is **1,440 Worker invocations a day** whether a schedule is due or not. A tick with nothing due does one `dueSchedules(now)` call in memory and returns, so the CPU cost is negligible, but the invocation count is real and it is what buys minute resolution for the whole schedule table. If nothing in the project is scheduled, remove the trigger from `apps/api/wrangler.jsonc`; the producer and consumer keep working without it.
@@ -213,6 +267,7 @@ Every route that imports `@repo/queue` to enqueue stops compiling.
 - `QueueError("unknown_job")` with `No job named "<name>" is registered.` Add the job to the `jobs` list in the queue `index.ts`.
 - `QueueError("invalid_job")` with `Payload for job "<name>" failed validation`. The payload does not match the job schema. Fix the caller. The consumer sends it to the dead-letter queue, because it is never retryable.
 - `QueueError("provider_error")` with ``No `<binding>` Queues binding on this Worker's env.`` from `queue-cloudflare`. Check the queue producer entry in `apps/api/wrangler.jsonc`.
+- `[queue] skipped a batch of job messages from "<x>"` in the Worker log. The queue name in `apps/api/wrangler.jsonc` and `MAIN_QUEUE` in `packages/queue/src/providers/cloudflare.ts` differ. Those jobs did not run, so set both to one name and deploy again.
 - Any other `QueueError`. Branch on `code` (`invalid_job`, `unknown_job`, `too_large`, `rate_limited`, `provider_error`). The package never retries. The consumer reads `retryable` to decide.
 
 ## Next

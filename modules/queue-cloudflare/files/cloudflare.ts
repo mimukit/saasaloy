@@ -39,6 +39,16 @@ import type {
 /** The value `QUEUE_PROVIDER` must hold for anything in this file to do work. */
 const PROVIDER_NAME = "cloudflare";
 
+/**
+ * The queue this provider produces to and consumes. The runtime puts no queue name on a
+ * binding, so it stands here a second time: a project that renames the queue in
+ * apps/api/wrangler.jsonc changes this line too, or its jobs are skipped.
+ */
+const MAIN_QUEUE = "{{PROJECT_NAME}}-jobs";
+
+/** Where `dead_letter_queue` in apps/api/wrangler.jsonc points. */
+const DEAD_LETTER_QUEUE = `${MAIN_QUEUE}-dlq`;
+
 /** First retry delay, in seconds. Each further attempt doubles it: 30, 60, 120. */
 const DEFAULT_BACKOFF_SECONDS = 30;
 
@@ -166,6 +176,10 @@ export function cloudflare(
  * The consumer half: the `queue` and `scheduled` Worker exports. Registered in the
  * `handlers` array in apps/api/src/worker.ts.
  *
+ * `queue` handles the batches of `MAIN_QUEUE` only. The Worker has one `queue` export for
+ * every queue it consumes, and `defineWorker` hands each batch to every handler set, so a
+ * batch from the dead-letter queue belongs to the handler set the project wrote for it.
+ *
  * Both hooks gate on `QUEUE_PROVIDER` and return after one warn line when it names
  * anything else. The module is installed as a unit — bindings, trigger and handlers — so
  * a project that switches to another provider without removing this one would otherwise
@@ -179,6 +193,11 @@ export function cloudflareQueueHandlers(
 
   return {
     async queue(batch: MessageBatch<unknown>, env: unknown): Promise<void> {
+      if (batch.queue !== MAIN_QUEUE) {
+        warnIfRenamed(batch);
+        return;
+      }
+
       const queueEnv = env as QueueEnv;
       if (!isSelected(queueEnv, "queue consumer")) {
         return;
@@ -222,6 +241,26 @@ export function cloudflareQueueHandlers(
       }
     },
   };
+}
+
+/**
+ * A skipped batch is acked by the platform once every handler set has returned, so a
+ * renamed main queue would lose its jobs with nothing in the log. Job messages from a
+ * queue this file does not know are the sign of that. The dead-letter queue is known.
+ */
+function warnIfRenamed(batch: MessageBatch<unknown>): void {
+  if (
+    batch.queue === DEAD_LETTER_QUEUE ||
+    !batch.messages.some((message) => readBody(message.body))
+  ) {
+    return;
+  }
+  console.warn(
+    `[queue] skipped a batch of job messages from "${batch.queue}": the Cloudflare ` +
+      `queue consumer handles "${MAIN_QUEUE}" only. If you renamed the queue in ` +
+      "apps/api/wrangler.jsonc, set MAIN_QUEUE in " +
+      "packages/queue/src/providers/cloudflare.ts to the same name."
+  );
 }
 
 /**
