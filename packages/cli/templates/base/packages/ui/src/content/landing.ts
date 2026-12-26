@@ -610,7 +610,7 @@ export const landing = {
         features: [
           "base, api, database-postgres",
           "auth, admin, waitlist, teams",
-          "Workers, Hyperdrive, KV and R2",
+          "Workers, Hyperdrive, KV, R2 and Queues",
           "Neon's free Postgres: 1 GB, 100 compute hours a month",
           "Static assets for this page",
           "A hosting bill close to zero",
@@ -629,7 +629,7 @@ export const landing = {
         priceSuffix: "/month and up",
         features: [
           "email-cloudflare sending",
-          "queue-cloudflare jobs",
+          "Over 10,000 queue operations a day",
           "Higher Workers limits",
           "email-plunk avoids the upgrade",
           "Billed by Cloudflare, not by us",

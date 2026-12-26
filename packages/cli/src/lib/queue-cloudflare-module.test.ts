@@ -33,6 +33,8 @@ const PRISTINE: Record<string, string> = {
 interface Descriptor {
   name: string;
   type: string;
+  description: string;
+  needs: string[];
   dependsOn: string[];
   envVars: Record<string, string>;
   files: { path: string; target: string }[];
@@ -62,6 +64,15 @@ describe("queue-cloudflare descriptor", () => {
     expect(descriptor.files).toStrictEqual([
       { path: "files/cloudflare.ts", target: "@queue/providers/cloudflare.ts" },
     ]);
+  });
+
+  // Cloudflare Queues is on the Workers Free plan since 2026-02-04. The build skills drop
+  // a module with a non-empty `needs`, so a wrong value here costs a project its queue.
+  it("needs nothing outside the Workers Free plan", async () => {
+    const descriptor = await readDescriptor();
+
+    expect(descriptor.needs).toStrictEqual([]);
+    expect(descriptor.description).not.toMatch(/paid/iu);
   });
 
   it("declares the two producers, the consumer's knobs, and the every-minute tick", async () => {

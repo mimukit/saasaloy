@@ -9,7 +9,7 @@
   },
   {
     "id": "queue-cloudflare-jobs",
-    "need": "Run background jobs and a nightly schedule through Cloudflare's own job delivery service, since we are on the paid Workers plan.",
+    "need": "Run background jobs and a nightly schedule through Cloudflare's own job delivery service.",
     "modules": ["queue", "queue-cloudflare"],
     "provider": { "key": "QUEUE_PROVIDER", "value": "cloudflare" },
     "env": ["QUEUE_PROVIDER"]

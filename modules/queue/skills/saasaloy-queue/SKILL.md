@@ -97,7 +97,26 @@ A job declared `durable: true` is refused at `enqueue` with `QueueError("provide
 
 ### The first deploy creates the queues
 
-The bindings name queues, and `wrangler deploy` creates each producer queue the account does not have yet: `<project>-jobs` and `<project>-jobs-dlq`, since the dead-letter queue has a producer binding too. A later deploy finds both by name and creates nothing. You run no `wrangler queues create`. Queues need a Workers **paid plan**; `queue-memory` exists so local development needs neither the plan nor the queues.
+The bindings name queues, and `wrangler deploy` creates each producer queue the account does not have yet: `<project>-jobs` and `<project>-jobs-dlq`, since the dead-letter queue has a producer binding too. A later deploy finds both by name and creates nothing. You run no `wrangler queues create`. `queue-memory` exists so local development needs neither an account nor the queues.
+
+### What the Workers Free plan allows
+
+Cloudflare Queues is on the Workers Free plan [since 2026-02-04](https://developers.cloudflare.com/changelog/post/2026-02-04-queues-free-plan/), so `queue-cloudflare` needs no paid plan. The numbers below are from Cloudflare's [Queues pricing](https://developers.cloudflare.com/queues/platform/pricing/) and [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) pages, read 2026-12-26.
+
+| Limit | Workers Free | Workers Paid |
+| --- | --- | --- |
+| Queue operations | 10,000 a day | 1,000,000 a month included, then $0.40 a million |
+| Message retention | 24 hours, fixed | 4 days by default, up to 14 days |
+| CPU time per invocation | 10 ms | 30 seconds by default, up to 5 minutes |
+| Subrequests per invocation | 50, and 1,000 to Cloudflare services such as KV | 10,000 by default |
+| Cron Triggers per account | 5 | 1,000 |
+
+- **A small job costs about three operations**: one write, one read and one delete, each counted per 64 KB. So Workers Free carries about 3,300 jobs a day. Each retry adds a read, and a move to the dead-letter queue adds a write.
+- **A batch shares one invocation.** The consumer takes up to 10 messages (`max_batch_size`), and all of them spend the same 10 ms of CPU and the same 50 subrequests. Time spent waiting on a `fetch` is not CPU time. Lower `max_batch_size` when a job is heavy.
+- **The module's `* * * * *` trigger uses one of the 5 Cron Triggers**, which every Worker on the account shares.
+- **A message older than 24 hours is deleted**, in `<project>-jobs` and in `<project>-jobs-dlq`.
+
+Move to Workers Paid when a project needs more operations, more CPU time or longer retention. Nothing in the module changes, but deploy once after the upgrade: a version deployed before it keeps the Free CPU limit.
 
 ### `wrangler dev` does not deliver a message to your consumer
 
@@ -118,7 +137,7 @@ Everything else in the consumer entry is Cloudflare's default and is fine. These
 
 ### Read the dead-letter queue
 
-`<project>-jobs-dlq` has a producer binding and no consumer, so a failed job waits there until Cloudflare deletes it. The [default](https://developers.cloudflare.com/queues/configuration/dead-letter-queues/) is four days. To store or report failed jobs, consume that queue in the same Worker.
+`<project>-jobs-dlq` has a producer binding and no consumer, so a failed job waits there until Cloudflare deletes it. The [default](https://developers.cloudflare.com/queues/configuration/dead-letter-queues/) is four days on Workers Paid, and Workers Free fixes it at 24 hours. To store or report failed jobs, consume that queue in the same Worker.
 
 1. Add a consumer to `queues.consumers` in `apps/api/wrangler.jsonc`, next to the one for `<project>-jobs`:
 

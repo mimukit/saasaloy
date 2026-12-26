@@ -94,7 +94,7 @@ Wrangler creates a missing resource on deploy and reuses it on the next one. Eac
 - **`database-postgres`**: no Cloudflare resource. The database lives at the Postgres host, and the `DATABASE_URL` secret names it. Create it at the host before the first `pnpm deploy:production --migrate`. A `HYPERDRIVE` binding is an opt-in; the `saasaloy-database-postgres` skill covers it.
 - **`kv-cloudflare`**: a namespace titled `<worker name>-kv`. A later deploy reuses the namespace the deployed Worker already holds.
 - **`storage-cloudflare`**: the R2 bucket named in `bucket_name` (`<project>-storage`).
-- **`queue-cloudflare`**: both queues, `<project>-jobs` and `<project>-jobs-dlq`. Queues need a Workers paid plan.
+- **`queue-cloudflare`**: both queues, `<project>-jobs` and `<project>-jobs-dlq`. The Workers Free plan includes Queues, with 10,000 operations a day and 24-hour message retention ([Queues pricing](https://developers.cloudflare.com/queues/platform/pricing/), read 2026-12-26).
 
 A deploy in an interactive terminal offers to write the new ids back into `wrangler.jsonc`. Keep them or discard them; later deploys work either way.
 

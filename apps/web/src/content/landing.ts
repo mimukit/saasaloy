@@ -417,11 +417,12 @@ export const landing = {
       },
       {
         // The free-tier limits are https://neon.com/pricing and
-        // https://developers.cloudflare.com/hyperdrive/platform/pricing/, read 2026-11-20.
+        // https://developers.cloudflare.com/hyperdrive/platform/pricing/, read 2026-11-20,
+        // and https://developers.cloudflare.com/queues/platform/pricing/, read 2026-12-26.
         id: "cost",
         question: "What does it cost to host?",
         answer:
-          "Close to nothing while you test the idea. The base, `api`, `database-postgres`, `auth`, `admin`, `waitlist` and `teams` run on free tiers. Cloudflare's free plan allows 100,000 Worker requests a day, and Hyperdrive Free fails queries past 100,000 a day. Neon's free Postgres tier gives each project 1 GB and 100 compute hours a month with no credit card. `email-cloudflare` and `queue-cloudflare` need a paid Workers plan, and a vendor provider such as `email-plunk` needs that vendor's account.",
+          "Close to nothing while you test the idea. The base, `api`, `database-postgres`, `auth`, `admin`, `waitlist` and `teams` run on free tiers. Cloudflare's free plan allows 100,000 Worker requests a day, and Hyperdrive Free fails queries past 100,000 a day. Neon's free Postgres tier gives each project 1 GB and 100 compute hours a month with no credit card. `queue-cloudflare` runs on the free plan too, up to 10,000 queue operations a day. `email-cloudflare` needs a paid Workers plan, and a vendor provider such as `email-plunk` needs that vendor's account.",
       },
       {
         id: "providers",
