@@ -152,6 +152,13 @@
       "target": "@queue/jobs/push.ts"
     },
     {
+      "path": "files/queue/push.vitest.ts",
+      "target": "@queue/jobs/push.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/api/lib/push-delivery.ts",
       "target": "@api/lib/push-delivery.ts"
     },
@@ -270,6 +277,13 @@
         {
           "path": "files/src/define.ts",
           "target": "src/define.ts"
+        },
+        {
+          "path": "files/src/define.vitest.ts",
+          "target": "src/define.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/provider.ts",

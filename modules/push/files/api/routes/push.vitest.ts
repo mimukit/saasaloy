@@ -7,7 +7,8 @@ import { env as workerEnv } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import app from "../index";
 
-// Who owns a phone, proved through the routes with real sign-ins.
+// Who owns a phone, proved through the routes with real sign-ins. No route here has a 403:
+// any signed-in user may register a phone, and the delete asks for no session at all.
 //
 // In the saasaloy repo this file is named `.vitest.ts`, so `pnpm test:modules` does not
 // collect it. The descriptor renames it.

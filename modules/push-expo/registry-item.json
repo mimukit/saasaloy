@@ -5,7 +5,9 @@
   "description": "A push provider on the Expo Push Service, for Android through FCM and iOS through APNs, with a receipt check; needs an Expo project.",
   "stage": "mvp",
   "needs": ["vendor-account"],
-  "requires": { "saasaloy": ">=0.17.0" },
+  "requires": {
+    "saasaloy": ">=0.17.0"
+  },
   "dependsOn": ["push"],
   "dependencies": [],
   "envVars": {
@@ -17,8 +19,21 @@
   },
   "envOptional": ["EXPO_ACCESS_TOKEN", "EXPO_PUSH_URL"],
   "files": [
-    { "path": "files/expo.ts", "target": "@push/providers/expo.ts" },
-    { "path": "files/env.ts", "target": "@push/env/expo.ts" }
+    {
+      "path": "files/expo.ts",
+      "target": "@push/providers/expo.ts"
+    },
+    {
+      "path": "files/expo.vitest.ts",
+      "target": "@push/providers/expo.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
+      "path": "files/env.ts",
+      "target": "@push/env/expo.ts"
+    }
   ],
   "entries": [
     {

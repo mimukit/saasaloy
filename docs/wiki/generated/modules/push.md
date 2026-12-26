@@ -51,7 +51,7 @@ PUSH_PROVIDER=expo  uses push-expo
 
 ## Files and workspaces it writes
 
-- Workspace `packages/push`, 7 files.
+- Workspace `packages/push`, 8 files.
   - Alias `@push` points at `packages/push/src`.
 Files:
 - `@db/schema/push-devices.ts`
@@ -60,6 +60,7 @@ Files:
 - `@db/column-classes/push-devices.ts`
 - `@validators/push.ts`
 - `@queue/jobs/push.ts`
+- `@queue/jobs/push.test.ts`
 - `@api/lib/push-delivery.ts`
 - `@api/lib/push-delivery.test.ts`
 - `@api/lib/push-jobs.ts`

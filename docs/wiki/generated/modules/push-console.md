@@ -41,6 +41,7 @@ This module declares no environment variables.
 
 Files:
 - `@push/providers/console.ts`
+- `@push/providers/console.test.ts`
 
 ## Patches it applies
 

@@ -371,10 +371,10 @@ node scripts/scaffold-check.ts --all
 - ✅ `pnpm test:matrix` at `0f042446` → 2,557 tests pass.
 
 ```sh
-node --import ./scripts/ts-resolve-hook.ts --test "modules/push*/files/**/*.test.ts"
+pnpm test:modules
 ```
 
-- ✅ The push core, `push-console` and `push-expo` → 31 tests pass. `push-expo` runs against a local HTTP server with the real `fetch`.
+- ✅ The push core, both queue jobs, `push-console`, `push-expo` and the phone's rules → pass. After #494 these tests ship into a project with testing on. The shipped `push-expo` test stubs `fetch`; the `workerd` run below used the real one.
 
 **In a scaffolded project, on Postgres:**
 
