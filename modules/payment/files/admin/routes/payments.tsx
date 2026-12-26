@@ -1480,7 +1480,7 @@ function Payments() {
                 setMethod(next);
               }}
             >
-              <SelectTrigger size="sm" className="w-44">
+              <SelectTrigger aria-label="Method" size="sm" className="w-44">
                 <SelectValue />
               </SelectTrigger>
               <SelectPopup>

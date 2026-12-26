@@ -194,6 +194,13 @@
       "target": "@api/routes/subscription.ts"
     },
     {
+      "path": "files/api/routes/subscription-actions.vitest.ts",
+      "target": "@api/routes/subscription-actions.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/api/subscription-store.ts",
       "target": "@api/subscription-store.ts"
     },
@@ -205,6 +212,11 @@
       "path": "files/api/subscription-payment-renewals.ts",
       "target": "@api/subscription-payment-renewals.ts",
       "when": { "installed": ["payment"] }
+    },
+    {
+      "path": "files/api/routes/subscription-renew.vitest.ts",
+      "target": "@api/routes/subscription-renew.test.ts",
+      "when": { "testing": true, "installed": ["payment"] }
     },
     {
       "path": "files/api/subscription-renewal.vitest.ts",
@@ -252,6 +264,13 @@
     {
       "path": "files/email/templates/account-locked.ts",
       "target": "@email/templates/account-locked.ts"
+    },
+    {
+      "path": "files/email/templates.vitest.ts",
+      "target": "@email/subscription-templates.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/db/schema/subscription.ts",
@@ -306,6 +325,13 @@
           "target": "src/define.ts"
         },
         {
+          "path": "files/src/define.vitest.ts",
+          "target": "src/define.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/provider.ts",
           "target": "src/provider.ts"
         },
@@ -318,12 +344,27 @@
           "target": "src/entitlements.ts"
         },
         {
+          "path": "files/src/entitlements.vitest.ts",
+          "target": "src/entitlements.test.ts",
+          "when": {
+            "testing": true,
+            "installed": ["queue-memory", "subscription-console"]
+          }
+        },
+        {
           "path": "files/src/subject.ts",
           "target": "src/subject.ts"
         },
         {
           "path": "files/src/subscription.ts",
           "target": "src/subscription.ts"
+        },
+        {
+          "path": "files/src/subscription.vitest.ts",
+          "target": "src/subscription.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/store.ts",
@@ -342,6 +383,16 @@
           "target": "src/renewal.ts"
         },
         {
+          "path": "files/src/renewal.vitest.ts",
+          "target": "src/renewal.test.ts",
+          "when": { "testing": true }
+        },
+        {
+          "path": "files/src/renewal.fake.ts",
+          "target": "src/renewal.fake.ts",
+          "when": { "testing": true }
+        },
+        {
           "path": "files/src/payment-listener.ts",
           "target": "src/payment-listener.ts"
         },
@@ -354,8 +405,22 @@
           "target": "src/jobs/event.ts"
         },
         {
+          "path": "files/src/jobs/event.vitest.ts",
+          "target": "src/jobs/event.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/jobs/past-due-lockout.ts",
           "target": "src/jobs/past-due-lockout.ts"
+        },
+        {
+          "path": "files/src/jobs/past-due-lockout.vitest.ts",
+          "target": "src/jobs/past-due-lockout.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/jobs/event-handler.ts",

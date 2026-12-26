@@ -45,6 +45,7 @@ export const KIND_LABEL: Record<ResultKind, string> = {
   "no-base": pc.yellow("merge, no base"),
   "once-kept": pc.dim("kept"),
   "once-left": pc.yellow("upstream changed"),
+  "own-test": pc.dim("kept, your test"),
   restored: pc.green("restore"),
   unchanged: pc.dim("unchanged"),
   untracked: pc.dim("kept, untracked"),
@@ -52,13 +53,17 @@ export const KIND_LABEL: Record<ResultKind, string> = {
   "upstream-deleted-owner-edited": pc.yellow("kept, untracked"),
 };
 
-/** The results a person reads: everything but the quiet kinds. */
+/**
+ * The results a person reads: everything but the quiet kinds. A project can hold dozens of
+ * its own tests at a module's paths, so the report gives those one line together.
+ */
 export function shownResults(report: ApplyReport): PathResult[] {
   return report.results.filter(
     (result) =>
       result.kind !== "unchanged" &&
       result.kind !== "already-equal" &&
-      result.kind !== "gone"
+      result.kind !== "gone" &&
+      result.kind !== "own-test"
   );
 }
 

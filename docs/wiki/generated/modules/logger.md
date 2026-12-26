@@ -51,7 +51,7 @@ LOGGER_PROVIDER=console  uses logger-console
 
 ## Files and workspaces it writes
 
-- Workspace `packages/logger`, 7 files.
+- Workspace `packages/logger`, 8 files.
   - Alias `@logger` points at `packages/logger/src`.
 
 ## Patches it applies

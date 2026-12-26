@@ -48,6 +48,7 @@ Files:
 - `@db/repositories/organizations.ts`
 - `@db/repositories/projects.ts`
 - `@auth/tenant-rules.ts`
+- `@auth/tenant-rules.test.ts`
 - `@auth/tenant.ts`
 - `@auth/statements.ts`
 - `@api/routes/tenant.ts`

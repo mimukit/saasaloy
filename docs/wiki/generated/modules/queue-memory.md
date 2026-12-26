@@ -41,6 +41,7 @@ This module declares no environment variables.
 
 Files:
 - `@queue/providers/memory.ts`
+- `@queue/providers/memory.test.ts`
 
 ## Patches it applies
 

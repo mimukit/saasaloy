@@ -1,6 +1,7 @@
-// Repo-only: the renewal half of the `SubscriptionStore` port for a test that renews nothing.
+// The renewal half of the `SubscriptionStore` port, for a test that renews nothing. It ships
+// with the tests, and nothing else imports it.
 
-import type { SubscriptionStore } from "./subscription.ts";
+import type { SubscriptionStore } from "./subscription";
 
 export const noRenewals: Pick<
   SubscriptionStore,

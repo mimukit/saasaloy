@@ -188,6 +188,13 @@
       "target": "@db/repositories/cms-rules.ts"
     },
     {
+      "path": "files/db/repositories/cms-rules.vitest.ts",
+      "target": "@db/repositories/cms-rules.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/db/seed/cms-entries.ts",
       "target": "@db/seed/slices/cms-entries.ts"
     },
@@ -216,12 +223,26 @@
       "target": "@validators/cms.ts"
     },
     {
+      "path": "files/validators/cms.vitest.ts",
+      "target": "@validators/cms.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/admin/lib/cms-api.ts",
       "target": "@admin/lib/cms-api.ts"
     },
     {
       "path": "files/admin/lib/cms-format.ts",
       "target": "@admin/lib/cms-format.ts"
+    },
+    {
+      "path": "files/admin/lib/cms-format.vitest.ts",
+      "target": "@admin/lib/cms-format.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/admin/lib/cms-now.ts",
@@ -316,6 +337,13 @@
           "target": "src/define.ts"
         },
         {
+          "path": "files/src/define.vitest.ts",
+          "target": "src/define.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/fields.ts",
           "target": "src/fields.ts"
         },
@@ -324,8 +352,22 @@
           "target": "src/form.ts"
         },
         {
+          "path": "files/src/form.vitest.ts",
+          "target": "src/form.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/links.ts",
           "target": "src/links.ts"
+        },
+        {
+          "path": "files/src/links.vitest.ts",
+          "target": "src/links.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/extensions.ts",
@@ -336,8 +378,22 @@
           "target": "src/renderer.ts"
         },
         {
+          "path": "files/src/renderer.vitest.ts",
+          "target": "src/renderer.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/text.ts",
           "target": "src/text.ts"
+        },
+        {
+          "path": "files/src/text.vitest.ts",
+          "target": "src/text.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/editor.tsx",
@@ -348,16 +404,44 @@
           "target": "src/cache.ts"
         },
         {
+          "path": "files/src/cache.vitest.ts",
+          "target": "src/cache.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/feeds.ts",
           "target": "src/feeds.ts"
+        },
+        {
+          "path": "files/src/feeds.vitest.ts",
+          "target": "src/feeds.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/public-page.ts",
           "target": "src/public-page.ts"
         },
         {
+          "path": "files/src/public-page.vitest.ts",
+          "target": "src/public-page.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/client.ts",
           "target": "src/client.ts"
+        },
+        {
+          "path": "files/src/client.vitest.ts",
+          "target": "src/client.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/collections/blog.ts",

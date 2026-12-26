@@ -44,7 +44,9 @@ pnpm install
 
 Files:
 - `@sms/providers/growaloy.ts`
+- `@sms/providers/growaloy.test.ts`
 - `@sms/env/growaloy.ts`
+- `@sms/env/growaloy.test.ts`
 
 ## Patches it applies
 

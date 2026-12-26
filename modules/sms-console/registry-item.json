@@ -10,7 +10,11 @@
   "dependencies": [],
   "envVars": {},
   "files": [
-    { "path": "files/console.ts", "target": "@sms/providers/console.ts" }
+    {
+      "path": "files/console.ts",
+      "target": "@sms/providers/console.ts",
+      "untested": "It prints one message, and define.test.ts tests the checks before it."
+    }
   ],
   "entries": [
     {

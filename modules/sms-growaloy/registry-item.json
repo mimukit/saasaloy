@@ -25,8 +25,22 @@
       "target": "@sms/providers/growaloy.ts"
     },
     {
+      "path": "files/growaloy.vitest.ts",
+      "target": "@sms/providers/growaloy.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/env.ts",
       "target": "@sms/env/growaloy.ts"
+    },
+    {
+      "path": "files/env.vitest.ts",
+      "target": "@sms/env/growaloy.test.ts",
+      "when": {
+        "testing": true
+      }
     }
   ],
   "entries": [

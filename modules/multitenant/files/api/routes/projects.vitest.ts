@@ -1,3 +1,4 @@
+import { projects } from "@repo/db/schema/projects";
 import { members, organizationRoles } from "@repo/db/schema/teams";
 import { seedId } from "@repo/db/seed/id";
 import { testDatabase } from "@repo/db/testing";
@@ -110,4 +111,28 @@ describe("GET /projects", () => {
 
     expect(res.status).toBe(401);
   });
+});
+
+describe("POST /projects", () => {
+  it.each([{}, { name: "  " }, { name: 7 }])(
+    "refuses %j, and creates no project",
+    async (body) => {
+      const cookie = await signInToAcme("admin@example.test");
+      const before = await database.db.select().from(projects);
+      const res = await app.request(
+        "/projects",
+        {
+          body: JSON.stringify(body),
+          headers: { "content-type": "application/json", cookie, ...ORIGIN },
+          method: "POST",
+        },
+        database.env
+      );
+
+      expect(res.status).toBe(400);
+      await expect(database.db.select().from(projects)).resolves.toHaveLength(
+        before.length
+      );
+    }
+  );
 });

@@ -6,7 +6,13 @@ import { pathToFileURL } from "node:url";
 
 import { chromium } from "@playwright/test";
 
-import { hasModule, installedApps, readConfig, ROOT } from "./lib/project.ts";
+import {
+  hasModule,
+  installedApps,
+  projectEnv,
+  readConfig,
+  ROOT,
+} from "./lib/project.ts";
 
 // Everything that has to be true BEFORE Playwright starts a single process: the browser is
 // downloaded, every app has its `.env`, and the project has a migrated, seeded development
@@ -82,6 +88,7 @@ function pnpm(args: readonly string[]): void {
   say(`\n> pnpm ${args.join(" ")}`);
   const result = spawnSync("pnpm", args, {
     cwd: ROOT,
+    env: projectEnv(process.env),
     stdio: "inherit",
     shell: process.platform === "win32",
   });

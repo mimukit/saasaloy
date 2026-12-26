@@ -52,6 +52,13 @@
       "target": "@api/lib/notification-href.ts"
     },
     {
+      "path": "files/api/lib/notification-href.vitest.ts",
+      "target": "@api/lib/notification-href.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/api/lib/notify.ts",
       "target": "@api/lib/notify.ts"
     },
@@ -83,6 +90,7 @@
     {
       "path": "files/queue/jobs/notifications.ts",
       "target": "@queue/jobs/notifications.ts",
+      "untested": "It names the prune job and its schedule, with no logic of its own.",
       "when": {
         "installed": ["queue"]
       }
@@ -90,6 +98,13 @@
     {
       "path": "files/ui/lib/notification/format.ts",
       "target": "@ui/lib/notification/format.ts"
+    },
+    {
+      "path": "files/ui/lib/notification/format.vitest.ts",
+      "target": "@ui/lib/notification/format.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/ui/blocks/notification/notification-menu.tsx",

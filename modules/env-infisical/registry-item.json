@@ -12,7 +12,8 @@
   "files": [
     {
       "path": "files/infisical.ts",
-      "target": "@env/providers/infisical.ts"
+      "target": "@env/providers/infisical.ts",
+      "untested": "Its test stays in the saasaloy repo: packages/env runs node:test files only, and a module ships Vitest ones."
     }
   ],
   "entries": [

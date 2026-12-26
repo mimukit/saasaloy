@@ -12,7 +12,8 @@
 //   1. build the CLI;
 //   2. `saasaloy init` with testing on, which installs, writes the env files and makes
 //      the git repository;
-//   3. `saasaloy add` the Validate and MVP modules on `database-postgres`, in one call;
+//   3. `saasaloy add` the Validate and MVP modules on `database-postgres`, and `ci`, in one
+//      call;
 //   4. install, generate the migrations, set up the database, write the env files,
 //      filling each key with no default the way the build skill does;
 //   5. `pnpm check`: typecheck, lint, test and build.
@@ -26,9 +27,10 @@
 //
 // The database is Postgres. With `SCAFFOLD_DATABASE_SERVER` set to a connection string
 // with CREATEDB rights, `db:setup --server` creates the project's database on that server;
-// CI sets it to its `postgres:18` service container. Unset or empty, `db:setup` starts the
-// project's own `compose.yaml` container, so a laptop needs a Docker daemon, and a green
-// run stops that container and deletes its volume.
+// CI sets it to its `postgres:18` service container. Each run there gets a database of its
+// own, and a green run drops it. Unset or empty, `db:setup` starts the project's own
+// `compose.yaml` container, so a laptop needs a Docker daemon, and a green run stops that
+// container and deletes its volume.
 //
 // The installs need the npm registry; the CLI steps run offline. The scaffold lands in
 // `.dev/scaffold-check/`, and a green run deletes it unless `--keep` is passed. A red run
@@ -39,7 +41,8 @@
 // types, so there is no build step; `pnpm typecheck` checks it via tsconfig.scripts.json.
 
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, readdirSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import {
@@ -82,8 +85,30 @@ export const MVP_MODULES = [
   "api-keys-user",
 ] as const;
 
+/**
+ * What a run checks by default: `MVP_MODULES` and `ci`, so the files `ci` ships go through a
+ * project's lint, typecheck and format. `ci` stays out of `MVP_MODULES`, because the agent
+ * benchmark builds its golden base from that list.
+ */
+export const DEFAULT_MODULES = [...MVP_MODULES, "ci"] as const;
+
 /** The testing mode the build sets, so the module route tests ship and run. */
 const TESTING_FLAG = "--testing=tests-after";
+
+const IDENTITY = [
+  "-c",
+  "user.name=scaffold-check",
+  "-c",
+  "user.email=scaffold-check@example.test",
+] as const;
+
+const EMPTY_COMMIT = [
+  "commit",
+  "--quiet",
+  "--no-verify",
+  "--allow-empty",
+  "--message=chore(repo): start the scaffold-check branch",
+] as const;
 
 /** `add` changes the lockfile, and a runner's `CI=true` makes a plain install frozen. */
 const INSTALL = ["install", "--no-frozen-lockfile"] as const;
@@ -91,7 +116,7 @@ const INSTALL = ["install", "--no-frozen-lockfile"] as const;
 export interface CheckOptions {
   /** Leave `.dev/scaffold-check/` in place after a green run. */
   keep: boolean;
-  /** Check every module in `modules/`, not only `MVP_MODULES`. */
+  /** Check every module in `modules/`, not only `DEFAULT_MODULES`. */
   all: boolean;
   /** Check the named modules and their dependencies, from `--modules=a,b`. */
   modules: string[] | undefined;
@@ -127,6 +152,15 @@ export async function pointAtServer(
   const file = join(dir, "apps/api/.env");
   const source = existsSync(file) ? await readFile(file, "utf-8") : "";
   await writeFile(file, withDatabaseUrl(source, server));
+}
+
+/**
+ * The git branch a project on a shared server is checked on. `db:setup` names the database
+ * after the branch, so two runs on one server at the same time never share one. Exported
+ * for its own test.
+ */
+export function databaseBranch(): string {
+  return `scaffold-${randomBytes(4).toString("hex")}`;
 }
 
 /** Split this script's argv. Exported for its own test. */
@@ -217,7 +251,7 @@ export function plannedProjects(
   } else if (options.all) {
     projects = fullScaffolds(registry);
   } else {
-    projects = [{ modules: [...MVP_MODULES], name: projectName }];
+    projects = [{ modules: [...DEFAULT_MODULES], name: projectName }];
   }
   if (options.project === undefined) {
     return projects;
@@ -330,6 +364,19 @@ export async function setupEnv(
   run("pnpm", ["env:setup"], dir, env);
 }
 
+/**
+ * Whether the project declares a table. drizzle-kit fails on an empty schema folder, which
+ * is what `database` has with no module that adds a table, and a project with no `database`
+ * has no `@repo/db` at all. Exported for its own test.
+ */
+export function hasTables(dir: string): boolean {
+  const schema = join(dir, "packages/db/src/schema");
+  return (
+    existsSync(schema) &&
+    readdirSync(schema).some((file) => file.endsWith(".ts"))
+  );
+}
+
 /** Build the CLI that `run("node", ...)` starts. */
 export function buildCli(): void {
   run("pnpm", ["--filter", "saasaloy", "build"], root);
@@ -349,7 +396,9 @@ export function scaffoldProject(
   run("node", ["init", name, "--yes", TESTING_FLAG], parent, env);
   run("node", ["add", ...modules, "--yes"], dir, env);
   run("pnpm", INSTALL, dir, env);
-  run("pnpm", ["--filter", "@repo/db", "db:generate"], dir, env);
+  if (hasTables(dir)) {
+    run("pnpm", ["--filter", "@repo/db", "db:generate"], dir, env);
+  }
   return dir;
 }
 
@@ -374,28 +423,44 @@ async function checkProject(
   const dir = scaffoldProject(scratch, project.name, env, project.modules);
   const server = process.env.SCAFFOLD_DATABASE_SERVER;
   const setupArgs = dbSetupArgs(server);
-  if (server !== undefined && setupArgs.length > 0) {
-    step("pointing DATABASE_URL in apps/api/.env at SCAFFOLD_DATABASE_SERVER");
-    await pointAtServer(dir, server);
+  const hasDatabase = project.modules.includes("database");
+  const usesContainer = hasDatabase && setupArgs.length === 0;
+  if (hasDatabase) {
+    if (server !== undefined && setupArgs.length > 0) {
+      step(
+        "pointing DATABASE_URL in apps/api/.env at SCAFFOLD_DATABASE_SERVER"
+      );
+      await pointAtServer(dir, server);
+      run("git", ["switch", "--quiet", "--create", databaseBranch()], dir);
+      // `init` makes no commit when git has no identity, as on a CI runner, and `db:setup`
+      // cannot read the name of a branch that has no commit.
+      run("git", [...IDENTITY, ...EMPTY_COMMIT], dir);
+    }
+    run("pnpm", ["db:setup", ...setupArgs], dir);
   }
-  run("pnpm", ["db:setup", ...setupArgs], dir);
   await setupEnv(dir, env);
   run("pnpm", ["check"], dir);
 
   if (!keep) {
-    if (setupArgs.length === 0) {
+    if (usesContainer) {
       run("docker", ["compose", "down", "-v"], dir);
+    } else if (hasDatabase) {
+      run("pnpm", ["db:drop"], dir);
     }
     await rm(dir, { force: true, recursive: true });
-  } else if (setupArgs.length === 0) {
+  } else if (usesContainer) {
     run("docker", ["compose", "stop"], dir);
     step(
       `the Postgres container of ${project.name} is stopped; \`docker compose down -v\` in ${relative(root, dir)} deletes it.`
     );
+  } else if (hasDatabase) {
+    step(
+      `the database of ${project.name} is kept; \`pnpm db:drop\` in ${relative(root, dir)} drops it.`
+    );
   }
   const seconds = Math.round((Date.now() - started) / 1000);
   step(
-    `${project.name}: a fresh scaffold with ${String(project.modules.length)} modules on database-postgres passes \`pnpm check\` (${String(seconds)}s).`
+    `${project.name}: a fresh scaffold with ${String(project.modules.length)} modules${hasDatabase ? " on database-postgres" : ""} passes \`pnpm check\` (${String(seconds)}s).`
   );
 }
 

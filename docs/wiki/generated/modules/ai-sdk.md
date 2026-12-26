@@ -42,10 +42,14 @@ This module declares no environment variables.
 Files:
 - `@ai/sdk/index.ts`
 - `@ai/sdk/chat.ts`
+- `@ai/sdk/chat.test.ts`
 - `@ai/sdk/stream.ts`
+- `@ai/sdk/stream.test.ts`
 - `@ai/sdk/turn.ts`
+- `@ai/sdk/turn.test.ts`
 - `@app/components/ai-chat.tsx`
 - `@app/lib/ai-chat-messages.ts`
+- `@app/lib/ai-chat-messages.test.ts`
 
 ## Patches it applies
 

@@ -182,8 +182,16 @@
       "target": "@auth/phone-rules.ts"
     },
     {
+      "path": "files/auth/phone-rules.vitest.ts",
+      "target": "@auth/phone-rules.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/auth/phone.ts",
-      "target": "@auth/phone.ts"
+      "target": "@auth/phone.ts",
+      "untested": "The route tests drive it through the api on the test database."
     },
     {
       "path": "files/api/lib/auth-phone/send-login-code.vitest.ts",
@@ -194,11 +202,13 @@
     },
     {
       "path": "files/auth/plugins/phone-number.ts",
-      "target": "@auth/plugins/phone-number.ts"
+      "target": "@auth/plugins/phone-number.ts",
+      "untested": "The route tests drive it through the api on the test database."
     },
     {
       "path": "files/auth/plugins/phone-account.ts",
-      "target": "@auth/plugins/phone-account.ts"
+      "target": "@auth/plugins/phone-account.ts",
+      "untested": "The route tests drive it through the api on the test database."
     },
     {
       "path": "files/config/auth-phone.ts",
@@ -206,7 +216,8 @@
     },
     {
       "path": "files/db/seed/phone-accounts.ts",
-      "target": "@db/seed/phone-accounts.ts"
+      "target": "@db/seed/phone-accounts.ts",
+      "untested": "It is seed data, and completeness.test.ts loads every slice."
     },
     {
       "path": "files/db/repositories/phone-logins.ts",
@@ -215,6 +226,13 @@
     {
       "path": "files/api/middleware/auth-phone-rules.ts",
       "target": "@api/middleware/auth-phone-rules.ts"
+    },
+    {
+      "path": "files/api/middleware/auth-phone-rules.vitest.ts",
+      "target": "@api/middleware/auth-phone-rules.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/api/middleware/auth-phone.ts",
@@ -277,6 +295,14 @@
       }
     },
     {
+      "path": "files/app/lib/phone-results.vitest.ts",
+      "target": "@app/lib/phone-results.test.ts",
+      "when": {
+        "testing": true,
+        "installed": ["app"]
+      }
+    },
+    {
       "path": "files/app/lib/phone-auth.ts",
       "target": "@app/lib/phone-auth.ts",
       "when": {
@@ -308,6 +334,14 @@
       "path": "files/db/repositories/login-code-rules.ts",
       "target": "@db/repositories/login-code-rules.ts",
       "when": {
+        "installed": ["admin"]
+      }
+    },
+    {
+      "path": "files/db/repositories/login-code-rules.vitest.ts",
+      "target": "@db/repositories/login-code-rules.test.ts",
+      "when": {
+        "testing": true,
         "installed": ["admin"]
       }
     },

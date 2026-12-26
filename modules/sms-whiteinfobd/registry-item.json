@@ -25,8 +25,22 @@
       "target": "@sms/providers/whiteinfobd.ts"
     },
     {
+      "path": "files/whiteinfobd.vitest.ts",
+      "target": "@sms/providers/whiteinfobd.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/env.ts",
       "target": "@sms/env/whiteinfobd.ts"
+    },
+    {
+      "path": "files/env.vitest.ts",
+      "target": "@sms/env/whiteinfobd.test.ts",
+      "when": {
+        "testing": true
+      }
     }
   ],
   "entries": [

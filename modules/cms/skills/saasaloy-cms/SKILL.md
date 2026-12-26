@@ -33,7 +33,7 @@ Staff write and publish content in `apps/admin`, and `apps/web` serves it with n
 
 Each entry keeps its newest 50 revisions. A publish prunes older ones and never prunes the live one. `published_at` is set on the first publish only. The post page shows "Updated" when the live revision's date falls on a later UTC day.
 
-When a publish changes the live slug, the repository writes a `cms_redirects` row. A public read of the old slug answers 301 to the current one. A redirect points at the entry, so a chain of renames ends at the current slug.
+When a publish changes the slug the entry was last live at, the repository writes a `cms_redirects` row, also after an unpublish or an archive. It writes none when another entry holds the old slug. A public read of the old slug answers 301 to the current one. A redirect points at the entry, so a chain of renames ends at the current slug.
 
 A publish is one Postgres transaction: the version check, the revision insert, the entry update, the redirect writes and the prune commit together. A stale version or a failed write rolls all of them back, so a failed publish leaves no orphan revision and no half-moved slug.
 

@@ -240,11 +240,15 @@ describe("every capability core", () => {
     const problems = found.flatMap((core) => {
       const src = join(MODULES, core, "files", "src");
       const providers = join(src, "providers") + sep;
-      return sourceFiles(src)
-        .filter((file) => !file.startsWith(providers))
-        .flatMap((file) =>
-          sourceProblems(relative(ROOT, file), readFileSync(file, "utf-8"))
-        );
+      return (
+        sourceFiles(src)
+          .filter((file) => !file.startsWith(providers))
+          // A shipped test imports Vitest, which the project's root installs.
+          .filter((file) => !file.endsWith(".vitest.ts"))
+          .flatMap((file) =>
+            sourceProblems(relative(ROOT, file), readFileSync(file, "utf-8"))
+          )
+      );
     });
     assert.deepEqual(problems, []);
   });

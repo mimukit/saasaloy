@@ -621,9 +621,10 @@ function DataTableCards<TRow extends object>({
       </p>
 
       {sections.every((section) => section.rows.length === 0) ? (
-        <p className="text-muted-foreground px-(--page-gutter) py-3 text-center text-sm">
+        // A `div`, because `emptyState` is any node and `EmptyState` draws its own blocks.
+        <div className="text-muted-foreground px-(--page-gutter) py-3 text-center text-sm">
           {emptyState ?? "Nothing to show."}
-        </p>
+        </div>
       ) : (
         <ul aria-labelledby={captionId} className="flex flex-col">
           {sections.map((section) => {

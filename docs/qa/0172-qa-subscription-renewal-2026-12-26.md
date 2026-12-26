@@ -1,6 +1,6 @@
 # QA Plan: Renew a subscription through a payment
 
-_Generated 2026-12-26 · against `55bd26340cc9029ce951821fec5a0fcf46d3ebff` (clean) · covers issue #216_
+_Generated 2026-12-26 · against the merge of `3024d3d9` from `main` into the branch · covers issue #216_
 
 ## Summary
 
@@ -62,10 +62,11 @@ Priority legend: 🔴 Critical · 🟡 Normal · 🟢 Low
 **Setup.** Run once, for every case in this scenario.
 
 1. Open `http://localhost:12161/subscription` and press the button beside **Taka**.
-2. In a second terminal, move the period end to three days from now:
+2. In a second terminal, in the worktree, move the period end to three days from now:
 
 ```sh
-docker exec saasaloy-216-qa psql -U postgres full_dev -c "update subscriptions set period_end = now() + interval '3 days' where plan like 'taka%'"
+DB=$(grep '^DATABASE_URL=' .dev/scaffold-check/full/apps/api/.env | sed 's|.*/||')
+docker exec saasaloy-216-qa psql -U postgres "$DB" -c "update subscriptions set period_end = now() + interval '3 days' where plan like 'taka%'"
 ```
 
 - [ ] Setup complete
@@ -146,7 +147,7 @@ rm -rf .dev/scaffold-check && docker rm -fv saasaloy-216-qa
 
 _Checks the agent ran itself. No action needed from the tester; listed here for context and sign-off._
 
-Run against a project that the CLI scaffolded from this branch, with `subscription-console`, `payment-manual`, `payment-console` and `queue-memory`, on a Postgres 17 container of its own.
+The HTTP attacks on C1 to C8 ran at the first review, before the merge. The merge changed no runtime rule they cover. They ran against a project that the CLI scaffolded from this branch, with `subscription-console`, `payment-manual`, `payment-console` and `queue-memory`, on a Postgres 17 container of its own.
 
 - ✅ C1 · the Renew action → absent 20 days before the end, present 3 days before
 - ✅ C2 · a confirmed manual payment → `period_end` grows by exactly one month
@@ -162,7 +163,10 @@ Run against a project that the CLI scaffolded from this branch, with `subscripti
 - ✅ A payment whose listener never ran → the job applies it once
 - ✅ Two attempts that were both really paid → two periods, so no money is lost
 - ✅ `pnpm gate`, run part by part → lint, typecheck, content, pins, docs and badges exit 0, and so do the module, base, tooling and script tests. Three CLI tests in `apply-run.test.ts` ran past their 5 s limit while the machine was at load 27; the file passes with a 60 s limit, and this branch changes no CLI code
-- ✅ `pnpm scaffold:check` with the modules above → typecheck, lint, test and build pass
+- ✅ The setup block above and the steps of TC-1.1 to TC-1.3 → run as written after the merge, and each step gives the result it names
+- ✅ Unit tests, shipped as `renewal.test.ts` → 71 pass, and each of six rules broken on purpose fails at least one
+- ✅ Route tests of `/subscription/renew` and `/subscription/renew/submit` → 200, 400, 401, 404 and 409
+- ✅ `pnpm scaffold:check` with the modules above → typecheck, lint, 1331 tests and build pass
 - ✅ `pnpm scaffold:check` with `subscription-console` and no `payment` → the same
 
 ### Browser checks
@@ -173,6 +177,7 @@ _Driven with Playwright and headless Chromium against the scaffolded admin app. 
 - ✅ `/subscription` · after a reload in the middle of a payment → the same step shows
 - ✅ `/subscription` · a malformed transaction id → an error toast, and the typed values stay
 - ✅ `/subscription` · after leaving a hosted checkout → "Continue to payment" leads back
+- ✅ `/subscription` · the renew, pay and rejected steps → no WCAG A or AA violation in axe
 - ✅ `/subscription` · at 1440 and 375 px → no horizontal overflow
 
 ## Not covered / needs human judgment

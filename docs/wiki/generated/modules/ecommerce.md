@@ -39,7 +39,7 @@ This module declares no environment variables.
 
 ## Files and workspaces it writes
 
-- Workspace `packages/ecommerce`, 12 files.
+- Workspace `packages/ecommerce`, 19 files.
   - Alias `@ecommerce` points at `packages/ecommerce/src`.
 Files:
 - `@config/sections/ecommerce.ts`
@@ -84,6 +84,7 @@ Files:
 - `@db/column-classes/stock-reservations.ts`
 - `@db/column-classes/variant-prices.ts`
 - `@validators/ecommerce.ts`
+- `@validators/ecommerce.test.ts`
 - `@db/repositories/ecommerce/zones.ts`
 - `@db/repositories/ecommerce/customers.ts`
 - `@db/repositories/ecommerce/reports.ts`
@@ -96,6 +97,7 @@ Files:
 - `@api/lib/ecommerce/payment-listener.ts`
 - `@api/lib/ecommerce/catalog-view.ts`
 - `@api/lib/ecommerce/report-range.ts`
+- `@api/lib/ecommerce/report-range.test.ts`
 - `@api/lib/ecommerce/catalog.test.ts`
 - `@api/lib/ecommerce/stock.test.ts`
 - `@api/lib/ecommerce/cart.test.ts`
@@ -109,6 +111,7 @@ Files:
 - `@api/routes/admin-ecommerce.test.ts`
 - `@api/routes/ecommerce-fixtures.ts`
 - `@admin/lib/shop-format.ts`
+- `@admin/lib/shop-format.test.ts`
 - `@admin/lib/shop-dates.ts`
 - `@admin/lib/shop-api.ts`
 - `@admin/lib/shop-money.ts`
@@ -130,6 +133,7 @@ Files:
 - `@web/lib/shop.ts`
 - `@web/lib/shop-auth.ts`
 - `@web/lib/districts.ts`
+- `@web/lib/districts.test.ts`
 - `@web/components/shop/shop-ui.tsx`
 - `@web/components/shop/PhoneStep.tsx`
 - `@web/components/shop/ShopNav.tsx`

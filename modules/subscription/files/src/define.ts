@@ -21,11 +21,13 @@ import type {
 
 // The renewal job runs from a cron tick and has to know which providers leave renewal to a
 // payment. It cannot import `./index` for the registry, because that file imports the job.
-let paymentRenewed: readonly string[] = [];
+let latest: readonly SubscriptionProvider[] = [];
 
 /** The names of the registered providers that set `renewsByPayment`. */
 export function paymentRenewedProviders(): readonly string[] {
-  return paymentRenewed;
+  return latest
+    .filter((provider) => provider.renewsByPayment === true)
+    .map((provider) => provider.name);
 }
 
 export interface SubscriptionConfig {
@@ -69,9 +71,7 @@ export function defineSubscription(
   config: SubscriptionConfig
 ): SubscriptionRegistry {
   const { providers } = config;
-  paymentRenewed = providers
-    .filter((provider) => provider.renewsByPayment === true)
-    .map((provider) => provider.name);
+  latest = providers;
 
   return {
     create(env: SubscriptionEnv): SubscriptionClient {

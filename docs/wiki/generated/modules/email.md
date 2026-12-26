@@ -56,7 +56,7 @@ EMAIL_PROVIDER=ses  uses email-ses
 
 ## Files and workspaces it writes
 
-- Workspace `packages/email`, 9 files.
+- Workspace `packages/email`, 11 files.
   - Alias `@email` points at `packages/email/src`.
 
 ## Patches it applies

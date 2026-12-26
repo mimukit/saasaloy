@@ -41,7 +41,7 @@ pnpm install
 
 ## Files and workspaces it writes
 
-- Workspace `apps/admin`, 42 files.
+- Workspace `apps/admin`, 44 files.
   - Alias `@admin` points at `apps/admin/src`.
 Files:
 - `@config/sections/admin.ts`
@@ -50,7 +50,9 @@ Files:
 - `@api/routes/admin-gate.test.ts`
 - `@api/lib/admin-write.ts`
 - `@api/lib/changed-fields.ts`
+- `@api/lib/changed-fields.test.ts`
 - `@api/lib/audit-actions.ts`
+- `@api/lib/audit-actions.test.ts`
 - `@api/audit/admin.ts`
 - `@api/routes/audit-coverage.test.ts`
 - `@api/routes/admin-write.test.ts`
@@ -59,9 +61,12 @@ Files:
 - `@api/routes/admin-members.ts`
 - `@api/routes/admin-audit.ts`
 - `@api/lib/members.ts`
+- `@api/lib/members.test.ts`
 - `@api/lib/contact.ts`
+- `@api/lib/contact.test.ts`
 - `@api/lib/record-search.ts`
 - `@api/lib/audit-query.ts`
+- `@api/lib/audit-query.test.ts`
 - `@api/routes/admin-members.test.ts`
 - `@api/routes/admin-audit.test.ts`
 - `@db/repositories/members.ts`

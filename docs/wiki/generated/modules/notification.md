@@ -49,6 +49,7 @@ Files:
 - `@db/column-classes/notification-opt-outs.ts`
 - `@validators/notifications.ts`
 - `@api/lib/notification-href.ts`
+- `@api/lib/notification-href.test.ts`
 - `@api/lib/notify.ts`
 - `@api/lib/notify.test.ts`
 - `@api/routes/notifications.ts`
@@ -56,6 +57,7 @@ Files:
 - `@api/lib/notification-prune.ts`
 - `@queue/jobs/notifications.ts`
 - `@ui/lib/notification/format.ts`
+- `@ui/lib/notification/format.test.ts`
 - `@ui/blocks/notification/notification-menu.tsx`
 - `@ui/blocks/notification/notification-list.tsx`
 - `@ui/blocks/notification/notification-preferences.tsx`

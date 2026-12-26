@@ -52,6 +52,7 @@ Files:
 - `@config/sections/agent.ts`
 - `@web/lib/agent-entries/agent.ts`
 - `@ui/lib/agent/keys.ts`
+- `@ui/lib/agent/keys.test.ts`
 - `@ui/content/agent.ts`
 - `@ui/blocks/agent/agent-keys.tsx`
 - `@app/routes/agents.tsx`

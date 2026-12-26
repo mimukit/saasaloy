@@ -1,4 +1,4 @@
-import type { Db } from "@repo/db/client";
+import { getDb } from "@repo/db/client";
 import { payments } from "@repo/db/schema/payment";
 import {
   subscriptionRenewals,
@@ -42,7 +42,7 @@ const POLICY: RenewalPolicy = {
 };
 
 function store() {
-  return createSubscriptionStore(database.db as unknown as Db);
+  return createSubscriptionStore(getDb(database.env));
 }
 
 async function subscription(provider: string | null = "console") {

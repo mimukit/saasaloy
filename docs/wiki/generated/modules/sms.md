@@ -55,7 +55,7 @@ SMS_PROVIDER=whiteinfobd  uses sms-whiteinfobd
 
 ## Files and workspaces it writes
 
-- Workspace `packages/sms`, 10 files.
+- Workspace `packages/sms`, 14 files.
   - Alias `@sms` points at `packages/sms/src`.
 Files:
 - `@db/schema/sms-messages.ts`
