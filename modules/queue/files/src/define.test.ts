@@ -444,7 +444,7 @@ describe("enqueueBatch", () => {
     assert.equal(error.code, "rate_limited");
     assert.equal(error.retryable, true);
     assert.equal(error.providerCode, "E_TOO_FAST");
-    assert.match(error.message, /2 of 4 batch items were sent/);
+    assert.match(error.message, /2 of 4 batch items were confirmed/);
   });
 
   it("keeps the provider's own error, and never guesses what was sent", async () => {

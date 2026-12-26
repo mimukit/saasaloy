@@ -340,7 +340,7 @@ describe("cloudflare() — the batch producer", () => {
     assert.equal(error.code, "rate_limited");
     assert.equal(error.retryable, true);
     assert.equal(error.providerCode, "QUEUE_FULL");
-    assert.match(error.message, /100 of 250 batch items were sent/);
+    assert.match(error.message, /100 of 250 batch items were confirmed/);
     assert.deepEqual(
       error.unsent,
       Array.from({ length: 150 }, (_, index) => index + 100)

@@ -234,7 +234,7 @@ export function batchError(
 ): QueueError {
   return new QueueError(
     failure.code,
-    `${failure.message} (${sent} of ${total} batch items were sent)`,
+    `${failure.message} (${sent} of ${total} batch items were confirmed)`,
     {
       cause: failure,
       providerCode: failure.providerCode,

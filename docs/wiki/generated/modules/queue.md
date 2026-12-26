@@ -128,14 +128,15 @@ import { createQueue, QueueError } from "@repo/queue";
 try {
   await createQueue(env).enqueueBatch(items);
 } catch (error) {
-  if (error instanceof QueueError && error.unsent) {
-    const rest = error.unsent.map((index) => items[index]);
-    // Store `rest`, or send it again later when `error.retryable` is true.
+  if (!(error instanceof QueueError && error.unsent)) {
+    throw error;
   }
-  throw error;
+  const unsent = new Set(error.unsent);
+  await saveForLater(items.filter((_, index) => unsent.has(index))); // your own function
 }
 ```
 
+- **Do not store the rest and also throw.** In a job handler, the throw delivers the parent again, and it sends the whole list on top of the stored rest.
 - **`retryable: true` does not mean that nothing was sent.** A job handler that lets the error through is delivered again and sends the whole list again, so the earlier children run twice. Their handlers must be idempotent, or the parent must record how far it got.
 - **An item of the failed call is in `unsent` and can have arrived all the same**, for example when the connection drops before the answer.
 - **`unsent` is `undefined` when the provider did not say what it sent.** Then any item may have been sent. The providers of Saasaloy always set it.
