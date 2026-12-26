@@ -154,7 +154,7 @@ Each step needs a person, a browser and an account. Nothing here goes into the r
 8. **Give the key to EAS.** Run `pnpm exec eas credentials --platform android`, pick the `production` profile, then Google Service Account, and upload the JSON key. EAS Submit reads it from EAS credentials; `eas.json` names no key path. Delete the JSON file from your disk afterwards.
 9. **Production values in CI.** Set `ENV_SOURCE` and `ENV_PROD`, or the Infisical secrets, as below. A project with `infra-ci-deploy` has them already.
 10. **The fingerprints for App Links.** Run `pnpm exec eas credentials --platform android` and copy the upload key's SHA-256 fingerprint. In the Play Console, open Test and release, App integrity, and copy the app signing key's SHA-256 fingerprint. Put both in `androidCertFingerprints` in the `mobile-eas` section in `packages/config/src/project.ts`.
-11. **FCM, for push later.** Create a Firebase project, add an Android app with the production package, and keep the FCM V1 service account key for the push module. Upload it with `eas credentials` when that module asks; it never goes into the repository.
+11. **FCM, only with the `push` module.** The `saasaloy-push` skill, "Set up Expo push", has the steps.
 
 #### Repository secrets
 

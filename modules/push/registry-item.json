@@ -1,0 +1,282 @@
+{
+  "$schema": "https://saasaloy.dev/schemas/registry-item.schema.json",
+  "name": "push",
+  "type": "saasaloy:capability",
+  "description": "Push notifications to the mobile app: a packages/push workspace with the provider interface, the push_devices table, a sendPush() helper for api routes, and the app's device registration; add one push provider.",
+  "stage": "mvp",
+  "needs": [],
+  "requires": {
+    "saasaloy": ">=0.17.0"
+  },
+  "dependsOn": ["api", "auth", "database", "logger", "queue", "validators"],
+  "dependencies": [],
+  "envVars": {
+    "PUSH_PROVIDER": "Which installed provider sends push notifications: `console` (add push-console) or `expo` (add push-expo). Always required: there is no default, so nothing sends by accident and nothing stops sending silently."
+  },
+  "envServices": {
+    "default": ["api"]
+  },
+  "removeWarnings": [
+    "The deployed push_devices table survives this removal. Run db:generate and review the resulting drop migration before you apply it.",
+    "Every sendPush() call you added to your own routes loses its import when this module goes. Search apps/api for \"lib/send-push\" before you remove it."
+  ],
+  "patches": [
+    {
+      "file": "apps/api/package.json",
+      "kind": "package-json-dependency",
+      "section": "dependencies",
+      "name": "@repo/push",
+      "range": "workspace:*"
+    },
+    {
+      "file": "apps/mobile/package.json",
+      "kind": "package-json-dependency",
+      "section": "dependencies",
+      "name": "expo-notifications",
+      "range": "58.1.11",
+      "when": {
+        "installed": ["mobile"]
+      }
+    }
+  ],
+  "tables": [
+    {
+      "id": "push.providers",
+      "file": "@push/providers.generated.ts",
+      "shape": "calls"
+    },
+    {
+      "id": "push.envPresets",
+      "file": "@push/env-preset.generated.ts",
+      "shape": "calls"
+    }
+  ],
+  "entries": [
+    {
+      "table": "api.envPresets",
+      "call": "pushEnv",
+      "import": {
+        "name": "pushEnv",
+        "from": "@repo/push/env-preset"
+      }
+    },
+    {
+      "table": "api.routes",
+      "path": "/push",
+      "call": "push",
+      "import": {
+        "name": "push",
+        "from": "./routes/push"
+      }
+    },
+    {
+      "table": "queue.jobs",
+      "call": "pushSendJob",
+      "import": {
+        "name": "pushSendJob",
+        "from": "./jobs/push"
+      }
+    },
+    {
+      "table": "queue.jobs",
+      "call": "pushReceiptsJob",
+      "import": {
+        "name": "pushReceiptsJob",
+        "from": "./jobs/push"
+      }
+    },
+    {
+      "table": "worker.handlers",
+      "call": "pushHandlers",
+      "import": {
+        "name": "pushHandlers",
+        "from": "./lib/push-jobs"
+      }
+    },
+    {
+      "table": "mobile.expoConfig",
+      "call": "pushExpoConfig",
+      "import": {
+        "name": "pushExpoConfig",
+        "from": "./src/lib/push-config"
+      },
+      "when": {
+        "installed": ["mobile"]
+      }
+    },
+    {
+      "table": "mobile.sessionExtensions",
+      "call": "pushExtension",
+      "import": {
+        "name": "pushExtension",
+        "from": "../components/push-extension"
+      },
+      "when": {
+        "installed": ["mobile"]
+      }
+    }
+  ],
+  "files": [
+    {
+      "path": "files/db/schema/push-devices.ts",
+      "target": "@db/schema/push-devices.ts"
+    },
+    {
+      "path": "files/db/repositories/push-devices.ts",
+      "target": "@db/repositories/push-devices.ts"
+    },
+    {
+      "path": "files/db/seed/push-devices.ts",
+      "target": "@db/seed/slices/push-devices.ts"
+    },
+    {
+      "path": "files/db/column-classes/push-devices.ts",
+      "target": "@db/column-classes/push-devices.ts"
+    },
+    {
+      "path": "files/validators/push.ts",
+      "target": "@validators/push.ts"
+    },
+    {
+      "path": "files/queue/push.ts",
+      "target": "@queue/jobs/push.ts"
+    },
+    {
+      "path": "files/api/lib/push-delivery.ts",
+      "target": "@api/lib/push-delivery.ts"
+    },
+    {
+      "path": "files/api/lib/push-delivery.vitest.ts",
+      "target": "@api/lib/push-delivery.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
+      "path": "files/api/lib/push-jobs.ts",
+      "target": "@api/lib/push-jobs.ts"
+    },
+    {
+      "path": "files/api/lib/send-push.ts",
+      "target": "@api/lib/send-push.ts"
+    },
+    {
+      "path": "files/api/lib/send-push.vitest.ts",
+      "target": "@api/lib/send-push.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
+      "path": "files/api/routes/push.ts",
+      "target": "@api/routes/push.ts"
+    },
+    {
+      "path": "files/api/routes/push.vitest.ts",
+      "target": "@api/routes/push.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
+      "path": "files/mobile/push-config.ts",
+      "target": "@mobile/lib/push-config.ts",
+      "when": {
+        "installed": ["mobile"]
+      }
+    },
+    {
+      "path": "files/mobile/push-config.vitest.ts",
+      "target": "@mobile/lib/push-config.test.ts",
+      "when": {
+        "testing": true,
+        "installed": ["mobile"]
+      }
+    },
+    {
+      "path": "files/mobile/push-registrar.ts",
+      "target": "@mobile/lib/push-registrar.ts",
+      "when": {
+        "installed": ["mobile"]
+      }
+    },
+    {
+      "path": "files/mobile/push-registrar.vitest.ts",
+      "target": "@mobile/lib/push-registrar.test.ts",
+      "when": {
+        "testing": true,
+        "installed": ["mobile"]
+      }
+    },
+    {
+      "path": "files/mobile/push-target.ts",
+      "target": "@mobile/lib/push-target.ts",
+      "when": {
+        "installed": ["mobile"]
+      }
+    },
+    {
+      "path": "files/mobile/push-target.vitest.ts",
+      "target": "@mobile/lib/push-target.test.ts",
+      "when": {
+        "testing": true,
+        "installed": ["mobile"]
+      }
+    },
+    {
+      "path": "files/mobile/push.ts",
+      "target": "@mobile/lib/push.ts",
+      "when": {
+        "installed": ["mobile"]
+      }
+    },
+    {
+      "path": "files/mobile/push-extension.tsx",
+      "target": "@mobile/components/push-extension.tsx",
+      "when": {
+        "installed": ["mobile"]
+      }
+    }
+  ],
+  "scaffolds": [
+    {
+      "workspace": "packages/push",
+      "aliases": {
+        "@push": "packages/push/src"
+      },
+      "files": [
+        {
+          "path": "files/package.json",
+          "target": "package.json"
+        },
+        {
+          "path": "files/tsconfig.json",
+          "target": "tsconfig.json"
+        },
+        {
+          "path": "files/src/index.ts",
+          "target": "src/index.ts"
+        },
+        {
+          "path": "files/src/define.ts",
+          "target": "src/define.ts"
+        },
+        {
+          "path": "files/src/provider.ts",
+          "target": "src/provider.ts"
+        },
+        {
+          "path": "files/src/providers/.gitkeep",
+          "target": "src/providers/.gitkeep"
+        },
+        {
+          "path": "files/src/env-preset.ts",
+          "target": "src/env-preset.ts"
+        }
+      ]
+    }
+  ],
+  "agent": {
+    "skills": ["skills/saasaloy-push"]
+  }
+}

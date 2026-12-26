@@ -71,6 +71,11 @@
       "id": "mobile.expoConfig",
       "file": "apps/mobile/expo-config.generated.ts",
       "shape": "calls"
+    },
+    {
+      "id": "mobile.sessionExtensions",
+      "file": "@mobile/lib/session-extensions.generated.ts",
+      "shape": "calls"
     }
   ],
   "entries": [
@@ -285,6 +290,10 @@
         {
           "path": "files/src/lib/initials.ts",
           "target": "src/lib/initials.ts"
+        },
+        {
+          "path": "files/src/lib/session-extensions.ts",
+          "target": "src/lib/session-extensions.ts"
         },
         {
           "path": "files/src/lib/session-storage.vitest.ts",

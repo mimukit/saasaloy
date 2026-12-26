@@ -42,7 +42,7 @@ pnpm install
 
 ## Files and workspaces it writes
 
-- Workspace `apps/mobile`, 46 files.
+- Workspace `apps/mobile`, 47 files.
   - Alias `@mobile` points at `apps/mobile/src`.
 Files:
 - `@config/sections/mobile.ts`
@@ -66,6 +66,7 @@ The CLI writes each table in full on every run, from the rows of the installed m
 |---|---|---|
 | `mobile.nav` | `@mobile/navigation/nav.generated.ts` | `objects` |
 | `mobile.expoConfig` | `apps/mobile/expo-config.generated.ts` | `calls` |
+| `mobile.sessionExtensions` | `@mobile/lib/session-extensions.generated.ts` | `calls` |
 
 ## Rows it adds to tables
 
@@ -122,7 +123,7 @@ A phone has no browser cookie jar. The Expo client stores the session cookie in 
 
 On the api, `packages/auth/src/plugins/mobile.ts` adds Better Auth's `expo()` plugin to the client instance. `expo()` copies `expo-origin` into `origin`, and the plugin's `init()` adds `<scheme>://` to `trustedOrigins`, so the origin check passes. Without that origin every sign-in answers 403 `Invalid origin`.
 
-The session is the same rolling Better Auth session as the web. `src/lib/session.tsx` holds it in a React context. The root layout shows the tabs while `status` is `signed-in` and the sign-in and sign-up screens while it is `anonymous`, with `Stack.Protected`. A screen calls `refresh()` after a sign-in and `signOut()` to leave. `signOut()` clears the cookie on the device even when the api cannot be reached.
+The session is the same rolling Better Auth session as the web. `src/lib/session.tsx` holds it in a React context. The root layout shows the tabs while `status` is `signed-in` and the sign-in and sign-up screens while it is `anonymous`, with `Stack.Protected`. A screen calls `refresh()` after a sign-in and `signOut()` to leave. `signOut()` first runs the `beforeSignOut` of each [session extension](#session-extensions). `signOut()` clears the cookie on the device even when the api cannot be reached.
 
 Two limits:
 
@@ -170,6 +171,18 @@ To give a screen a tab, add a row to the tab list:
 Read `apps/mobile/DESIGN.md` before you write mobile UI. The mobile app uses the web app's tokens from `packages/ui/src/styles/brand.css`, and its primitives in `src/components/ui/` carry the shadcn names and variants: `Button`, `Card` with its parts, `Input`, `Label`, `Skeleton` and `Text`. They are copied from React Native Reusables and owned by the project, with the license in `src/components/ui/NOTICE.md`. A new primitive is copied from Reusables into the same folder under its shadcn name. Never import a component from `@repo/ui`, because those components render HTML.
 
 Build a screen from `Screen` (safe area and scroll), the `ui` primitives, and the app's own parts in `src/components/`: `TextField` (a `Label` over an `Input`), `CardRow`, `ErrorBanner`, and `Icon` for a glyph that takes a text colour class. Put a button's label inside it as a `Text`, so the label takes the variant's colour. A button that waits on a request is `disabled`, sets `aria-busy` and shows an `ActivityIndicator`. Paint with the brand's semantic classes (`bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-primary`, `text-destructive`), never a palette step or a colour literal, so dark mode follows the device.
+
+#### Session extensions
+
+A module that needs to run beside the screens, not on one, adds a `mobile.sessionExtensions` row. It names a function that answers with a `SessionExtension` from `src/lib/session-extensions.ts`:
+
+| Field | Use |
+| --- | --- |
+| `id` | The module's name. |
+| `Component` | Mounted by the root layout in every session state, inside `SessionProvider`. It draws nothing and reads `useSession()`. |
+| `beforeSignOut` | Runs while the session still exists, before the sign-out. The sign-out waits for it, so it must answer within a few seconds with no network. A failure never stops the sign-out. |
+
+The CLI writes the rows into `src/lib/session-extensions.generated.ts`. Add one of your own to `SESSION_EXTENSIONS` in `src/lib/session-extensions.ts`, after the spread. `push` uses it to register the phone and to forget it at sign-out.
 
 #### App identity
 
@@ -257,4 +270,4 @@ A project made with an older CLI may lack them. Copy the entries from a new proj
 
 Before the first store upload, set `androidPackage` and `iosBundleIdentifier` in `packages/config/src/project.ts`. The stores refuse `com.example` ids and never let an app change its id later.
 
-Ship builds to the stores with `saasaloy add mobile-eas`, then read `saasaloy-mobile-eas`. For the web app beside it, read `saasaloy-app`; for a new api route the app calls, read `saasaloy-api`.
+Send push notifications to the app with `saasaloy add push`, then read `saasaloy-push`. Ship builds to the stores with `saasaloy add mobile-eas`, then read `saasaloy-mobile-eas`. For the web app beside it, read `saasaloy-app`; for a new api route the app calls, read `saasaloy-api`.

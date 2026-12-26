@@ -345,6 +345,17 @@ valid `From`, and `To` numbers returning documented errors (21211 invalid, 21612
 opted-out, 21408 no international permission). Use them to prove your code mapping instead of
 guessing at it.
 
+## Mode: `push`
+
+**Interface:** `PushProvider` in `packages/push/src/provider.ts`. `push-expo` is the HTTP example, `push-console` is the local one, and the runbook is `modules/push/skills/saasaloy-push/SKILL.md`. The descriptor is the HTTP flavour of `email`, with `push.providers` and `push.envPresets` rows.
+
+- **Answer with one ticket per token.** `send()` gets every phone of one user. A phone that the vendor refuses is a ticket with a `failure`, not a throw. Throw a `PushError` only when no phone got the push, because the queue then sends the whole message again.
+- **`unregistered` deletes the phone's row.** Use it only for the vendor's "this token is dead" code and for a token the vendor could never accept. Wrong credentials are `account_error`, or one bad key empties the table.
+- **Receipts are optional.** When the vendor reports the outcome later, put its id in `receiptId` and implement `receipts(env, ids)`. The core owns the delayed job that calls it, so a provider ships no job. Leave out an id that has no answer yet, and the job asks again.
+- **Hand `message.id` to the vendor when it can replace a push on the screen.** Then a timeout may be `retryable: true`. Without that, a retry shows the push twice.
+- **Pass `ttlSeconds` on.** It limits how long a push for a signed-out phone can stay on its way.
+- **Never put a token, a title or a body in an error message.** A token is enough to push to the phone, and errors go to the log.
+
 ## Mode: `queue`
 
 **Interface:** `QueueProvider` in `packages/queue/src/provider.ts`. `queue-cloudflare` is the

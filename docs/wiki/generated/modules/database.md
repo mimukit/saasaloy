@@ -31,7 +31,7 @@ pnpm install
 | Depends on | [`api`](api.md) |
 | Requires one of | [`database-postgres`](database-postgres.md) |
 | Conflicts with | none |
-| Depended on by | [`admin`](admin.md), [`auth`](auth.md), [`cms`](cms.md), [`database-postgres`](database-postgres.md), [`feature-flags`](feature-flags.md), [`file-uploads`](file-uploads.md), [`multitenant`](multitenant.md), [`notification`](notification.md), [`payment`](payment.md), [`subscription`](subscription.md), [`teams`](teams.md), [`waitlist`](waitlist.md) |
+| Depended on by | [`admin`](admin.md), [`auth`](auth.md), [`cms`](cms.md), [`database-postgres`](database-postgres.md), [`feature-flags`](feature-flags.md), [`file-uploads`](file-uploads.md), [`multitenant`](multitenant.md), [`notification`](notification.md), [`payment`](payment.md), [`push`](push.md), [`subscription`](subscription.md), [`teams`](teams.md), [`waitlist`](waitlist.md) |
 | Drivers | [`database-postgres`](database-postgres.md) |
 
 ## Environment variables
