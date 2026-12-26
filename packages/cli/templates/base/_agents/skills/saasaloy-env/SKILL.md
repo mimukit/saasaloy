@@ -9,7 +9,7 @@ description: Runbook for the env capability in packages/env — the one tracked 
 
 The **node half** is a tracked key list (`packages/env/.env.example`), a gitignored value file (`packages/env/.env`), and `pnpm env:setup`, which writes every service's own `.env` from the two. The **runtime half** is `createEnv`, which validates the values a service actually got and hands back typed ones.
 
-A *service* is a workspace that reads a `.env`: `api`, `web`, `admin`. The name is the workspace directory. `packages/env/src/services.ts` holds the table, and `saasaloy add api` appends a row to it. Two rows have no workspace and no file: `deploy` holds `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, which a deploy loads in memory, and `dev-ports` holds `DEV_HOST`, which `pnpm dev:ports` reads. A row with a dev server also carries `devPort`, the port it listens on in the main checkout.
+A *service* is a workspace that reads a `.env`: `api`, `web`, `admin`. The name is the workspace directory. `packages/env/src/services.ts` holds the table, and `saasaloy add api` appends a row to it. Two rows have no workspace and no file: `deploy` holds `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, which a deploy loads in memory, and `dev-ports` holds `DEV_HOST`, which `pnpm dev:ports` reads. The production env check skips `dev-ports`, and any other `dev` row with no file, so a deploy never asks for its values. A row with a dev server also carries `devPort`, the port it listens on in the main checkout.
 
 ## Adding a key, in two steps
 

@@ -16,7 +16,7 @@ This source answers two commands. `pnpm env:setup` asks it for each service's `d
 3. Put a value in Infisical for every key `packages/env/.env.example` lists for that service, in every environment that needs it.
 4. Run `ENV_SOURCE=infisical pnpm env:setup`.
 
-Each service takes `/shared` plus the folder named after it, merged in that order, so a service folder wins over `/shared`. Override that with `INFISICAL_FOLDERS_<SERVICE>` — a comma-separated list — when a project organized Infisical differently.
+Each service takes `/shared` plus the folder named after it, merged in that order, so a service folder wins over `/shared`. Override that with `INFISICAL_FOLDERS_<SERVICE>` — a comma-separated list — when a project organized Infisical differently. Write a dash in the service name as an underscore: `INFISICAL_FOLDERS_DEV_PORTS` for `dev-ports`. The dashed name `INFISICAL_FOLDERS_DEV-PORTS` still works, but a shell cannot export it, and the underscore name wins when both are set.
 
 ## Authenticating
 
