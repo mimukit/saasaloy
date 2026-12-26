@@ -9,6 +9,7 @@
   "include": [
     "lib",
     "specs",
+    "ci-prepare.ts",
     "global-teardown.ts",
     "playwright.config.ts",
     "prepare.ts"

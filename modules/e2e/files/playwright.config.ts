@@ -52,10 +52,10 @@ function uncollected(): RegExp | undefined {
  * `DEV_PORT`, which `pnpm dev:ports` writes, for `dev` and `preview` alike, so the command
  * names none.
  *
- * The built mode builds through turbo, so a build that `pnpm build` already made for the
- * same sources and env files is a cache hit rather than a second build. `--only` keeps
- * each entry to its own app: every entry starts at once, and without it two entries would
- * build `apps/api` into the same `dist` together.
+ * The built mode builds through turbo, so a second run on the same sources and env files is
+ * a cache hit. `--only` keeps each entry to its own app: every entry starts at once, and
+ * without it two entries would build `apps/api` into the same `dist` together. It also gives
+ * each build another cache key than `pnpm build` has, so that command's build is not reused.
  *
  * The api's output also goes to `API_LOG`, through `lib/tee-log.ts`, for every project: a
  * spec runs in a worker process and cannot read the `webServer` pipe, so a spec that needs
