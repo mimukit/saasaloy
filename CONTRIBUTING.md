@@ -40,6 +40,8 @@ Any `package.json` under `packages/cli/templates/base/` or `modules/*/files/` de
 
 A path listed under `documents:` in `docs/wiki/.wikimap.yaml` is covered by that page. A change to a covered path checks the covering pages in the same PR and runs `pnpm docs:stale`. Use the `docs: none` PR label only when no page needs a change.
 
+A hand-written page states no key's required, optional or conditional status, because the generated reference already holds it. Link to `docs/wiki/generated/env.md` or to the module page's "Environment variables" section. A module skill ships into a project that has no `docs/wiki/`, so it points at the comment above the key in `packages/env/.env.example`, which the CLI writes from the same descriptor. Keep what the reference cannot hold: how to get a vendor key, what a key is for, or a production trap.
+
 `scripts/docs-names.ts` checks that the hand-written wiki pages and the agent instructions (`AGENTS.md`, this file, `llms.txt`, the repo skills, the template's `AGENTS.md` and skills, and the module skills) name only commands, flags, modules, env vars and repo paths that exist. `pnpm test:scripts` runs it. A false positive takes a reasoned line in one of its allowlists.
 
 ### Serial numbers in `docs/`

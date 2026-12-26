@@ -23,11 +23,13 @@ No default ships in the code, and nothing generates the production value. A sign
 
 3. Set `STORAGE_PROVIDER` to the provider you installed. It is required even when one provider is installed, and an unknown value throws at construction. There is no fallback in either direction: a production deploy must not quietly write nowhere, and a test run must not quietly write to a real bucket.
 
-| Variable | Required | What it does |
-|---|---|---|
-| `STORAGE_PROVIDER` | yes | Names the installed provider that stores bytes. |
-| `STORAGE_URL_SECRET` | yes | HMAC key for the signed upload and download links. |
-| `STORAGE_PROXY_URL` | no | Origin the proxy route answers on, for a caller on another origin. |
+| Variable | What it does |
+|---|---|
+| `STORAGE_PROVIDER` | Names the installed provider that stores bytes. |
+| `STORAGE_URL_SECRET` | HMAC key for the signed upload and download links. |
+| `STORAGE_PROXY_URL` | Origin the proxy route answers on, for a caller on another origin. |
+
+The comment above each key in `packages/env/.env.example` states when the key is required, and the `saasaloy-env` skill explains the marker lines.
 
 The per-file upload cap is not an env var. It is `config.storage.maxUploadBytes`, 104857600 (100 MiB) by default, and you change it in `packages/config/src/project.ts`. Two deployments of one project accept the same files, so the value is checked in. Until #162 it was `STORAGE_MAX_UPLOAD_BYTES`; nothing reads that key now, and `saasaloy doctor` reports a `.env` that still sets it.
 
@@ -35,7 +37,7 @@ The per-file upload cap is not an env var. It is `config.storage.maxUploadBytes`
 
 | Module | `STORAGE_PROVIDER` | Stores bytes in | Presigns | Multipart | Needs |
 |---|---|---|---|---|---|
-| `storage-cloudflare` | `cloudflare` | Cloudflare R2, through the `BUCKET` binding | Yes, once the four R2 API values are set | Yes | An R2 bucket. The four API values are optional. |
+| `storage-cloudflare` | `cloudflare` | Cloudflare R2, through the `BUCKET` binding | Yes, once the four R2 API values are set | Yes | An R2 bucket, and four API values for presigned links. |
 | `storage-memory` | `memory` | A `Map` in the isolate | No — every link is a proxy link | Yes | Nothing. |
 
 `storage-cloudflare` is the default. `storage-memory` exists so local development and tests need no Cloudflare account and no network. Its store dies with the isolate, so a `wrangler dev` reload empties it and two isolates do not share it. Never run it in production.
@@ -46,7 +48,7 @@ The per-file upload cap is not an env var. It is `config.storage.maxUploadBytes`
 
 You create no bucket by hand. On the first `pnpm deploy:production`, wrangler creates `<project>-storage` when the account has no bucket by that name, and every later deploy connects to the existing one. To use a bucket you already have, change `bucket_name` to its name before the first deploy.
 
-The binding does every read and write and it needs no secret. It **cannot sign a URL**, which is what the four optional values buy:
+The binding does every read and write and it needs no secret. It **cannot sign a URL**, which is what these four values buy:
 
 ```sh
 # R2 → Manage API tokens → Create API token, Object Read & Write on this bucket

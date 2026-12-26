@@ -136,16 +136,18 @@ carrying its payload — nobody has a second copy of a one-time code — so a si
 
 ## Env checklist (`add sms` prints this)
 
-| Var | What | Required |
-|---|---|---|
-| `SMS_PROVIDER` | Which registered provider sends: `console`, `khudebarta`, `whiteinfobd`, `bulksmsdhaka`, `growaloy`, … | **Always**, even with one provider installed |
-| `SMS_FROM` | Default sender — an E.164 number, a short code, or an alphanumeric id | Only if your provider needs one |
+| Var | What |
+|---|---|
+| `SMS_PROVIDER` | Which registered provider sends: `console`, `khudebarta`, `whiteinfobd`, `bulksmsdhaka`, `growaloy`, … |
+| `SMS_FROM` | Default sender — an E.164 number, a short code, or an alphanumeric id |
+
+The comment above each key in `packages/env/.env.example` states when the key is required, and the `saasaloy-env` skill explains the marker lines.
 
 `SMS_PROVIDER` has **no default** on purpose. A default would mean a production deploy can
 silently stop sending, or a test run can silently start — both are worse than a startup error that
 names the providers you actually have.
 
-`SMS_FROM` is optional, which is where this differs from `EMAIL_FROM`. Whether a sender is required
+The core never asks for a missing `SMS_FROM`, which is where this differs from `EMAIL_FROM`. Whether a sender is required
 is a fact about the *provider's configuration*, not about the message: a Twilio account sending
 through a Messaging Service assigns the sender itself, and one sending from a purchased number
 can't send without it. No core-level rule states that correctly, so the core resolves `SMS_FROM`
@@ -231,13 +233,13 @@ numbers that legitimately disagree is worse than one estimate whose name says it
 
 ## Providers
 
-| Module | Provider name | Needs | Adds |
+| Module | Provider name | Needs | What differs |
 |---|---|---|---|
-| `sms-console` | `console` | nothing | nothing — logs the message and its segment count |
-| `sms-khudebarta` | `khudebarta` | a Khudebarta account, an API key and secret, a registered sender id | `KHUDEBARTA_API_KEY`, `KHUDEBARTA_SECRET_KEY`, optional `KHUDEBARTA_API_URL`; sends to Bangladeshi (`+880`) numbers only |
-| `sms-whiteinfobd` | `whiteinfobd` | a White Info BD account, an API key, a whitelisted caller IP, an approved sender id | `WHITEINFOBD_API_KEY`, optional `WHITEINFOBD_API_URL`; sends to Bangladeshi (`+880`) numbers only |
-| `sms-bulksmsdhaka` | `bulksmsdhaka` | a Bulk SMS Dhaka account, an API key, an approved sender id or non-masking `1234` | `BULKSMSDHAKA_API_KEY`, optional `BULKSMSDHAKA_API_URL`; sends to Bangladeshi (`+880`) numbers only |
-| `sms-growaloy` | `growaloy` | a Growaloy organization approved by Growaloy's verification (KYC), an API key with `messages:write` and `messages:read`, wallet balance | `GROWALOY_API_KEY`, optional `GROWALOY_API_URL`; sends to Bangladeshi (`+880`) numbers only; honors `idempotencyKey`; answers `status()`; no sender |
+| `sms-console` | `console` | nothing | logs the message and its segment count |
+| `sms-khudebarta` | `khudebarta` | a Khudebarta account, an API key and secret, a registered sender id | sends to Bangladeshi (`+880`) numbers only |
+| `sms-whiteinfobd` | `whiteinfobd` | a White Info BD account, an API key, a whitelisted caller IP, an approved sender id | sends to Bangladeshi (`+880`) numbers only |
+| `sms-bulksmsdhaka` | `bulksmsdhaka` | a Bulk SMS Dhaka account, an API key, an approved sender id or non-masking `1234` | sends to Bangladeshi (`+880`) numbers only |
+| `sms-growaloy` | `growaloy` | a Growaloy organization approved by Growaloy's verification (KYC), an API key with `messages:write` and `messages:read`, wallet balance | sends to Bangladeshi (`+880`) numbers only; honors `idempotencyKey`; answers `status()`; no sender |
 
 Installing another provider is the same command again (`saasaloy add sms-<provider>`). Each provider adds its own row to the `sms.providers` table, so several can be registered at once and `SMS_PROVIDER` picks between them per environment.
 
@@ -272,7 +274,7 @@ Setup:
 1. Open a Khudebarta account and get the API key and the secret key from the portal.
 2. Register a sender id (masking or non-masking) with Khudebarta. The gateway rejects a sender it has not approved.
 3. Run `saasaloy add sms-khudebarta`.
-4. Put `KHUDEBARTA_API_KEY` and `KHUDEBARTA_SECRET_KEY` in `packages/env/.env` for local work (`saasaloy env` prompts for both, `pnpm env:setup` distributes them), and set them with `wrangler secret put` for a deployed Worker. The env check requires both only while `SMS_PROVIDER=khudebarta`, so they may stay blank while you develop on `console`.
+4. Put `KHUDEBARTA_API_KEY` and `KHUDEBARTA_SECRET_KEY` in `packages/env/.env` for local work (`saasaloy env` prompts for both, `pnpm env:setup` distributes them), and set them with `wrangler secret put` for a deployed Worker.
 5. Set `SMS_PROVIDER=khudebarta` and `SMS_FROM` to the registered sender id.
 
 Leave `KHUDEBARTA_API_URL` unset unless Khudebarta gave your account a different host. It defaults to `https://portal.khudebarta.com:3770`. An override must use HTTPS: Workers strip a custom port from a plain `http://` subrequest, so the vendor's documented HTTP endpoint on `:3775` lands on port 80 and every send fails. The provider does not check the scheme.
@@ -298,7 +300,7 @@ Setup:
 2. Whitelist the IP that calls the gateway, or ask White Info BD to turn the whitelist off for the account. See "Fixed egress IP" below before you deploy.
 3. Get a sender id approved for the account. The gateway rejects an unapproved sender with code `2005`.
 4. Run `saasaloy add sms-whiteinfobd`.
-5. Put `WHITEINFOBD_API_KEY` in `packages/env/.env` for local work (`saasaloy env` prompts for it, `pnpm env:setup` distributes it), and set it with `wrangler secret put` for a deployed Worker. The env check requires it only while `SMS_PROVIDER=whiteinfobd`, so it may stay blank while you develop on `console`.
+5. Put `WHITEINFOBD_API_KEY` in `packages/env/.env` for local work (`saasaloy env` prompts for it, `pnpm env:setup` distributes it), and set it with `wrangler secret put` for a deployed Worker.
 6. Set `SMS_PROVIDER=whiteinfobd` and `SMS_FROM` to the approved sender id.
 
 Leave `WHITEINFOBD_API_URL` unset unless White Info BD gave your account a white-label host, or you send through a relay. It defaults to `https://sms.whiteinfobd.com`. The provider sends the Bearer key to whatever host it names.
@@ -328,7 +330,7 @@ Setup:
 2. Get a sender id approved for the account, or use `1234` to send non-masking. The gateway rejects an unapproved sender with `SENDER_NOT_APPROVED`.
 3. Leave IP whitelisting off for the account. See "IP whitelist" below.
 4. Run `saasaloy add sms-bulksmsdhaka`.
-5. Put `BULKSMSDHAKA_API_KEY` in `packages/env/.env` for local work (`saasaloy env` prompts for it, `pnpm env:setup` distributes it), and set it with `wrangler secret put` for a deployed Worker. The env check requires it only while `SMS_PROVIDER=bulksmsdhaka`, so it may stay blank while you develop on `console`.
+5. Put `BULKSMSDHAKA_API_KEY` in `packages/env/.env` for local work (`saasaloy env` prompts for it, `pnpm env:setup` distributes it), and set it with `wrangler secret put` for a deployed Worker.
 6. Set `SMS_PROVIDER=bulksmsdhaka` and `SMS_FROM` to the approved sender id, or to `1234` for non-masking.
 
 Leave `BULKSMSDHAKA_API_URL` unset unless you send through a test host or a relay. It is the host only and defaults to `https://bulksmsdhaka.net`; the provider appends `/api/v2/sms/send`. The provider sends the Bearer key to whatever host it names.
@@ -367,7 +369,7 @@ Setup:
 
    A good key answers with `wouldPassVerification`. A 401 `unauthorized` means a wrong key, and a 403 `forbidden` means the key lacks `messages:write`.
 4. Run `saasaloy add sms-growaloy`.
-5. Put `GROWALOY_API_KEY` in `packages/env/.env` for local work (`saasaloy env` prompts for it, `pnpm env:setup` distributes it), and set it with `wrangler secret put` for a deployed Worker. The env check requires it only while `SMS_PROVIDER=growaloy`, so it may stay blank while you develop on `console`.
+5. Put `GROWALOY_API_KEY` in `packages/env/.env` for local work (`saasaloy env` prompts for it, `pnpm env:setup` distributes it), and set it with `wrangler secret put` for a deployed Worker.
 6. Set `SMS_PROVIDER=growaloy`. Keep wallet balance: a send the wallet cannot pay for sends nothing.
 
 Leave `GROWALOY_API_URL` unset unless you send through a test host. It is the host only and defaults to `https://api.growaloy.com`; the provider appends `/v1/messages`. The provider sends the Bearer key to whatever host it names.

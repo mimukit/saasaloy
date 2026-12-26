@@ -205,12 +205,12 @@ self-inflicted outage.
 
 #### Env checklist (`add logger` prints this)
 
-| Var | What | Required |
-|---|---|---|
-| `LOGGER_PROVIDER` | Which registered provider writes: `console`, … | **No** — unset selects the only installed provider |
-| `LOG_LEVEL` | Threshold: `trace` \| `debug` \| `info` \| `warn` \| `error` \| `fatal` | No — defaults to `info` |
+| Var | What |
+|---|---|
+| `LOGGER_PROVIDER` | Which registered provider writes: `console`, … |
+| `LOG_LEVEL` | Threshold: `trace` \| `debug` \| `info` \| `warn` \| `error` \| `fatal`. Unset means `info` |
 
-**`LOGGER_PROVIDER` is optional on purpose, and this diverges from `EMAIL_PROVIDER` deliberately.**
+**An unset `LOGGER_PROVIDER` does not throw, and this diverges from `EMAIL_PROVIDER` deliberately.**
 Email has no default because a production deploy that silently stops sending is invisible. Logging
 is the opposite: its absence is its own alarm, and throwing at boot would mean the observability
 layer caused the outage. So unset falls back to the first registered provider, no providers at all
