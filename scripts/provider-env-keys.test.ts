@@ -6,9 +6,11 @@
 // provider module is one with a row in a capability's `<cap>.providers` table, and its name in
 // `<CAP>_PROVIDER` is the module name without the `<cap>-` prefix.
 //
-// The expected keys are `envVars` minus `envOptional`, never `envRequiredWhen`. A condition
-// deleted from both the descriptor and the preset would take its own expectation with it.
-// `env-presets.test.ts` compares the two condition lists with each other.
+// The keys expected of a provider are its `envVars` minus `envOptional`, never its
+// `envRequiredWhen`. A condition deleted from both the descriptor and the preset would take its
+// own expectation with it. `env-presets.test.ts` compares the two condition lists with each
+// other. A core's conditional key does come from the core's `envRequiredWhen`, so the core
+// states that rule in a test of its own, as `email` does in `src/env-preset.test.ts`.
 //
 // A provider keeps its own `files/env.test.ts` only for what a descriptor cannot state: the
 // format of a value, or a default.
