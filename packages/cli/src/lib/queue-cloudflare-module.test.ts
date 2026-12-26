@@ -124,8 +124,9 @@ describe("queue-cloudflare descriptor", () => {
     expect(consumer).toMatchObject({
       entry: { queue: main, dead_letter_queue: `${main}-dlq` },
     });
-    // oxlint-disable-next-line no-template-curly-in-string -- matches source text
-    expect(provider).toContain("const DEAD_LETTER_QUEUE = `${MAIN_QUEUE}-dlq`");
+    expect(provider).toMatch(
+      /const DEAD_LETTER_QUEUE = `\$\{MAIN_QUEUE\}-dlq`;/u
+    );
   });
 
   it("registers itself with the capability and the Worker's handler table", async () => {

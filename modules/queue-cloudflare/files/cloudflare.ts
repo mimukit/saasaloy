@@ -257,9 +257,9 @@ function warnIfRenamed(batch: MessageBatch<unknown>): void {
   }
   console.warn(
     `[queue] skipped a batch of job messages from "${batch.queue}": the Cloudflare ` +
-      `queue consumer handles "${MAIN_QUEUE}" only. If you renamed the queue in ` +
-      "apps/api/wrangler.jsonc, set MAIN_QUEUE in " +
-      "packages/queue/src/providers/cloudflare.ts to the same name."
+      `queue consumer handles "${MAIN_QUEUE}" only. If you renamed a queue in ` +
+      "apps/api/wrangler.jsonc, set MAIN_QUEUE (the jobs) or DEAD_LETTER_QUEUE in " +
+      "packages/queue/src/providers/cloudflare.ts to the new name."
   );
 }
 

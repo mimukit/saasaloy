@@ -12,9 +12,9 @@ The provider file, if you edited it. Your edits stay.
 
 ## What you do
 
-Nothing, if `apps/api/wrangler.jsonc` still names the queue `<project>-jobs`.
+Nothing, if `apps/api/wrangler.jsonc` still names the queues `<project>-jobs` and `<project>-jobs-dlq`.
 
-If you renamed that queue, do this before you deploy. Otherwise the handler skips every job, and Cloudflare removes the skipped messages from the queue.
+If you renamed one of them, do this before you deploy. With a renamed main queue the handler otherwise skips every job, and Cloudflare removes the skipped messages from the queue.
 
 1. Read the `queue` name of the `JOBS` producer in `apps/api/wrangler.jsonc`.
 2. Set `MAIN_QUEUE` in `packages/queue/src/providers/cloudflare.ts` to that name.
@@ -25,8 +25,8 @@ If you added a `queues` filter to `apps/api/src/worker.ts` as a workaround, you 
 ## Verify
 
 ```sh
-grep -n 'MAIN_QUEUE =' packages/queue/src/providers/cloudflare.ts
-grep -n -- '-jobs' apps/api/wrangler.jsonc
+grep -n '_QUEUE =' packages/queue/src/providers/cloudflare.ts
+grep -n '"queue":' apps/api/wrangler.jsonc
 ```
 
-Both print the same main queue name.
+`MAIN_QUEUE` is the queue of the `JOBS` producer, and `DEAD_LETTER_QUEUE` is the queue of the `JOBS_DLQ` producer.

@@ -249,7 +249,7 @@ Three rules for the handler:
 - **Expect to lose a message that keeps failing.** This consumer has no dead-letter queue of its own, so Cloudflare deletes a message when its retries run out.
 - **Run a job again only on purpose.** Fix the cause, then call `createQueue(env).enqueue(job, payload)` from a route or a script. A handler that enqueues every dead letter again makes a loop.
 
-**A renamed queue needs its name in two places.** The provider knows its queue by the `MAIN_QUEUE` constant in `packages/queue/src/providers/cloudflare.ts`. If you change the queue name in `apps/api/wrangler.jsonc`, set `MAIN_QUEUE` to the same name, or the handler skips every job and Cloudflare acks it. `saasaloy update` keeps your edit.
+**A renamed queue needs its name in two places.** The provider knows its queue by the `MAIN_QUEUE` constant in `packages/queue/src/providers/cloudflare.ts`. If you change the queue name in `apps/api/wrangler.jsonc`, set `MAIN_QUEUE` to the same name, or the handler skips every job and Cloudflare acks it. The dead-letter queue is `<MAIN_QUEUE>-dlq`; if yours has another name, set `DEAD_LETTER_QUEUE` in the same file. `saasaloy update` keeps your edit.
 
 ##### What the tick costs
 
@@ -348,7 +348,7 @@ Every route that imports `@repo/queue` to enqueue stops compiling.
 - `QueueError("unknown_job")` with `No job named "<name>" is registered.` Add the job to the `jobs` list in the queue `index.ts`.
 - `QueueError("invalid_job")` with `Payload for job "<name>" failed validation`. The payload does not match the job schema. Fix the caller. The consumer sends it to the dead-letter queue, because it is never retryable.
 - `QueueError("provider_error")` with ``No `<binding>` Queues binding on this Worker's env.`` from `queue-cloudflare`. Check the queue producer entry in `apps/api/wrangler.jsonc`.
-- `[queue] skipped a batch of job messages from "<x>"` in the Worker log. The queue name in `apps/api/wrangler.jsonc` and `MAIN_QUEUE` in `packages/queue/src/providers/cloudflare.ts` differ. Those jobs did not run, so set both to one name and deploy again.
+- `[queue] skipped a batch of job messages from "<x>"` in the Worker log. A queue name in `apps/api/wrangler.jsonc` differs from the one in `packages/queue/src/providers/cloudflare.ts`. If `<x>` is your main queue, those jobs did not run: set `MAIN_QUEUE` to `<x>` and deploy again. If `<x>` is your dead-letter queue, set `DEAD_LETTER_QUEUE` to `<x>`.
 - Any other `QueueError`. Branch on `code` (`invalid_job`, `unknown_job`, `too_large`, `rate_limited`, `provider_error`). The package never retries. The consumer reads `retryable` to decide.
 
 #### Next
