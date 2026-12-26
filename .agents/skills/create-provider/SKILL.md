@@ -155,6 +155,9 @@ Contract points that are easy to get wrong:
   and the vendor's raw code in `providerCode`. Map only codes you have actually seen; let the rest
   fall through to `provider_error` / `retryable: false`. A wrong `retryable: true` means duplicate
   mail.
+- **Refuse a redirect with `redirect: "manual"`** and a check for a 3xx status, so the credential never
+  reaches another host. Workers throw on `redirect: "error"` and Node does not, so run a new HTTP
+  provider in `workerd` once. `scripts/fetch-redirect.test.ts` fails on the refused value.
 - **`idempotencyKey` is the caller's.** When the vendor deduplicates on a key, send the caller's key,
   refuse one outside the vendor's format as `invalid_message`, and send no key when there is none.
   When the vendor takes no key, ignore the field and say in the provider comment that a retry can

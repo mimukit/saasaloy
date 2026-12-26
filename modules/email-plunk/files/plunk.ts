@@ -127,8 +127,9 @@ export function plunk(): EmailProvider {
           },
           body: JSON.stringify(payload),
           // The send endpoint has no business redirecting, and following one would replay the
-          // `authorization` header at whatever host the redirect names. Refuse instead.
-          redirect: "error",
+          // `authorization` header at whatever host the redirect names.
+          // Workers throw on `redirect: "error"`, so ask for the raw 3xx and refuse it below.
+          redirect: "manual",
           // Bound the call. Without this a hung provider holds the Worker's response open
           // until the platform kills it, and the caller gets no `EmailError` at all.
           signal: AbortSignal.timeout(10_000),
@@ -142,6 +143,15 @@ export function plunk(): EmailProvider {
           "provider_error",
           timedOut ? "plunk: request timed out" : "plunk: request failed",
           { cause: error, retryable: true }
+        );
+      }
+
+      if (response.status >= 300 && response.status < 400) {
+        // A configuration fault, not a blip: the same URL redirects again.
+        throw new EmailError(
+          "provider_error",
+          `plunk: refused redirect (HTTP ${response.status})`,
+          { providerCode: String(response.status), retryable: false }
         );
       }
 

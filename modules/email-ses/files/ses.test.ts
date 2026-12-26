@@ -86,7 +86,7 @@ describe("ses: request", () => {
       /^AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE\/\d{8}\/eu-west-1\/ses\/aws4_request, /
     );
     assert.ok(request.headers.get("x-amz-date"));
-    assert.equal(request.redirect, "error");
+    assert.equal(request.redirect, "manual");
   });
 
   it("maps the message onto Content.Simple with UTF-8 parts", async () => {
@@ -357,4 +357,30 @@ describe("ses: idempotency key", () => {
     assert.equal(await keyed.text(), await plain.text());
     assert.deepEqual([...keyed.headers.keys()], [...plain.headers.keys()]);
   });
+});
+
+async function expectRedirectRefused(status: number): Promise<void> {
+  next = () =>
+    Promise.resolve(
+      new Response(null, {
+        status,
+        headers: { location: "https://other-host.test/steal" },
+      })
+    );
+  const error = await sendError();
+
+  assert.equal(error.code, "provider_error");
+  assert.equal(error.retryable, false);
+  assert.equal(error.providerCode, String(status));
+  assert.equal(error.message, `ses: refused redirect (HTTP ${status})`);
+  assert.equal(requests.length, 1);
+  // Workers throw on `redirect: "error"`, so the provider must ask for "manual".
+  assert.equal(requests[0]?.redirect, "manual");
+}
+
+describe("ses: redirects", () => {
+  for (const status of [301, 302, 307, 308]) {
+    it(`refuses a ${status}, not retryable, and names the status`, () =>
+      expectRedirectRefused(status));
+  }
 });

@@ -249,7 +249,7 @@ describe("resend: request and success", () => {
     assert.equal(calls[0]?.url, "https://api.resend.com/emails");
     const { init } = calls[0] ?? { init: {} };
     assert.equal(init.method, "POST");
-    assert.equal(init.redirect, "error");
+    assert.equal(init.redirect, "manual");
     assert.ok(init.signal instanceof AbortSignal);
     assert.equal(
       (init.headers as Record<string, string>).authorization,
@@ -434,5 +434,31 @@ describe("resend: idempotency key", () => {
   ] as const) {
     it(`refuses a key that is ${why} before the request`, () =>
       expectKeyRefused(key));
+  }
+});
+
+async function expectRedirectRefused(status: number): Promise<void> {
+  next = () =>
+    Promise.resolve(
+      new Response(null, {
+        status,
+        headers: { location: "https://other-host.test/steal" },
+      })
+    );
+  const error = await sendError();
+
+  assert.equal(error.code, "provider_error");
+  assert.equal(error.retryable, false);
+  assert.equal(error.providerCode, String(status));
+  assert.equal(error.message, `resend: refused redirect (HTTP ${status})`);
+  assert.equal(calls.length, 1);
+  // Workers throw on `redirect: "error"`, so the provider must ask for "manual".
+  assert.equal(calls[0]?.init.redirect, "manual");
+}
+
+describe("resend: redirects", () => {
+  for (const status of [301, 302, 307, 308]) {
+    it(`refuses a ${status}, not retryable, and names the status`, () =>
+      expectRedirectRefused(status));
   }
 });

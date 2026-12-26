@@ -558,6 +558,8 @@ Contract notes:
   `retryable` only you can determine.
 - `message.idempotencyKey` is optional. When your vendor deduplicates on a key, send the caller's
   key and nothing when there is none. When it does not, ignore the field and say so in a comment.
+- Pass `redirect: "manual"` to `fetch` and refuse a 3xx answer when the request carries a credential.
+  Workers throw on `redirect: "error"`, and Node does not, so a unit test does not show it.
 - Read secrets off the `env` you're handed. `process.env` does not exist on Workers.
 - Any npm dependency belongs in `packages/email/package.json`, not in another workspace — only this
   package touches provider SDKs (ADR 0020).
@@ -644,6 +646,8 @@ Every route or job that imports `@repo/email` stops compiling. Search for the im
 - `EmailError("provider_error")` with ``No `RESEND_API_KEY` on this Worker's env.`` from `email-resend`. Set the key in `packages/env/.env` and run `pnpm env:setup`, or `wrangler secret put RESEND_API_KEY` for a deployed Worker.
 - `EmailError("provider_error")` with ``No `RELOOP_API_KEY` on this Worker's env.`` from `email-reloop`. Set the key in `packages/env/.env` and run `pnpm env:setup`, or `wrangler secret put RELOOP_API_KEY` for a deployed Worker.
 - `EmailError("provider_error")` with ``No `SES_REGION` on this Worker's env.`` (or `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY`) from `email-ses`. Set the key in `packages/env/.env` and run `pnpm env:setup`, or `wrangler secret put <key>` for a deployed Worker.
+- `EmailError("provider_error")` with `<provider>: refused redirect (HTTP <status>)`, not retryable. The vendor URL answered a redirect, and the provider does not follow one, because the request carries your credential. Check `PLUNK_API_URL` or `RELOOP_API_URL` for a wrong host or a missing `https`.
+- `EmailError("provider_error")` with `<provider>: request failed`, on every send from a Worker, with `Invalid redirect value` in `cause`. The provider file is older than the fix for `redirect: "error"`, which Workers refuse. Run `saasaloy update`.
 - `EmailError("provider_error")` with `<provider>: send failed`. The provider threw a raw error, and the core wrapped it with `retryable: false`. Read `cause` for the vendor error.
 - Any other `EmailError`. Branch on `code` (`sender_not_verified`, `rate_limited`, `too_large`, `invalid_message`, `provider_error`), never on the message. Retry only when `retryable` is true. The vendor code is in `providerCode`.
 

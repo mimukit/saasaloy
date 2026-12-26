@@ -101,7 +101,8 @@ export function resend(): EmailProvider {
           },
           body: JSON.stringify(payload),
           // Following a redirect would replay the `authorization` header at another host.
-          redirect: "error",
+          // Workers throw on `redirect: "error"`, so ask for the raw 3xx and refuse it below.
+          redirect: "manual",
           // Without a bound, a hung request holds the Worker's response open and the caller
           // gets no `EmailError` at all.
           signal: AbortSignal.timeout(10_000),
@@ -113,6 +114,15 @@ export function resend(): EmailProvider {
           "provider_error",
           timedOut ? "resend: request timed out" : "resend: request failed",
           { cause: error, retryable: true }
+        );
+      }
+
+      if (response.status >= 300 && response.status < 400) {
+        // A configuration fault, not a blip: the same URL redirects again.
+        throw new EmailError(
+          "provider_error",
+          `resend: refused redirect (HTTP ${response.status})`,
+          { providerCode: String(response.status), retryable: false }
         );
       }
 
