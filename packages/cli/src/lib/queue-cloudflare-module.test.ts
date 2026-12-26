@@ -105,6 +105,26 @@ describe("queue-cloudflare descriptor", () => {
     ]);
   });
 
+  it("dead-letters into the queue its provider file skips", async () => {
+    // The handler compares `batch.queue` with this name (#420). A descriptor that renames
+    // the queue without it makes a Worker that reads its dead letters run them again.
+    const { patches } = await readDescriptor();
+    const consumer = patches.find(
+      (patch) =>
+        patch.kind === "wrangler-binding" &&
+        patch.bindingType === "queues.consumers"
+    );
+    const provider = await readFile(
+      repoFile("modules/queue-cloudflare/files/cloudflare.ts"),
+      "utf-8"
+    );
+    const name = /const DEAD_LETTER_QUEUE = "(?<name>[^"]+)";/u.exec(provider)
+      ?.groups?.name;
+
+    expect(name).toBeDefined();
+    expect(consumer).toMatchObject({ entry: { dead_letter_queue: name } });
+  });
+
   it("registers itself with the capability and the Worker's handler table", async () => {
     const { entries } = await readDescriptor();
 

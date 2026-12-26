@@ -50,6 +50,17 @@ function stubMessage(body: unknown, attempts = 1) {
   };
 }
 
+/**
+ * A `MessageBatch` from the main queue unless the test names another. The repo reads the
+ * provider unrendered, so the names hold the token that `saasaloy add` replaces.
+ */
+function stubBatch(
+  messages: ReturnType<typeof stubMessage>[],
+  queueName = "{{PROJECT_NAME}}-jobs"
+) {
+  return { messages, queue: queueName } as never;
+}
+
 /** Register a job on the live table for one test, and take it back out afterwards. */
 function withJob(name: string, handler: () => void | Promise<void>): void {
   queue.jobs.push(defineJob({ handler, name }));
@@ -203,7 +214,7 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
     const message = stubMessage({ job: "example", payload: { message: "x" } });
 
     await cloudflareQueueHandlers().queue(
-      { messages: [message] } as never,
+      stubBatch([message]),
       { QUEUE_PROVIDER: "memory" },
       ctx
     );
@@ -215,7 +226,7 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
   });
 
   it("warns when QUEUE_PROVIDER is unset", async () => {
-    await cloudflareQueueHandlers().queue({ messages: [] } as never, {}, ctx);
+    await cloudflareQueueHandlers().queue(stubBatch([]), {}, ctx);
 
     assert.match(warnings[0] ?? "", /QUEUE_PROVIDER is unset/);
   });
@@ -228,7 +239,7 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
     const message = stubMessage({ job: "ok", payload: undefined }, 2);
 
     await cloudflareQueueHandlers().queue(
-      { messages: [message] } as never,
+      stubBatch([message]),
       { QUEUE_PROVIDER: "cloudflare" },
       ctx
     );
@@ -247,7 +258,7 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
     for (const attempts of [1, 2, 3]) {
       const message = stubMessage({ job: "flaky" }, attempts);
       await cloudflareQueueHandlers().queue(
-        { messages: [message] } as never,
+        stubBatch([message]),
         { QUEUE_PROVIDER: "cloudflare" },
         ctx
       );
@@ -270,7 +281,7 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
     const message = stubMessage({ job: "doomed", payload: { a: 1 } });
 
     await cloudflareQueueHandlers().queue(
-      { messages: [message] } as never,
+      stubBatch([message]),
       { JOBS_DLQ, QUEUE_PROVIDER: "cloudflare" },
       ctx
     );
@@ -293,7 +304,7 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
     const message = stubMessage({ nope: true });
 
     await cloudflareQueueHandlers().queue(
-      { messages: [message] } as never,
+      stubBatch([message]),
       { JOBS_DLQ, QUEUE_PROVIDER: "cloudflare" },
       ctx
     );
@@ -309,7 +320,7 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
     const message = stubMessage({ job: "doomed2" });
 
     await cloudflareQueueHandlers().queue(
-      { messages: [message] } as never,
+      stubBatch([message]),
       { QUEUE_PROVIDER: "cloudflare" },
       ctx
     );
@@ -325,13 +336,132 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
     const second = stubMessage({ job: "fine" });
 
     await cloudflareQueueHandlers().queue(
-      { messages: [first, second] } as never,
+      stubBatch([first, second]),
       { QUEUE_PROVIDER: "cloudflare" },
       ctx
     );
 
     assert.equal(first.settled.acked, 1);
     assert.equal(second.settled.acked, 1);
+  });
+
+  // Cloudflare calls the one `queue` export for every queue the Worker consumes, so a
+  // project that reads its dead-letter queue in the same Worker lands here too (#420).
+  it("leaves a message it dead-lettered itself to the dead-letter consumer", async () => {
+    const JOBS_DLQ = stubQueue();
+    const message = stubMessage({
+      body: { job: "doomed", payload: {} },
+      failedAt: "2026-01-01T00:00:00.000Z",
+      failure: { code: "invalid_job", message: "bad shape" },
+      messageId: "msg-0",
+    });
+
+    await cloudflareQueueHandlers().queue(
+      stubBatch([message], "{{PROJECT_NAME}}-jobs-dlq"),
+      { JOBS_DLQ, QUEUE_PROVIDER: "cloudflare" },
+      ctx
+    );
+
+    assert.deepEqual(JOBS_DLQ.sent, []);
+    assert.equal(message.settled.acked, 0);
+    assert.deepEqual(message.settled.retries, []);
+    assert.deepEqual(warnings, []);
+  });
+
+  it("does not run a job the platform dead-lettered", async () => {
+    const ran: number[] = [];
+    withJob("exhausted", () => {
+      ran.push(1);
+    });
+    const message = stubMessage({ job: "exhausted", payload: {} });
+
+    await cloudflareQueueHandlers().queue(
+      stubBatch([message], "{{PROJECT_NAME}}-jobs-dlq"),
+      { QUEUE_PROVIDER: "cloudflare" },
+      ctx
+    );
+
+    assert.deepEqual(ran, []);
+    assert.equal(message.settled.acked, 0);
+    assert.deepEqual(message.settled.retries, []);
+    assert.deepEqual(warnings, []);
+  });
+
+  // Both are the project's own names, and Cloudflare acks a batch nobody settles, so
+  // skipping either one would lose jobs.
+  async function assertDispatchedFrom(queueName: string): Promise<void> {
+    const ran: number[] = [];
+    withJob("extra", () => {
+      ran.push(1);
+    });
+    const message = stubMessage({ job: "extra", payload: {} });
+
+    await cloudflareQueueHandlers().queue(
+      stubBatch([message], queueName),
+      { QUEUE_PROVIDER: "cloudflare" },
+      ctx
+    );
+
+    assert.deepEqual(ran, [1]);
+    assert.equal(message.settled.acked, 1);
+    assert.deepEqual(warnings, []);
+  }
+
+  it("dispatches a job from an extra job queue", async () => {
+    await assertDispatchedFrom("{{PROJECT_NAME}}-jobs-otp");
+  });
+
+  it("dispatches a job from a renamed main queue", async () => {
+    await assertDispatchedFrom("renamed-jobs");
+  });
+
+  it("does not send a wrapped message again from a renamed dead-letter queue", async () => {
+    const ran: number[] = [];
+    withJob("after", () => {
+      ran.push(1);
+    });
+    const JOBS_DLQ = stubQueue();
+    const wrapped = stubMessage({
+      body: { job: "doomed", payload: { secret: "payload-text" } },
+      failedAt: "2026-01-01T00:00:00.000Z",
+      failure: { code: "invalid_job", message: "bad shape" },
+      messageId: "msg-0",
+    });
+    const next = stubMessage({ job: "after", payload: {} });
+
+    await cloudflareQueueHandlers().queue(
+      stubBatch([wrapped, next], "renamed-dead-letters"),
+      { JOBS_DLQ, QUEUE_PROVIDER: "cloudflare" },
+      ctx
+    );
+
+    assert.deepEqual(JOBS_DLQ.sent, []);
+    // Unsettled on purpose: the first ack or retry on a message wins, so either one here
+    // would decide for the project's own handler set, which runs after this one.
+    assert.equal(wrapped.settled.acked, 0);
+    assert.deepEqual(wrapped.settled.retries, []);
+    assert.equal(warnings.length, 1);
+    assert.match(
+      warnings[0] ?? "",
+      /msg-1.*"renamed-dead-letters".*DEAD_LETTER_QUEUE/
+    );
+    assert.doesNotMatch(warnings[0] ?? "", /payload-text/);
+    assert.deepEqual(ran, [1]);
+    assert.equal(next.settled.acked, 1);
+  });
+
+  it("still dead-letters a message that only looks like a wrapped one", async () => {
+    const JOBS_DLQ = stubQueue();
+    const message = stubMessage({ body: "text", messageId: "msg-0" });
+
+    await cloudflareQueueHandlers().queue(
+      stubBatch([message]),
+      { JOBS_DLQ, QUEUE_PROVIDER: "cloudflare" },
+      ctx
+    );
+
+    assert.equal(JOBS_DLQ.sent.length, 1);
+    assert.equal(message.settled.acked, 1);
   });
 });
 
