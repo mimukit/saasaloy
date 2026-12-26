@@ -627,6 +627,56 @@ describe("update on the render engine (two releases in the user cache)", () => {
     await writeFile(join(entry, CACHE_COMPLETE), `v${version}\n`);
   }
 
+  /**
+   * Every other old-engine release becomes a cache entry that cannot load, so the
+   * conversion reads no network.
+   */
+  async function emptyOtherReleases(filled: readonly string[]): Promise<void> {
+    const cache = process.env[CACHE_DIR_ENV] ?? "";
+    const { OLD_ENGINE_RELEASES } = await import("../engine/convert.js");
+    for (const release of OLD_ENGINE_RELEASES) {
+      const entry = join(cache, "mimukit", `saasaloy@v${release}`);
+      if (!filled.includes(release)) {
+        await mkdir(entry, { recursive: true });
+        await writeFile(join(entry, CACHE_COMPLETE), `v${release}\n`);
+      }
+    }
+  }
+
+  /** Rewrite a project's manifest and lock as the old engine left them. */
+  async function rewriteAsVersion1(root: string): Promise<void> {
+    // The state the old engine left: a version 1 manifest, and a lock with no
+    // `requested` list. Each file is recorded by the hash of the bytes it copied.
+    const v2 = JSON.parse(await read(root, ".saasaloy/manifest.json")) as {
+      files: Record<
+        string,
+        { module: string; from: string; hash: string; class: string }
+      >;
+    };
+    const managed = Object.fromEntries(
+      Object.entries(v2.files).map(([path, record]) => [
+        path,
+        {
+          from: record.from,
+          hash: record.hash,
+          module: record.module,
+          ...(record.module !== "base" && record.class === "once"
+            ? { seed: true }
+            : {}),
+        },
+      ])
+    );
+    await writeFile(
+      join(root, ".saasaloy/manifest.json"),
+      `${JSON.stringify({ links: {}, managed, patches: [], removeWarnings: {} }, null, 2)}\n`
+    );
+    const { requested: _requested, ...oldLock } = await lockOf(project);
+    await writeFile(
+      join(root, "saasaloy-lock.json"),
+      `${JSON.stringify(oldLock, null, 2)}\n`
+    );
+  }
+
   beforeEach(async () => {
     const cache = join(workspace, "cache");
     process.env[CACHE_DIR_ENV] = cache;
@@ -796,48 +846,10 @@ describe("update on the render engine (two releases in the user cache)", () => {
   });
 
   it("converts a version 1 project, then updates it, and --abort restores version 1 (plan 0116, Phase 5)", async () => {
-    // Every other old-engine release is a cache entry that cannot load, so the conversion
-    // searches 0.8.0 and the running release and reads no network.
-    const cache = process.env[CACHE_DIR_ENV] ?? "";
-    const { OLD_ENGINE_RELEASES } = await import("../engine/convert.js");
-    for (const release of OLD_ENGINE_RELEASES) {
-      const entry = join(cache, "mimukit", `saasaloy@v${release}`);
-      if (release !== OLD && release !== cliVersion) {
-        await mkdir(entry, { recursive: true });
-        await writeFile(join(entry, CACHE_COMPLETE), `v${release}\n`);
-      }
-    }
+    // The conversion searches 0.8.0 and the running release only.
+    await emptyOtherReleases([OLD, cliVersion]);
 
-    // The state the old engine left: a version 1 manifest, and a lock with no
-    // `requested` list. Each file is recorded by the hash of the bytes it copied.
-    const v2 = JSON.parse(await read(project, ".saasaloy/manifest.json")) as {
-      files: Record<
-        string,
-        { module: string; from: string; hash: string; class: string }
-      >;
-    };
-    const managed = Object.fromEntries(
-      Object.entries(v2.files).map(([path, record]) => [
-        path,
-        {
-          from: record.from,
-          hash: record.hash,
-          module: record.module,
-          ...(record.module !== "base" && record.class === "once"
-            ? { seed: true }
-            : {}),
-        },
-      ])
-    );
-    await writeFile(
-      join(project, ".saasaloy/manifest.json"),
-      `${JSON.stringify({ links: {}, managed, patches: [], removeWarnings: {} }, null, 2)}\n`
-    );
-    const { requested: _requested, ...oldLock } = await lockOf(project);
-    await writeFile(
-      join(project, "saasaloy-lock.json"),
-      `${JSON.stringify(oldLock, null, 2)}\n`
-    );
+    await rewriteAsVersion1(project);
     const index = await read(project, "apps/api/src/index.ts");
     await writeFile(
       join(project, "apps/api/src/index.ts"),
@@ -891,6 +903,252 @@ describe("update on the render engine (two releases in the user cache)", () => {
     );
     await expect(read(project, "saasaloy-lock.json")).resolves.toBe(v1Lock);
   });
+
+  describe(
+    "a version 1 lock with a module newer than its cliVersion (#421)",
+    { timeout: 30_000 },
+    () => {
+      const LOCKED = "0.2.0";
+      const FIRST_SHIPPED = "0.4.0";
+      const COMMIT = "a".repeat(40);
+      const SMS = "sms-khudebarta";
+      const PROVIDER = "apps/api/src/sms.ts";
+      const SENDER = "apps/api/src/sender.ts";
+      let older: string;
+
+      const lines = (name: string, last: number): string =>
+        ["one = 1", "two = 2", `three = ${String(last)}`]
+          .map((line) => `export const ${name}_${line};\n`)
+          .join("");
+
+      /** `alpha` and the SMS module, whose files say which revision wrote them. */
+      function withSms(
+        provider: number,
+        sender: number,
+        noted: boolean
+      ): Files {
+        const files = registry(2);
+        return {
+          ...registry(1),
+          [`${SMS}/files/sender.ts`]: lines("sender", sender),
+          [`${SMS}/files/sms.ts`]: lines("sms", provider),
+          [`${SMS}/registry-item.json`]: descriptor({
+            dependsOn: ["alpha"],
+            files: [
+              { path: "files/sms.ts", target: "@api/sms.ts" },
+              { path: "files/sender.ts", target: "@api/sender.ts" },
+            ],
+            name: SMS,
+          }),
+          ...(noted
+            ? {
+                [`${SMS}/update-notes/0001-sender.md`]:
+                  files["alpha/update-notes/0001-size.md"]?.replace(
+                    "The size doubles",
+                    "The sender moves"
+                  ) ?? "",
+              }
+            : {}),
+        };
+      }
+
+      beforeEach(async () => {
+        const cache = process.env[CACHE_DIR_ENV] ?? "";
+        await fillCache(cache, LOCKED, registry(1));
+        await fillCache(cache, FIRST_SHIPPED, withSms(3, 3, false));
+        await fillCache(cache, cliVersion, withSms(33, 33, true));
+        await emptyOtherReleases([LOCKED, FIRST_SHIPPED, cliVersion]);
+        // The commit the lock names is one no cache entry can load.
+        const commitEntry = join(cache, "mimukit", `saasaloy@${COMMIT}`);
+        await mkdir(commitEntry, { recursive: true });
+        await writeFile(join(commitEntry, CACHE_COMPLETE), `${COMMIT}\n`);
+
+        older = join(workspace, "older");
+        await mkdir(older, { recursive: true });
+        const side = await loadSide(
+          {
+            coordinates: new Map(),
+            options: { projectName: "older", testingMode: "off" },
+            requested: ["alpha", SMS],
+            version: FIRST_SHIPPED,
+          },
+          { cliVersion }
+        );
+        await apply({
+          next: side.side,
+          provenance: side.provenance,
+          root: older,
+          version: FIRST_SHIPPED,
+        });
+        await rewriteAsVersion1(older);
+        const lock = await lockOf(older);
+        await writeFile(
+          join(older, "saasaloy-lock.json"),
+          `${JSON.stringify(
+            {
+              ...lock,
+              base: { ...lock.base, cliVersion: LOCKED },
+              modules: {
+                ...lock.modules,
+                [SMS]: {
+                  ref: "main",
+                  resolved: COMMIT,
+                  source: "mimukit/saasaloy",
+                },
+              },
+            },
+            null,
+            2
+          )}\n`
+        );
+        git(older, "init", "-q");
+        process.chdir(older);
+      });
+
+      it("converts and updates, and keeps each edit of the owner", async () => {
+        // One file has a base in 0.4.0. The other was written by a revision no release
+        // holds, so its recorded hash matches nothing.
+        await writeFile(
+          join(older, PROVIDER),
+          lines("sms", 3).replace("one = 1", "one = 100")
+        );
+        await writeFile(
+          join(older, SENDER),
+          lines("sender", 7).replace("one = 1", "one = 100")
+        );
+        const manifest = JSON.parse(
+          await read(older, ".saasaloy/manifest.json")
+        ) as { managed: Record<string, { hash: string }> };
+        const sender = manifest.managed[SENDER];
+        if (sender === undefined) {
+          throw new Error(`${SENDER} is not in the version 1 manifest`);
+        }
+        sender.hash = "0".repeat(64);
+        const v1Manifest = `${JSON.stringify(manifest, null, 2)}\n`;
+        await writeFile(join(older, ".saasaloy/manifest.json"), v1Manifest);
+        commit(older, "the old engine's state");
+
+        const preview = await captured(() => runUpdate(["--dry-run"]));
+
+        expect(preview.code).toBe(EXIT_OK);
+        expect(git(older, "status", "--porcelain")).toBe("");
+
+        const run = await captured(() => runUpdate(["--yes"]));
+
+        expect(run.code).toBe(EXIT_WORK_PENDING);
+        await expect(read(older, PROVIDER)).resolves.toBe(
+          lines("sms", 33).replace("one = 1", "one = 100")
+        );
+
+        const conflicted = await read(older, SENDER);
+
+        expect(conflicted).toContain("<<<<<<<");
+        expect(conflicted).toContain("sender_one = 100");
+        expect(conflicted).toContain("sender_three = 7");
+        expect(run.stdout).toContain(`\`${SENDER}\``);
+
+        // The module was installed at a revision the lock's release predates, so the run
+        // can't say which of its notes the project already took in.
+        const mayApply = run.stdout.indexOf("### Notes that may apply");
+
+        expect(mayApply).toBeGreaterThan(-1);
+        expect(run.stdout.indexOf("The sender moves")).toBeGreaterThan(
+          mayApply
+        );
+
+        const lock = await lockOf(older);
+
+        expect(lock.requested).toStrictEqual(["alpha", SMS]);
+        expect(lock.base?.cliVersion).toBe(cliVersion);
+      });
+
+      it("updates when the lock's release can't render the set", async () => {
+        // At the lock's release `gamma` needs a driver that excludes the installed one.
+        const cache = process.env[CACHE_DIR_ENV] ?? "";
+        const atLock = {
+          ...registry(1),
+          "drv-b/registry-item.json": descriptor({
+            conflictsWith: ["drv-a"],
+            files: [{ path: "files/drv.ts", target: "@api/drv.ts" }],
+            name: "drv-b",
+          }),
+          "gamma/registry-item.json": descriptor({
+            dependsOn: ["alpha", "drv-b"],
+            files: [{ path: "files/gamma.ts", target: "@api/gamma.ts" }],
+            name: "gamma",
+          }),
+        };
+        await fillCache(cache, LOCKED, atLock);
+        const side = await loadSide(
+          {
+            coordinates: new Map(),
+            options: { projectName: "older", testingMode: "off" },
+            requested: ["alpha", "drv-a", "gamma", SMS],
+            version: FIRST_SHIPPED,
+          },
+          { cliVersion }
+        );
+        const conflicted = join(workspace, "conflicted");
+        await mkdir(conflicted, { recursive: true });
+        await apply({
+          next: side.side,
+          provenance: side.provenance,
+          root: conflicted,
+          version: FIRST_SHIPPED,
+        });
+        await rewriteAsVersion1(conflicted);
+        const lock = await lockOf(conflicted);
+        await writeFile(
+          join(conflicted, "saasaloy-lock.json"),
+          `${JSON.stringify({ ...lock, base: { ...lock.base, cliVersion: LOCKED } }, null, 2)}\n`
+        );
+        await writeFile(
+          join(conflicted, PROVIDER),
+          lines("sms", 3).replace("one = 1", "one = 100")
+        );
+        git(conflicted, "init", "-q");
+        commit(conflicted, "the old engine's state");
+        process.chdir(conflicted);
+
+        const run = await captured(() => runUpdate(["--yes"]));
+
+        expect(run.code).toBe(EXIT_WORK_PENDING);
+        await expect(read(conflicted, PROVIDER)).resolves.toBe(
+          lines("sms", 33).replace("one = 1", "one = 100")
+        );
+        expect((await lockOf(conflicted)).base?.cliVersion).toBe(cliVersion);
+      });
+
+      it("refuses a locked module no release holds, by name, and writes nothing", async () => {
+        const lock = await lockOf(older);
+        await writeFile(
+          join(older, "saasaloy-lock.json"),
+          `${JSON.stringify(
+            { ...lock, modules: { ...lock.modules, ghost: lock.modules[SMS] } },
+            null,
+            2
+          )}\n`
+        );
+        commit(older, "the old engine's state");
+        const errors: string[] = [];
+        const write = process.stderr.write.bind(process.stderr);
+        process.stderr.write = (chunk: string | Uint8Array) => {
+          errors.push(String(chunk));
+          return true;
+        };
+        try {
+          await expect(runUpdate(["--yes"])).resolves.toBe(EXIT_REFUSED);
+        } finally {
+          process.stderr.write = write;
+        }
+
+        expect(stripAnsi(errors.join(""))).toContain(
+          'Unknown module "ghost" — no ghost/registry-item.json in the registry.'
+        );
+        expect(git(older, "status", "--porcelain")).toBe("");
+      });
+    }
+  );
 
   it("add and remove refuse a version 1 project and name update", async () => {
     await writeFile(
