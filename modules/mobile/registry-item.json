@@ -133,6 +133,10 @@
           "target": "tsconfig.json"
         },
         {
+          "path": "files/tsconfig.node.json",
+          "target": "tsconfig.node.json"
+        },
+        {
           "path": "files/app.config.ts",
           "target": "app.config.ts"
         },

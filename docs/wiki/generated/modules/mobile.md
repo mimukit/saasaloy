@@ -42,7 +42,7 @@ pnpm install
 
 ## Files and workspaces it writes
 
-- Workspace `apps/mobile`, 45 files.
+- Workspace `apps/mobile`, 46 files.
   - Alias `@mobile` points at `apps/mobile/src`.
 Files:
 - `@config/sections/mobile.ts`
@@ -97,7 +97,7 @@ The toolchain is recorded in ADR 0081: Expo SDK 58, React Native 0.88, NativeWin
 
 | File | Lands at |
 | --- | --- |
-| The Expo app (`package.json`, `app.config.ts`, `metro.config.mjs`, `postcss.config.mjs`, `global.css`, `tsconfig.json`) | `apps/mobile/` |
+| The Expo app (`package.json`, `app.config.ts`, `metro.config.mjs`, `postcss.config.mjs`, `global.css`, `tsconfig.json`, `tsconfig.node.json`) | `apps/mobile/` |
 | Routes: `_layout.tsx`, `sign-in.tsx`, `sign-up.tsx`, `(tabs)/_layout.tsx`, `(tabs)/index.tsx`, `(tabs)/settings.tsx` | `apps/mobile/src/app/` |
 | The auth client, the session, the api client, the version gate | `apps/mobile/src/lib/` |
 | The shadcn-named primitives (`Button`, `Card`, `Input`, `Label`, `Skeleton`, `Text`) | `apps/mobile/src/components/ui/` |
@@ -250,6 +250,7 @@ A project made with an older CLI may lack them. Copy the entries from a new proj
 - **`failed to deserialize; expected an object-like struct named Specifier`.** lightningcss above 1.30.1 reached react-native-css. Check that `pnpm-workspace.yaml` has the `"@expo/metro-config>lightningcss": "1.30.1"` override, then run `pnpm install`.
 - **The app throws `EXPO_PUBLIC_API_URL ... missing` on launch.** `apps/mobile/.env` has no value. Set it, run `pnpm env:setup`, and restart Metro with `--clear`.
 - **The phone shows a network error.** It cannot reach the api: check the tailnet address in `EXPO_PUBLIC_API_URL`, and that a release build uses `https://`.
+- **A file that runs in plain Node belongs to `tsconfig.node.json`.** `app.config.ts` and `scripts/` compile there, without React Native's and Expo's globals, and `pnpm typecheck` runs both programs. Never import a Node-only source, such as `@repo/env/sources`, from `src/`.
 - **`expo start` rewrites `tsconfig.json`.** Run `pnpm format` once and commit the result.
 
 #### Next
