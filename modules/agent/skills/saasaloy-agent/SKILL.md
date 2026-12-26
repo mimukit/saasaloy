@@ -157,7 +157,7 @@ With testing `off`, neither file ships, so nothing fails on a route with no stat
 
 ## Wire-up
 
-No manual page edit is needed. With `api-keys-user` installed, the module's own route `apps/app/src/routes/agents.tsx` renders the `AgentKeys` block from `@ui/blocks/agent/agent-keys.tsx`. `saasaloy add` still prints "Manual wire-up needed ... on no page yet" for that block target, because it flags every block target. For this module that line is wrong. Ignore it.
+No manual page edit is needed. With `api-keys-user` installed, the module's own route `apps/app/src/routes/agents.tsx` renders the `AgentKeys` block from `@ui/blocks/agent/agent-keys.tsx`.
 
 The table rows did the wiring. The CLI writes each row into the `.generated.ts` file beside the file that holds the table:
 

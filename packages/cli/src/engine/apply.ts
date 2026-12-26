@@ -142,6 +142,8 @@ export interface PathResult {
 export interface ApplyReport {
   /** One entry for each path the render or the manifest names, in path order. */
   results: PathResult[];
+  /** The alias map of the new render, the added modules' folders included. */
+  aliases: Record<string, string>;
   /** Paths whose bytes the run changes: written, merged or deleted. */
   changed: string[];
   /** Files the run leaves with conflict markers: the manifest's `pendingMerges`. */
@@ -794,6 +796,7 @@ export async function apply(args: ApplyArgs): Promise<ApplyReport> {
   const pick = (kind: ResultKind): string[] =>
     plan.results.filter((result) => result.kind === kind).map((r) => r.path);
   const draft: Omit<ApplyReport, "lines"> = {
+    aliases: theirs.aliases,
     changed,
     dryRun: args.dryRun === true,
     exitCode:
