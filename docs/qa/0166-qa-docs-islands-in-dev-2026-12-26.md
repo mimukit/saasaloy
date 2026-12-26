@@ -43,7 +43,7 @@ After the fix, on a cold and on a warm Vite cache, and again at the revision abo
 The built site, served from `dist/client`:
 
 - ✅ The same five docs pages mount the same blocks, with no console error.
-- ✅ `diff -r` of `dist` before and after the change finds no difference (compared on `4a979609`, before the last rebase; the commits since then touch no file in `apps/web`).
+- ✅ `diff -r` of `dist` before and after the change finds no difference (compared on `4a979609`, before the last rebase; the one later commit on `main` that touches `apps/web` changes only the text in `landing.ts`).
 
 ### Commands
 
