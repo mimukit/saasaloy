@@ -159,7 +159,7 @@ A message in the dead-letter queue has one of two shapes:
 
 | Who sent it | When | Body |
 | --- | --- | --- |
-| the provider's handler | the failure is not retryable, or the message names no job | `{ body, failedAt, failure: { code, message, providerCode? }, messageId }`, where `body` is the original `{ job, payload }` |
+| the provider's handler | the failure is not retryable, or the message names no job | `{ body, failedAt, failure: { code, message, providerCode? }, messageId }`, where `body` is the original message, normally `{ job, payload }` |
 | Cloudflare | the retries ran out | the original `{ job, payload }`, with no failure detail |
 
 Three rules for the handler:
@@ -212,7 +212,7 @@ The `queue` core arrives through `dependsOn` here too.
 
 The local provider. It runs the job **inline, in the same Worker, the moment it is enqueued**, so `pnpm dev` and `pnpm test` need no Cloudflare account, no paid plan and no network. It adds nothing but its `queue.providers` row: no binding, no cron trigger, no handler set, no env var of its own. Set `QUEUE_PROVIDER=memory` in `packages/env/.env`, run `pnpm env:setup`, and background work runs.
 
-Install both providers side by side and let the variable choose. `QUEUE_PROVIDER=memory` locally, `cloudflare` in staging and production. The Cloudflare handlers stay installed and warn-and-return while `memory` is selected, so nothing runs twice. One caveat if you switch a **deployed** Worker from `cloudflare` to `memory`: the gated consumer returns without acking or retrying, so any message already in `<project>-jobs` burns its `max_retries` redeliveries and then lands in `<project>-jobs-dlq`. Drain the queue before you switch, or expect to replay the dead-letter queue afterwards.
+Install both providers side by side and let the variable choose. `QUEUE_PROVIDER=memory` locally, `cloudflare` in staging and production. The Cloudflare handlers stay installed and warn-and-return while `memory` is selected, so nothing runs twice. One caveat if you switch a **deployed** Worker from `cloudflare` to `memory`: the gated consumer returns without running the job, and Cloudflare acks a batch whose handler returns without an error, so any message still in `<project>-jobs` is lost. Drain the queue before you switch.
 
 Three ways it differs from production, each deliberate:
 

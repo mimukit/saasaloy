@@ -251,9 +251,8 @@ export function cloudflareQueueHandlers(
 
 /**
  * One message: dispatch it through the core, then ack, retry with backoff, or
- * dead-letter. Every branch ends with the message settled, because a message left
- * neither acked nor retried is redelivered when the batch's visibility timeout expires,
- * which reads as a job that runs twice for no reason.
+ * dead-letter. Every branch ends with the message settled, because Cloudflare acks a message
+ * left unsettled once the batch returns, which drops a failed job with no record.
  */
 async function handle(
   message: Message<unknown>,

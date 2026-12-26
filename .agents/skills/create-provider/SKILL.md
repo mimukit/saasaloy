@@ -393,9 +393,8 @@ What a provider copied from `email` gets wrong here:
   queue, because a project can rename the main queue or add a job queue, and Cloudflare acks a
   batch that every handler set skips. Never dead-letter a body you already wrapped, and leave it
   unsettled, because the first `ack` or `retry` on a message wins.
-- **Settle every other message on every branch** — ack, retry, or dead-letter. A message left unsettled
-  is redelivered when the visibility timeout expires, which reads as a job that ran twice for no
-  reason. Read `QueueError.retryable` to choose; the core never retries for you.
+- **Settle every other message on every branch** — ack, retry, or dead-letter. Cloudflare acks a
+  message left unsettled once the batch returns, which drops a failed job with no record. Read `QueueError.retryable` to choose; the core never retries for you.
 - **A cron tick enqueues, it never runs a job inline.** Call `dueSchedules(new Date(tick))` and
   enqueue one message per hit, so a scheduled run gets the same retries and dead-lettering as any
   other.
