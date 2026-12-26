@@ -19,6 +19,7 @@ It installs seven things:
 | the `nodejs_compat` flag                  | `apps/api/wrangler.jsonc` (patch)                    |
 | `db:migrate`                              | `packages/db/package.json` script (patch)            |
 | the lifecycle scripts                     | `packages/db/scripts/`                               |
+| `db:check` and `test`, with testing on     | `packages/db/package.json` scripts (patch)           |
 | `db:setup` / `db:status` / `db:drop`      | `packages/db/package.json` + root `package.json`     |
 | the development container                 | `compose.yaml` at the repo root                      |
 
@@ -195,6 +196,7 @@ The core generates the SQL; this driver applies it, with `drizzle-kit migrate` a
 
 ```sh
 pnpm --filter @repo/db db:generate   # core: diff schema → emit SQL under migrations/
+pnpm --filter @repo/db db:check      # testing on: fail when a table needs a migration
 pnpm --filter @repo/db db:migrate    # apply pending migrations
 ```
 

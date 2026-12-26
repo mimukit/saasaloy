@@ -42,6 +42,20 @@
     {
       "file": "packages/db/package.json",
       "kind": "package-json-script",
+      "name": "db:check",
+      "value": "node scripts/check.ts",
+      "when": { "testing": true }
+    },
+    {
+      "file": "packages/db/package.json",
+      "kind": "package-json-script",
+      "name": "test",
+      "value": "pnpm run db:check",
+      "when": { "testing": true }
+    },
+    {
+      "file": "packages/db/package.json",
+      "kind": "package-json-script",
       "name": "db:drop",
       "value": "node scripts/drop.ts"
     },
@@ -230,6 +244,21 @@
         {
           "path": "files/scripts/status.ts",
           "target": "scripts/status.ts"
+        },
+        {
+          "path": "files/scripts/check.ts",
+          "target": "scripts/check.ts",
+          "when": { "testing": true }
+        },
+        {
+          "path": "files/scripts/lib/drift.ts",
+          "target": "scripts/lib/drift.ts",
+          "when": { "testing": true }
+        },
+        {
+          "path": "files/scripts/lib/drift.vitest.ts",
+          "target": "scripts/lib/drift.test.ts",
+          "when": { "testing": true }
         },
         {
           "path": "files/scripts/drop.ts",

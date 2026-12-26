@@ -1,6 +1,6 @@
 /**
  * The shipped tests that need a package this repo does not install (`hono`, `drizzle-orm`,
- * `better-auth`, `postgres`) or a database. They run in a generated project: the `scaffold`
+ * `better-auth`, `drizzle-kit`, `postgres`) or a database. They run in a generated project: the `scaffold`
  * job in `ci.yml` runs the MVP modules' on every push, and `modules.yml` runs every
  * module's on a schedule. `scripts/module-tests.test.ts` fails when a file here is shipped
  * by no descriptor, because then it runs nowhere.
@@ -13,6 +13,7 @@ export const PROJECT_ONLY = [
   "api/files/src/routes/**",
   "app/files/src/lib/auth-env.vitest.ts",
   "auth-phone/files/api/lib/auth-phone/send-login-code.vitest.ts",
+  "database-postgres/files/scripts/lib/drift.vitest.ts",
   "database-postgres/files/scripts/lib/readonly.vitest.ts",
   "database-postgres/files/scripts/lib/superadmin.vitest.ts",
   "database/files/src/column-classes.vitest.ts",
