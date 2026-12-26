@@ -255,6 +255,30 @@ describe("checkProduction", () => {
     ]);
   });
 
+  // #422: `dev-ports` holds `DEV_HOST`, which only `pnpm dev:ports` reads on a dev machine.
+  it("asks for no value of a dev-only row that has no file", async () => {
+    const root = makeRoot();
+    writeFileSync(
+      path.join(root, "packages/env/.env.example"),
+      `${EXAMPLE}# @services dev-ports\nDEV_HOST=localhost\n`
+    );
+    const asked: string[] = [];
+    const problems = await checkProduction({
+      root,
+      source: {
+        name: "recording",
+        load: async (request) => {
+          asked.push(request.service.name);
+          return await local.load(request);
+        },
+      },
+      processEnv: {},
+      loggedIn: loggedOut,
+    });
+    assert.deepEqual(problems, []);
+    assert.deepEqual(asked, ["web", "deploy", "api"]);
+  });
+
   it("takes a value the shell exports", async () => {
     const problems = await checkProduction({
       root: makeRoot("CLOUDFLARE_API_TOKEN=token\nPLAIN=plain\n"),

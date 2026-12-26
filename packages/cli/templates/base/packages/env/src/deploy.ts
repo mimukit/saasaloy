@@ -176,8 +176,17 @@ function loginProblem(
 }
 
 /**
- * Every service's production values, before anything builds. An empty result means a
- * deploy can start. `pnpm deploy:production` (the engine in `packages/tooling`) runs this
+ * A `dev` row with no file, such as `dev-ports`, holds values a tool reads on a dev machine.
+ * No deploy loads it. A workspace row is `dev` too, but it names a file, and its Worker
+ * ships with production values.
+ */
+function isDevOnly(service: Service): boolean {
+  return service.environment === "dev" && service.file === undefined;
+}
+
+/**
+ * Every deployed service's production values, before anything builds. An empty result means
+ * a deploy can start. `pnpm deploy:production` (the engine in `packages/tooling`) runs this
  * through `deploy.ts --check` after its gates and before the first Worker deploys, so a
  * blank key stops the run before anything uploads.
  */
@@ -190,7 +199,7 @@ export async function checkProduction(options: {
   const { root, source, processEnv, loggedIn } = options;
   const problems: string[] = [];
   let credentials = new Map<string, string>();
-  for (const service of SERVICES) {
+  for (const service of SERVICES.filter((row) => !isDevOnly(row))) {
     const loaded = await loadProduction({ root, service, source, processEnv });
     if (loaded.missing.length > 0) {
       problems.push(missingMessage(service.name, loaded.missingLabels));

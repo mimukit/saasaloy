@@ -214,6 +214,35 @@ describe(foldersFor.name, () => {
       "/b",
     ]);
   });
+
+  // #422: a shell cannot export a name that holds a dash.
+  it("reads a dashed service through an exportable name", () => {
+    const devPorts = { ...service, name: "dev-ports" };
+    const folders = (processEnv: Record<string, string>) =>
+      foldersFor({ ...request(processEnv), service: devPorts });
+
+    assert.deepEqual(folders({ INFISICAL_FOLDERS_DEV_PORTS: "/new" }), [
+      "/new",
+    ]);
+    assert.deepEqual(folders({ "INFISICAL_FOLDERS_DEV-PORTS": "/old" }), [
+      "/old",
+    ]);
+    assert.deepEqual(
+      folders({
+        INFISICAL_FOLDERS_DEV_PORTS: "/new",
+        "INFISICAL_FOLDERS_DEV-PORTS": "/old",
+      }),
+      ["/new"]
+    );
+    assert.deepEqual(
+      folders({
+        INFISICAL_FOLDERS_DEV_PORTS: "",
+        "INFISICAL_FOLDERS_DEV-PORTS": "/old",
+      }),
+      ["/old"]
+    );
+    assert.deepEqual(folders({}), ["/shared", "/dev-ports"]);
+  });
 });
 
 describe(pullFolders.name, () => {
