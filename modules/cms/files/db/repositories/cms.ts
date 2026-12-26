@@ -170,16 +170,16 @@ function filterCondition(filter: CmsEntryFilter): SQL | undefined {
 }
 
 /**
- * Throw `slug_taken` when another entry in the collection uses `slug` as its draft slug or
- * as its live slug. The unique index covers draft slugs only, and a live slug can differ
- * from its entry's draft, so both are checked here.
+ * True when another entry in the collection uses `slug` as its draft slug or as its live
+ * slug. The unique index covers draft slugs only, and a live slug can differ from its
+ * entry's draft, so both are checked here.
  */
-async function assertSlugFree(
+async function slugTaken(
   db: Db,
   collection: string,
   slug: string,
   exceptId: string | null
-): Promise<void> {
+): Promise<boolean> {
   const clash = await db
     .select({ id: cmsEntries.id })
     .from(cmsEntries)
@@ -192,7 +192,17 @@ async function assertSlugFree(
       )
     )
     .limit(1);
-  if (clash.length > 0) {
+  return clash.length > 0;
+}
+
+/** Throw `slug_taken` when another entry in the collection uses `slug`. */
+async function assertSlugFree(
+  db: Db,
+  collection: string,
+  slug: string,
+  exceptId: string | null
+): Promise<void> {
+  if (await slugTaken(db, collection, slug, exceptId)) {
     throw new CmsRepositoryError(
       "slug_taken",
       `Another entry in "${collection}" already uses the slug "${slug}".`
@@ -406,8 +416,8 @@ export async function saveDraft(
 
 /**
  * Publish the working draft: copy it into a new revision with its rendered HTML, point the
- * entry at it, set `published_at` on the first publish only, write a redirect when the live
- * slug changes, and prune old revisions.
+ * entry at it, set `published_at` on the first publish only, write a redirect when the slug
+ * differs from the last one the entry was live at, and prune old revisions.
  */
 export async function publishEntry(
   db: Db,
@@ -427,15 +437,15 @@ export async function publishEntry(
     }
     await assertSlugFree(tx, collection, current.slug, id);
 
-    let previousLiveSlug: string | null = null;
-    if (current.publishedRevisionId !== null) {
-      const [previous] = await tx
-        .select({ slug: cmsRevisions.slug })
-        .from(cmsRevisions)
-        .where(eq(cmsRevisions.id, current.publishedRevisionId))
-        .limit(1);
-      previousLiveSlug = previous?.slug ?? null;
-    }
+    // Only a publish writes a revision, so the newest one holds the last live slug. An
+    // unpublished entry has no `publishedRevisionId`, and its old links still need one.
+    const [previous] = await tx
+      .select({ slug: cmsRevisions.slug })
+      .from(cmsRevisions)
+      .where(eq(cmsRevisions.entryId, id))
+      .orderBy(desc(cmsRevisions.createdAt), desc(cmsRevisions.id))
+      .limit(1);
+    const previousLiveSlug = previous?.slug ?? null;
 
     const snapshot = {
       collection,
@@ -479,12 +489,13 @@ export async function publishEntry(
         )
       );
     const oldSlug = redirectSlugFor(previousLiveSlug, current.slug);
-    if (oldSlug !== null) {
+    // While this entry was offline, another one may have taken the old slug. It keeps the
+    // slug, and a redirect that it left there later keeps pointing at it.
+    if (oldSlug !== null && !(await slugTaken(tx, collection, oldSlug, id))) {
       await tx
         .insert(cmsRedirects)
         .values({ collection, entryId: id, id: newId(), oldSlug })
-        .onConflictDoUpdate({
-          set: { entryId: id },
+        .onConflictDoNothing({
           target: [cmsRedirects.collection, cmsRedirects.oldSlug],
         });
     }

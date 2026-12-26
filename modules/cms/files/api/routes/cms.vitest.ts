@@ -865,6 +865,69 @@ describe("GET /cms/:collection/entries/:slug (public)", () => {
     expect(body.slug).toBe("hello-blog");
   });
 
+  it("answers 301 after an unpublish, a rename and a new publish", async () => {
+    const cookie = await signInAdmin();
+    const path = `/admin/cms/blog/entries/${WELCOME}`;
+    const steps = [
+      await send(`${path}/unpublish`, cookie, "POST", { version: 2 }),
+      await send(path, cookie, "PUT", {
+        data: postData(),
+        slug: "hello-blog",
+        title: "Hello blog",
+        version: 3,
+      }),
+      await send(`${path}/publish`, cookie, "POST", { version: 4 }),
+    ];
+
+    expect(steps.map((step) => step.status)).toStrictEqual([200, 200, 200]);
+
+    const res = await app.request(
+      "/cms/blog/entries/welcome-to-the-blog",
+      { redirect: "manual" },
+      env()
+    );
+
+    expect(res.status).toBe(301);
+    expect(res.headers.get("location")).toBe("/cms/blog/entries/hello-blog");
+  });
+
+  it("leaves an old slug to the entry that took it while the first one was offline", async () => {
+    const cookie = await signInAdmin();
+    const path = `/admin/cms/blog/entries/${WELCOME}`;
+    await send(`${path}/unpublish`, cookie, "POST", { version: 2 });
+    await send(path, cookie, "PUT", {
+      data: postData(),
+      slug: "hello-blog",
+      title: "Hello blog",
+      version: 3,
+    });
+    const taker = await create(cookie, "welcome-to-the-blog", "The new owner");
+    const takerPath = `/admin/cms/blog/entries/${taker.id}`;
+    const steps = [
+      await send(`${takerPath}/publish`, cookie, "POST", { version: 1 }),
+      await send(`${path}/publish`, cookie, "POST", { version: 4 }),
+      await send(takerPath, cookie, "PUT", {
+        data: postData(),
+        slug: "the-new-owner",
+        title: "The new owner",
+        version: 2,
+      }),
+      await send(`${takerPath}/publish`, cookie, "POST", { version: 3 }),
+    ];
+
+    expect(steps.map((step) => step.status)).toStrictEqual([
+      200, 200, 200, 200,
+    ]);
+
+    const res = await app.request(
+      "/cms/blog/entries/welcome-to-the-blog",
+      { redirect: "manual" },
+      env()
+    );
+
+    expect(res.headers.get("location")).toBe("/cms/blog/entries/the-new-owner");
+  });
+
   it("answers 404 for a collection that is not registered", async () => {
     const res = await app.request("/cms/recipes/entries/anything", {}, env());
 

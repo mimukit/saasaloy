@@ -1,4 +1,5 @@
 import { BellIcon, CheckCheckIcon, CircleAlertIcon } from "lucide-react";
+import { useRef } from "react";
 import type * as React from "react";
 
 import { EmptyState } from "@repo/ui/blocks/shell/empty-state";
@@ -177,6 +178,7 @@ export function NotificationMenu({
   copy?: Partial<NotificationMenuCopy>;
 }): React.ReactElement {
   const copy = { ...DEFAULT_COPY, ...copyOverrides };
+  const popupRef = useRef<HTMLDivElement>(null);
   const badge = badgeText(count);
   const hasUnread = items.some((item) => !item.read) || badge !== null;
 
@@ -240,6 +242,10 @@ export function NotificationMenu({
         <BellBadge count={count} />
       </PopoverTrigger>
       <PopoverPopup
+        ref={popupRef}
+        // While the rows load, the footer link is the only control, and one Tab from it
+        // leaves the menu. Focus on the popup itself keeps the rows ahead of that Tab.
+        initialFocus={state === "loading" ? popupRef : undefined}
         align="end"
         className="w-[min(24rem,calc(100vw-1rem))] *:data-[slot=popover-viewport]:p-0"
       >

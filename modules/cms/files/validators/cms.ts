@@ -17,10 +17,12 @@ export const cmsSlug = z.string().max(96).regex(SLUG, {
 
 /** The working-draft fields every write carries. */
 const entryFields = {
+  // First, because the api reports the first issue. The slug follows the title, so an
+  // empty title empties the slug too, and the title is the one the author has to fill.
+  title: z.string().trim().min(1, { message: "Enter a title." }).max(200),
+  slug: cmsSlug,
   /** Checked again by the collection's `dataSchema`. Here it only has to be an object. */
   data: z.record(z.string(), z.unknown()),
-  slug: cmsSlug,
-  title: z.string().trim().min(1).max(200),
 };
 
 /** Optimistic concurrency: the `version` the edit started from. A stale one is a 409. */

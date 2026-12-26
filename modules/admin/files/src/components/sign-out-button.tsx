@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { LogOutIcon } from "lucide-react";
 import { useState } from "react";
@@ -23,6 +24,7 @@ export const SIGN_OUT_FAILED =
 
 export function useSignOut() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,6 +43,9 @@ export function useSignOut() {
         forgetSession();
         await router.invalidate();
         await router.navigate({ to: "/login" });
+        // Last, when the shell and its observers are gone: drop every cached query, so the
+        // next account to sign in on this tab never sees this one's rows or counts.
+        queryClient.clear();
       }
     } catch {
       // `signOut()` rejects rather than resolving with an error when the request never

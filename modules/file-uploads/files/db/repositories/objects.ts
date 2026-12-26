@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, lt, or } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { storageObjects } from "../schema/file-uploads";
 import type { Db } from "../client";
 
@@ -127,6 +127,10 @@ export interface ListObjectsResult {
  * a page never skips or repeats a row when one is uploaded mid-scroll. Both halves are
  * needed — two rows can share a millisecond, and a cursor on the timestamp alone would
  * drop whichever one lost the tie.
+ *
+ * The filter and the order both read `createdAt` in whole milliseconds. Postgres stores
+ * microseconds and the cursor holds a JS `Date`, which does not, so a raw comparison puts
+ * a row just after its own cursor and drops every row that shares its millisecond.
  */
 export async function listObjects(
   db: Db,
@@ -134,6 +138,9 @@ export async function listObjects(
   options: ListObjectsOptions
 ): Promise<ListObjectsResult> {
   const after = decodeCursor(options.cursor);
+  const createdAtMs = sql`date_trunc('milliseconds', ${storageObjects.createdAt})`;
+  // A comparison with an expression has no column to encode the date by, so it is named.
+  const at = after && sql.param(after.createdAt, storageObjects.createdAt);
   const rows = await db
     .select()
     .from(storageObjects)
@@ -141,18 +148,15 @@ export async function listObjects(
       and(
         inScope(scope),
         isNull(storageObjects.deletedAt),
-        after
+        after && at
           ? or(
-              lt(storageObjects.createdAt, after.createdAt),
-              and(
-                eq(storageObjects.createdAt, after.createdAt),
-                lt(storageObjects.id, after.id)
-              )
+              lt(createdAtMs, at),
+              and(eq(createdAtMs, at), lt(storageObjects.id, after.id))
             )
           : undefined
       )
     )
-    .orderBy(desc(storageObjects.createdAt), desc(storageObjects.id))
+    .orderBy(desc(createdAtMs), desc(storageObjects.id))
     // One extra row is the "is there a next page" answer, and it costs one row rather
     // than a second `count(*)` over the same filter.
     .limit(options.limit + 1);
@@ -305,8 +309,11 @@ function decodeCursor(
   // A cursor is client-supplied text. An unreadable one falls back to the first page
   // rather than throwing: the caller cannot forge anything with it (the scope filter is
   // applied separately), so refusing buys nothing.
-  if (!Number.isFinite(at) || id.length === 0) {
+  const createdAt = new Date(at);
+  // A finite number can still be outside the range a `Date` holds, such as `9e20`.
+  // Postgres cannot bind an invalid date, so it would answer 500 instead of the first page.
+  if (Number.isNaN(createdAt.getTime()) || id.length === 0) {
     return;
   }
-  return { createdAt: new Date(at), id };
+  return { createdAt, id };
 }
