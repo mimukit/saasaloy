@@ -11,6 +11,14 @@
         "$TURBO_ROOT$/docs/wiki/**",
         "$TURBO_ROOT$/docs/wiki/.wikimap.yaml"
       ]
+    },
+    "typecheck": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/cli/package.json",
+        "$TURBO_ROOT$/docs/wiki/**",
+        "$TURBO_ROOT$/docs/wiki/.wikimap.yaml"
+      ]
     }
   }
 }

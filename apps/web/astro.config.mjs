@@ -71,7 +71,9 @@ function devPort() {
       readFileSync(new URL(".env.local", import.meta.url), "utf-8")
     ).DEV_PORT;
   } catch (error) {
-    if (error?.code !== "ENOENT") {
+    const missing =
+      error instanceof Error && "code" in error && error.code === "ENOENT";
+    if (!missing) {
       throw error;
     }
   }
@@ -130,7 +132,6 @@ export default defineConfig({
   markdown: {
     syntaxHighlight: false,
     processor: unified({
-      syntaxHighlight: false,
       remarkPlugins: [
         remarkDropTitle,
         remarkDropStamp,
@@ -160,8 +161,8 @@ export default defineConfig({
     // worker. The re-run components then import a fresh copy of react while
     // react-dom/server holds the old one, and every hook throws "Invalid hook call".
     // A glob, not an include list, so a new component is covered with no edit here.
-    ssr: {
-      optimizeDeps: { entries: COMPONENT_ENTRIES },
+    environments: {
+      ssr: { optimizeDeps: { entries: COMPONENT_ENTRIES } },
     },
     // The browser needs the same entries. Its scan reads an .astro page's <script> tags but
     // not the frontmatter that imports an island, so the islands' own dependencies arrive
