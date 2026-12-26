@@ -93,7 +93,7 @@ Cannot add api-keys-organization — module conflict:
   api-keys-user is already installed and declares a conflict with api-keys-organization. Run `saasaloy remove api-keys-user` first.
 ```
 
-Provider modules are the other shape. A capability such as `email`, `kv`, `queue`, `storage`, `sms`, `logger`, `payment` or `ai` takes any number of providers side by side, and a `<CAP>_PROVIDER` environment variable picks the one that runs. There is no default value to fall back to, so `add` lists the variable under **Env vars to set** and `saasaloy env` prompts for it.
+Provider modules are the other shape. A capability such as `email`, `kv`, `queue`, `storage`, `sms`, `logger`, `payment` or `ai` takes any number of providers side by side, and a `<CAP>_PROVIDER` environment variable picks the one that runs. A new project has no value for it, so `add` lists the variable under **Env vars to set** and `saasaloy env` prompts for it.
 
 ## Look before you leap
 

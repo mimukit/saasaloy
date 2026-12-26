@@ -241,7 +241,7 @@ The comment above each key in `packages/env/.env.example` states when the key is
 silently stop sending, or a test run can silently start — both are worse than a startup error that
 names the providers you actually have.
 
-`SMS_FROM` is optional, which is where this differs from `EMAIL_FROM`. Whether a sender is required
+The core never asks for a missing `SMS_FROM`, which is where this differs from `EMAIL_FROM`. Whether a sender is required
 is a fact about the *provider's configuration*, not about the message: a Twilio account sending
 through a Messaging Service assigns the sender itself, and one sending from a purchased number
 can't send without it. No core-level rule states that correctly, so the core resolves `SMS_FROM`

@@ -114,7 +114,7 @@ Two kinds of setup stay manual:
 Three groups need care on a first deploy:
 
 - **The Cloudflare credentials** belong to the base project, so the reference does not list them: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-- **The provider selectors.** A production value of each `<CAP>_PROVIDER` key decides which vendor keys the check asks for. A provider's own keys are [conditional keys](../../../CONTEXT.md#conditional-key): the check refuses a blank one only while the selector names its provider.
+- **The provider selectors.** A production value of each `<CAP>_PROVIDER` key decides which vendor keys the check asks for. The check refuses a blank [conditional key](../../../CONTEXT.md#conditional-key) only while its condition holds.
 - **The mobile app's api origin.** `EXPO_PUBLIC_API_URL` goes into the app build, not the Worker, but the env check reads its production value too.
 
 [`BETTER_AUTH_SECRET`](../generated/modules/auth.md#environment-variables) is a trap. It is marked blank on purpose, because local dev on a loopback `BETTER_AUTH_URL` runs without one, so the check lets it through. In production it is required: `auth` throws while the Worker initializes when it is unset, and `wrangler deploy` reports that startup failure. Set it in the production values.
