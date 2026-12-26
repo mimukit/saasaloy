@@ -71,6 +71,7 @@ export default function SignIn() {
         {error ? <ErrorBanner message={error} /> : null}
         <TextField
           label="Email"
+          placeholder="you@example.com"
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
@@ -80,6 +81,7 @@ export default function SignIn() {
         />
         <TextField
           label="Password"
+          placeholder="Enter your password"
           value={password}
           onChangeText={setPassword}
           autoComplete="current-password"
