@@ -19,7 +19,7 @@ Callers import `@repo/kv`, call `createKv(env)`, and never learn which provider 
 | Module | `KV_PROVIDER` | `minTtlSeconds` | Largest value | `consume` | Needs |
 |---|---|---|---|---|---|
 | `kv-cloudflare` | `cloudflare` | 60 | 25 MiB | yes, through the Rate Limiting binding | a KV namespace, plus the `kv_namespaces` and `ratelimits` entries its patches add to `apps/api/wrangler.jsonc` |
-| `kv-upstash` | `upstash` | 1 | 10 MiB, or the `maxValueBytes` option | yes, one global fixed-window count with `remaining` and `resetAt` | an Upstash Redis database, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` and a non-empty `KV_KEY_PREFIX` |
+| `kv-upstash` | `upstash` | 1 | 10 MiB, or the `maxValueBytes` option | yes, one global fixed-window count with `remaining` and `resetAt` | an Upstash Redis database, and a key prefix for this project |
 | `kv-memory` | `memory` | 0 | 25 MiB | yes, a real fixed-window count | nothing — no account, no binding, no network |
 
 `kv-memory` is per-isolate. Two `wrangler dev` processes, or two isolates of one deployed Worker, hold two unrelated maps. Use it for development and tests, never for anything shared.
@@ -175,7 +175,7 @@ KV_PROVIDER=memory   # kv-memory, for local development and tests
 
 `pnpm env:setup` writes it into `apps/api/.env`, which is what `wrangler dev` reads.
 
-`upstash` selects `kv-upstash`, which also needs its two secrets and a non-empty `KV_KEY_PREFIX`.
+`upstash` selects `kv-upstash`, which also needs the values in "Setting up `kv-upstash`".
 
 Swapping providers is the env var plus `saasaloy add kv-<provider>`. No call site changes.
 
@@ -236,7 +236,7 @@ UPSTASH_REDIS_REST_TOKEN=<token>
 
 Put the production values in `packages/env/.env.prod`, and `pnpm deploy:production` ships them as Worker secrets. The token is a secret. Never put it in `apps/api/wrangler.jsonc`; that file is committed.
 
-**2. Set `KV_KEY_PREFIX`, which this provider requires.** One Redis database is one flat keyspace. Without a prefix, `list({})` scans every key in the database and hands back keys the project does not own, so the env gate refuses an empty or unset value while `KV_PROVIDER=upstash`: `pnpm env:setup` stops on it, and the api's `createEnv` throws `KV_KEY_PREFIX (kv-upstash): unset`. The provider also throws `provider_error` on a blank prefix, for a client built without the gate. `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` and `KV_KEY_PREFIX` carry `# @required-when KV_PROVIDER=upstash` in `packages/env/.env.example`, so all three may stay blank while `KV_PROVIDER` names another provider.
+**2. Set `KV_KEY_PREFIX`, which this provider requires.** One Redis database is one flat keyspace. Without a prefix, `list({})` scans every key in the database and hands back keys the project does not own, so the env gate refuses an empty or unset value: `pnpm env:setup` stops on it, and the api's `createEnv` throws `KV_KEY_PREFIX (kv-upstash): unset`. The provider also throws `provider_error` on a blank prefix, for a client built without the gate. The comment above each key in `packages/env/.env.example` states when the key is required, and the `saasaloy-env` skill explains the marker lines.
 
 A project that added `kv-upstash` before saasaloy 0.8.0 can still have `# Blank on purpose: this key may stay empty.` above `KV_KEY_PREFIX` in `packages/env/.env.example`. `saasaloy update` re-renders that comment block, so it drops the line and writes `# @required-when KV_PROVIDER=upstash`. If the line stays, delete it: it wins over the directive, and `pnpm env:setup` then never checks the key.
 

@@ -35,11 +35,11 @@ A rejected or cancelled payment frees its transaction id. The partial unique ind
 
 ## Env checklist
 
-| Key | Required | What it does |
-| --- | --- | --- |
-| `PAYMENT_PROVIDER` | yes | A comma list of providers in priority order, e.g. `manual,sslcommerz`. Unset, empty or an unknown name throws when `createPayment(env)` builds the client. There is no default. |
-| `PAYMENT_APP_URL` | no | The origin a `returnUrl` may name, e.g. `https://shop.x.com`. Unset, only `http://localhost` origins pass. |
-| `BETTER_AUTH_URL` | from `auth` | The api's own origin. A redirect provider builds its callback URL on it, so a gateway provider needs it set. |
+| Key | What it does |
+| --- | --- |
+| `PAYMENT_PROVIDER` | A comma list of providers in priority order, e.g. `manual,sslcommerz`. Unset, empty or an unknown name throws when `createPayment(env)` builds the client. There is no default. |
+| `PAYMENT_APP_URL` | The origin a `returnUrl` may name, e.g. `https://shop.x.com`. Unset, only `http://localhost` origins pass. |
+| `BETTER_AUTH_URL` | The api's own origin, a key of the `auth` module. A redirect provider builds its callback URL on it, so a gateway provider needs it set. |
 
 `PAYMENT_PROVIDER` is a list because a shop takes bKash by hand and cards through a gateway at once. `create({ method })` picks the first listed provider whose `methods()` has that method available, and stores the provider name on the row. Every later call on that payment goes to the stored provider, even when the list changes. A callback is accepted only for a provider still in the list.
 
@@ -216,7 +216,7 @@ Never list `console` in a deployed environment. Anyone who can reach the api can
 
 ### payment-sslcommerz: the SSLCOMMERZ hosted checkout
 
-`saasaloy add payment-sslcommerz` adds `packages/payment/src/providers/sslcommerz.ts` and its env preset at `packages/payment/src/env/sslcommerz.ts`. Set `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD` and `SSLCOMMERZ_RECEIPT_EMAIL` with `saasaloy env`, then run `pnpm env:setup`. The env check requires the three keys only while `PAYMENT_PROVIDER` lists `sslcommerz`. `SSLCOMMERZ_MODE` is `sandbox` by default; set it to `live` only on the production deploy. Add `sslcommerz` to `PAYMENT_PROVIDER`, for example `PAYMENT_PROVIDER=manual,sslcommerz`: card goes to SSLCOMMERZ and bKash goes to `manual`.
+`saasaloy add payment-sslcommerz` adds `packages/payment/src/providers/sslcommerz.ts` and its env preset at `packages/payment/src/env/sslcommerz.ts`. Set `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD` and `SSLCOMMERZ_RECEIPT_EMAIL` with `saasaloy env`, then run `pnpm env:setup`. The comment above each key in `packages/env/.env.example` states when the key is required, and the `saasaloy-env` skill explains the marker lines. `SSLCOMMERZ_MODE` is `sandbox` by default; set it to `live` only on the production deploy. Add `sslcommerz` to `PAYMENT_PROVIDER`, for example `PAYMENT_PROVIDER=manual,sslcommerz`: card goes to SSLCOMMERZ and bKash goes to `manual`.
 
 - `create` takes BDT only. It opens a session with the payment id as `tran_id` and answers a redirect to the gateway page. The session registers four callbacks under `/payment/callback/sslcommerz/`: `ipn`, `return/success`, `return/fail` and `return/cancel`, all on `BETTER_AUTH_URL`. The gateway must reach that origin, so a local api needs a tunnel for the IPN.
 - Nothing the gateway posts is evidence. The provider sends the `val_id` to the Order Validation API, or the `tran_id` to the transaction query API when there is no `val_id`. It then checks `tran_id`, currency and amount against the row. A valid answer moves the payment to `successful` with `settled_amount` set and keeps `bank_tran_id` in `providerData`. A replayed IPN changes nothing. A forged `val_id` or a mismatch answers `callback_invalid` (400). An unreachable gateway answers a retryable `provider_error` (502), so the gateway retries.

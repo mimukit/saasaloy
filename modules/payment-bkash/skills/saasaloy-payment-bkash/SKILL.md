@@ -72,7 +72,7 @@ The job runs on every deploy that installed this module, whether or not `PAYMENT
 
 ### The env vars
 
-The four credentials are required only while `PAYMENT_PROVIDER` lists `bkash`. `packages/env/.env.example` marks each with `# @required-when PAYMENT_PROVIDER=bkash`, so they may stay blank while the list names other providers only.
+The comment above each key in `packages/env/.env.example` states when the key is required, and the `saasaloy-env` skill explains the marker lines.
 
 | Key | What it is |
 |---|---|

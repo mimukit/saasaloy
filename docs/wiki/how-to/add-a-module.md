@@ -93,7 +93,7 @@ Cannot add api-keys-organization — module conflict:
   api-keys-user is already installed and declares a conflict with api-keys-organization. Run `saasaloy remove api-keys-user` first.
 ```
 
-Provider modules are the other shape. A capability such as `email`, `kv`, `queue`, `storage`, `sms`, `logger`, `payment` or `ai` takes any number of providers side by side, and a `<CAP>_PROVIDER` environment variable picks the one that runs. The value is always required and there is no default, so `add` lists the variable under **Env vars to set** and `saasaloy env` prompts for it.
+Provider modules are the other shape. A capability such as `email`, `kv`, `queue`, `storage`, `sms`, `logger`, `payment` or `ai` takes any number of providers side by side, and a `<CAP>_PROVIDER` environment variable picks the one that runs. There is no default value to fall back to, so `add` lists the variable under **Env vars to set** and `saasaloy env` prompts for it.
 
 ## Look before you leap
 
@@ -128,9 +128,9 @@ saasaloy env --check    # report what is still missing, prompt for nothing, exit
 pnpm env:setup          # write each service's .env from packages/env/.env
 ```
 
-`pnpm env:setup` generates a signing secret such as `STORAGE_URL_SECRET` for local development, so it needs no value from you until you deploy.
+`pnpm env:setup` generates a signing secret for local development, so it needs no value from you until you deploy. [The environment reference](../generated/env.md) marks each such key "generated for local dev".
 
-A provider module's vendor keys are conditional keys. `pnpm env:setup` accepts them blank while the capability's `<CAP>_PROVIDER` key selects another provider, so a project develops on `EMAIL_PROVIDER=console` with `PLUNK_API_KEY` blank. The `# @required-when` line above each key in `packages/env/.env.example` names its condition.
+A provider module's vendor keys are conditional keys. `pnpm env:setup` accepts them blank while the capability's `<CAP>_PROVIDER` key selects another provider, so a project develops on a local provider, such as `console` or `memory`, with every vendor key blank. The `# @required-when` line above each key in `packages/env/.env.example` names its condition, and so does the Optional column of [the environment reference](../generated/env.md).
 
 `env` only fills blanks at the prompt. A value you already typed is never rewritten, except by `--set KEY=VALUE` or `--from-file <path>`, which answer the prompts on the command line. It refuses to write a file git does not ignore. Production secrets are printed as the commands to run, not run for you.
 
