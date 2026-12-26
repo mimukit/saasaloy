@@ -488,6 +488,11 @@ export function DataTable<TRow extends object>({
                     data-state={selectedId === id ? "selected" : undefined}
                     // The J/K highlight, in the rows' hover tone.
                     data-highlighted={highlight === id ? "" : undefined}
+                    // PageLayout closes the detail panel on a click in the list, and a click
+                    // on this row must switch the panel instead.
+                    data-detail-trigger={
+                      onRowClick === undefined ? undefined : ""
+                    }
                     // Pointer convenience only, and deliberately WITHOUT role or tabIndex.
                     // `role="button"` on a <tr> takes the row out of the table's
                     // accessibility tree: a screen reader in table mode stops seeing the row,
