@@ -5,7 +5,9 @@
   "description": "Typed feature flags with per-tenant overrides, percentage rollouts, kill switches and a flags admin screen.",
   "stage": "scale",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": {
+    "saasaloy": ">=0.10.0"
+  },
   "dependsOn": ["api", "database", "validators", "auth", "admin", "kv"],
   "dependencies": [],
   "removeWarnings": [
@@ -139,6 +141,13 @@
     {
       "path": "files/db/column-classes/feature-flags.ts",
       "target": "@db/column-classes/feature-flags.ts"
+    },
+    {
+      "path": "files/e2e/specs/feature-flags-toggle.spec.ts",
+      "target": "@e2e/specs/feature-flags-toggle.spec.ts",
+      "when": {
+        "installed": ["e2e"]
+      }
     }
   ],
   "scaffolds": [

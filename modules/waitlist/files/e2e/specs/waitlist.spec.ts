@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { expectAccessible } from "../lib/axe.ts";
 import { uniqueEmail } from "../lib/fixtures.ts";
 import { URLS } from "../lib/project.ts";
 
@@ -45,6 +46,7 @@ test.describe("waitlist", { tag: ["@waitlist"] }, () => {
 
     await field.fill(email);
     await expect(field).toHaveValue(email);
+    await expectAccessible(page);
 
     // Watch the POST rather than reading the row back: `apps/api` serves no GET for the
     // waitlist, on purpose, because an endpoint that answers "is this address on the list"

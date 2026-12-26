@@ -115,6 +115,13 @@
       "when": {
         "testing": true
       }
+    },
+    {
+      "path": "files/e2e/specs/storage-upload.spec.ts",
+      "target": "@e2e/specs/storage-upload.spec.ts",
+      "when": {
+        "installed": ["e2e"]
+      }
     }
   ],
   "scaffolds": [

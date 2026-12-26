@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { expectAccessible } from "../lib/axe.ts";
 import { SEED_ADMIN, URLS } from "../lib/project.ts";
 
 // The authenticated flow, driven through the real login form as the seeded superadmin.
@@ -46,5 +47,6 @@ test.describe("admin login", { tag: ["@admin", "@auth"] }, () => {
     await expect(
       page.getByRole("cell", { name: SEED_ADMIN.email })
     ).toBeVisible();
+    await expectAccessible(page);
   });
 });
