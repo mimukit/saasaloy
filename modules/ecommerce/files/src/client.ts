@@ -213,7 +213,8 @@ export interface ShopOrderList {
 export type ShopNext =
   | { kind: "instructions"; instructions: ShopInstructions }
   | { kind: "redirect"; url: string }
-  | { kind: "client"; token: string };
+  | { kind: "client"; token: string }
+  | { kind: "settled" };
 
 /** The answer of checkout and of "Pay again". */
 export interface ShopPlaced {

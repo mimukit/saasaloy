@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkReturnUrl, definePayment, isReviewable } from "./define";
 import { PaymentError } from "./provider";
 import type {
+  CreateResult,
   Payment,
   PaymentChange,
   PaymentEnv,
@@ -693,6 +694,222 @@ describe("error normalization", () => {
     const [row] = [...store.rows.values()];
 
     expect(row?.status).toBe("failed");
+  });
+});
+
+describe("an outcome at create", () => {
+  const settling = (
+    result: CreateResult | (() => Promise<CreateResult>),
+    listeners: PaymentListener[] = []
+  ) =>
+    definePayment({
+      listeners,
+      providers: [
+        provider(
+          "wallet",
+          { wallet: true },
+          {
+            create: () =>
+              typeof result === "function" ? result() : Promise.resolve(result),
+          }
+        ),
+      ],
+    }).create({ PAYMENT_PROVIDER: "wallet" });
+  const moves = () => store.events.map((e) => [e.fromStatus, e.toStatus]);
+  const onlyRow = () => {
+    expect(store.rows.size).toBe(1);
+
+    return [...store.rows.values()][0] as Payment;
+  };
+
+  it("settles at once on the payment's amount, with both events and both listener calls", async () => {
+    const seen: [PaymentStatus | null, PaymentStatus, PaymentStatus][] = [];
+    const { next, payment } = await settling(
+      {
+        kind: "settled",
+        outcome: { providerData: { ledger: "e1" }, status: "successful" },
+        providerData: { source: "wallet" },
+      },
+      [
+        (_env, { from, payment: row, to }) => {
+          seen.push([from, to, row.status]);
+          return Promise.resolve();
+        },
+      ]
+    ).create(order("wallet"));
+
+    expect(next).toStrictEqual({ kind: "settled" });
+    expect(payment.status).toBe("successful");
+    expect(payment.settledAmount).toBe(125_000);
+    expect(payment.settledAt).toBeInstanceOf(Date);
+    expect(payment.providerData).toStrictEqual({
+      ledger: "e1",
+      source: "wallet",
+    });
+    expect(onlyRow()).toStrictEqual(payment);
+    expect(moves()).toStrictEqual([
+      [null, "pending"],
+      ["pending", "successful"],
+    ]);
+    expect(seen).toStrictEqual([
+      [null, "pending", "pending"],
+      ["pending", "successful", "successful"],
+    ]);
+  });
+
+  it("writes the outcome's own settled amount and transaction id", async () => {
+    const { payment } = await settling({
+      kind: "settled",
+      outcome: {
+        settledAmount: 100_000,
+        status: "successful",
+        transactionId: "wal-1",
+        transactionIdNormalized: "WAL-1",
+      },
+    }).create(order("wallet"));
+
+    expect(payment.settledAmount).toBe(100_000);
+    expect(payment.transactionId).toBe("wal-1");
+    expect(payment.transactionIdNormalized).toBe("WAL-1");
+  });
+
+  it("applies an outcome beside any other next step", async () => {
+    const { next, payment } = await settling({
+      kind: "redirect",
+      outcome: { status: "successful" },
+      url: "https://pay.test/receipt",
+    }).create(order("wallet"));
+
+    expect(next).toStrictEqual({
+      kind: "redirect",
+      url: "https://pay.test/receipt",
+    });
+    expect(payment.status).toBe("successful");
+  });
+
+  it("moves the row to failed on a failed outcome, with nothing settled", async () => {
+    const { next, payment } = await settling({
+      kind: "settled",
+      outcome: { status: "failed" },
+    }).create(order("wallet"));
+
+    expect(next).toStrictEqual({ kind: "settled" });
+    expect(payment.status).toBe("failed");
+    expect(payment.settledAmount).toBeNull();
+    expect(payment.settledAt).toBeNull();
+    expect(moves()).toStrictEqual([
+      [null, "pending"],
+      ["pending", "failed"],
+    ]);
+  });
+
+  it("answers conflict when the row already left pending, and the first writer stands", async () => {
+    const client = settling(() => {
+      onlyRow().status = "cancelled";
+      return Promise.resolve({
+        kind: "settled",
+        outcome: { status: "successful" },
+      });
+    });
+
+    await expect(client.create(order("wallet"))).rejects.toMatchObject({
+      code: "conflict",
+      message: expect.stringMatching(/already "cancelled"/),
+    });
+    expect(onlyRow().status).toBe("cancelled");
+    expect(onlyRow().settledAmount).toBeNull();
+    expect(moves()).toStrictEqual([[null, "pending"]]);
+  });
+
+  it("stays settled when a listener throws", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {
+      // The core logs the throw; the test asserts on the row.
+    });
+    const { payment } = await settling(
+      { kind: "settled", outcome: { status: "successful" } },
+      [() => Promise.reject(new Error("listener down"))]
+    ).create(order("wallet"));
+
+    expect(payment.status).toBe("successful");
+    expect(onlyRow().status).toBe("successful");
+    expect(store.events).toHaveLength(2);
+  });
+
+  it("settles two creates as two payments, and closes a repeat of one transaction id", async () => {
+    const plain = settling({
+      kind: "settled",
+      outcome: { status: "successful" },
+    });
+    const first = await plain.create(order("wallet"));
+    const second = await plain.create(order("wallet"));
+
+    expect(first.payment.id).not.toBe(second.payment.id);
+
+    const claiming = settling({
+      kind: "settled",
+      outcome: {
+        status: "successful",
+        transactionId: "WAL-1",
+        transactionIdNormalized: "WAL-1",
+      },
+    });
+    await claiming.create(order("wallet"));
+
+    await expect(claiming.create(order("wallet"))).rejects.toMatchObject({
+      code: "duplicate_transaction",
+    });
+    // Nobody can move the repeat again, so it must not wait in `pending`.
+    expect([...store.rows.values()].map((row) => row.status)).toStrictEqual([
+      "successful",
+      "successful",
+      "successful",
+      "failed",
+    ]);
+    expect(store.events.at(-1)?.note).toBe("already claimed");
+  });
+
+  for (const settledAmount of [-1, 0, 10.5, Number.NaN, null, "125000"]) {
+    it(`refuses a successful outcome that settles ${JSON.stringify(settledAmount)} (${typeof settledAmount})`, async () => {
+      const client = settling({
+        kind: "settled",
+        outcome: {
+          settledAmount: settledAmount as number,
+          status: "successful",
+        },
+      });
+
+      await expect(client.create(order("wallet"))).rejects.toMatchObject({
+        code: "provider_error",
+        message: expect.stringMatching(/settledAmount/),
+      });
+      expect(onlyRow().status).toBe("failed");
+      expect(onlyRow().settledAmount).toBeNull();
+    });
+  }
+
+  it("refuses the settled kind with no outcome, and closes the row", async () => {
+    await expect(
+      settling({ kind: "settled" }).create(order("wallet"))
+    ).rejects.toMatchObject({
+      code: "provider_error",
+      message: expect.stringMatching(/no outcome/),
+    });
+    expect(onlyRow().status).toBe("failed");
+  });
+
+  it("leaves a payment pending when the provider returns no outcome", async () => {
+    const { next, payment } = await settling({
+      kind: "redirect",
+      providerData: { session: "s1" },
+      url: "https://pay.test/x",
+    }).create(order("wallet"));
+
+    expect(next).toStrictEqual({ kind: "redirect", url: "https://pay.test/x" });
+    expect(payment.status).toBe("pending");
+    expect(payment.settledAmount).toBeNull();
+    expect(payment.settledAt).toBeNull();
+    expect(payment.providerData).toStrictEqual({ session: "s1" });
+    expect(moves()).toStrictEqual([[null, "pending"]]);
   });
 });
 

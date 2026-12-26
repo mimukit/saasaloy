@@ -8,9 +8,10 @@ const config = mergeConfig(modules, {
   root: fileURLToPath(new URL("test/contracts", import.meta.url)),
   test: {
     silent: true,
-    // Every case of a `good` group, and in `fault | <suite> | <title>` the case with that title.
+    // Every case of a `good` group, and in `fault | <suite> | <title>`, with or
+    // without a ` | <label>`, the case with that title.
     testNamePattern:
-      /^good \| |^fault \| [^|]+ \| (?<title>.+?)\W+fault: .*\W\k<title>/,
+      /^good \| |^fault \| [^|]+ \| (?<title>.+?)(?: \| [^|]+)?\W+fault: .*\W\k<title>/,
   },
 });
 config.test.include = ["*.vitest.ts"];
