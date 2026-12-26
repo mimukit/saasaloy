@@ -86,3 +86,33 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
 
       - run: pnpm verify:a11y
+
+  # The same axe engine over the signed-in admin (issue #202). `play:up` scaffolds the full
+  # preset, starts Postgres with docker compose, seeds it and starts every dev server. The
+  # script signs in and scans every installed admin page in both themes at two widths.
+  a11y-admin:
+    name: a11y-admin
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm exec playwright install --with-deps chromium
+
+      - run: pnpm play:up
+
+      - run: pnpm verify:a11y:admin
+
+      # A dev server's log is what explains a page that did not load.
+      - name: Print the dev server logs
+        if: failure()
+        run: tail -n 60 .dev/play/*.log

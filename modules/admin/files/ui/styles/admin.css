@@ -116,25 +116,27 @@
      pairs below, value for value, under names of their own: a theme preset sets
      `--destructive` and `--destructive-foreground` with another meaning, and no preset
      sets a `status-*` key, so a status keeps its colour under any preset. The fill
-     tints at 8 % on light and 16 % on dark; the foreground is the text on that tint. */
+     tints at 8 % on light and 16 % on dark; the foreground is the text on that tint,
+     dark enough for 4.5:1 on a selected row, where the tint sits on --accent. */
   --status-ok: oklch(0.696 0.17 162.48);
-  --status-ok-foreground: oklch(0.508 0.118 165.612);
+  --status-ok-foreground: oklch(0.47 0.118 165.612);
   --status-warn: oklch(0.769 0.188 70.08);
-  --status-warn-foreground: oklch(0.555 0.163 48.998);
+  --status-warn-foreground: oklch(0.51 0.163 48.998);
   --status-bad: oklch(0.501 0.178 28.7);
   --status-bad-foreground: oklch(0.505 0.213 27.518);
 
   /* The status pairs the shell primitives read. Each pair is a fill and a text tone:
      `--success` tints a badge or an alert, and `--success-foreground` is the darker
      text on that tint, never a contrast colour for a solid fill. `--destructive-foreground`
-     follows the same rule for `--destructive`. Tailwind's 500 and 700 steps. */
+     follows the same rule for `--destructive`. The fills are
+     Tailwind's 500 step, and the text tones are its 700 step or a little darker. */
   --destructive-foreground: oklch(0.505 0.213 27.518);
   --info: oklch(0.623 0.214 259.815);
   --info-foreground: oklch(0.488 0.243 264.376);
   --success: oklch(0.696 0.17 162.48);
-  --success-foreground: oklch(0.508 0.118 165.612);
+  --success-foreground: oklch(0.47 0.118 165.612);
   --warning: oklch(0.769 0.188 70.08);
-  --warning-foreground: oklch(0.555 0.163 48.998);
+  --warning-foreground: oklch(0.51 0.163 48.998);
 }
 
 .dark {
