@@ -1,10 +1,12 @@
 import { matchesParsed, parseCron } from "./cron";
-import { QueueError } from "./provider";
+import { batchError, QueueError } from "./provider";
 import type {
+  EnqueueItem,
   EnqueueOptions,
   Job,
   JobConfig,
   JobContext,
+  QueueBatchItem,
   QueueEnv,
   QueueProvider,
   Schedule,
@@ -15,7 +17,7 @@ import type {
 // The provider registry, the job and schedule tables, and the `createQueue(env)` factory
 // behind them. This file holds everything that is true of *every* provider — selection,
 // job lookup, payload validation, error normalization, schedule matching — so a provider
-// module only ever ships an `enqueue()`.
+// module only ever ships an `enqueue()`, and an `enqueueBatch()` when its service has one.
 
 export interface QueueConfig {
   providers: QueueProvider[];
@@ -37,6 +39,15 @@ export interface QueueClient {
     payload?: unknown,
     options?: EnqueueOptions
   ): Promise<void>;
+  /**
+   * Hand a list of jobs to the provider, in as few calls as its service allows. Every item
+   * is looked up and validated before the first is sent, so `unknown_job` and `invalid_job`
+   * mean that nothing was sent. An empty list does nothing.
+   *
+   * A batch is not atomic. When a call fails, earlier items stay sent, and the
+   * `QueueError` lists the others in `unsent`: send those again, not the whole list.
+   */
+  enqueueBatch(items: readonly EnqueueItem[]): Promise<void>;
 }
 
 export interface QueueRegistry {
@@ -98,6 +109,53 @@ export function defineQueue(config: QueueConfig): QueueRegistry {
             await provider.enqueue(env, job, parsed, options);
           } catch (error) {
             throw normalize(error, `${provider.name}: enqueue failed`);
+          }
+        },
+        async enqueueBatch(items: readonly EnqueueItem[]): Promise<void> {
+          const batch: QueueBatchItem[] = [];
+          for (const [index, item] of items.entries()) {
+            try {
+              const job = find(item.job);
+              const payload = await parse(job, item.payload);
+              batch.push({ job, options: item.options ?? {}, payload });
+            } catch (error) {
+              const failure = normalize(error, "validation failed");
+              throw batchError(
+                new QueueError(
+                  failure.code,
+                  `Batch item ${index}: ${failure.message}`,
+                  { cause: failure.cause, retryable: failure.retryable }
+                ),
+                0,
+                items.length
+              );
+            }
+          }
+          if (batch.length === 0) {
+            return;
+          }
+
+          if (provider.enqueueBatch) {
+            try {
+              await provider.enqueueBatch(env, batch);
+            } catch (error) {
+              // An error with no `unsent` stays that way: only the provider knows which
+              // items its service took, and a guess here could lose or repeat work.
+              throw normalize(error, `${provider.name}: enqueueBatch failed`);
+            }
+            return;
+          }
+
+          for (const [index, { job, options, payload }] of batch.entries()) {
+            try {
+              await provider.enqueue(env, job, payload, options);
+            } catch (error) {
+              throw batchError(
+                normalize(error, `${provider.name}: enqueue failed`),
+                index,
+                batch.length
+              );
+            }
           }
         },
         provider: provider.name,

@@ -11,10 +11,12 @@ export { defineJob, defineQueue, defineSchedule } from "./define";
 export type { QueueClient, QueueConfig, QueueRegistry } from "./define";
 export { QueueError } from "./provider";
 export type {
+  EnqueueItem,
   EnqueueOptions,
   Job,
   JobConfig,
   JobContext,
+  QueueBatchItem,
   QueueEnv,
   QueueErrorCode,
   QueueErrorOptions,
