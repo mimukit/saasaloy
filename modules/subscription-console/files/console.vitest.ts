@@ -5,6 +5,7 @@
 // port exists precisely so the core's rules can be tested without an ORM.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { noRenewals } from "../renewal.fake";
 import { consoleSubscription } from "./console";
 import {
   applyEvent,
@@ -21,6 +22,7 @@ import type {
   SubscriptionInput,
   SubscriptionPatch,
 } from "../index";
+import { defineSubscription } from "../define";
 import { SubscriptionError } from "../provider";
 
 // The barrel reads every installed provider, and a vendor's can import what only a Worker
@@ -39,6 +41,7 @@ function fakeStore(): SubscriptionStore & { rows: Subscription[] } {
   const rows: Subscription[] = [];
 
   const store: SubscriptionStore & { rows: Subscription[] } = {
+    ...noRenewals,
     transaction(body) {
       return body(store);
     },
@@ -108,6 +111,16 @@ async function deliver(
     await applyEvent(store, event);
   }
 }
+
+describe("the console provider and renewal", () => {
+  it("leaves the renewal to the payment capability, because it charges nothing", () => {
+    const { create } = defineSubscription({
+      providers: [consoleSubscription()],
+    });
+
+    expect(create(ENV).renewsByPayment).toBe(true);
+  });
+});
 
 describe("subscription-console", () => {
   let store: ReturnType<typeof fakeStore>;

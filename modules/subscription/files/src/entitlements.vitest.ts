@@ -9,6 +9,7 @@
 // the event path would fail these tests rather than passing against a fixture.
 
 import { describe, expect, it, vi } from "vitest";
+import { noRenewals } from "./renewal.fake";
 import { consoleSubscription } from "./providers/console";
 import { memory } from "../../queue/src/providers/memory";
 import { defineQueue } from "../../queue/src/define";
@@ -61,6 +62,7 @@ function fakeStore(seed: Subscription[] = []) {
   const calls = { latest: 0 };
 
   const store: SubscriptionStore = {
+    ...noRenewals,
     transaction(body) {
       return body(store);
     },

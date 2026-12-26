@@ -15,7 +15,8 @@ import app from "../index";
 const database = testDatabase();
 
 const APP = "http://localhost:3001/subscription";
-const PLAN = plans.at(-1)?.id ?? "";
+// A plan this provider may sell: one with `renewal: "payment"` needs `renewsByPayment`.
+const PLAN = plans.findLast((plan) => plan.renewal !== "payment")?.id ?? "";
 
 const at = (step: string) =>
   Promise.resolve({ url: `https://pay.test/${step}` });

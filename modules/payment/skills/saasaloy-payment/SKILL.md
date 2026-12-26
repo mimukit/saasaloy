@@ -9,7 +9,7 @@ description: Runbook for the payment capability, a vendor-blind one-time payment
 
 Callers import `@repo/payment`, call `createPayment(env)`, and never learn which provider took the money.
 
-`payment` is for one-time payments linked to an app record, such as an order. Recurring plans belong to `subscription` (ADR 0045).
+`payment` is for one-time payments linked to an app record, such as an order. Recurring plans belong to `subscription` (ADR 0045). With both installed, `subscription` creates payments of its own to renew a plan with `renewal: "payment"`; they carry `reference_type = "subscription"`, and the `saasaloy-subscription` skill documents them. Do not use that reference type for a payment of yours.
 
 ## The payments table is the source of truth
 

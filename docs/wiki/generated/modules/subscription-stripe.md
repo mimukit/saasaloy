@@ -43,6 +43,7 @@ pnpm install
 ## Files and workspaces it writes
 
 Files:
+- `@subscription/providers/stripe.test.ts`
 - `@subscription/providers/stripe.ts`
 - `@subscription/env/stripe.ts`
 

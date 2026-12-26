@@ -197,10 +197,11 @@ export function withLocalValues(
 }
 
 /**
- * Turn cash on delivery on, the way a project owner does. `payment-manual` switches no
- * method on by itself, and the shop's journey pays with that one.
+ * Turn on the manual methods the journeys pay with, the way a project owner does:
+ * `payment-manual` switches no method on by itself. The shop's journey pays cash on
+ * delivery, and the subscription renewal pays by bKash.
  */
-export function offerCashOnDelivery(source: string): string | undefined {
+export function offerManualMethods(source: string): string | undefined {
   const importAnchor =
     'import { paymentProviders } from "./providers.generated";';
   const listAnchor = "providers: [...paymentProviders]";
@@ -214,8 +215,27 @@ export function offerCashOnDelivery(source: string): string | undefined {
     )
     .replace(
       listAnchor,
-      "providers: [manual({ methods: { cod: {} } }), ...paymentProviders]"
+      'providers: [manual({ methods: { bkash: { account: "01712345678", kind: "personal" }, cod: {} } }), ...paymentProviders]'
     );
+}
+
+/**
+ * Add a plan the subscriber renews by hand, for the renewal journey. Its trial ends inside
+ * the renewal window, so the Renewal card offers the payment at once.
+ */
+export function sellPlanByHand(source: string): string | undefined {
+  const end = source.lastIndexOf("]);");
+  if (!source.includes("definePlans([") || end === -1) {
+    return undefined;
+  }
+  return `${source.slice(0, end)}  {
+    id: "by-hand",
+    name: "By hand",
+    price: { monthly: { amount: 49_900, currency: "BDT" } },
+    renewal: "payment",
+    trialDays: 3,
+  },
+${source.slice(end)}`;
 }
 
 /** The specs in `modules/` that a project with `modules` and `e2e` holds. */
@@ -305,8 +325,16 @@ function main(): void {
   if (modules.includes("payment-manual")) {
     wire(
       "packages/payment/src/index.ts",
-      "turning cash on delivery on",
-      offerCashOnDelivery
+      "turning the manual payment methods on",
+      offerManualMethods
+    );
+  }
+
+  if (modules.includes("subscription")) {
+    wire(
+      "packages/subscription/src/plans.ts",
+      "adding a plan the subscriber renews by hand",
+      sellPlanByHand
     );
   }
 

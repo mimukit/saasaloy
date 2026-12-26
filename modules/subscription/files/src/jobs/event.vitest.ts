@@ -2,6 +2,7 @@
 // date revival a queue message needs, and the replay guarantee the whole design rests on.
 
 import { describe, expect, it } from "vitest";
+import { noRenewals } from "../renewal.fake";
 import type {
   BillableSubject,
   Subscription,
@@ -46,6 +47,7 @@ function fakeStore() {
   const calls = { record: 0, upsert: 0 };
 
   const store: SubscriptionStore = {
+    ...noRenewals,
     transaction(body) {
       return body(store);
     },

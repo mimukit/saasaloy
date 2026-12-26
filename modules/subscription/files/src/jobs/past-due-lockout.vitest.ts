@@ -6,6 +6,7 @@
 // function and the job is a four-line wrapper around it.
 
 import { describe, expect, it } from "vitest";
+import { noRenewals } from "../renewal.fake";
 import { config } from "@repo/config";
 import { setSubscriptionNotifier } from "../notify";
 import type {
@@ -62,6 +63,12 @@ function fakeStore(seed: Subscription[] = []) {
   };
 
   const store: SubscriptionStore = {
+    ...noRenewals,
+    lockSubscription(by) {
+      return Promise.resolve(
+        rows.find((candidate) => "id" in by && candidate.id === by.id)
+      );
+    },
     transaction(body) {
       return body(store);
     },

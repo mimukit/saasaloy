@@ -8,6 +8,7 @@
 // logs the commit, so a test can see whether an email went out before or after it.
 
 import { describe, expect, it } from "vitest";
+import { noRenewals } from "./renewal.fake";
 import { setSubscriptionNotifier } from "./notify";
 import type { SubscriptionNotification, SubscriptionRecipient } from "./notify";
 import type {
@@ -55,6 +56,7 @@ function fakeStore(seed: Subscription[] = []) {
   };
 
   const store: SubscriptionStore = {
+    ...noRenewals,
     async transaction(body) {
       const result = await body(store);
       timeline.push("commit");

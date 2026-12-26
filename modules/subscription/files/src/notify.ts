@@ -1,6 +1,6 @@
 import type { BillableSubject, Subscription } from "./provider";
 
-// How the capability sends the three subscription emails, and the indirection that keeps the
+// How the capability sends the four subscription emails, and the indirection that keeps the
 // core free of `@repo/email`. The sibling of `./store.ts` and `./enqueue.ts`.
 //
 // `packages/subscription` has zero npm runtime dependencies and does not import another
@@ -15,14 +15,16 @@ import type { BillableSubject, Subscription } from "./provider";
 // webhook redelivery, and would send nothing at all when the failure arrives while nobody
 // is signed in — which is the normal case for a dunning email.
 
-/** Which of the three subscription emails is owed. */
+/** Which of the four subscription emails is owed. */
 export type SubscriptionNotificationKind =
   /** Three days before a trial converts, once per subscription. */
   | "trial.ending"
   /** A charge was refused. Sent on every distinct failure event, not once per row. */
   | "payment.failed"
   /** The lockout job just set `lockedAt`, so the subject is back on the default plan. */
-  | "account.locked";
+  | "account.locked"
+  /** A payment-renewed period ended unpaid. Nothing was charged, so nothing was declined. */
+  | "renewal.due";
 
 /** Who a subscription email goes to. `SubscriptionStore.recipientFor` resolves it from the subject. */
 export interface SubscriptionRecipient {
@@ -40,7 +42,7 @@ export interface SubscriptionNotification {
   subscription: Subscription;
 }
 
-/** What `apps/api` implements over `createEmail(env)` and the three templates. */
+/** What `apps/api` implements over `createEmail(env)` and the four templates. */
 export type SubscriptionNotifier = (
   notification: SubscriptionNotification
 ) => Promise<void>;
