@@ -37,6 +37,9 @@ import type {
 /** Workers KV rejects `expirationTtl` below this. */
 const MIN_TTL_SECONDS = 60;
 
+/** Workers KV's own value limit. */
+const MAX_VALUE_BYTES = 25 * 1024 * 1024;
+
 /** The binding refuses a `list` with a larger `limit`, so it is capped before the call. */
 const MAX_PAGE_SIZE = 1000;
 
@@ -173,6 +176,8 @@ export function cloudflare(options: CloudflareKvOptions = {}): KvProvider {
         throw normalize(error);
       }
     },
+
+    maxValueBytes: MAX_VALUE_BYTES,
 
     minTtlSeconds: MIN_TTL_SECONDS,
 

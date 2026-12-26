@@ -43,20 +43,35 @@ export interface KvSetOptions {
 }
 
 export interface KvListOptions {
-  /** Only keys starting with this string. Match the prefix `client.key()` produced. */
+  /**
+   * Only keys that start with this literal string. It is compared with the **whole stored
+   * key**, so it includes `KV_KEY_PREFIX`: build it from `client.key()`. The core passes it
+   * through and never puts `KV_KEY_PREFIX` in front, and a provider must not either.
+   *
+   * Omitted, or shorter than `KV_KEY_PREFIX`, it lists at least every key under
+   * `KV_KEY_PREFIX`. Whether it also lists keys outside is up to the provider: a store that
+   * one binding scopes returns its whole namespace, and a store shared with other projects
+   * must stay inside `KV_KEY_PREFIX`.
+   */
   prefix?: string;
   /**
-   * Page-size hint. A provider may not honour it exactly: `kv-memory` and `kv-cloudflare`
-   * cap it at 1000, and `kv-upstash` passes it to `SCAN` as `COUNT`, so a page there can
-   * hold more or fewer keys, or none while `complete` is false. Page until `complete` is
-   * true. Omitted means the provider's own default.
+   * A hint for how much work one page does, as a positive whole number. It is never a
+   * promise: a page can hold more keys, fewer, or none while `complete` is false. A
+   * provider caps a value over its own maximum instead of refusing it. Omitted means the
+   * provider's own default.
    */
   limit?: number;
   /** The `cursor` from the previous page. Omitted means the first page. */
   cursor?: string;
 }
 
+/**
+ * One page. Page until `complete` is true, never until a page comes back empty or short.
+ * A cursor store can return one key on two pages, so collect into a `Set` when a repeat
+ * matters.
+ */
 export interface KvListResult {
+  /** Whole stored keys, `KV_KEY_PREFIX` included, so each one works in `get` unchanged. */
   keys: string[];
   /** Pass back as `cursor` for the next page. Absent when `complete` is true. */
   cursor?: string;
@@ -102,6 +117,14 @@ export interface KvProvider {
    * cannot behave differently on two providers with no signal.
    */
   minTtlSeconds: number;
+  /**
+   * The largest encoded value this provider can take, in UTF-8 bytes, when that is under
+   * the core's 25 MiB. The core refuses a larger one with `too_large` before any call.
+   * Omitted means 25 MiB, and a larger number changes nothing: a provider can lower the
+   * core's limit, never raise it. A store that counts the whole request can still refuse a
+   * value just under this number, and maps that refusal to `too_large` too.
+   */
+  maxValueBytes?: number;
   /** The stored string, or `null` when the key is absent or expired. Never throws for a miss. */
   get(env: KvEnv, key: string): Promise<string | null>;
   set(
@@ -135,7 +158,10 @@ export type KvErrorCode =
   | "invalid_key"
   /** The TTL is below the provider's `minTtlSeconds`, or is not a positive integer. */
   | "invalid_ttl"
-  /** The encoded value is over 25 MiB. Raised by the core, before any provider call. */
+  /**
+   * The encoded value is over the provider's `maxValueBytes`, or over 25 MiB. The core
+   * raises it before any provider call; a provider raises it when its store refuses a size.
+   */
   | "too_large"
   /** The provider itself refused the call for its own quota, not a `consume` refusal. */
   | "rate_limited"

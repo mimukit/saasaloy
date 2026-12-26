@@ -237,6 +237,38 @@ describe("the value size cap", () => {
     assert.equal(writes.length, 0);
   });
 
+  it("holds a provider to the smaller limit it declares", async () => {
+    const { kv, writes } = registry({ maxValueBytes: 10 });
+    const store = kv.create({ KV_PROVIDER: "stub" });
+
+    await store.set("fits", "x".repeat(8));
+    await assert.rejects(
+      () => store.set("over", "x".repeat(9)),
+      (error: unknown) =>
+        error instanceof KvError &&
+        error.code === "too_large" &&
+        /11 bytes, over the "stub" provider's 10-byte limit/.test(error.message)
+    );
+    assert.deepEqual(
+      writes.map((write) => write.key),
+      ["fits"]
+    );
+  });
+
+  it("counts bytes, not characters", async () => {
+    const { kv } = registry({ maxValueBytes: 10 });
+    const store = kv.create({ KV_PROVIDER: "stub" });
+    assert.equal(await codeOf(() => store.set("a", "👋👋👋")), "too_large");
+  });
+
+  it("keeps 25 MiB for a provider that declares more", async () => {
+    const { kv, writes } = registry({ maxValueBytes: MAX_VALUE_BYTES * 2 });
+    const store = kv.create({ KV_PROVIDER: "stub" });
+    const big = "x".repeat(MAX_VALUE_BYTES);
+    assert.equal(await codeOf(() => store.set("a", big)), "too_large");
+    assert.equal(writes.length, 0);
+  });
+
   it("refuses a value that JSON cannot encode", async () => {
     const { kv } = client();
     assert.equal(await codeOf(() => kv.set("a", undefined)), "not_supported");
