@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+import { expectAccessible } from "../lib/axe.ts";
 import { SEED_ADMIN, SEED_MEMBER, URLS } from "../lib/project.ts";
 
 // Full keyboard coverage of the `command` module, kept true as modules land (issue #265).
@@ -257,6 +258,7 @@ test.describe(
       await page.goto(`${URLS.admin}/users`);
       const table = page.getByRole("table");
       await expect(table.locator("tbody tr").nth(1)).toBeVisible();
+      await expectAccessible(page);
 
       const sheetLines = await expectSheetCoversPalette(page);
       expect(
@@ -277,18 +279,22 @@ test.describe(
       await expect.poll(() => highlightedIndex(table)).toBe(0);
 
       // Enter opens the highlighted user's detail panel, and Escape closes it.
-      // The cell that holds an address, read whole: a row's text runs its cells together.
-      const email = await table
+      // The cell that holds the address, or the phone of a phone sign-up, read whole: a row's
+      // text runs its cells together.
+      const contact = await table
         .locator("tbody tr[data-highlighted] td")
         .evaluateAll((cells) =>
           cells
             .map((cell) => (cell.textContent ?? "").trim())
-            .find((text) => /^\S+@\S+$/.test(text))
+            .find((text) => /^(?:\S+@\S+|\+[\d\s-]+)$/.test(text))
         );
-      expect(email, "the highlighted row shows no email").toBeDefined();
+      expect(
+        contact,
+        "the highlighted row shows no email or phone"
+      ).toBeDefined();
       const panel = page
         .getByRole("region")
-        .filter({ hasText: email ?? "" })
+        .filter({ hasText: contact ?? "" })
         .filter({ has: page.getByRole("button", { name: /^Close / }) });
       await page.keyboard.press("Enter");
       await expect(panel).toBeVisible();

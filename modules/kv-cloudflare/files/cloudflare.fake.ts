@@ -1,7 +1,7 @@
 import type { KvEnv, Policy } from "../provider";
 
-// The two bindings behind `cloudflare.contract.vitest.ts`. Repo-only: the descriptor does
-// not list it. The KV half refuses what the platform refuses, with the limits and the
+// The two bindings behind `cloudflare.contract.test.ts`, with a clock the test can move. The
+// same cases run on Miniflare's bindings there too. The KV half refuses what the platform refuses, with the limits and the
 // messages of Miniflare's `workers/kv/namespace.worker`: a TTL under 60 seconds, a `list`
 // limit over 1000 and a value over 25 MiB.
 

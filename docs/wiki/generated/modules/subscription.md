@@ -80,6 +80,8 @@ Files:
 - `@db/column-classes/subscription-renewals.ts`
 - `@db/column-classes/subscription-events.ts`
 - `@db/column-classes/subscriptions.ts`
+- `@e2e/specs/subscription-renewal.spec.ts`
+- `@e2e/specs/subscription-checkout.spec.ts`
 
 ## Patches it applies
 

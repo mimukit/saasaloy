@@ -72,7 +72,12 @@ afterAll(() => {
   payment.providers.splice(payment.providers.indexOf(wallet), 1);
 });
 
-function send(path: string, body?: unknown, cookie?: string) {
+function send(
+  path: string,
+  body?: unknown,
+  cookie?: string,
+  appUrl: string = APP
+) {
   return app.request(
     path,
     {
@@ -88,7 +93,7 @@ function send(path: string, body?: unknown, cookie?: string) {
       ...(workerEnv as object),
       ...database.env,
       PAYMENT_PROVIDER: NAME,
-      SUBSCRIPTION_APP_URL: APP,
+      SUBSCRIPTION_APP_URL: appUrl,
       SUBSCRIPTION_PROVIDER: NAME,
     }
   );
@@ -152,6 +157,14 @@ describe("POST /subscription/renew", () => {
 
     expect(first.next.kind).toBe("instructions");
     await expect(renew(cookie)).resolves.toStrictEqual(first);
+  });
+
+  // The generated `.env` holds `SUBSCRIPTION_APP_URL=`, and a Worker reads that as "".
+  it("falls back to the local page while SUBSCRIPTION_APP_URL is blank", async () => {
+    const cookie = await subscriber("blank");
+    const res = await send("/subscription/renew", RENEW, cookie, "");
+
+    expect(res.status).toBe(200);
   });
 
   it("answers 404 to a caller with no subscription", async () => {

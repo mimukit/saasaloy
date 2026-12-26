@@ -45,6 +45,7 @@ pnpm install
 
 Files:
 - `@email/providers/ses.ts`
+- `@email/providers/ses.contract.test.ts`
 - `@email/providers/ses.test.ts`
 - `@email/env/ses.ts`
 - `@email/env/ses.test.ts`

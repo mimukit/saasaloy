@@ -8,13 +8,15 @@
 // gets, and resolves a shipped file's import against that map. An import the map does not
 // answer falls through to the file on disk.
 //
-// Three imports have no file at all in this repo:
+// Four imports have no file at all in this repo:
 //
 // - `@repo/config`, which a project composes out of the installed sections. It resolves to
 //   `scripts/config-shim.ts`, which composes every module's section.
 // - a generated table (`./providers.generated`), which the CLI writes. It resolves to a
 //   module that exports each table with no rows, which is the file a project gets when no
 //   installed module adds a row.
+// - `./paths.ts` of `@repo/workers-testing`, which names files on disk. It resolves to
+//   `contract-project.ts`, which names the files of a rendered project.
 // - an npm package this repo does not install. That import stays unresolved, so a test that
 //   needs `hono` or `drizzle-orm` belongs in `./project-only.ts`.
 
@@ -231,6 +233,12 @@ export function moduleResolver(): Plugin {
       }
       const from = importer.slice(root.length);
       const target = targetOf.get(from);
+      if (
+        target === "packages/workers-testing/src/index.ts" &&
+        id === "./paths.ts"
+      ) {
+        return join(root, "packages/cli/test/support/contract-project.ts");
+      }
       // The project's answer comes first. `modules/email-ses/files/ses.ts` sits beside a
       // test that lands in `src/env/`, where `./ses` is a different file.
       return target === undefined

@@ -5,16 +5,30 @@
   "description": "A queue provider that runs jobs in-process, with no binding and no env var.",
   "stage": "scale",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": {
+    "saasaloy": ">=0.10.0"
+  },
   "dependsOn": ["queue"],
   "dependencies": [],
   "envVars": {},
   "files": [
-    { "path": "files/memory.ts", "target": "@queue/providers/memory.ts" },
+    {
+      "path": "files/memory.ts",
+      "target": "@queue/providers/memory.ts"
+    },
+    {
+      "path": "files/memory.contract.vitest.ts",
+      "target": "@queue/providers/memory.contract.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
     {
       "path": "files/memory.vitest.ts",
       "target": "@queue/providers/memory.test.ts",
-      "when": { "testing": true }
+      "when": {
+        "testing": true
+      }
     }
   ],
   "entries": [

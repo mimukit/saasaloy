@@ -32,7 +32,7 @@ Write no code that a failing test did not ask for. Run one file while you work (
 | --- | --- | --- |
 | Pure logic: a parser, a price rule, a formatter | A unit test | `<name>.test.ts` beside the file |
 | An api route | A route test with `testDatabase()`, four cases | `apps/api/src/routes/<route>.test.ts` |
-| A provider behind a capability | The capability's contract suite | Not shipped yet, see below |
+| A provider behind a capability | The capability's contract suite | `packages/<capability>/src/testing/contract.ts` |
 | A new table | A seed slice | `packages/db/src/seed/slices/<table>.ts` |
 | A user-visible flow | A Playwright spec | `packages/e2e/specs/<feature>-<journey>.spec.ts`, once `e2e` is installed |
 
@@ -64,7 +64,9 @@ The test database needs the database driver's setup. Read the `saasaloy-database
 
 ### A provider
 
-Each capability with providers (`email`, `sms`, `queue`, `kv`, `storage`, `payment`, `logger`) is to get a contract suite: one shared set of tests that every provider of that capability must pass. The contract suites are not shipped yet. Until they arrive, test a new provider with unit tests on its own mapping: the vendor error codes it turns into the capability's error codes, and the `retryable` flag on each one.
+Seven capabilities ship a contract suite, the cases every provider of that capability passes: `email`, `sms`, `queue`, `kv`, `storage`, `payment` and `logger`. Call it from `packages/<capability>/src/providers/<name>.contract.test.ts`, as in `emailContract("mine", () => mine(), { … })`. A provider that calls its vendor over HTTP also passes `http`, and the suite then sends once from the Workers runtime against a recorded reply. The capability's own skill has the options.
+
+Keep a second file, `<name>.test.ts`, for facts about your vendor alone: its field names, its limits, and the rest of its error codes.
 
 ### A new table
 

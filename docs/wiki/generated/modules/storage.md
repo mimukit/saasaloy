@@ -53,7 +53,7 @@ STORAGE_PROVIDER=memory  uses storage-memory
 
 ## Files and workspaces it writes
 
-- Workspace `packages/storage`, 14 files.
+- Workspace `packages/storage`, 15 files.
   - Alias `@storage` points at `packages/storage/src`.
 Files:
 - `@config/sections/storage.ts`
@@ -62,6 +62,7 @@ Files:
 - `@ui/components/file-drop.tsx`
 - `@ui/lib/file-drop.ts`
 - `@ui/lib/file-drop.test.ts`
+- `@e2e/specs/storage-upload.spec.ts`
 
 ## Patches it applies
 
@@ -69,6 +70,7 @@ Files:
 |---|---|
 | `apps/api/package.json` | `package-json-dependency` |
 | `packages/ui/package.json` | `package-json-dependency` |
+| `packages/storage/package.json` | `package-json-dependency` |
 
 ## Tables it owns
 
@@ -295,6 +297,20 @@ If a new provider would need more than one file and a registration patch, the co
 #### Known gaps
 
 - There is no `saasaloy migrate storage`. Swapping providers copies bytes by hand, and no migration is promised (ADR 0037).
+
+##### Prove it with the contract suite
+
+A project with testing on has `packages/storage/src/testing/contract.ts`, the cases every `storage` provider passes. Call it from a test file beside your provider:
+
+```ts
+// packages/storage/src/providers/mine.contract.test.ts
+import { storageContract } from "../testing/contract";
+import { mine } from "./mine";
+
+storageContract("mine", () => mine());
+```
+
+The third argument is optional. `env` returns the env your provider reads, `signingEnv` the keys it signs links with, and `failures` recorded vendor failures. `openBindings` from `@repo/workers-testing` gives a real local bucket: `cloudflare.contract.test.ts` shows it. With testing off, run `saasaloy testing tests-after` to get the file.
 
 #### Removal
 

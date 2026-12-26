@@ -49,7 +49,10 @@ afterAll(() => {
   subscription.providers.splice(subscription.providers.indexOf(provider), 1);
 });
 
-function send(path: string, options: { body?: unknown; cookie?: string } = {}) {
+function send(
+  path: string,
+  options: { appUrl?: string; body?: unknown; cookie?: string } = {}
+) {
   return app.request(
     path,
     {
@@ -65,7 +68,7 @@ function send(path: string, options: { body?: unknown; cookie?: string } = {}) {
     {
       ...(workerEnv as object),
       ...database.env,
-      SUBSCRIPTION_APP_URL: APP,
+      SUBSCRIPTION_APP_URL: options.appUrl ?? APP,
       SUBSCRIPTION_PROVIDER: "route-test",
     }
   );
@@ -119,6 +122,18 @@ describe("the billing actions", () => {
     await expect(res.json()).resolves.toStrictEqual({
       url: path.replace("/subscription/", "https://pay.test/"),
     });
+  });
+
+  // The generated `.env` holds `SUBSCRIPTION_APP_URL=`, and a Worker reads that as "".
+  it("falls back to the local page while SUBSCRIPTION_APP_URL is blank", async () => {
+    const cookie = await signUp();
+    const res = await send("/subscription/checkout", {
+      appUrl: "",
+      body: CHOICE,
+      cookie,
+    });
+
+    expect(res.status).toBe(200);
   });
 
   it.each([

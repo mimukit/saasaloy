@@ -317,6 +317,20 @@ One file in `src/providers/`, exporting a factory that returns a `QueueProvider`
 
 A provider whose service pushes work back into the Worker ships a second exported factory returning `{ queue?, scheduled? }` and adds it to the `handlers` array in `apps/api/src/worker.ts` with a `worker.handlers` row. That handler must gate on `QUEUE_PROVIDER` and settle every message on every branch. `queue-cloudflare` is the worked binding example and `queue-memory` the local one; the authoring rules are in `.agents/skills/create-provider/`, mode `queue`.
 
+### Prove it with the contract suite
+
+A project with testing on has `packages/queue/src/testing/contract.ts`, the cases every `queue` provider passes. Call it from a test file beside your provider:
+
+```ts
+// packages/queue/src/providers/mine.contract.test.ts
+import { queueContract } from "../testing/contract";
+import { mine } from "./mine";
+
+queueContract("mine", () => mine());
+```
+
+The third argument is optional. `env` returns the env your provider reads. `received` returns the jobs the service has taken, and without it the suite cannot tell a delivered job from a lost one, so it leaves those cases out. `failures` takes recorded vendor failures. `openBindings` from `@repo/workers-testing` gives a real local queue: `cloudflare.contract.test.ts` shows it. With testing off, run `saasaloy testing tests-after` to get the file.
+
 ## Removal
 
 Remove the dependents first. `queue-cloudflare` and `queue-memory` depend on `queue`, and so does `subscription`. `remove queue` refuses while any of them is installed. `--force` overrides the refusal, and it leaves the dependents broken.

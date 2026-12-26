@@ -5,7 +5,9 @@
   "description": "An sms provider on the White Info BD gateway for Bangladeshi numbers; needs a White Info BD account.",
   "stage": "scale",
   "needs": ["vendor-account"],
-  "requires": { "saasaloy": ">=0.13.0" },
+  "requires": {
+    "saasaloy": ">=0.13.0"
+  },
   "dependsOn": ["sms"],
   "dependencies": [],
   "envVars": {
@@ -13,7 +15,10 @@
     "WHITEINFOBD_API_URL": "Base URL of the White Info BD gateway, without a trailing path. Optional: it defaults to https://sms.whiteinfobd.com. Set it to a white-label host the vendor assigned, or to a relay the project owns with a fixed egress IP, because Cloudflare Workers have no fixed outbound IP and the gateway rejects an IP that is not whitelisted with providerCode \"2003\". The provider sends the Bearer key to whatever host this names, so point it only at a host you trust."
   },
   "envRequiredWhen": {
-    "WHITEINFOBD_API_KEY": { "key": "SMS_PROVIDER", "is": "whiteinfobd" }
+    "WHITEINFOBD_API_KEY": {
+      "key": "SMS_PROVIDER",
+      "is": "whiteinfobd"
+    }
   },
   "envServices": {
     "default": ["api"]
@@ -23,6 +28,13 @@
     {
       "path": "files/whiteinfobd.ts",
       "target": "@sms/providers/whiteinfobd.ts"
+    },
+    {
+      "path": "files/whiteinfobd.contract.vitest.ts",
+      "target": "@sms/providers/whiteinfobd.contract.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/whiteinfobd.vitest.ts",

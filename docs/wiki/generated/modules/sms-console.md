@@ -41,6 +41,7 @@ This module declares no environment variables.
 
 Files:
 - `@sms/providers/console.ts`
+- `@sms/providers/console.contract.test.ts`
 
 ## Patches it applies
 

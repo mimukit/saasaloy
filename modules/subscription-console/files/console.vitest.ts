@@ -22,6 +22,7 @@ import type {
   SubscriptionInput,
   SubscriptionPatch,
 } from "../index";
+import { defineSubscription } from "../define";
 import { SubscriptionError } from "../provider";
 
 // The barrel reads every installed provider, and a vendor's can import what only a Worker
@@ -110,6 +111,16 @@ async function deliver(
     await applyEvent(store, event);
   }
 }
+
+describe("the console provider and renewal", () => {
+  it("leaves the renewal to the payment capability, because it charges nothing", () => {
+    const { create } = defineSubscription({
+      providers: [consoleSubscription()],
+    });
+
+    expect(create(ENV).renewsByPayment).toBe(true);
+  });
+});
 
 describe("subscription-console", () => {
   let store: ReturnType<typeof fakeStore>;

@@ -23,6 +23,10 @@ export default defineConfig({
   test: {
     environment: "node",
     exclude: PROJECT_ONLY,
+    // The files a contract suite bundles a provider from. See the file.
+    globalSetup: fileURLToPath(
+      new URL("test/support/contract-project.ts", import.meta.url)
+    ),
     include: ["*/files/**/*.vitest.ts"],
   },
 });

@@ -5,7 +5,9 @@
   "description": "An sms provider on the Khudebarta gateway for Bangladeshi numbers; needs a Khudebarta account.",
   "stage": "scale",
   "needs": ["vendor-account"],
-  "requires": { "saasaloy": ">=0.13.0" },
+  "requires": {
+    "saasaloy": ">=0.13.0"
+  },
   "dependsOn": ["sms"],
   "dependencies": [],
   "envVars": {
@@ -14,8 +16,14 @@
     "KHUDEBARTA_API_URL": "Base URL of the Khudebarta gateway, without a trailing path. Optional: it defaults to https://portal.khudebarta.com:3770, and only an account Khudebarta assigned a different host or port needs to set it. It must use HTTPS. Cloudflare Workers strip a custom port from a plain `http://` subrequest, so an http URL with a port silently lands on port 80 and every send fails against the wrong service. The provider does not check this for you."
   },
   "envRequiredWhen": {
-    "KHUDEBARTA_API_KEY": { "key": "SMS_PROVIDER", "is": "khudebarta" },
-    "KHUDEBARTA_SECRET_KEY": { "key": "SMS_PROVIDER", "is": "khudebarta" }
+    "KHUDEBARTA_API_KEY": {
+      "key": "SMS_PROVIDER",
+      "is": "khudebarta"
+    },
+    "KHUDEBARTA_SECRET_KEY": {
+      "key": "SMS_PROVIDER",
+      "is": "khudebarta"
+    }
   },
   "envServices": {
     "default": ["api"]
@@ -25,6 +33,13 @@
     {
       "path": "files/khudebarta.ts",
       "target": "@sms/providers/khudebarta.ts"
+    },
+    {
+      "path": "files/khudebarta.contract.vitest.ts",
+      "target": "@sms/providers/khudebarta.contract.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/khudebarta.vitest.ts",

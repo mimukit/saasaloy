@@ -76,6 +76,8 @@ Files:
 - `@e2e/specs/admin-banned.spec.ts`
 - `@ui/content/admin-auth.ts` (seed, written once)
 - `@ui/styles/admin.css`
+- `@e2e/specs/admin-login.spec.ts`
+- `@e2e/specs/admin-unauthenticated.spec.ts`
 
 ## Patches it applies
 

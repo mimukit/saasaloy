@@ -525,7 +525,9 @@ async function getJson<Body>(
 ): Promise<Body> {
   let response: Response;
   try {
-    response = await fetch(url, init);
+    // A followed redirect replays the store password, in the form or the query, at the host
+    // it names. Workers refuse `redirect: "error"`, so take the raw 3xx and refuse it below.
+    response = await fetch(url, { ...init, redirect: "manual" });
   } catch (error) {
     throw new PaymentError(
       "provider_error",
@@ -539,7 +541,11 @@ async function getJson<Body>(
     throw new PaymentError(
       "provider_error",
       `sslcommerz answered HTTP ${String(response.status)} to the ${what} request`,
-      { providerCode: `http_${String(response.status)}`, retryable: true }
+      {
+        providerCode: `http_${String(response.status)}`,
+        // The same URL redirects again, so a redirect is a fault to fix, not to retry.
+        retryable: response.status < 300 || response.status >= 400,
+      }
     );
   }
 

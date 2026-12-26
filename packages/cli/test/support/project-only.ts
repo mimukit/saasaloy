@@ -21,5 +21,6 @@ export const PROJECT_ONLY = [
   "ecommerce/files/api/lib/ecommerce/{admin-data,cart,catalog,orders,stock}.vitest.ts",
   "notification/files/api/lib/notify.vitest.ts",
   "payment/files/api/payment-store.vitest.ts",
+  "subscription-stripe/files/stripe.vitest.ts",
   "subscription/files/api/{subscription-renewal,subscription-store}.vitest.ts",
 ];

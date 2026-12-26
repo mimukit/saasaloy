@@ -5,7 +5,9 @@
   "description": "User-owned API keys with their own scopes and rules, for a project with no organizations.",
   "stage": "scale",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": {
+    "saasaloy": ">=0.10.0"
+  },
   "dependsOn": ["api-keys", "auth"],
   "conflictsWith": ["api-keys-organization"],
   "dependencies": [],
@@ -47,7 +49,9 @@
     {
       "path": "files/api/routes/api-keys.vitest.ts",
       "target": "@api/routes/api-keys.test.ts",
-      "when": { "testing": true }
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/db/seed/api-keys.ts",
@@ -60,7 +64,16 @@
     {
       "path": "files/app/routes/api-keys.tsx",
       "target": "@app/routes/api-keys.tsx",
-      "when": { "installed": ["app"] }
+      "when": {
+        "installed": ["app"]
+      }
+    },
+    {
+      "path": "files/e2e/specs/api-keys-journey.spec.ts",
+      "target": "@e2e/specs/api-keys-journey.spec.ts",
+      "when": {
+        "installed": ["e2e"]
+      }
     }
   ],
   "entries": [
@@ -93,7 +106,9 @@
         "name": "KeyRoundIcon",
         "from": "lucide-react"
       },
-      "when": { "installed": ["app"] }
+      "when": {
+        "installed": ["app"]
+      }
     }
   ]
 }

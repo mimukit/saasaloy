@@ -1,4 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { openWorker } from "@repo/workers-testing";
+import type {
+  VendorScript,
+  WorkerModule,
+  WorkerRunner,
+} from "@repo/workers-testing";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { defineKv, definePolicy, MAX_VALUE_BYTES } from "../define";
 import { KvError } from "../provider";
 import type { KvClient } from "../define";
@@ -17,6 +23,9 @@ import type { KvEnv, KvErrorCode, KvProvider } from "../provider";
 // Each case drives the provider through `defineKv`, so it sees what a route sees. Assert
 // only what `provider.ts` promises here: a fact about one vendor (its page size, the exact
 // arguments it sends) belongs in that provider's own test.
+//
+// A provider that calls its store over HTTP passes `http` as well. The suite then reads one key
+// from the real Workers runtime, whose `fetch` refuses options that Node accepts.
 //
 // This file ships only while the project's testing mode is on. Import it from test files.
 
@@ -44,6 +53,15 @@ export interface KvContractSubject {
   env?: KvEnv;
 }
 
+export interface KvHttp {
+  /** The env the provider reads. Nothing in it reaches a real store. */
+  env: KvEnv;
+  /** What the store answers to a read of a key nobody wrote. */
+  absent: VendorScript;
+  /** The provider's file and how to build it, for the read in the Workers runtime. */
+  worker: WorkerModule<KvProvider>;
+}
+
 export interface KvContractOptions<Answer = Error> {
   /**
    * The env the provider reads: its binding, its secrets. Called once for each case, so a
@@ -63,6 +81,7 @@ export interface KvContractOptions<Answer = Error> {
     subject: (answer: Answer) => KvContractSubject;
     recorded: KvVendorFailure<Answer>[];
   };
+  http?: KvHttp;
 }
 
 /** The budgets the limiter cases spend. 60 seconds is a period every provider accepts. */
@@ -355,6 +374,39 @@ export function kvContract<Answer = Error>(
         ).rejects.toMatchObject({ code: "not_supported" });
       });
     });
+
+    const { http } = options;
+    if (http !== undefined) {
+      describe("in the Workers runtime", () => {
+        let runner: WorkerRunner<
+          { env: KvEnv; key: string },
+          { value: string | null }
+        >;
+
+        beforeAll(async () => {
+          runner = await openWorker(
+            http.worker,
+            async (provider, { env, key }) => ({
+              value: await provider.get(env, key),
+            })
+          );
+        }, 60_000);
+
+        afterAll(async () => {
+          await runner?.close();
+        });
+
+        it("reads a key", async () => {
+          const { error, requests, value } = await runner.call(
+            { env: http.env, key: "contract:run:k" },
+            http.absent
+          );
+          expect(error).toBeUndefined();
+          expect(value).toStrictEqual({ value: null });
+          expect(requests.length).toBeGreaterThan(0);
+        });
+      });
+    }
 
     if (failures !== undefined) {
       describe("vendor failures", () => {

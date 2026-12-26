@@ -5,7 +5,9 @@
   "description": "A payment provider on the SSLCOMMERZ hosted checkout for cards and wallets in Bangladesh; needs an SSLCOMMERZ store.",
   "stage": "money",
   "needs": ["vendor-account"],
-  "requires": { "saasaloy": ">=0.13.0" },
+  "requires": {
+    "saasaloy": ">=0.13.0"
+  },
   "dependsOn": ["payment"],
   "dependencies": [],
   "envVars": {
@@ -15,7 +17,10 @@
     "SSLCOMMERZ_MODE": "Which gateway host to use: `sandbox` for https://sandbox.sslcommerz.com or `live` for https://securepay.sslcommerz.com. Optional, and it defaults to `sandbox`, so a deploy that never set it cannot take real money; any other value fails the env check."
   },
   "envRequiredWhen": {
-    "SSLCOMMERZ_STORE_ID": { "key": "PAYMENT_PROVIDER", "is": "sslcommerz" },
+    "SSLCOMMERZ_STORE_ID": {
+      "key": "PAYMENT_PROVIDER",
+      "is": "sslcommerz"
+    },
     "SSLCOMMERZ_STORE_PASSWORD": {
       "key": "PAYMENT_PROVIDER",
       "is": "sslcommerz"
@@ -37,6 +42,13 @@
     {
       "path": "files/sslcommerz.ts",
       "target": "@payment/providers/sslcommerz.ts"
+    },
+    {
+      "path": "files/sslcommerz.contract.vitest.ts",
+      "target": "@payment/providers/sslcommerz.contract.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/sslcommerz.vitest.ts",

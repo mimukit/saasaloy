@@ -1,6 +1,6 @@
 # QA Plan: Renew a subscription through a payment
 
-_Generated 2026-12-26 · against the merge of `3024d3d9` from `main` into the branch · covers issue #216_
+_Generated 2026-12-26 · against the merge of `da1c8a6c` from `main` into the branch · covers issue #216_
 
 ## Summary
 
@@ -147,7 +147,7 @@ rm -rf .dev/scaffold-check && docker rm -fv saasaloy-216-qa
 
 _Checks the agent ran itself. No action needed from the tester; listed here for context and sign-off._
 
-The HTTP attacks on C1 to C8 ran at the first review, before the merge. The merge changed no runtime rule they cover. They ran against a project that the CLI scaffolded from this branch, with `subscription-console`, `payment-manual`, `payment-console` and `queue-memory`, on a Postgres 17 container of its own.
+The 62 HTTP checks behind C1 to C8 ran again on the merged code, and all pass. They ran against a project that the CLI scaffolded from this branch, with `subscription-console`, `payment-manual`, `payment-console` and `queue-memory`, on a Postgres 17 container of its own.
 
 - ✅ C1 · the Renew action → absent 20 days before the end, present 3 days before
 - ✅ C2 · a confirmed manual payment → `period_end` grows by exactly one month
@@ -165,8 +165,12 @@ The HTTP attacks on C1 to C8 ran at the first review, before the merge. The merg
 - ✅ `pnpm gate`, run part by part → lint, typecheck, content, pins, docs and badges exit 0, and so do the module, base, tooling and script tests. Three CLI tests in `apply-run.test.ts` ran past their 5 s limit while the machine was at load 27; the file passes with a 60 s limit, and this branch changes no CLI code
 - ✅ The setup block above and the steps of TC-1.1 to TC-1.3 → run as written after the merge, and each step gives the result it names
 - ✅ Unit tests, shipped as `renewal.test.ts` → 71 pass, and each of six rules broken on purpose fails at least one
+- ✅ `pnpm verify:e2e`, all modules → both subscription journeys pass: `subscription-checkout.spec.ts` and the new `subscription-renewal.spec.ts`, which pays by bKash, confirms as staff, and runs axe on three states
+- ❌ The same run, `detail-panel.spec.ts` "reduced motion fades the panel" → fails here each time. The branch changes nothing in `shell`, `admin` or the e2e library, and the spec passes in CI for #495
+- ✅ `renewsByPayment` → `true` for `subscription-console` and `false` for `subscription-stripe`, each pinned in a test that ships with the provider
+- ✅ A blank `SUBSCRIPTION_APP_URL` → `/subscription/renew` answers 200
 - ✅ Route tests of `/subscription/renew` and `/subscription/renew/submit` → 200, 400, 401, 404 and 409
-- ✅ `pnpm scaffold:check` with the modules above → typecheck, lint, 1331 tests and build pass
+- ✅ `pnpm scaffold:check` with the modules above → typecheck, lint, 1376 tests and build pass
 - ✅ `pnpm scaffold:check` with `subscription-console` and no `payment` → the same
 
 ### Browser checks

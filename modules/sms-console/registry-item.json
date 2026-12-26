@@ -5,7 +5,9 @@
   "description": "An sms provider that logs each message instead of sending it.",
   "stage": "scale",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": {
+    "saasaloy": ">=0.10.0"
+  },
   "dependsOn": ["sms"],
   "dependencies": [],
   "envVars": {},
@@ -14,6 +16,13 @@
       "path": "files/console.ts",
       "target": "@sms/providers/console.ts",
       "untested": "It prints one message, and define.test.ts tests the checks before it."
+    },
+    {
+      "path": "files/console.contract.vitest.ts",
+      "target": "@sms/providers/console.contract.test.ts",
+      "when": {
+        "testing": true
+      }
     }
   ],
   "entries": [

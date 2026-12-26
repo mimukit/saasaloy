@@ -40,13 +40,21 @@ interface SaasaloyConfig {
 export const SPEC_TAGS = [
   "api",
   "admin",
+  "api-keys-user",
   "app",
   "auth",
   "auth-phone",
   "command",
   "ecommerce",
+  "feature-flags",
+  "file-uploads",
   "payment-manual",
+  "queue-memory",
   "sms-console",
+  "storage",
+  "subscription",
+  "subscription-console",
+  "teams",
   "waitlist",
 ] as const;
 

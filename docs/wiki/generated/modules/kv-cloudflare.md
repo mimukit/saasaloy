@@ -41,6 +41,8 @@ This module declares no environment variables.
 
 Files:
 - `@kv/providers/cloudflare.ts`
+- `@kv/providers/cloudflare.contract.test.ts`
+- `@kv/providers/cloudflare.fake.ts`
 - `@kv/providers/cloudflare.test.ts`
 
 ## Patches it applies

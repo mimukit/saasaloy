@@ -5,7 +5,9 @@
   "description": "An email provider on Resend over plain HTTP, with no SDK and no binding; needs a Resend API key and a verified domain.",
   "stage": "mvp",
   "needs": ["vendor-account", "domain"],
-  "requires": { "saasaloy": ">=0.13.0" },
+  "requires": {
+    "saasaloy": ">=0.13.0"
+  },
   "dependsOn": ["email"],
   "dependencies": [],
   "envVars": {
@@ -15,7 +17,10 @@
     "default": ["api"]
   },
   "envRequiredWhen": {
-    "RESEND_API_KEY": { "key": "EMAIL_PROVIDER", "is": "resend" }
+    "RESEND_API_KEY": {
+      "key": "EMAIL_PROVIDER",
+      "is": "resend"
+    }
   },
   "files": [
     {
@@ -25,6 +30,13 @@
     {
       "path": "files/resend.vitest.ts",
       "target": "@email/providers/resend.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
+      "path": "files/resend.contract.vitest.ts",
+      "target": "@email/providers/resend.contract.test.ts",
       "when": {
         "testing": true
       }

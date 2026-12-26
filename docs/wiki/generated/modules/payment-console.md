@@ -41,6 +41,7 @@ This module declares no environment variables.
 
 Files:
 - `@payment/providers/console.ts`
+- `@payment/providers/console.contract.test.ts`
 - `@payment/providers/console.test.ts`
 
 ## Patches it applies

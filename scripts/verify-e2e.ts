@@ -1,15 +1,18 @@
 // Run the `e2e` module's own suite, for real, inside a freshly scaffolded project.
 //
 // Most gates in this repo check a file. This one checks that the thing we ship works: it
-// scaffolds `.dev/playground`, adds the module set the four flows need, writes every
-// service's `.env`, installs, downloads Chromium, and runs `pnpm e2e`. The apps start, a
-// browser signs the seeded admin in, a form submits, and a guarded route refuses an
-// anonymous caller, or the gate is red.
+// scaffolds `.dev/playground`, adds the feature modules and then `e2e`, writes every
+// service's `.env`, installs, downloads Chromium, and runs `pnpm e2e`. The apps start and a
+// browser takes each journey the modules ship, or the gate is red.
+//
+// It adds every module a shipped spec needs, so no spec stays uncollected. `--core` adds the
+// few that the flows of `admin`, `payment` and `waitlist` need, and leaves out
+// `apps/app` and the shop. On a fast box it saves 15 s of 100; a CI runner has fewer cores.
 //
 // NOT part of `deps:verify`, and it must not become part of it. It downloads a browser and
 // takes minutes, so the repo's standing green gate cannot depend on it. Run it by hand,
-// `pnpm verify:e2e`, when the module, the base template or Playwright moves. CI runs it in
-// `.github/workflows/e2e.yml` on a path filter.
+// `pnpm verify:e2e`, when a journey, the base template or Playwright moves. CI runs `--core` in
+// `.github/workflows/e2e.yml` on a path filter, and the whole set every night in `modules.yml`.
 //
 // The database is Postgres, the only one Saasaloy supports. Locally `db:setup` starts the
 // project's own container through `compose.yaml`, so it needs a Docker daemon. To use a server you already run, set
@@ -23,7 +26,7 @@
 // `pnpm typecheck` checks it via tsconfig.scripts.json.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import process from "node:process";
 
@@ -32,17 +35,41 @@ const playground = join(root, ".dev/playground");
 const report = join(playground, "packages/e2e/playwright-report/index.html");
 
 /**
- * The modules a full run needs, in order: the database driver first, so `database`
- * resolves to it rather than stopping to ask, then every shipped flow's tag, plus the
- * suite itself.
+ * What `--core` adds, in order: the database driver first, so `database` resolves to it
+ * rather than stopping to ask. `e2e` comes after either set, so its `add` writes the specs
+ * the other modules ship.
  */
-export const MODULES = [
+export const CORE_MODULES = [
   "database-postgres",
   "auth",
   "admin",
   "waitlist",
   "payment-console",
-  "e2e",
+] as const;
+
+/**
+ * Every module a shipped spec names in a tag, on the local providers.
+ * `verify-e2e.test.ts` holds this list to the specs.
+ */
+export const JOURNEY_MODULES = [
+  ...CORE_MODULES,
+  "api-keys",
+  "api-keys-user",
+  "app",
+  "auth-phone",
+  "command",
+  "ecommerce",
+  "email-console",
+  "feature-flags",
+  "file-uploads",
+  "kv-memory",
+  "payment-manual",
+  "queue-memory",
+  "sms-console",
+  "storage-memory",
+  "subscription",
+  "subscription-console",
+  "teams",
 ] as const;
 
 function fail(message: string, ...detail: string[]): never {
@@ -75,11 +102,12 @@ function run(
   }
 }
 
-/** The error for any argument: this command takes none, so one is a typo, not a request. */
+/** The error for an argument other than `--core`: it is a typo, not a request. */
 export function argumentError(argv: readonly string[]): string | undefined {
-  return argv.length === 0
+  const unknown = argv.filter((arg) => arg !== "--core");
+  return unknown.length === 0
     ? undefined
-    : `unknown argument(s) ${argv.join(", ")}. This command takes none.`;
+    : `unknown argument(s) ${unknown.join(", ")}. This command takes --core only.`;
 }
 
 /** `E2E_DATABASE_SERVER`, or the project's own container when it is unset or empty. */
@@ -136,9 +164,107 @@ export function withDatabaseUrl(source: string, url: string): string {
     : `${source.replace(/\n*$/, "\n")}DATABASE_URL=${url}\n`;
 }
 
-/** Name `payment-console` as the payment provider: the example leaves the key blank. */
-export function withPaymentProvider(source: string): string {
-  return source.replace(/^PAYMENT_PROVIDER=.*$/m, "PAYMENT_PROVIDER=console");
+/**
+ * The keys the example leaves blank that a journey reads: the local provider of each
+ * capability, and the api's origin, where the browser sends a file under `storage-memory`.
+ */
+const LOCAL_VALUES = {
+  EMAIL_PROVIDER: "console",
+  KV_PROVIDER: "memory",
+  PAYMENT_PROVIDER: "console",
+  QUEUE_PROVIDER: "memory",
+  SMS_PROVIDER: "console",
+  STORAGE_PROVIDER: "memory",
+  STORAGE_PROXY_URL: "http://localhost:4000",
+  SUBSCRIPTION_PROVIDER: "console",
+};
+
+/** Fill each blank local key an env file names. `payment-manual` takes the shop's orders. */
+export function withLocalValues(
+  source: string,
+  modules: readonly string[]
+): string {
+  const values: Record<string, string> = {
+    ...LOCAL_VALUES,
+    ...(modules.includes("payment-manual")
+      ? { PAYMENT_PROVIDER: "console,manual" }
+      : {}),
+  };
+  return source.replaceAll(
+    /^(?<key>[A-Z_]+)=$/gm,
+    (line, key: string) => `${key}=${values[key] ?? ""}`
+  );
+}
+
+/**
+ * Turn on the manual methods the journeys pay with, the way a project owner does:
+ * `payment-manual` switches no method on by itself. The shop's journey pays cash on
+ * delivery, and the subscription renewal pays by bKash.
+ */
+export function offerManualMethods(source: string): string | undefined {
+  const importAnchor =
+    'import { paymentProviders } from "./providers.generated";';
+  const listAnchor = "providers: [...paymentProviders]";
+  if (!source.includes(importAnchor) || !source.includes(listAnchor)) {
+    return undefined;
+  }
+  return source
+    .replace(
+      importAnchor,
+      `import { manual } from "./providers/manual";\n${importAnchor}`
+    )
+    .replace(
+      listAnchor,
+      'providers: [manual({ methods: { bkash: { account: "01712345678", kind: "personal" }, cod: {} } }), ...paymentProviders]'
+    );
+}
+
+/**
+ * Add a plan the subscriber renews by hand, for the renewal journey. Its trial ends inside
+ * the renewal window, so the Renewal card offers the payment at once.
+ */
+export function sellPlanByHand(source: string): string | undefined {
+  const end = source.lastIndexOf("]);");
+  if (!source.includes("definePlans([") || end === -1) {
+    return undefined;
+  }
+  return `${source.slice(0, end)}  {
+    id: "by-hand",
+    name: "By hand",
+    price: { monthly: { amount: 49_900, currency: "BDT" } },
+    renewal: "payment",
+    trialDays: 3,
+  },
+${source.slice(end)}`;
+}
+
+/** The specs in `modules/` that a project with `modules` and `e2e` holds. */
+export function expectedSpecs(modules: readonly string[]): string[] {
+  return ["e2e", ...modules].flatMap((name) => {
+    const folder = name === "e2e" ? "files/specs" : "files/e2e/specs";
+    const dir = join(root, "modules", name, folder);
+    return existsSync(dir)
+      ? readdirSync(dir).filter((file) => file.endsWith(".spec.ts"))
+      : [];
+  });
+}
+
+/** Rewrite one file of the playground, or stop when its anchors are gone. */
+function wire(
+  path: string,
+  what: string,
+  change: (source: string) => string | undefined
+): void {
+  step(what);
+  const file = join(playground, path);
+  const changed = change(readFileSync(file, "utf-8"));
+  if (changed === undefined) {
+    fail(
+      `could not finish: ${what}`,
+      `An anchor is missing from ${file}. The file changed shape; update this script.`
+    );
+  }
+  writeFileSync(file, changed);
 }
 
 function main(): void {
@@ -165,29 +291,52 @@ function main(): void {
     run("git", ["switch", "-c", "verify-e2e"], "git switch", playground);
   }
 
-  // One module per call, through the shim `play:init` copied in: it points the CLI at THIS
-  // worktree's `modules/` rather than the published registry, which is the only way an
-  // unreleased module gets tested.
-  for (const name of MODULES) {
-    step(`adding ${name}`);
+  // Through the shim `play:init` copied in: it points the CLI at THIS worktree's `modules/`
+  // rather than the published registry, which is the only way an unreleased module gets
+  // tested. `e2e` goes last on its own, because its `add` has to write every spec the
+  // modules before it hold back.
+  const modules: readonly string[] = process.argv.includes("--core")
+    ? CORE_MODULES
+    : JOURNEY_MODULES;
+  for (const names of [modules, ["e2e"]]) {
+    step(`adding ${names.join(", ")}`);
     run(
       "./saasaloy",
-      ["add", name, "--yes"],
-      `saasaloy add ${name}`,
+      ["add", ...names, "--yes"],
+      `saasaloy add ${names.join(" ")}`,
       playground
     );
   }
+  const written = new Set(
+    readdirSync(join(playground, "packages/e2e/specs")).filter((file) =>
+      file.endsWith(".spec.ts")
+    )
+  );
+  const missing = expectedSpecs(modules).filter((file) => !written.has(file));
+  if (missing.length > 0) {
+    fail("`add e2e` did not write every spec", ...missing);
+  }
 
-  step("placing the waitlist form on the landing page");
-  const page = join(playground, "apps/web/src/pages/index.astro");
-  const placed = placeWaitlistForm(readFileSync(page, "utf-8"));
-  if (placed === undefined) {
-    fail(
-      "could not place the waitlist form",
-      `An anchor is missing from ${page}. The base template's index.astro changed shape; update this script.`
+  wire(
+    "apps/web/src/pages/index.astro",
+    "placing the waitlist form on the landing page",
+    placeWaitlistForm
+  );
+  if (modules.includes("payment-manual")) {
+    wire(
+      "packages/payment/src/index.ts",
+      "turning the manual payment methods on",
+      offerManualMethods
     );
   }
-  writeFileSync(page, placed);
+
+  if (modules.includes("subscription")) {
+    wire(
+      "packages/subscription/src/plans.ts",
+      "adding a plan the subscriber renews by hand",
+      sellPlanByHand
+    );
+  }
 
   // `saasaloy env` would prompt for every key; the local defaults in the example are what a
   // development run needs, so copy them, the way the a11y job does.
@@ -199,8 +348,9 @@ function main(): void {
   );
   writeFileSync(
     values,
-    withPaymentProvider(
-      withDatabaseUrl(example, databaseServer(process.env.E2E_DATABASE_SERVER))
+    withLocalValues(
+      withDatabaseUrl(example, databaseServer(process.env.E2E_DATABASE_SERVER)),
+      modules
     )
   );
   // `--no-frozen-lockfile`, because pnpm freezes the lockfile by default when `CI` is set. The

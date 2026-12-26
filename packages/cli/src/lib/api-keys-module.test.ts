@@ -222,6 +222,11 @@ describe("the api-keys-user owner", () => {
         target: "@app/routes/api-keys.tsx",
         when: { installed: ["app"] },
       },
+      {
+        path: "files/e2e/specs/api-keys-journey.spec.ts",
+        target: "@e2e/specs/api-keys-journey.spec.ts",
+        when: { installed: ["e2e"] },
+      },
     ]);
   });
 

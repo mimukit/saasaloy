@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { adminAuth } from "../../ui/src/content/admin-auth.ts";
+import { expectAccessible } from "../lib/axe.ts";
 import { SEED_ADMIN, URLS } from "../lib/project.ts";
 
 // The admin sign-in screen's own words for a banned account. The seed bans no admin, so the
@@ -27,5 +28,6 @@ test.describe("banned admin", { tag: ["@admin", "@auth"] }, () => {
 
     await expect(page.getByText(adminAuth.errors.banned)).toBeVisible();
     await expect(page.getByText("Contact support.")).toBeHidden();
+    await expectAccessible(page);
   });
 });

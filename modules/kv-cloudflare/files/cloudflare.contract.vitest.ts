@@ -1,4 +1,13 @@
-import { afterEach, beforeEach, describe, vi } from "vitest";
+import { openBindings } from "@repo/workers-testing";
+import type { Bindings } from "@repo/workers-testing";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  vi,
+} from "vitest";
 import { CONTRACT_POLICIES, kvContract } from "../testing/contract";
 import { cloudflare } from "./cloudflare";
 import { envFake, failingEnv } from "./cloudflare.fake";
@@ -62,4 +71,29 @@ describe("the cloudflare kv provider", () => {
       }),
     },
   });
+});
+
+// The same cases on Miniflare's own KV and rate limiter. They have no clock to move, so the
+// cases that wait for a 60-second TTL or window run above only.
+describe("the cloudflare kv provider on local bindings", () => {
+  let bindings: Bindings;
+
+  beforeAll(async () => {
+    bindings = await openBindings({
+      kv_namespaces: [{ binding: "KV", id: "contract" }],
+      ratelimits: CONTRACT_POLICIES.map(
+        ({ limit, name, periodSeconds }, index) => ({
+          name: `RL_${name.toUpperCase()}`,
+          namespace_id: String(index + 1),
+          simple: { limit, period: periodSeconds },
+        })
+      ),
+    });
+  }, 60_000);
+
+  afterAll(async () => {
+    await bindings?.close();
+  });
+
+  kvContract("cloudflare", () => cloudflare(), { env: () => bindings.env });
 });
