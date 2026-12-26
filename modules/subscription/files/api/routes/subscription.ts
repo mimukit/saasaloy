@@ -486,9 +486,12 @@ function requireUrl(
   return url.toString();
 }
 
-/** The project's subscription page. Same default as `apps/api/src/subscription-store.ts`. */
+/**
+ * The project's subscription page. Same default as `apps/api/src/subscription-store.ts`.
+ * `||`, because a Worker reads a blank `SUBSCRIPTION_APP_URL=` line as an empty string.
+ */
 function subscriptionAppUrl(c: SubscriptionContext): string {
-  return c.env.SUBSCRIPTION_APP_URL ?? "http://localhost:3001/subscription";
+  return c.env.SUBSCRIPTION_APP_URL || "http://localhost:3001/subscription";
 }
 
 function requireInterval(body: Record<string, unknown>): PlanInterval {

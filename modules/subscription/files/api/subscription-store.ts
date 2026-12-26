@@ -114,7 +114,7 @@ setSubscriptionEnqueuer(async (event) => {
 // still set in a `.env`. The url stays an env var: it names a deployed origin.
 const appName = config.subscription.appName || config.app.name;
 const subscriptionUrl =
-  (env as unknown as { SUBSCRIPTION_APP_URL?: string }).SUBSCRIPTION_APP_URL ??
+  (env as unknown as { SUBSCRIPTION_APP_URL?: string }).SUBSCRIPTION_APP_URL ||
   "http://localhost:3001/subscription";
 
 // And the fourth: how a subscription email is actually sent. `packages/subscription` decides when one
