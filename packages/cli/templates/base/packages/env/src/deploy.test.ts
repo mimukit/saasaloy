@@ -276,7 +276,11 @@ describe("checkProduction", () => {
       loggedIn: loggedOut,
     });
     assert.deepEqual(problems, []);
-    assert.deepEqual(asked, ["web", "deploy", "api"]);
+    // A project's modules add rows, so the expected list comes from the table.
+    assert.deepEqual(
+      asked,
+      SERVICES.map((row) => row.name).filter((name) => name !== "dev-ports")
+    );
   });
 
   it("takes a value the shell exports", async () => {
