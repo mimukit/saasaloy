@@ -476,7 +476,7 @@ import { mine } from "./mine";
 paymentContract("mine", () => mine(), {
   env: () => ({ MINE_SECRET: "test" }),
   http: {
-    accepted: { body: { id: "msg_1" } },
+    accepted: { body: { checkoutUrl: "https://pay.example.com/1" } },
     worker: {
       make: (exports: { mine: typeof mine }) => exports.mine(),
       module: new URL("mine.ts", import.meta.url),
