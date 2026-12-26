@@ -5,7 +5,9 @@
   "description": "File storage in a packages/storage workspace: the provider interface, signed links and an api proxy route.",
   "stage": "scale",
   "needs": [],
-  "requires": { "saasaloy": ">=0.17.0" },
+  "requires": {
+    "saasaloy": ">=0.17.0"
+  },
   "dependsOn": ["api"],
   "dependencies": [],
   "envVars": {
@@ -32,6 +34,16 @@
       "section": "dependencies",
       "name": "react-dropzone",
       "range": "20.2.3"
+    },
+    {
+      "file": "packages/storage/package.json",
+      "kind": "package-json-dependency",
+      "section": "devDependencies",
+      "name": "@repo/workers-testing",
+      "range": "workspace:*",
+      "when": {
+        "testing": true
+      }
     }
   ],
   "tables": [
@@ -179,6 +191,13 @@
         {
           "path": "files/src/env-preset.ts",
           "target": "src/env-preset.ts"
+        },
+        {
+          "path": "files/src/testing/contract.ts",
+          "target": "src/testing/contract.ts",
+          "when": {
+            "testing": true
+          }
         }
       ]
     }

@@ -5,7 +5,9 @@
   "description": "A packages/logger workspace with the provider interface, a level threshold and field redaction.",
   "stage": "validate",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": {
+    "saasaloy": ">=0.10.0"
+  },
   "dependsOn": [],
   "dependencies": [],
   "envVars": {
@@ -75,6 +77,13 @@
         {
           "path": "files/src/env-preset.ts",
           "target": "src/env-preset.ts"
+        },
+        {
+          "path": "files/src/testing/contract.ts",
+          "target": "src/testing/contract.ts",
+          "when": {
+            "testing": true
+          }
         }
       ]
     }

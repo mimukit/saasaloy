@@ -5,7 +5,9 @@
   "description": "An sms provider on the Growaloy gateway for Bangladeshi numbers, with idempotent sends and a delivery status lookup; needs a Growaloy organization.",
   "stage": "scale",
   "needs": ["vendor-account"],
-  "requires": { "saasaloy": ">=0.13.0" },
+  "requires": {
+    "saasaloy": ">=0.13.0"
+  },
   "dependsOn": ["sms"],
   "dependencies": [],
   "envVars": {
@@ -13,7 +15,10 @@
     "GROWALOY_API_URL": "Base URL of the Growaloy API, host only, without a trailing path. Optional: it defaults to https://api.growaloy.com, and the provider appends /v1/messages. Set it only to a test host. The provider sends the Bearer key to whatever host this names, so point it only at a host you trust."
   },
   "envRequiredWhen": {
-    "GROWALOY_API_KEY": { "key": "SMS_PROVIDER", "is": "growaloy" }
+    "GROWALOY_API_KEY": {
+      "key": "SMS_PROVIDER",
+      "is": "growaloy"
+    }
   },
   "envServices": {
     "default": ["api"]
@@ -23,6 +28,13 @@
     {
       "path": "files/growaloy.ts",
       "target": "@sms/providers/growaloy.ts"
+    },
+    {
+      "path": "files/growaloy.contract.vitest.ts",
+      "target": "@sms/providers/growaloy.contract.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/growaloy.vitest.ts",

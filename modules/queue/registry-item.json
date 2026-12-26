@@ -5,7 +5,9 @@
   "description": "Background jobs and schedules in a packages/queue workspace, with a cron matcher and the provider registry.",
   "stage": "scale",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": {
+    "saasaloy": ">=0.10.0"
+  },
   "dependsOn": ["api"],
   "dependencies": [],
   "envVars": {
@@ -21,6 +23,16 @@
       "section": "dependencies",
       "name": "@repo/queue",
       "range": "workspace:*"
+    },
+    {
+      "file": "packages/queue/package.json",
+      "kind": "package-json-dependency",
+      "section": "devDependencies",
+      "name": "@repo/workers-testing",
+      "range": "workspace:*",
+      "when": {
+        "testing": true
+      }
     }
   ],
   "tables": [
@@ -107,6 +119,13 @@
         {
           "path": "files/src/env-preset.ts",
           "target": "src/env-preset.ts"
+        },
+        {
+          "path": "files/src/testing/contract.ts",
+          "target": "src/testing/contract.ts",
+          "when": {
+            "testing": true
+          }
         }
       ]
     }

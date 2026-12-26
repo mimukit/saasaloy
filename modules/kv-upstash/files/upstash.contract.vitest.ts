@@ -1,3 +1,4 @@
+import { liveEnv } from "@repo/workers-testing";
 import { afterEach, beforeEach, describe, vi } from "vitest";
 import { kvContract } from "../testing/contract";
 import type { KvVendorFailure } from "../testing/contract";
@@ -95,6 +96,21 @@ describe("the upstash kv provider", () => {
   });
 
   kvContract("upstash", provider, {
+    http: {
+      // The SDK sends commands of one tick together, and reads one answer for each.
+      absent: ({ url }) => ({
+        body: url.endsWith("/pipeline") ? [{ result: null }] : { result: null },
+      }),
+      env: {
+        KV_KEY_PREFIX: "contract:",
+        UPSTASH_REDIS_REST_TOKEN: "test",
+        UPSTASH_REDIS_REST_URL: "https://contract.upstash.io",
+      },
+      worker: {
+        make: (exports: { upstash: typeof upstash }) => exports.upstash(),
+        module: new URL("upstash.ts", import.meta.url),
+      },
+    },
     advance: (seconds) => {
       vi.setSystemTime(Date.now() + seconds * 1000);
     },
@@ -112,4 +128,12 @@ describe("the upstash kv provider", () => {
       },
     },
   });
+});
+
+// The same cases on a real database, only when the shell that runs the tests names one. Each
+// case writes under a key of its own.
+const live = liveEnv("UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN");
+
+describe.runIf(live !== undefined)("the upstash kv provider, live", () => {
+  kvContract("upstash", () => upstash(), { env: () => ({ ...live }) });
 });

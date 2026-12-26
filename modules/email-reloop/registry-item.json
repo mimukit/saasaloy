@@ -5,7 +5,9 @@
   "description": "An email provider on Reloop, hosted or self-hosted, over plain HTTP with no SDK and no binding; needs a Reloop API key.",
   "stage": "mvp",
   "needs": ["vendor-account", "domain"],
-  "requires": { "saasaloy": ">=0.13.0" },
+  "requires": {
+    "saasaloy": ">=0.13.0"
+  },
   "dependsOn": ["email"],
   "dependencies": [],
   "envVars": {
@@ -17,12 +19,22 @@
   },
   "envOptional": ["RELOOP_API_URL"],
   "envRequiredWhen": {
-    "RELOOP_API_KEY": { "key": "EMAIL_PROVIDER", "is": "reloop" }
+    "RELOOP_API_KEY": {
+      "key": "EMAIL_PROVIDER",
+      "is": "reloop"
+    }
   },
   "files": [
     {
       "path": "files/reloop.ts",
       "target": "@email/providers/reloop.ts"
+    },
+    {
+      "path": "files/reloop.contract.vitest.ts",
+      "target": "@email/providers/reloop.contract.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/reloop.vitest.ts",

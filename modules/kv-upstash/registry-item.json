@@ -5,7 +5,9 @@
   "description": "A kv provider on Upstash Redis over HTTPS; needs an Upstash account and two REST secrets.",
   "stage": "scale",
   "needs": ["vendor-account"],
-  "requires": { "saasaloy": ">=0.13.0" },
+  "requires": {
+    "saasaloy": ">=0.13.0"
+  },
   "dependsOn": ["kv"],
   "dependencies": [],
   "envVars": {
@@ -14,9 +16,18 @@
     "KV_KEY_PREFIX": "Prefix put in front of every key `buildKey` produces (e.g. `staging:` or your project name). Required once KV_PROVIDER=upstash, and it must not be blank: one Redis database is one flat keyspace, so without a prefix `list` would scan every key in it and two environments sharing a database would collide. `createEnv` and `pnpm env:setup` both refuse a blank value."
   },
   "envRequiredWhen": {
-    "UPSTASH_REDIS_REST_URL": { "key": "KV_PROVIDER", "is": "upstash" },
-    "UPSTASH_REDIS_REST_TOKEN": { "key": "KV_PROVIDER", "is": "upstash" },
-    "KV_KEY_PREFIX": { "key": "KV_PROVIDER", "is": "upstash" }
+    "UPSTASH_REDIS_REST_URL": {
+      "key": "KV_PROVIDER",
+      "is": "upstash"
+    },
+    "UPSTASH_REDIS_REST_TOKEN": {
+      "key": "KV_PROVIDER",
+      "is": "upstash"
+    },
+    "KV_KEY_PREFIX": {
+      "key": "KV_PROVIDER",
+      "is": "upstash"
+    }
   },
   "envServices": {
     "default": ["api"]
@@ -59,9 +70,25 @@
       "target": "@kv/providers/upstash.ts"
     },
     {
+      "path": "files/upstash.contract.vitest.ts",
+      "target": "@kv/providers/upstash.contract.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/upstash.fake.ts",
       "target": "@kv/providers/upstash.fake.ts",
-      "when": { "testing": true }
+      "when": {
+        "testing": true
+      }
+    },
+    {
+      "path": "files/upstash.fake.ts",
+      "target": "@kv/providers/upstash.fake.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/upstash.vitest.ts",
