@@ -639,7 +639,8 @@ export const ecommerce = new Hono<{ Bindings: Bindings }>()
   )
 
   // Place the order from the caller's cart and start its payment. Answers `next` from
-  // `payment`: instructions for a manual method, a redirect for a hosted checkout.
+  // `payment`: instructions for a manual method, a redirect for a hosted checkout, or
+  // `settled` when the provider took the money at once.
   .post(
     "/checkout",
     declare({

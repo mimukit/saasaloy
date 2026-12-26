@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { checkReturnUrl, definePayment, isReviewable } from "./define.ts";
 import { PaymentError } from "./provider.ts";
 import type {
+  CreateResult,
   Payment,
   PaymentChange,
   PaymentEnv,
@@ -645,6 +646,211 @@ describe("error normalization", () => {
     await assert.rejects(c.create(order("card")));
     const [row] = [...store.rows.values()];
     assert.equal(row?.status, "failed");
+  });
+});
+
+describe("an outcome at create", () => {
+  const settling = (
+    result: CreateResult | (() => Promise<CreateResult>),
+    listeners: PaymentListener[] = []
+  ) =>
+    definePayment({
+      listeners,
+      providers: [
+        provider(
+          "wallet",
+          { wallet: true },
+          {
+            create: () =>
+              typeof result === "function" ? result() : Promise.resolve(result),
+          }
+        ),
+      ],
+    }).create({ PAYMENT_PROVIDER: "wallet" });
+  const moves = () => store.events.map((e) => [e.fromStatus, e.toStatus]);
+  const onlyRow = () => {
+    assert.equal(store.rows.size, 1);
+    return [...store.rows.values()][0] as Payment;
+  };
+
+  it("settles at once on the payment's amount, with both events and both listener calls", async () => {
+    const seen: [PaymentStatus | null, PaymentStatus, PaymentStatus][] = [];
+    const { next, payment } = await settling(
+      {
+        kind: "settled",
+        outcome: { providerData: { ledger: "e1" }, status: "successful" },
+        providerData: { source: "wallet" },
+      },
+      [
+        (_env, { from, payment: row, to }) => {
+          seen.push([from, to, row.status]);
+          return Promise.resolve();
+        },
+      ]
+    ).create(order("wallet"));
+
+    assert.deepEqual(next, { kind: "settled" });
+    assert.equal(payment.status, "successful");
+    assert.equal(payment.settledAmount, 125_000);
+    assert.ok(payment.settledAt instanceof Date);
+    assert.deepEqual(payment.providerData, { ledger: "e1", source: "wallet" });
+    assert.deepEqual(onlyRow(), payment);
+    assert.deepEqual(moves(), [
+      [null, "pending"],
+      ["pending", "successful"],
+    ]);
+    assert.deepEqual(seen, [
+      [null, "pending", "pending"],
+      ["pending", "successful", "successful"],
+    ]);
+  });
+
+  it("writes the outcome's own settled amount and transaction id", async () => {
+    const { payment } = await settling({
+      kind: "settled",
+      outcome: {
+        settledAmount: 100_000,
+        status: "successful",
+        transactionId: "wal-1",
+        transactionIdNormalized: "WAL-1",
+      },
+    }).create(order("wallet"));
+
+    assert.equal(payment.settledAmount, 100_000);
+    assert.equal(payment.transactionId, "wal-1");
+    assert.equal(payment.transactionIdNormalized, "WAL-1");
+  });
+
+  it("applies an outcome beside any other next step", async () => {
+    const { next, payment } = await settling({
+      kind: "redirect",
+      outcome: { status: "successful" },
+      url: "https://pay.test/receipt",
+    }).create(order("wallet"));
+
+    assert.deepEqual(next, {
+      kind: "redirect",
+      url: "https://pay.test/receipt",
+    });
+    assert.equal(payment.status, "successful");
+  });
+
+  it("moves the row to failed on a failed outcome, with nothing settled", async () => {
+    const { next, payment } = await settling({
+      kind: "settled",
+      outcome: { status: "failed" },
+    }).create(order("wallet"));
+
+    assert.deepEqual(next, { kind: "settled" });
+    assert.equal(payment.status, "failed");
+    assert.equal(payment.settledAmount, null);
+    assert.equal(payment.settledAt, null);
+    assert.deepEqual(moves(), [
+      [null, "pending"],
+      ["pending", "failed"],
+    ]);
+  });
+
+  it("answers conflict when the row already left pending, and the first writer stands", async () => {
+    const client = settling(() => {
+      onlyRow().status = "cancelled";
+      return Promise.resolve({
+        kind: "settled",
+        outcome: { status: "successful" },
+      });
+    });
+
+    await assert.rejects(client.create(order("wallet")), {
+      code: "conflict",
+      message: /already "cancelled"/,
+    });
+    assert.equal(onlyRow().status, "cancelled");
+    assert.equal(onlyRow().settledAmount, null);
+    assert.deepEqual(moves(), [[null, "pending"]]);
+  });
+
+  it("stays settled when a listener throws", async () => {
+    mock.method(console, "error", () => {
+      // The core logs the throw; the test asserts on the row.
+    });
+    const { payment } = await settling(
+      { kind: "settled", outcome: { status: "successful" } },
+      [() => Promise.reject(new Error("listener down"))]
+    ).create(order("wallet"));
+
+    assert.equal(payment.status, "successful");
+    assert.equal(onlyRow().status, "successful");
+    assert.equal(store.events.length, 2);
+  });
+
+  it("settles two creates as two payments, and closes a repeat of one transaction id", async () => {
+    const plain = settling({
+      kind: "settled",
+      outcome: { status: "successful" },
+    });
+    const first = await plain.create(order("wallet"));
+    const second = await plain.create(order("wallet"));
+    assert.notEqual(first.payment.id, second.payment.id);
+
+    const claiming = settling({
+      kind: "settled",
+      outcome: {
+        status: "successful",
+        transactionId: "WAL-1",
+        transactionIdNormalized: "WAL-1",
+      },
+    });
+    await claiming.create(order("wallet"));
+    await assert.rejects(claiming.create(order("wallet")), {
+      code: "duplicate_transaction",
+    });
+    // Nobody can move the repeat again, so it must not wait in `pending`.
+    assert.deepEqual(
+      [...store.rows.values()].map((row) => row.status),
+      ["successful", "successful", "successful", "failed"]
+    );
+    assert.equal(store.events.at(-1)?.note, "already claimed");
+  });
+
+  for (const settledAmount of [-1, 0, 10.5, Number.NaN, null, "125000"]) {
+    it(`refuses a successful outcome that settles ${JSON.stringify(settledAmount)} (${typeof settledAmount})`, async () => {
+      const client = settling({
+        kind: "settled",
+        outcome: {
+          settledAmount: settledAmount as number,
+          status: "successful",
+        },
+      });
+      await assert.rejects(client.create(order("wallet")), {
+        code: "provider_error",
+        message: /settledAmount/,
+      });
+      assert.equal(onlyRow().status, "failed");
+      assert.equal(onlyRow().settledAmount, null);
+    });
+  }
+
+  it("refuses the settled kind with no outcome, and closes the row", async () => {
+    await assert.rejects(
+      settling({ kind: "settled" }).create(order("wallet")),
+      { code: "provider_error", message: /no outcome/ }
+    );
+    assert.equal(onlyRow().status, "failed");
+  });
+
+  it("leaves a payment pending when the provider returns no outcome", async () => {
+    const { next, payment } = await settling({
+      kind: "redirect",
+      providerData: { session: "s1" },
+      url: "https://pay.test/x",
+    }).create(order("wallet"));
+
+    assert.deepEqual(next, { kind: "redirect", url: "https://pay.test/x" });
+    assert.equal(payment.status, "pending");
+    assert.equal(payment.settledAmount, null);
+    assert.equal(payment.settledAt, null);
+    assert.deepEqual(payment.providerData, { session: "s1" });
+    assert.deepEqual(moves(), [[null, "pending"]]);
   });
 });
 
