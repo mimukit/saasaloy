@@ -1,0 +1,18 @@
+{
+  "extends": "@repo/tsconfig/base.json",
+  "compilerOptions": {
+    // These files run in plain Node, never in the app bundle, so they compile without
+    // React Native's and Expo's globals. `expo/types` narrows `process.env`, and that
+    // breaks the Node-only `@repo/env` sources that `scripts/` imports.
+    "types": ["node"],
+    "paths": {
+      "@mobile/*": ["./src/*"]
+    }
+  },
+  "include": [
+    "app.config.ts",
+    "expo-config.generated.ts",
+    "node-ts-resolve.ts",
+    "scripts"
+  ]
+}

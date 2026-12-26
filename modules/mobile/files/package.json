@@ -6,7 +6,7 @@
     "build": "expo export --platform android",
     "clean": "rimraf -g dist .expo \"*.tsbuildinfo\"",
     "dev": "expo start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json"
   },
   "dependencies": {
     "@expo/metro-runtime": "58.0.19",
