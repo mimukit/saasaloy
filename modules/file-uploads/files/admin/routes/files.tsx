@@ -67,6 +67,13 @@ function Files() {
   // question.
   const write = useMutation({
     mutationFn: (input: Write) => send(input),
+    onError: (error, input) => {
+      if (input.kind === "delete") {
+        notify.error("The file was not deleted", {
+          description: error.message,
+        });
+      }
+    },
     onSuccess: (_result, input) => {
       if (input.kind === "delete") {
         notify.success("File deleted");
@@ -89,7 +96,12 @@ function Files() {
       <FileUploads
         files={files.data?.objects ?? []}
         busy={write.isPending}
-        error={write.error?.message ?? null}
+        // A failed delete reports in a toast, because the confirm dialog covers this line.
+        error={
+          write.variables?.kind === "delete"
+            ? null
+            : (write.error?.message ?? null)
+        }
         imageTransforms={files.data?.settings.imageTransforms ?? false}
         publicUploads={files.data?.settings.publicUploads ?? false}
         onUpload={(file, visibility) =>
@@ -97,7 +109,10 @@ function Files() {
           write.mutateAsync({ file, kind: "upload", visibility })
         }
         onDownload={(id) => write.mutate({ id, kind: "download" })}
-        onDelete={(id) => write.mutate({ id, kind: "delete" })}
+        onDelete={(id) =>
+          // Async, so the block's confirm dialog closes once the file is gone.
+          write.mutateAsync({ id, kind: "delete" })
+        }
       />
     </main>
   );

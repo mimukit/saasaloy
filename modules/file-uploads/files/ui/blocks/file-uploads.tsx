@@ -14,6 +14,16 @@ import {
 import { FileDrop } from "@repo/ui/components/file-drop";
 import type { FileDropLabels } from "@repo/ui/components/file-drop";
 import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogPopup,
+  AlertDialogTitle,
+} from "@repo/ui/components/shell/alert-dialog";
+import { Button as ShellButton } from "@repo/ui/components/shell/button";
+import {
   Table,
   TableBody,
   TableCell,
@@ -85,7 +95,12 @@ export interface FileUploadsProps {
   ) => void | Promise<void>;
   /** Ask the app for a signed link and follow it. Private rows only. */
   onDownload: (id: string) => void;
-  onDelete: (id: string) => void;
+  /**
+   * Delete one file, called after the user confirms. Return a promise that settles with
+   * the delete, so the confirm dialog closes on success; a rejection keeps it open, and
+   * the app reports the failure.
+   */
+  onDelete: (id: string) => void | Promise<void>;
   /** Set while a call is in flight, so the controls can refuse a second click. */
   busy?: boolean;
   /** Shown above the list when the last action failed. */
@@ -118,6 +133,9 @@ export function FileUploads({
   const [visibility, setVisibility] = useState<"private" | "public">("private");
   const [picked, setPicked] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
+  // Two states, so the dialog keeps the file's name while its close animation runs.
+  const [deleting, setDeleting] = useState<FileRow | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const locked = busy || sending;
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -140,6 +158,15 @@ export function FileUploads({
       // The app reports the failure through `error`.
     }
     setSending(false);
+  }
+
+  async function confirmDelete(file: FileRow) {
+    try {
+      await onDelete(file.id);
+      setConfirming(false);
+    } catch {
+      // The app reports the failure. The dialog stays open for another try.
+    }
   }
 
   // The file going up shows as started. The api's PUT gives no byte count, so there is
@@ -365,7 +392,8 @@ export function FileUploads({
                         size="sm"
                         disabled={busy}
                         onClick={() => {
-                          onDelete(file.id);
+                          setDeleting(file);
+                          setConfirming(true);
                         }}
                       >
                         Delete
@@ -378,6 +406,42 @@ export function FileUploads({
           )}
         </CardContent>
       </Card>
+
+      <AlertDialog
+        open={confirming}
+        onOpenChange={(next) => {
+          if (!next) {
+            setConfirming(false);
+          }
+        }}
+      >
+        <AlertDialogPopup>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="wrap-anywhere">
+              Delete {deleting?.filename}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              The file is removed from storage and cannot be restored.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<ShellButton variant="ghost" />}>
+              Cancel
+            </AlertDialogClose>
+            <ShellButton
+              variant="destructive"
+              disabled={busy}
+              onClick={() => {
+                if (deleting !== null) {
+                  void confirmDelete(deleting);
+                }
+              }}
+            >
+              Delete file
+            </ShellButton>
+          </AlertDialogFooter>
+        </AlertDialogPopup>
+      </AlertDialog>
     </div>
   );
 }
