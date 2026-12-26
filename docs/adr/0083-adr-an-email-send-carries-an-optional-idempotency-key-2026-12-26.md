@@ -36,7 +36,7 @@ accepted.
 - **An options bag on `send(message, options)`.** Rejected. It changes the signature that every owner-written provider implements, and it splits `email` from `sms`.
 - **Deduplicate in the core for a provider without native support.** Rejected. It needs a store with an atomic claim. The core has no runtime dependency, and an in-memory record ends with the Worker isolate, so it would claim a safety it does not give. A caller that needs at-most-once delivery on `ses` or `cloudflare` records the send in its own database first.
 - **Throw on a key when the provider has no support.** Rejected. A project develops on `console` and sends through `resend`, so the same call has to work under both.
-- **Send the key to Cloudflare as an `X-` header.** Rejected. Cloudflare accepts the header and does not deduplicate on it.
+- **Send the key to Cloudflare as an `X-` header.** Rejected. Cloudflare accepts the header, and its docs name no deduplication on it.
 - **Report Plunk's 409 as a success.** Rejected. Plunk returns no email id and does not compare the bodies, so a reused key for a new message would look sent and never go out.
 - **A new `EmailErrorCode` such as `duplicate`.** Rejected for the reason in point 4.
 
@@ -44,6 +44,7 @@ accepted.
 
 - **A caller that can retry passes a key made from the event**, such as `order-<id>-shipped`, with the same content each time. A key of up to 255 printable ASCII characters works under every provider.
 - **A retry under `plunk` ends in an error even when the first message went out.** The error text names the status of the first request, so the caller or a log reader can tell.
+- **A Plunk 5xx can end without a delivery.** Plunk keeps the key after its own 5xx, so the retry with that key gets a 409 that is not retryable, and Plunk cannot say whether the first message went out. The 5xx stays `retryable: true`, because a proxy in front of Plunk can also answer 502 or 503 before Plunk claims the key. A caller that prefers a duplicate to a lost message sends again with a new key.
 - **No shipped caller passes a key yet.** The password reset mail and the subscription mails send as before.
 
 ## References
