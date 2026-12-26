@@ -1399,7 +1399,9 @@ function Payments() {
               }}
             />
 
+            {/* Keyed, so a typed reason or amount never moves to another payment. */}
             <RejectDialog
+              key={`reject-${selected.id}`}
               payment={selected}
               open={dialog === "reject"}
               pending={review.isPending}
@@ -1418,6 +1420,7 @@ function Payments() {
             />
 
             <RefundDialog
+              key={`refund-${selected.id}`}
               payment={selected}
               open={dialog === "refund"}
               pending={refund.isPending}
