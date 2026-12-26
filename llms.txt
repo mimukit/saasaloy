@@ -44,7 +44,7 @@ No env file is needed. A missing `packages/env/.env` reads as empty, so every ke
 - `docs/product-brief.md`: the ten landing answers (Name, Language, Audience, Problem, Current alternative, Differentiator, Proof, Tone, Pricing, Where "sign up" goes). It is complete when all ten are filled and none is tagged `weak:`. The owner settles each thin answer at the read-back, and an accepted one is tagged `weak-accepted:` and counts as filled. With an incomplete brief the build stops before the first module and lists the gaps under `## Blocked` in `docs/build-log.md`.
 - `docs/product-design.md` holds the approved design values and image references. `docs/product-approvals.json` records both approvals.
 - `docs/product-spec.md`: the modules the owner approved, each with its reason (no module is fixed, and the landing page alone is a valid MVP), one table for each entity (its fields, who may see it, its actions and its screens) in the owner's order, the wishes that are not in this build, and the steps left for the owner. The build makes each entity with one commit, with no limit on their number.
-- Every CLI command runs with no terminal. A command that would prompt exits 2 and names the flag that answers it. `--json` prints one JSON document with `schemaVersion: 1`.
+- Every CLI command runs with no terminal. A command that would prompt exits 2 and names the flag that answers it. `--json` prints one JSON document on stdout, and the human text goes to stderr, so do not merge the two streams. Each document has a `schemaVersion`: `3` for `add --dry-run`, `1` for `list`, `doctor`, `outdated`, `env --check` and `skill`.
 - Never invent a price, a proof, a customer name or a URL. The brief holds only what the owner said.
 
 ## What the build leaves
