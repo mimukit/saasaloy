@@ -83,6 +83,13 @@
       "target": "@api/routes/storage.ts"
     },
     {
+      "path": "files/api/routes/storage.vitest.ts",
+      "target": "@api/routes/storage.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/ui/components/file-drop.tsx",
       "target": "@ui/components/file-drop.tsx"
     },

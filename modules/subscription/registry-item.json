@@ -147,6 +147,13 @@
       "target": "@api/routes/subscription.ts"
     },
     {
+      "path": "files/api/routes/subscription-actions.vitest.ts",
+      "target": "@api/routes/subscription-actions.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/api/subscription-store.ts",
       "target": "@api/subscription-store.ts"
     },

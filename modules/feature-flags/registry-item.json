@@ -83,6 +83,13 @@
       "target": "@api/routes/feature-flags.ts"
     },
     {
+      "path": "files/api/routes/feature-flags.vitest.ts",
+      "target": "@api/routes/feature-flags.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/api/lib/flags.ts",
       "target": "@api/lib/flags.ts"
     },

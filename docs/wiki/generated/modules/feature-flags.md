@@ -45,6 +45,7 @@ Files:
 - `@config/sections/feature-flags.ts`
 - `@api/audit/feature-flags.ts`
 - `@api/routes/feature-flags.ts`
+- `@api/routes/feature-flags.test.ts`
 - `@api/lib/flags.ts`
 - `@api/middleware/maintenance.ts`
 - `@api/middleware/maintenance.test.ts`

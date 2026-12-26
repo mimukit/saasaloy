@@ -45,6 +45,13 @@
       "target": "@api/routes/mobile.ts"
     },
     {
+      "path": "files/api/routes/mobile.vitest.ts",
+      "target": "@api/routes/mobile.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/src/env-preset.ts",
       "target": "@api/env/mobile.ts"
     },

@@ -56,6 +56,7 @@ SUBSCRIPTION_PROVIDER=stripe  uses subscription-stripe
   - Alias `@subscription` points at `packages/subscription/src`.
 Files:
 - `@api/routes/subscription.ts`
+- `@api/routes/subscription-actions.test.ts`
 - `@api/subscription-store.ts`
 - `@api/subscription-store.test.ts`
 - `@api/routes/subscription.test.ts`

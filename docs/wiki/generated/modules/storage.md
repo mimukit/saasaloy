@@ -58,6 +58,7 @@ STORAGE_PROVIDER=memory  uses storage-memory
 Files:
 - `@config/sections/storage.ts`
 - `@api/routes/storage.ts`
+- `@api/routes/storage.test.ts`
 - `@ui/components/file-drop.tsx`
 - `@ui/lib/file-drop.ts`
 - `@ui/lib/file-drop.test.ts`
