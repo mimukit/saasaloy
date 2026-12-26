@@ -180,7 +180,7 @@ What the key does depends on the provider (ADR 0083, vendor docs read 2026-12-26
 |---|---|---|---|
 | `resend` | Sends nothing and returns the first `messageId` ([docs](https://resend.com/docs/dashboard/emails/idempotency-keys)) | 1 to 256 characters | 24 hours |
 | `reloop` | Sends nothing and returns the first `messageId` ([docs](https://reloop.sh/docs/api/idempotency)) | up to 500 characters | as long as the email log exists |
-| `plunk` | Sends nothing and **throws**: `provider_error`, not retryable, `providerCode: "IDEMPOTENCY_KEY_REUSED"` ([docs](https://docs.useplunk.com/idempotency)) | 1 to 255 printable ASCII characters | 24 hours, or `IDEMPOTENCY_KEY_TTL_HOURS` on a self-hosted Plunk |
+| `plunk` | Sends nothing and **throws**: `provider_error`, not retryable, `providerCode: "IDEMPOTENCY_KEY_REUSED"` ([docs](https://docs.useplunk.com/idempotency)) | 1 to 255 printable ASCII characters | 24 hours, unless a self-hosted Plunk sets another |
 | `cloudflare`, `ses`, `console` | **Ignored. The message goes out again.** | any | none |
 
 - **Make the key from the event**, one key per message. Send the same content with the same key: Resend and Reloop refuse a changed body as `invalid_message`, and Plunk drops it without a comparison.
