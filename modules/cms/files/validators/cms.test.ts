@@ -38,6 +38,17 @@ describe("cmsEntryInput", () => {
   });
 });
 
+describe("the first issue, which the api reports", () => {
+  it("names the empty title of a new, empty entry, not the slug that follows it", () => {
+    const empty = { data: DOC, slug: "", title: "", version: 1 };
+    for (const schema of [cmsEntryInput, cmsDraftInput]) {
+      const [issue] = schema.safeParse(empty).error?.issues ?? [];
+      assert.deepEqual(issue?.path, ["title"]);
+      assert.equal(issue?.message, "Enter a title.");
+    }
+  });
+});
+
 describe("cmsDraftInput", () => {
   it("needs the version the edit started from", () => {
     const body = { title: "Hello", slug: "hello", data: DOC };
