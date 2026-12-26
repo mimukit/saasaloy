@@ -9,15 +9,16 @@ import { bkash } from "./bkash";
 function overMap(exports: { bkash: typeof bkash }) {
   const data = new Map<string, unknown>();
   const store = {
-    get: (key: string) => Promise.resolve(data.get(key) ?? null),
+    get: <T>(key: string) =>
+      Promise.resolve((data.get(key) as T | undefined) ?? null),
     key: ({ namespace, parts }: { namespace: string; parts: string[] }) =>
       [namespace, ...parts].join(":"),
     set: (key: string, value: unknown) => {
       data.set(key, value);
       return Promise.resolve();
     },
-  };
-  return exports.bkash({ store: () => store as unknown as KvClient });
+  } satisfies Pick<KvClient, "get" | "key" | "set">;
+  return exports.bkash({ store: () => store as KvClient });
 }
 
 const GRANTED = {

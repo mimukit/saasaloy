@@ -56,19 +56,24 @@ describe("the provider contract suites", () => {
     assert.ok(providers.length >= 23, `found only ${providers.length}`);
   });
 
-  // oxlint-disable-next-line vitest/prefer-each -- node:test's describe has no .each
-  for (const { capability, name } of providers) {
-    it(`${name} calls ${capability}Contract in a test it ships`, () => {
-      const calls = files.filter(
-        (file) =>
-          file.module === name &&
-          file.target.endsWith(".test.ts") &&
-          file.entry.when?.testing === true &&
-          read(file.source).includes(`${capability}Contract(`)
-      );
-      assert.ok(calls.length > 0, `modules/${name} ships no contract test`);
-    });
-  }
+  it("are called by each provider in a test it ships", () => {
+    const silent = providers.filter(
+      ({ capability, name }) =>
+        !files.some(
+          (file) =>
+            file.module === name &&
+            file.target.endsWith(".test.ts") &&
+            file.entry.when?.testing === true &&
+            read(file.source).includes(`${capability}Contract(`)
+        )
+    );
+    assert.deepEqual(
+      silent.map(
+        ({ capability, name }) => `${name} never calls ${capability}Contract`
+      ),
+      []
+    );
+  });
 
   it("ship only to a project with testing on", () => {
     const ungated = files
