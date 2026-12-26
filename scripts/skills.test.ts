@@ -294,6 +294,13 @@ describe("saasaloy-build runs on a fresh scaffold (plan 0109)", () => {
     assert.match(afterAdd, /pnpm env:setup`, after every `add`/);
   });
 
+  it("has a procedure for an add that exits 3 (#389)", () => {
+    assert.match(build, /#### An add that exits 3/);
+    assert.match(build, /do not run the same `add` again/);
+    assert.match(build, /no base: no render matches the manifest/);
+    assert.match(build, /\*\*`saasaloy add` exits 3\.\*\*/);
+  });
+
   it("makes the first commit at Intake when init skipped it", () => {
     const intake = subsection("Stage: Intake");
     assert.match(intake, /chore\(repo\): initial commit/);

@@ -96,7 +96,7 @@ Read the spec's `## Modules` table. With no spec, derive the table first, as [Wi
 5. **Add the rest in one call per stage**: `saasaloy add <modules...> --yes`. Name the picked driver or provider in the list itself (`database-postgres`, `email-console`, `queue-memory`), and `add` resolves `dependsOn` and the `requiresOneOf` choice from it. Pass `--with <module>` only when `add` exits 2 and names an unmet choice: `add` also exits 2 on a `--with` that answers no open choice.
 6. **Skip an empty stage.** When a stage has no module, run no `add`. Write `- No module: the spec lists none for this stage.` in its section, and commit the log alone as the stage's commit. A spec whose `## Modules` is `None.` builds the landing page only.
 
-After each `add`, run these steps in this order, from the project root:
+After each `add` that exits `0`, run these steps in this order, from the project root. On exit `3`, first follow [An add that exits 3](#an-add-that-exits-3):
 
 1. **Install.** Run `pnpm install --no-frozen-lockfile`. `add` runs no install, and with `CI=1` a plain `pnpm install` refuses the lockfile that `add` changed.
 2. **Wire up.** Read each new module's skill and follow its Wire-up section when it has one. `add` prints which skills need it.
@@ -106,6 +106,18 @@ After each `add`, run these steps in this order, from the project root:
 6. **Seed.** Run `pnpm db:seed`.
 
 A project with no `packages/db` skips steps 3, 4 and 6. Then run [The stage gate](#the-stage-gate).
+
+#### An add that exits 3
+
+Exit `3` means that `add` applied the modules and left conflict markers in at least one file. The lock already lists the modules, so do not run the same `add` again, and do not undo it.
+
+1. **List the files.** `add` prints one `conflict` line for each file. `git grep -lE '^(<{7}|>{7}) '` finds a tracked file you missed.
+2. **Resolve each file** as `saasaloy-update`, "Conflict markers", says: keep the project's change and the new module's change, then delete every marker line.
+3. **Read the reason on the line.** `no base: no render matches the manifest` usually means that the project was renamed after `init`. In `package.json`, `saasaloy.json`, `AGENTS.md` and `apps/web/wrangler.jsonc`, keep the project's new name. For each other line, take the `saasaloy` side and put back an edit the project made on purpose.
+4. **Check the result.** The command of step 1 prints nothing, and `node -e 'JSON.parse(require("fs").readFileSync("saasaloy.json", "utf8"))'` exits `0`. The next `add` refuses with exit `2` while a marker line is left.
+5. **Log each resolved file** in the stage's section, with the side you kept. Then continue with the steps after `add`.
+
+When you cannot keep both changes, write the file and the two sides under `## Blocked`, and stop.
 
 #### Fill a key with no default
 
@@ -223,6 +235,7 @@ Under `autonomy: afk`, `AGENTS.md` "Unattended work" allows schema changes, migr
 
 - **`saasaloy add` exits 2 and names a flag.** The CLI has no terminal to ask on. Pass the flag it names: `--yes`, or `--with <module>` for an unmet `requiresOneOf` choice.
 - **`saasaloy add` exits 2 with "answers no unmet requirement".** A `--with` named a module that is already in the list or already installed. Drop the `--with`.
+- **`saasaloy add` exits 3.** The modules are installed, and a file holds conflict markers. Follow [An add that exits 3](#an-add-that-exits-3).
 - **`saasaloy add` refuses a module that conflicts with an installed one.** Rule 2 above picked two drivers or providers for one capability. Keep the local one.
 - **`pnpm check` fails in a file you did not touch.** Read the error first. A scaffolded file fails only when a module's wire-up step was skipped, so run the module's Wire-up section before you change the file.
 - **The dev server cannot bind its port.** Another process holds it. Stop the process you started; never stop a process you did not start, and never move a port, because the CORS lists name the fixed ports.
