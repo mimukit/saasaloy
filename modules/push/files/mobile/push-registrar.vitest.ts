@@ -218,6 +218,27 @@ describe(createPushRegistrar, () => {
     });
   });
 
+  it("stops a request that takes too long, so it cannot land later", async () => {
+    let stopped = false;
+    const registrar = createPushRegistrar({
+      create: async (_id, _token, signal) => {
+        signal.addEventListener("abort", () => {
+          stopped = true;
+        });
+        await never();
+      },
+      getToken: () => Promise.resolve("token-1"),
+      load: () => Promise.resolve({ id: null, pending: [] }),
+      newId: () => "id-1",
+      remove: () => Promise.resolve(),
+      requestTimeoutMs: 20,
+      save: () => Promise.resolve(),
+    });
+    await registrar.register();
+
+    expect(stopped).toBeTruthy();
+  });
+
   it("does not hold the next user while the permission question is open", async () => {
     const { world } = phone();
     const asked = ["open", "answered"];

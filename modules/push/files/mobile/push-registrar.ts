@@ -21,9 +21,9 @@ export interface PushRegistrarDeps {
   /** A random UUID. It is the only proof the delete asks for. */
   newId: () => string;
   /** `POST /push/devices`. Throws when it fails. */
-  create: (id: string, token: string) => Promise<void>;
+  create: (id: string, token: string, signal: AbortSignal) => Promise<void>;
   /** `DELETE /push/devices/:id`. Throws when the api did not answer. */
-  remove: (id: string) => Promise<void>;
+  remove: (id: string, signal: AbortSignal) => Promise<void>;
   load: () => Promise<PushRegistration>;
   save: (state: PushRegistration) => Promise<void>;
   /** The longest one api call may take. React Native's own fetch has no limit. */
@@ -68,7 +68,7 @@ export function createPushRegistrar(deps: PushRegistrarDeps): PushRegistrar {
   }
 
   async function removePending(id: string): Promise<void> {
-    await inTime(deps.remove(id), requestTimeoutMs);
+    await inTime((signal) => deps.remove(id, signal), requestTimeoutMs);
     await update((from) => ({
       ...from,
       pending: from.pending.filter((other) => other !== id),
@@ -100,8 +100,10 @@ export function createPushRegistrar(deps: PushRegistrarDeps): PushRegistrar {
     if (id === null || isStale()) {
       return;
     }
-    const call = deps.create(id, token);
-    creating = inTime(call, requestTimeoutMs).catch(() => null);
+    creating = inTime(
+      (signal) => deps.create(id, token, signal),
+      requestTimeoutMs
+    ).catch(() => null);
     await creating;
     if (isStale()) {
       // The person signed out while the request was on its way, so the delete may have
@@ -130,7 +132,7 @@ export function createPushRegistrar(deps: PushRegistrarDeps): PushRegistrar {
       // The phone's storage refused the write. The flush below still tries the delete.
     }
     await inTime(
-      flush(),
+      () => flush(),
       deps.releaseTimeoutMs ?? DEFAULT_RELEASE_TIMEOUT_MS
     ).catch(() => null);
   }
@@ -138,15 +140,23 @@ export function createPushRegistrar(deps: PushRegistrarDeps): PushRegistrar {
   return { flush, register, release };
 }
 
-/** `work`, or a rejection when it takes longer than `timeoutMs`. */
-async function inTime<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
+/**
+ * The answer of `work`, or a rejection after `timeoutMs`. The signal then stops the request,
+ * so it cannot reach the api later and take the phone back from the next user.
+ */
+async function inTime<T>(
+  work: (signal: AbortSignal) => Promise<T>,
+  timeoutMs: number
+): Promise<T> {
+  const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      work,
+      work(controller.signal),
       // oxlint-disable-next-line promise/avoid-new -- setTimeout has no promise form in React Native
       new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => {
+          controller.abort();
           reject(new Error(`No answer in ${timeoutMs} ms.`));
         }, timeoutMs);
       }),

@@ -79,11 +79,12 @@ async function load(): Promise<PushRegistration> {
 
 /** This phone's registration. The `push` session extension drives it. */
 export const pushRegistrar = createPushRegistrar({
-  create: async (id, token) => {
+  create: async (id, token, signal) => {
     const platform = Platform.OS === "ios" ? "ios" : "android";
-    const response = await api.push.devices.$post({
-      json: { id, platform, token },
-    });
+    const response = await api.push.devices.$post(
+      { json: { id, platform, token } },
+      { init: { signal } }
+    );
     if (!response.ok) {
       throw new Error(`The api answered ${response.status}.`);
     }
@@ -101,8 +102,11 @@ export const pushRegistrar = createPushRegistrar({
   },
   load,
   newId: randomUUID,
-  remove: async (id) => {
-    const response = await api.push.devices[":id"].$delete({ param: { id } });
+  remove: async (id, signal) => {
+    const response = await api.push.devices[":id"].$delete(
+      { param: { id } },
+      { init: { signal } }
+    );
     if (!response.ok) {
       throw new Error(`The api answered ${response.status}.`);
     }
