@@ -480,6 +480,7 @@ Four properties are load-bearing:
   stops typechecking. Turbo runs `typecheck` across every workspace, so CI catches it.
 - **`apiBaseUrl` is imported from `src/lib/auth.ts`**, not re-read from `import.meta.env`. The
   session cookie is scoped to the api origin, so an api client bound elsewhere would send none.
+- **A unit test may import `@admin/lib/api` and `@admin/lib/auth` with no `.env`.** With `PUBLIC_API_URL` unset, the import passes and the first use of `api`, `auth` or `apiBaseUrl` throws an error that names the key. In the running app, `src/main.tsx` calls `adminEnv()` before it renders, so an unset key stops the app at start with the same error in the console. Keep that call. A test that sends a request stubs every key `src/env.ts` requires first, with `vi.stubEnv("PUBLIC_API_URL", ...)`, then imports the file. A file of your own that calls `adminEnv()` at module scope still fails on import, so call it inside a function.
 - **`init.credentials: "include"`** is why this file exists instead of a one-line `hc()` per call
   site. `fetch` omits cookies cross-origin by default, so without it every request from `:3001`
   arrives anonymous and the api answers 401.

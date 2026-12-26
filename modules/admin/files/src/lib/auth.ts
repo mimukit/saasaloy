@@ -16,13 +16,41 @@ import { config } from "@repo/config";
 /**
  * Origin the SPA calls for both api and auth requests. `apps/api` runs on 4000 in dev.
  *
- * `src/env.ts` validates `PUBLIC_API_URL` and inlines it at build time. There is no
- * fallback: an unset key fails the build naming the key, rather than shipping a bundle
- * that calls http://localhost:4000 from production.
+ * `src/env.ts` validates `PUBLIC_API_URL`, which Vite inlines at build time. There is no
+ * fallback. With the key unset, `src/main.tsx` stops the app at start and names the key.
+ * This file only defers that error to the first use, because a unit test that reaches the
+ * api client imports it, and CI has no `.env`.
  */
-export const apiBaseUrl = adminEnv().PUBLIC_API_URL;
+export const apiBaseUrl = readApiBaseUrl();
 
-export const auth = createAdminClient(apiBaseUrl);
+// Better Auth checks the origin when it builds the client, so an unset key gets no client.
+export const auth =
+  typeof apiBaseUrl === "string"
+    ? createAdminClient(apiBaseUrl)
+    : (apiBaseUrl as ReturnType<typeof createAdminClient>);
+
+/**
+ * Stands in for a value the environment could not give: reading it throws `error`, and so
+ * does putting it in a template string or a `new URL`.
+ */
+function throwsOnUse(error: unknown) {
+  return new Proxy(
+    {},
+    {
+      get() {
+        throw error;
+      },
+    }
+  );
+}
+
+function readApiBaseUrl(): string {
+  try {
+    return adminEnv().PUBLIC_API_URL;
+  } catch (error) {
+    return throwsOnUse(error) as string;
+  }
+}
 
 /** The signed-in session, shaped by better-auth's `admin()` plugin (so `user.role` exists). */
 export type AdminSession = typeof auth.$Infer.Session;
