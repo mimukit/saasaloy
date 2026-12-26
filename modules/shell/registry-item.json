@@ -317,6 +317,10 @@
       "target": "@ui/lib/shell/commands.ts"
     },
     {
+      "path": "files/ui/lib/shell/detail-dismiss.ts",
+      "target": "@ui/lib/shell/detail-dismiss.ts"
+    },
+    {
       "path": "files/ui/lib/shell/destination.ts",
       "target": "@ui/lib/shell/destination.ts"
     },
@@ -379,6 +383,13 @@
     {
       "path": "files/ui/styles/shell.css",
       "target": "@ui/styles/shell.css"
+    },
+    {
+      "path": "files/e2e/specs/detail-panel.spec.ts",
+      "target": "@e2e/specs/detail-panel.spec.ts",
+      "when": {
+        "installed": ["e2e"]
+      }
     }
   ],
   "agent": {
