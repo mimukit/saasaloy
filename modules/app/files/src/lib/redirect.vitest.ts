@@ -1,48 +1,39 @@
-// Tests for ./redirect.ts. This file is NOT in the descriptor's `scaffolds[].files` list,
-// so `add app` never copies it into a user's project; it runs here under
-// `pnpm test:modules`. The destination rule itself is tested in the shell's
+// Tests for ./redirect.ts. The destination rule itself is tested in the shell's
 // destination.test.ts; this file checks the app's auth paths and the call.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import {
   AUTH_PATHS,
   DEFAULT_DESTINATION,
   resolveDestination,
-} from "./redirect.ts";
+} from "./redirect";
 
-describe("AUTH_PATHS", () => {
+describe("the auth paths", () => {
   it("holds the sign-in and sign-up screens", () => {
-    assert.ok(AUTH_PATHS.has("/sign-in"));
-    assert.ok(AUTH_PATHS.has("/sign-up"));
+    expect(AUTH_PATHS.has("/sign-in")).toBeTruthy();
+    expect(AUTH_PATHS.has("/sign-up")).toBeTruthy();
   });
 });
 
-describe("resolveDestination", () => {
+describe(resolveDestination, () => {
   it("returns a path the route tree matches", () => {
-    assert.equal(
-      resolveDestination("/settings?tab=profile", () => true),
+    expect(resolveDestination("/settings?tab=profile", () => true)).toBe(
       "/settings?tab=profile"
     );
   });
 
   it("falls back when the route tree matches nothing", () => {
-    assert.equal(
-      resolveDestination("/nope", () => false),
-      DEFAULT_DESTINATION
-    );
+    expect(resolveDestination("/nope", () => false)).toBe(DEFAULT_DESTINATION);
   });
 
   it("never sends the visitor back to the sign-in screen", () => {
-    assert.equal(
-      resolveDestination("/sign-in", () => true),
+    expect(resolveDestination("/sign-in", () => true)).toBe(
       DEFAULT_DESTINATION
     );
   });
 
   it("never sends the visitor back to the sign-up screen", () => {
-    assert.equal(
-      resolveDestination("/sign-up?redirect=/", () => true),
+    expect(resolveDestination("/sign-up?redirect=/", () => true)).toBe(
       DEFAULT_DESTINATION
     );
   });

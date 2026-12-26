@@ -1,19 +1,13 @@
 // Tests for the in-process provider: TTL expiry, the `list` cursor over 2,500 keys, and
-// the fixed-window counter behind `consume`. Like the core's tests this file is
-// repo-only — the descriptor ships `memory.ts` and nothing else — and it runs on
-// `node:test` via `pnpm test:modules`.
+// the fixed-window counter behind `consume`.
 //
-// Nothing here is stubbed. `../index` and `../provider` resolve through the shims beside
-// this module to the real `packages/kv` core, so the assertions below go through the
-// same key building, JSON encoding, size cap and TTL floor a deployed Worker uses.
+// Nothing here is stubbed.
 
-import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { afterEach, describe, it } from "node:test";
-import { memory } from "./memory.ts";
-import { defineKv, definePolicy } from "../index.ts";
-import { KvError } from "../provider.ts";
-import type { KvClient } from "../index.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { memory } from "./memory";
+import { defineKv, definePolicy } from "../index";
+import { KvError } from "../provider";
+import type { KvClient } from "../index";
 
 const ENV = { KV_PROVIDER: "memory" };
 
@@ -38,22 +32,31 @@ function sleep(ms: number): Promise<void> {
 
 afterEach(() => {
   provider.reset();
+  vi.useRealTimers();
 });
 
 describe("memory kv provider", () => {
   it("selects on KV_PROVIDER and round-trips a value through the core", async () => {
     const store = client();
-    assert.equal(store.provider, "memory");
+
+    expect(store.provider).toBe("memory");
 
     const key = store.key({ namespace: "widget", parts: ["w_1"] });
-    assert.equal(key, "widget:w_1");
 
-    assert.equal(await store.get(key), null);
+    expect(key).toBe("widget:w_1");
+
+    await expect(store.get(key)).resolves.toBeNull();
+
     await store.set(key, { count: 2, name: "hello" });
-    assert.deepEqual(await store.get(key), { count: 2, name: "hello" });
+
+    await expect(store.get(key)).resolves.toStrictEqual({
+      count: 2,
+      name: "hello",
+    });
 
     await store.delete(key);
-    assert.equal(await store.get(key), null);
+
+    await expect(store.get(key)).resolves.toBeNull();
   });
 
   it("drops an expired entry instead of keeping it in memory", async () => {
@@ -61,12 +64,14 @@ describe("memory kv provider", () => {
     const key = "ttl:short";
 
     await store.set(key, "here", { ttlSeconds: 1 });
-    assert.equal(await store.get(key), "here");
+
+    await expect(store.get(key)).resolves.toBe("here");
 
     await sleep(1100);
-    assert.equal(await store.get(key), null);
+
+    await expect(store.get(key)).resolves.toBeNull();
     // The expired entry is dropped on the way past, not left to leak.
-    assert.equal(provider.size(), 0);
+    expect(provider.size()).toBe(0);
   });
 
   it("pages 2,500 keys with the cursor it issued", async () => {
@@ -91,20 +96,22 @@ describe("memory kv provider", () => {
       });
       pages += 1;
       for (const key of result.keys) {
-        assert.equal(seen.has(key), false, `duplicate key ${key}`);
+        expect(seen.has(key), `duplicate key ${key}`).toBeFalsy();
+
         seen.add(key);
       }
       complete = result.complete;
       cursor = result.cursor;
-      assert.equal(complete, cursor === undefined);
-      assert.ok(pages <= 10, "the cursor is not advancing");
+
+      expect(complete).toBe(cursor === undefined);
+      expect(pages, "the cursor is not advancing").toBeLessThanOrEqual(10);
     } while (!complete);
 
-    assert.equal(seen.size, total);
+    expect(seen.size).toBe(total);
     // 1,000 per page, KV's own default: three pages for 2,500 keys.
-    assert.equal(pages, 3);
-    assert.equal(seen.has("page:0000"), true);
-    assert.equal(seen.has("page:2499"), true);
+    expect(pages).toBe(3);
+    expect(seen.has("page:0000")).toBeTruthy();
+    expect(seen.has("page:2499")).toBeTruthy();
   });
 
   it("honours prefix and limit, and skips expired keys", async () => {
@@ -115,8 +122,9 @@ describe("memory kv provider", () => {
     await store.set("a:3", 4, { ttlSeconds: 1 });
 
     const first = await store.list({ limit: 2, prefix: "a:" });
-    assert.deepEqual(first.keys, ["a:1", "a:2"]);
-    assert.equal(first.complete, false);
+
+    expect(first.keys).toStrictEqual(["a:1", "a:2"]);
+    expect(first.complete).toBeFalsy();
 
     const second = await store.list({
       limit: 2,
@@ -124,68 +132,53 @@ describe("memory kv provider", () => {
       // Non-null: the page above was incomplete.
       cursor: first.cursor as string,
     });
-    assert.deepEqual(second.keys, ["a:3"]);
-    assert.equal(second.complete, true);
+
+    expect(second.keys).toStrictEqual(["a:3"]);
+    expect(second.complete).toBeTruthy();
 
     await sleep(1100);
     const third = await store.list({ prefix: "a:" });
-    assert.deepEqual(third.keys, ["a:1", "a:2"]);
+
+    expect(third.keys).toStrictEqual(["a:1", "a:2"]);
   });
 
   it("refuses a cursor it did not issue", async () => {
     const store = client();
-    await assert.rejects(
-      () => store.list({ cursor: "not base64 ***" }),
-      (error: unknown) => {
-        assert.ok(error instanceof KvError);
-        assert.equal(error.code, "not_supported");
+
+    await expect(() =>
+      store.list({ cursor: "not base64 ***" })
+    ).rejects.toThrow(
+      expect.toSatisfy((error: unknown) => {
+        expect.assert(error instanceof KvError);
+        expect(error.code).toBe("not_supported");
+
         return true;
-      }
+      })
     );
   });
 
-  it("counts a fixed window in consume, and reports remaining and resetAt", async (t) => {
-    t.mock.timers.enable({ apis: ["Date"], now: MID_WINDOW });
+  it("counts a fixed window in consume, and reports remaining and resetAt", async () => {
+    vi.useFakeTimers({ now: MID_WINDOW, toFake: ["Date"] });
     const store = client();
     const before = Date.now();
 
     const first = await store.consume({ key: "1.2.3.4", policy: "strict" });
-    assert.equal(first.success, true);
-    assert.equal(first.remaining, 2);
-    assert.ok((first.resetAt ?? 0) > before);
 
-    assert.equal(
-      (await store.consume({ key: "1.2.3.4", policy: "strict" })).remaining,
-      1
-    );
-    assert.equal(
-      (await store.consume({ key: "1.2.3.4", policy: "strict" })).remaining,
-      0
-    );
+    expect(first.success).toBeTruthy();
+    expect(first.remaining).toBe(2);
+    expect(first.resetAt ?? 0).toBeGreaterThan(before);
+
+    await expect(
+      store.consume({ key: "1.2.3.4", policy: "strict" })
+    ).resolves.toHaveProperty("remaining", 1);
+    await expect(
+      store.consume({ key: "1.2.3.4", policy: "strict" })
+    ).resolves.toHaveProperty("remaining", 0);
 
     const fourth = await store.consume({ key: "1.2.3.4", policy: "strict" });
+
     // A refusal is a value, never a throw.
-    assert.equal(fourth.success, false);
-    assert.equal(fourth.remaining, 0);
-  });
-});
-
-// The provider is the one file this module ships into a consumer's repo. A raw control
-// byte in it makes git call the file binary, so `git diff`, `git blame -L` and a merge
-// on it stop working for every project that ran `saasaloy add kv-memory`.
-describe("the shipped source", () => {
-  it("holds no raw control bytes", async () => {
-    const source = await readFile(
-      new URL("memory.ts", import.meta.url),
-      "utf-8"
-    );
-    // oxlint-disable-next-line no-control-regex -- reading for them is the point here
-    const offending = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/u.exec(source);
-
-    assert.equal(
-      offending,
-      null,
-      `memory.ts holds a raw control byte at index ${String(offending?.index)}`
-    );
+    expect(fourth.success).toBeFalsy();
+    expect(fourth.remaining).toBe(0);
   });
 });

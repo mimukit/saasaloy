@@ -1,8 +1,7 @@
 // Tests for the rules the public blog pages share: dates, the "Updated" line, the page
-// number, the pager and the meta tags. Repo-only.
+// number, the pager and the meta tags.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import {
   formatPostDate,
   pageMeta,
@@ -10,74 +9,70 @@ import {
   parsePageParam,
   postPath,
   showUpdated,
-} from "./public-page.ts";
+} from "./public-page";
 
-describe("formatPostDate", () => {
+describe(formatPostDate, () => {
   it("writes the day, the month name and the year", () => {
-    assert.equal(formatPostDate("2026-10-12T09:00:00.000Z"), "12 October 2026");
+    expect(formatPostDate("2026-10-12T09:00:00.000Z")).toBe("12 October 2026");
   });
 
   it("reads the date in UTC, so a late-evening publish keeps its day", () => {
-    assert.equal(formatPostDate("2026-10-12T23:30:00.000Z"), "12 October 2026");
+    expect(formatPostDate("2026-10-12T23:30:00.000Z")).toBe("12 October 2026");
   });
 });
 
-describe("showUpdated", () => {
+describe(showUpdated, () => {
   it("hides the line when the live revision is the first publish", () => {
-    assert.equal(
-      showUpdated("2026-10-12T09:00:00.000Z", "2026-10-12T09:00:00.120Z"),
-      false
-    );
+    expect(
+      showUpdated("2026-10-12T09:00:00.000Z", "2026-10-12T09:00:00.120Z")
+    ).toBeFalsy();
   });
 
   it("hides the line for a republish on the same day", () => {
-    assert.equal(
-      showUpdated("2026-10-12T09:00:00.000Z", "2026-10-12T17:00:00.000Z"),
-      false
-    );
+    expect(
+      showUpdated("2026-10-12T09:00:00.000Z", "2026-10-12T17:00:00.000Z")
+    ).toBeFalsy();
   });
 
   it("shows the line when the live revision is from a later day", () => {
-    assert.equal(
-      showUpdated("2026-10-12T09:00:00.000Z", "2026-11-05T08:00:00.000Z"),
-      true
-    );
+    expect(
+      showUpdated("2026-10-12T09:00:00.000Z", "2026-11-05T08:00:00.000Z")
+    ).toBeTruthy();
   });
 });
 
-describe("parsePageParam", () => {
+describe(parsePageParam, () => {
   it("reads no parameter as page 1", () => {
-    assert.equal(parsePageParam(null), 1);
+    expect(parsePageParam(null)).toBe(1);
   });
 
   it("reads a positive whole number", () => {
-    assert.equal(parsePageParam("3"), 3);
+    expect(parsePageParam("3")).toBe(3);
   });
 
   it("refuses zero, negatives, decimals, padding and words", () => {
     for (const raw of ["0", "-1", "1.5", "01", " 2", "two", ""]) {
-      assert.equal(parsePageParam(raw), undefined, raw);
+      expect(parsePageParam(raw), raw).toBeUndefined();
     }
   });
 });
 
-describe("postPath", () => {
+describe(postPath, () => {
   it("joins the base path and the encoded slug", () => {
-    assert.equal(postPath("/blog", "hello-world"), "/blog/hello-world");
-    assert.equal(postPath("/blog/", "a b"), "/blog/a%20b");
+    expect(postPath("/blog", "hello-world")).toBe("/blog/hello-world");
+    expect(postPath("/blog/", "a b")).toBe("/blog/a%20b");
   });
 });
 
-describe("pagination", () => {
+describe(pagination, () => {
   it("is absent with one page", () => {
-    assert.equal(
-      pagination({ basePath: "/blog", page: 1, pageCount: 1 }),
-      null
-    );
+    expect(pagination({ basePath: "/blog", page: 1, pageCount: 1 })).toBeNull();
   });
 
   it("offers Older only on the first page", () => {
-    assert.deepEqual(pagination({ basePath: "/blog", page: 1, pageCount: 3 }), {
+    expect(
+      pagination({ basePath: "/blog", page: 1, pageCount: 3 })
+    ).toStrictEqual({
       label: "Page 1 of 3",
       newer: null,
       older: "/blog?page=2",
@@ -85,7 +80,9 @@ describe("pagination", () => {
   });
 
   it("points Newer at the bare base path from page 2", () => {
-    assert.deepEqual(pagination({ basePath: "/blog", page: 2, pageCount: 3 }), {
+    expect(
+      pagination({ basePath: "/blog", page: 2, pageCount: 3 })
+    ).toStrictEqual({
       label: "Page 2 of 3",
       newer: "/blog",
       older: "/blog?page=3",
@@ -93,7 +90,9 @@ describe("pagination", () => {
   });
 
   it("offers Newer only on the last page", () => {
-    assert.deepEqual(pagination({ basePath: "/blog", page: 3, pageCount: 3 }), {
+    expect(
+      pagination({ basePath: "/blog", page: 3, pageCount: 3 })
+    ).toStrictEqual({
       label: "Page 3 of 3",
       newer: "/blog?page=2",
       older: null,
@@ -101,7 +100,7 @@ describe("pagination", () => {
   });
 });
 
-describe("pageMeta", () => {
+describe(pageMeta, () => {
   const entry = {
     title: "Hello",
     excerpt: "An excerpt.",
@@ -109,37 +108,39 @@ describe("pageMeta", () => {
   };
 
   it("uses the api's resolved SEO strings", () => {
-    assert.deepEqual(
+    expect(
       pageMeta(
         {
           ...entry,
           seo: {
             metaTitle: "Custom",
             metaDescription: "Custom description",
-            ogImage: { objectId: "o", key: "k", url: "https://cdn.test/k.png" },
+            ogImage: { url: "https://cdn.test/k.png" },
           },
         },
         "https://example.com"
-      ),
-      {
-        title: "Custom",
-        description: "Custom description",
-        image: "https://cdn.test/k.png",
-      }
-    );
+      )
+    ).toStrictEqual({
+      title: "Custom",
+      description: "Custom description",
+      image: "https://cdn.test/k.png",
+    });
   });
 
   it("falls back to the title and the excerpt when the SEO strings are blank", () => {
-    assert.deepEqual(
+    expect(
       pageMeta(
         {
           ...entry,
           seo: { metaTitle: " ", metaDescription: "", ogImage: null },
         },
         "https://example.com"
-      ),
-      { title: "Hello", description: "An excerpt.", image: null }
-    );
+      )
+    ).toStrictEqual({
+      title: "Hello",
+      description: "An excerpt.",
+      image: null,
+    });
   });
 
   it("makes a relative image URL absolute against the site", () => {
@@ -148,22 +149,24 @@ describe("pageMeta", () => {
         ...entry,
         seo: {
           ...entry.seo,
-          ogImage: { objectId: "o", key: "k", url: "/files/public/k.png" },
+          ogImage: { url: "/files/public/k.png" },
         },
       },
       "https://example.com"
     );
-    assert.equal(meta.image, "https://example.com/files/public/k.png");
+
+    expect(meta.image).toBe("https://example.com/files/public/k.png");
   });
 
   it("has no image when the image has no URL", () => {
     const meta = pageMeta(
       {
         ...entry,
-        seo: { ...entry.seo, ogImage: { objectId: "o", key: "k", url: null } },
+        seo: { ...entry.seo, ogImage: { url: null } },
       },
       "https://example.com"
     );
-    assert.equal(meta.image, null);
+
+    expect(meta.image).toBeNull();
   });
 });

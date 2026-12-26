@@ -60,7 +60,7 @@ pnpm db:prod:migrate
 
 ## Files and workspaces it writes
 
-- Workspace `packages/db`, 35 files.
+- Workspace `packages/db`, 47 files.
   - Alias `@root` points at `.`.
 - Workspace `apps/api`, 1 files.
 Files:

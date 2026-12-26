@@ -1,23 +1,17 @@
 // Tests for the local provider: checkout, portal, change-plan, cancel and restore, plus
-// the event each one mints and what `applyEvent` makes of it. Like the core's tests this
-// file is repo-only — the descriptor ships `console.ts` and nothing else — and it runs on
-// `node:test` via `pnpm test:modules`.
+// the event each one mints and what `applyEvent` makes of it.
 //
-// Nothing is stubbed except the database. `../index` resolves through the shim beside this
-// module to the real `packages/subscription` barrel, so every assertion goes through the same
-// provider selection, error normalization and dedupe rule a deployed Worker uses. The
-// `SubscriptionStore` is a fake because the port exists precisely so the core's rules can be
-// tested without an ORM.
+// Nothing is stubbed except the database. The `SubscriptionStore` is a fake because the
+// port exists precisely so the core's rules can be tested without an ORM.
 
-import assert from "node:assert/strict";
-import { beforeEach, describe, it } from "node:test";
-import { consoleSubscription } from "./console.ts";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { consoleSubscription } from "./console";
 import {
   applyEvent,
   subscription,
   createSubscription,
   currentSubscription,
-} from "../index.ts";
+} from "../index";
 import type {
   BillableSubject,
   SubscriptionEvent,
@@ -26,8 +20,14 @@ import type {
   Subscription,
   SubscriptionInput,
   SubscriptionPatch,
-} from "../index.ts";
-import { SubscriptionError } from "../provider.ts";
+} from "../index";
+import { SubscriptionError } from "../provider";
+
+// The barrel reads every installed provider, and a vendor's can import what only a Worker
+// has. These tests register their own.
+vi.mock(import("../providers.generated"), () => ({
+  subscriptionProviders: [],
+}));
 
 const ENV = { SUBSCRIPTION_PROVIDER: "console" };
 const HOST: HostContext = { auth: null, headers: new Headers() };
@@ -50,6 +50,12 @@ function fakeStore(): SubscriptionStore & { rows: Subscription[] } {
             row.customerType === subject.customerType
         )
       );
+    },
+    pastDueSince() {
+      return Promise.resolve([]);
+    },
+    recipientFor() {
+      return Promise.resolve(undefined);
     },
     markEventProcessed() {
       return Promise.resolve();
@@ -115,12 +121,11 @@ describe("subscription-console", () => {
   });
 
   it("is selected by SUBSCRIPTION_PROVIDER=console", () => {
-    assert.equal(createSubscription(ENV).provider, "console");
+    expect(createSubscription(ENV).provider).toBe("console");
   });
 
   it("still refuses an unset SUBSCRIPTION_PROVIDER, with one provider installed", () => {
-    assert.throws(
-      () => createSubscription({}),
+    expect(() => createSubscription({})).toThrow(
       /SUBSCRIPTION_PROVIDER is not set/u
     );
   });
@@ -135,8 +140,8 @@ describe("subscription-console", () => {
       successUrl: "https://app.test/done",
     });
 
-    assert.equal(result.url, "https://app.test/done");
-    assert.ok(
+    expect(result.url).toBe("https://app.test/done");
+    expect.assert(
       result.event,
       "a provider with no webhook has to mint the event itself"
     );
@@ -144,25 +149,29 @@ describe("subscription-console", () => {
     await deliver(store, result.event);
 
     const live = await currentSubscription(store, SUBJECT);
-    assert.equal(live?.plan, "pro");
+
+    expect(live?.plan).toBe("pro");
     // `pro` carries trialDays, so the row opens in trial rather than active.
-    assert.equal(live?.status, "trialing");
-    assert.match(live?.providerSubscriptionId ?? "", /^console_sub_/u);
-    assert.match(live?.providerCustomerId ?? "", /^console_cus_/u);
-    assert.equal(live?.billingInterval, "month");
+    expect(live?.status).toBe("trialing");
+    expect(live?.providerSubscriptionId ?? "").toMatch(/^console_sub_/u);
+    expect(live?.providerCustomerId ?? "").toMatch(/^console_cus_/u);
+    expect(live?.billingInterval).toBe("month");
   });
 
   it("refuses a plan the project does not have", async () => {
-    await assert.rejects(
+    await expect(
       createSubscription(ENV).createCheckout(HOST, {
         cancelUrl: "https://app.test/cancel",
         interval: "monthly",
         planId: "enterprise",
         subject: SUBJECT,
         successUrl: "https://app.test/done",
-      }),
-      (error: unknown) =>
-        error instanceof SubscriptionError && error.code === "not_found"
+      })
+    ).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof SubscriptionError && error.code === "not_found"
+      )
     );
   });
 
@@ -171,7 +180,8 @@ describe("subscription-console", () => {
       returnUrl: "https://app.test/subscription",
       subject: SUBJECT,
     });
-    assert.equal(url, "https://app.test/subscription");
+
+    expect(url).toBe("https://app.test/subscription");
   });
 
   it("cancels the live row rather than a guess at it", async () => {
@@ -194,16 +204,13 @@ describe("subscription-console", () => {
     await deliver(store, result?.event);
 
     const after = await currentSubscription(store, SUBJECT);
-    assert.equal(after?.cancelAtPeriodEnd, true);
+
+    expect(after?.cancelAtPeriodEnd).toBeTruthy();
     // The plan survives the cancel. This is the assertion the whole `current` field exists
     // for: without it the provider would have to invent a plan and write it over this one.
-    assert.equal(after?.plan, "pro");
-    assert.equal(after?.billingInterval, "year");
-    assert.equal(
-      store.rows.length,
-      1,
-      "cancel updates the row, never stacks a second"
-    );
+    expect(after?.plan).toBe("pro");
+    expect(after?.billingInterval).toBe("year");
+    expect(store.rows).toHaveLength(1);
   });
 
   it("restores a pending cancellation", async () => {
@@ -240,17 +247,21 @@ describe("subscription-console", () => {
     );
 
     const after = await currentSubscription(store, SUBJECT);
-    assert.equal(after?.cancelAtPeriodEnd, false);
-    assert.equal(after?.cancelAt, null);
+
+    expect(after?.cancelAtPeriodEnd).toBeFalsy();
+    expect(after?.cancelAt).toBeNull();
   });
 
   it("refuses a cancel with no live subscription, as a not_found", async () => {
-    await assert.rejects(
-      createSubscription(ENV).cancel(HOST, { subject: SUBJECT }),
-      (error: unknown) =>
-        error instanceof SubscriptionError &&
-        error.code === "not_found" &&
-        error.providerCode === "no_subscription"
+    await expect(
+      createSubscription(ENV).cancel(HOST, { subject: SUBJECT })
+    ).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof SubscriptionError &&
+          error.code === "not_found" &&
+          error.providerCode === "no_subscription"
+      )
     );
   });
 
@@ -281,8 +292,8 @@ describe("subscription-console", () => {
       ).event
     );
 
-    assert.equal(store.rows.length, 1);
-    assert.equal(store.rows[0]?.billingInterval, "year");
+    expect(store.rows).toHaveLength(1);
+    expect(store.rows[0]?.billingInterval).toBe("year");
   });
 
   it("carries a running trial across a plan change instead of restarting it", async () => {
@@ -300,7 +311,8 @@ describe("subscription-console", () => {
       ).event
     );
     const bought = store.rows[0];
-    assert.equal(bought?.status, "trialing");
+
+    expect(bought?.status).toBe("trialing");
 
     // The route reads the live row and hands it over, which is the only way a provider with
     // no database can know a trial is running. Stripe carries `trial_end` across an upgrade;
@@ -319,26 +331,28 @@ describe("subscription-console", () => {
       ).event
     );
 
-    assert.equal(store.rows.length, 1);
-    assert.equal(store.rows[0]?.status, "trialing");
-    assert.deepEqual(store.rows[0]?.trialEnd, bought?.trialEnd);
-    assert.deepEqual(store.rows[0]?.trialStart, bought?.trialStart);
+    expect(store.rows).toHaveLength(1);
+    expect(store.rows[0]?.status).toBe("trialing");
+    expect(store.rows[0]?.trialEnd).toStrictEqual(bought?.trialEnd);
+    expect(store.rows[0]?.trialStart).toStrictEqual(bought?.trialStart);
   });
 
   it("lists no invoices, because it has no vendor to list them from", async () => {
-    assert.deepEqual(
-      await createSubscription(ENV).listInvoices(HOST, { subject: SUBJECT }),
-      []
-    );
+    await expect(
+      createSubscription(ENV).listInvoices(HOST, { subject: SUBJECT })
+    ).resolves.toStrictEqual([]);
   });
 
   it("rejects a seat count below one, as a normalized SubscriptionError", async () => {
-    await assert.rejects(
-      createSubscription(ENV).setQuantity(HOST, { seats: 0, subject: SUBJECT }),
-      (error: unknown) =>
-        error instanceof SubscriptionError &&
-        error.code === "invalid_request" &&
-        error.providerCode === "invalid_seats"
+    await expect(
+      createSubscription(ENV).setQuantity(HOST, { seats: 0, subject: SUBJECT })
+    ).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof SubscriptionError &&
+          error.code === "invalid_request" &&
+          error.providerCode === "invalid_seats"
+      )
     );
   });
 
@@ -354,9 +368,9 @@ describe("subscription-console", () => {
     const first = await applyEvent(store, result.event as SubscriptionEvent);
     const second = await applyEvent(store, result.event as SubscriptionEvent);
 
-    assert.equal(first.applied, true);
-    assert.equal(second.applied, false);
-    assert.equal(second.duplicate, true);
-    assert.equal(store.rows.length, 1);
+    expect(first.applied).toBeTruthy();
+    expect(second.applied).toBeFalsy();
+    expect(second.duplicate).toBeTruthy();
+    expect(store.rows).toHaveLength(1);
   });
 });

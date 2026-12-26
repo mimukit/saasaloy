@@ -1,13 +1,11 @@
-// Tests for provider selection in ./define.ts, the rule AGENTS.md states for every capability:
-// `EMAIL_PROVIDER` is required, and an unset or unknown value throws at construction. This file
-// is repo-only (the descriptor does not list it, so `saasaloy add email` never copies it), and it
-// runs on `node:test` via `pnpm test:modules`.
+// Tests for provider selection in ./define.ts, the rule AGENTS.md states for every
+// capability: `EMAIL_PROVIDER` is required, and an unset or unknown value throws at
+// construction.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { defineEmail } from "./define.ts";
-import { EmailError } from "./provider.ts";
-import type { EmailProvider, ResolvedEmailMessage } from "./provider.ts";
+import { describe, expect, it } from "vitest";
+import { defineEmail } from "./define";
+import { EmailError } from "./provider";
+import type { EmailProvider, ResolvedEmailMessage } from "./provider";
 
 /** A provider that records what it was handed and sends nothing. */
 function recorder(name: string) {
@@ -25,29 +23,30 @@ function recorder(name: string) {
 describe("defineEmail: provider selection", () => {
   it("throws when EMAIL_PROVIDER is unset", () => {
     const registry = defineEmail({ providers: [recorder("console").provider] });
-    assert.throws(() => registry.create({}), /EMAIL_PROVIDER is not set/);
+
+    expect(() => registry.create({})).toThrow(/EMAIL_PROVIDER is not set/);
   });
 
   it("throws when EMAIL_PROVIDER is empty", () => {
     const registry = defineEmail({ providers: [recorder("console").provider] });
-    assert.throws(
-      () => registry.create({ EMAIL_PROVIDER: "" }),
+
+    expect(() => registry.create({ EMAIL_PROVIDER: "" })).toThrow(
       /EMAIL_PROVIDER is not set/
     );
   });
 
   it("throws when EMAIL_PROVIDER names an unregistered provider, and lists the registered ones", () => {
     const registry = defineEmail({ providers: [recorder("console").provider] });
-    assert.throws(
-      () => registry.create({ EMAIL_PROVIDER: "resend" }),
+
+    expect(() => registry.create({ EMAIL_PROVIDER: "resend" })).toThrow(
       /EMAIL_PROVIDER is "resend", which is not registered\. Registered providers: console\./
     );
   });
 
   it("names the install command when no provider is registered", () => {
     const registry = defineEmail({ providers: [] });
-    assert.throws(
-      () => registry.create({ EMAIL_PROVIDER: "console" }),
+
+    expect(() => registry.create({ EMAIL_PROVIDER: "console" })).toThrow(
       /saasaloy add email-console/
     );
   });
@@ -59,15 +58,17 @@ describe("defineEmail: provider selection", () => {
       providers: [first.provider, second.provider],
     }).create({ EMAIL_PROVIDER: "plunk", EMAIL_FROM: "app@example.com" });
 
-    assert.equal(client.provider, "plunk");
+    expect(client.provider).toBe("plunk");
+
     const result = await client.send({
       to: "user@example.com",
       subject: "Hi",
       html: "<p>Hi</p>",
     });
-    assert.equal(result.messageId, "plunk-1");
-    assert.equal(first.sent.length, 0);
-    assert.equal(second.sent.length, 1);
+
+    expect(result.messageId).toBe("plunk-1");
+    expect(first.sent).toHaveLength(0);
+    expect(second.sent).toHaveLength(1);
   });
 
   it("wraps a raw provider throw as a non-retryable provider_error", async () => {
@@ -80,12 +81,15 @@ describe("defineEmail: provider selection", () => {
       ],
     }).create({ EMAIL_PROVIDER: "broken", EMAIL_FROM: "app@example.com" });
 
-    await assert.rejects(
-      client.send({ to: "user@example.com", subject: "Hi", html: "<p>Hi</p>" }),
-      (error: unknown) =>
-        error instanceof EmailError &&
-        error.code === "provider_error" &&
-        error.retryable === false
+    await expect(
+      client.send({ to: "user@example.com", subject: "Hi", html: "<p>Hi</p>" })
+    ).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof EmailError &&
+          error.code === "provider_error" &&
+          error.retryable === false
+      )
     );
   });
 });
@@ -104,7 +108,8 @@ describe("defineEmail: sender resolution", () => {
     await defineEmail({ providers: [provider] })
       .create({ EMAIL_PROVIDER: "console" })
       .send(MESSAGE);
-    assert.equal(sent[0]?.from, "dev@localhost");
+
+    expect(sent[0]?.from).toBe("dev@localhost");
   });
 
   it("treats a blank EMAIL_FROM as unset", async () => {
@@ -112,7 +117,8 @@ describe("defineEmail: sender resolution", () => {
     await defineEmail({ providers: [provider] })
       .create({ EMAIL_PROVIDER: "console", EMAIL_FROM: "" })
       .send(MESSAGE);
-    assert.equal(sent[0]?.from, "dev@localhost");
+
+    expect(sent[0]?.from).toBe("dev@localhost");
   });
 
   it("prefers EMAIL_FROM to defaultFrom, and the message's from to both", async () => {
@@ -123,10 +129,11 @@ describe("defineEmail: sender resolution", () => {
     });
     await client.send(MESSAGE);
     await client.send({ ...MESSAGE, from: "ops@example.com" });
-    assert.deepEqual(
-      sent.map((message) => message.from),
-      ["app@example.com", "ops@example.com"]
-    );
+
+    expect(sent.map((message) => message.from)).toStrictEqual([
+      "app@example.com",
+      "ops@example.com",
+    ]);
   });
 
   it("throws invalid_message when no sender is named anywhere", async () => {
@@ -134,15 +141,17 @@ describe("defineEmail: sender resolution", () => {
     const client = defineEmail({ providers: [provider] }).create({
       EMAIL_PROVIDER: "plunk",
     });
-    await assert.rejects(
-      client.send(MESSAGE),
-      (error: unknown) =>
-        error instanceof EmailError &&
-        error.code === "invalid_message" &&
-        /set EMAIL_FROM/.test(error.message) &&
-        /plunk provider has no default sender/.test(error.message)
+
+    await expect(client.send(MESSAGE)).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof EmailError &&
+          error.code === "invalid_message" &&
+          /set EMAIL_FROM/.test(error.message) &&
+          /plunk provider has no default sender/.test(error.message)
+      )
     );
-    assert.equal(sent.length, 0);
+    expect(sent).toHaveLength(0);
   });
 });
 
@@ -161,27 +170,33 @@ describe("defineEmail: idempotency key", () => {
   it("passes the caller's key to the provider unchanged", async () => {
     const { client, sent } = setup();
     await client.send({ ...MESSAGE, idempotencyKey: " order-7-shipped " });
-    assert.equal(sent[0]?.idempotencyKey, " order-7-shipped ");
+
+    expect(sent[0]?.idempotencyKey).toBe(" order-7-shipped ");
   });
 
   it("adds no key when the caller gives none", async () => {
     const { client, sent } = setup();
     await client.send(MESSAGE);
-    assert.equal("idempotencyKey" in (sent[0] ?? {}), false);
+
+    expect("idempotencyKey" in (sent[0] ?? {})).toBeFalsy();
   });
 
   for (const key of ["", "  \t"]) {
     it(`rejects the blank key ${JSON.stringify(key)} before the provider runs`, async () => {
       const { client, sent } = setup();
-      await assert.rejects(
-        client.send({ ...MESSAGE, idempotencyKey: key }),
-        (error: unknown) =>
-          error instanceof EmailError &&
-          error.code === "invalid_message" &&
-          error.retryable === false &&
-          /Empty idempotencyKey/.test(error.message)
+
+      await expect(
+        client.send({ ...MESSAGE, idempotencyKey: key })
+      ).rejects.toThrow(
+        expect.toSatisfy(
+          (error: unknown) =>
+            error instanceof EmailError &&
+            error.code === "invalid_message" &&
+            error.retryable === false &&
+            /Empty idempotencyKey/.test(error.message)
+        )
       );
-      assert.equal(sent.length, 0);
+      expect(sent).toHaveLength(0);
     });
   }
 });

@@ -1,17 +1,18 @@
 // Tests for the in-process provider: the inline run, the step and sleep recording, the
-// `failed` list, and the schedule tick behind `runDue`. Like the core's tests this file
-// is repo-only — the descriptor ships `memory.ts` and nothing else — and it runs on
-// `node:test` via `pnpm test:modules`.
+// `failed` list, and the schedule tick behind `runDue`.
 //
-// Nothing here is stubbed. `../index` resolves through the shim beside this module to
-// the real `packages/queue` barrel, so every assertion below goes through the same job
-// lookup, validation and error normalization a deployed Worker uses.
+// Nothing here is stubbed.
 
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
-import { memory } from "./memory.ts";
-import { createQueue, defineJob, defineSchedule, queue } from "../index.ts";
-import { QueueError } from "../provider.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { memory } from "./memory";
+import { createQueue, defineJob, defineSchedule, queue } from "../index";
+import { QueueError } from "../provider";
+
+// The barrel reads the project's own jobs, schedules and providers, which can import
+// anything. These tests register their own.
+vi.mock(import("../jobs.generated"), () => ({ queueJobs: [] }));
+vi.mock(import("../providers.generated"), () => ({ queueProviders: [] }));
+vi.mock(import("../schedules.generated"), () => ({ queueSchedules: [] }));
 
 const ENV = { QUEUE_PROVIDER: "memory" };
 
@@ -73,14 +74,16 @@ describe("memory() — the inline run", () => {
     });
 
     const client = createQueue(ENV);
-    assert.equal(client.provider, "memory");
+
+    expect(client.provider).toBe("memory");
+
     await client.enqueue("inline", { message: "hello" });
 
-    assert.deepEqual(seen, { message: "hello" });
-    assert.equal(provider.ran.length, 1);
-    assert.equal(provider.ran[0]?.job, "inline");
-    assert.deepEqual(provider.ran[0]?.payload, { message: "hello" });
-    assert.equal(provider.failed.length, 0);
+    expect(seen).toStrictEqual({ message: "hello" });
+    expect(provider.ran).toHaveLength(1);
+    expect(provider.ran[0]?.job).toBe("inline");
+    expect(provider.ran[0]?.payload).toStrictEqual({ message: "hello" });
+    expect(provider.failed).toHaveLength(0);
   });
 
   it("runs each item of a batch inline and in order, past a failed handler", async () => {
@@ -98,18 +101,14 @@ describe("memory() — the inline run", () => {
       { job: "batched", payload: 2 },
     ]);
 
-    assert.deepEqual(
-      provider.ran.map((run) => [run.payload, run.delaySeconds]),
-      [
-        [0, undefined],
-        [1, 60],
-        [2, undefined],
-      ]
-    );
-    assert.deepEqual(
-      provider.failed.map((run) => run.payload),
-      [1]
-    );
+    expect(
+      provider.ran.map((run) => [run.payload, run.delaySeconds])
+    ).toStrictEqual([
+      [0, undefined],
+      [1, 60],
+      [2, undefined],
+    ]);
+    expect(provider.failed.map((run) => run.payload)).toStrictEqual([1]);
   });
 
   it("records step names and sleep durations in order", async () => {
@@ -126,9 +125,9 @@ describe("memory() — the inline run", () => {
 
     await createQueue(ENV).enqueue("durable-ish");
 
-    assert.deepEqual(provider.steps, ["load", "send"]);
-    assert.deepEqual(provider.sleeps, [30, 5]);
-    assert.deepEqual(provider.ran[0]?.steps, ["load", "send"]);
+    expect(provider.steps).toStrictEqual(["load", "send"]);
+    expect(provider.sleeps).toStrictEqual([30, 5]);
+    expect(provider.ran[0]?.steps).toStrictEqual(["load", "send"]);
   });
 
   it("returns from a sleep at once rather than waiting it out", async () => {
@@ -141,8 +140,8 @@ describe("memory() — the inline run", () => {
     const started = Date.now();
     await createQueue(ENV).enqueue("slow");
 
-    assert.ok(Date.now() - started < 1000);
-    assert.deepEqual(provider.sleeps, [3600]);
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(provider.sleeps).toStrictEqual([3600]);
   });
 
   it("records delaySeconds instead of holding the caller", async () => {
@@ -155,8 +154,8 @@ describe("memory() — the inline run", () => {
     const started = Date.now();
     await createQueue(ENV).enqueue("delayed", undefined, { delaySeconds: 600 });
 
-    assert.ok(Date.now() - started < 1000);
-    assert.equal(provider.ran[0]?.delaySeconds, 600);
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(provider.ran[0]?.delaySeconds).toBe(600);
   });
 
   it("keeps a failed job in `failed` and does not throw at the call site", async () => {
@@ -171,16 +170,18 @@ describe("memory() — the inline run", () => {
 
     await createQueue(ENV).enqueue("boom", { id: 1 });
 
-    assert.equal(provider.failed.length, 1);
+    expect(provider.failed).toHaveLength(1);
+
     const failure = provider.failed[0];
-    assert.equal(failure?.job, "boom");
-    assert.deepEqual(failure?.payload, { id: 1 });
-    assert.deepEqual(failure?.steps, ["try"]);
-    assert.equal(failure?.error.code, "provider_error");
-    assert.equal(failure?.error.retryable, false);
-    assert.match(failure?.error.message ?? "", /upstream is down/);
-    assert.equal(provider.ran.length, 1);
-    assert.equal(errors.length, 1);
+
+    expect(failure?.job).toBe("boom");
+    expect(failure?.payload).toStrictEqual({ id: 1 });
+    expect(failure?.steps).toStrictEqual(["try"]);
+    expect(failure?.error.code).toBe("provider_error");
+    expect(failure?.error.retryable).toBeFalsy();
+    expect(failure?.error.message ?? "").toMatch(/upstream is down/);
+    expect(provider.ran).toHaveLength(1);
+    expect(errors).toHaveLength(1);
   });
 
   it("keeps a QueueError the handler threw exactly as it was thrown", async () => {
@@ -198,9 +199,9 @@ describe("memory() — the inline run", () => {
 
     await createQueue(ENV).enqueue("limited");
 
-    assert.equal(provider.failed[0]?.error, thrown);
-    assert.equal(provider.failed[0]?.error.retryable, true);
-    assert.equal(provider.failed[0]?.error.providerCode, "429");
+    expect(provider.failed[0]?.error).toBe(thrown);
+    expect(provider.failed[0]?.error.retryable).toBeTruthy();
+    expect(provider.failed[0]?.error.providerCode).toBe("429");
   });
 
   it("re-throws at the call site when `rethrow` is on", async () => {
@@ -212,11 +213,10 @@ describe("memory() — the inline run", () => {
       throw new Error("nope");
     });
 
-    await assert.rejects(
-      () => createQueue(ENV).enqueue("boom"),
-      (error: unknown) => error instanceof QueueError
+    await expect(() => createQueue(ENV).enqueue("boom")).rejects.toThrow(
+      expect.toSatisfy((error: unknown) => error instanceof QueueError)
     );
-    assert.equal(provider.failed.length, 1);
+    expect(provider.failed).toHaveLength(1);
   });
 
   it("warns about a durable job but still runs and records its steps", async () => {
@@ -228,10 +228,10 @@ describe("memory() — the inline run", () => {
 
     await createQueue(ENV).enqueue("resumable");
 
-    assert.equal(warnings.length, 1);
-    assert.match(warnings[0] ?? "", /checkpoints nothing/);
-    assert.deepEqual(provider.steps, ["one"]);
-    assert.equal(provider.failed.length, 0);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0] ?? "").toMatch(/checkpoints nothing/);
+    expect(provider.steps).toStrictEqual(["one"]);
+    expect(provider.failed).toHaveLength(0);
   });
 
   it("leaves the core's own errors alone", async () => {
@@ -239,12 +239,15 @@ describe("memory() — the inline run", () => {
     queue.providers.length = 0;
     queue.providers.push(provider);
 
-    await assert.rejects(
-      () => createQueue(ENV).enqueue("not-registered"),
-      (error: unknown) =>
-        error instanceof QueueError && error.code === "unknown_job"
+    await expect(() =>
+      createQueue(ENV).enqueue("not-registered")
+    ).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof QueueError && error.code === "unknown_job"
+      )
     );
-    assert.equal(provider.ran.length, 0);
+    expect(provider.ran).toHaveLength(0);
   });
 
   it("reset() clears every recording", async () => {
@@ -254,14 +257,15 @@ describe("memory() — the inline run", () => {
 
     withJob("once", (_payload, ctx) => ctx.step("a", noop));
     await createQueue(ENV).enqueue("once");
-    assert.equal(provider.ran.length, 1);
+
+    expect(provider.ran).toHaveLength(1);
 
     provider.reset();
 
-    assert.deepEqual(provider.ran, []);
-    assert.deepEqual(provider.failed, []);
-    assert.deepEqual(provider.steps, []);
-    assert.deepEqual(provider.scheduled, []);
+    expect(provider.ran).toStrictEqual([]);
+    expect(provider.failed).toStrictEqual([]);
+    expect(provider.steps).toStrictEqual([]);
+    expect(provider.scheduled).toStrictEqual([]);
   });
 });
 
@@ -278,21 +282,19 @@ describe("memory() — runDue", () => {
 
     const fired = await provider.runDue(new Date("2026-09-08T02:00:30Z"), ENV);
 
-    assert.deepEqual(
-      fired.map((tick) => tick.schedule),
-      ["nightly-at-two", "every-hour"]
-    );
-    assert.deepEqual(
-      provider.ran.map((run) => run.job),
-      ["nightly", "hourly"]
-    );
+    expect(fired.map((tick) => tick.schedule)).toStrictEqual([
+      "nightly-at-two",
+      "every-hour",
+    ]);
+    expect(provider.ran.map((run) => run.job)).toStrictEqual([
+      "nightly",
+      "hourly",
+    ]);
 
     provider.reset();
     await provider.runDue(new Date("2026-09-08T03:00:00Z"), ENV);
-    assert.deepEqual(
-      provider.ran.map((run) => run.job),
-      ["hourly"]
-    );
+
+    expect(provider.ran.map((run) => run.job)).toStrictEqual(["hourly"]);
   });
 
   it("enqueues nothing when no schedule is due", async () => {
@@ -303,12 +305,11 @@ describe("memory() — runDue", () => {
     withJob("nightly", noop);
     withSchedule("nightly-at-two", "0 2 * * *", "nightly");
 
-    assert.deepEqual(
-      await provider.runDue(new Date("2026-09-08T03:00:00Z")),
-      []
-    );
-    assert.deepEqual(provider.scheduled, []);
-    assert.equal(provider.ran.length, 0);
+    await expect(
+      provider.runDue(new Date("2026-09-08T03:00:00Z"))
+    ).resolves.toStrictEqual([]);
+    expect(provider.scheduled).toStrictEqual([]);
+    expect(provider.ran).toHaveLength(0);
   });
 
   it("selects this provider when no env is passed", async () => {
@@ -321,10 +322,7 @@ describe("memory() — runDue", () => {
 
     await provider.runDue(new Date("2026-09-08T04:05:00Z"));
 
-    assert.deepEqual(
-      provider.ran.map((run) => run.job),
-      ["tick"]
-    );
+    expect(provider.ran.map((run) => run.job)).toStrictEqual(["tick"]);
   });
 
   it("keeps ticking when one schedule names a job that is gone", async () => {
@@ -338,15 +336,12 @@ describe("memory() — runDue", () => {
 
     await provider.runDue(new Date("2026-09-08T04:05:00Z"), ENV);
 
-    assert.deepEqual(
-      provider.scheduled.map((tick) => tick.schedule),
-      ["orphan", "kept"]
-    );
-    assert.deepEqual(
-      provider.ran.map((run) => run.job),
-      ["survivor"]
-    );
-    assert.equal(errors.length, 1);
-    assert.match(errors[0] ?? "", /orphan/);
+    expect(provider.scheduled.map((tick) => tick.schedule)).toStrictEqual([
+      "orphan",
+      "kept",
+    ]);
+    expect(provider.ran.map((run) => run.job)).toStrictEqual(["survivor"]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0] ?? "").toMatch(/orphan/);
   });
 });

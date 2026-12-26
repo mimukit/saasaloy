@@ -1,41 +1,24 @@
 // Tests for the SSLCOMMERZ provider: the session `create` opens, the IPN and browser
-// returns `handleCallback` verifies against the gateway, and the refund API. Repo-only: the
-// descriptor ships `sslcommerz.ts` and `env.ts` and nothing else. It runs on `node:test`
-// via `pnpm test:modules`.
+// returns `handleCallback` verifies against the gateway, and the refund API.
 //
-// `../index` resolves through the shim beside this module to the real `packages/payment`
-// barrel, so the selection, the conditional update and the event rows are the ones a
-// deployed Worker runs. The database is a fake, and `fetch` answers as the gateway would.
+// The database is a fake, and `fetch` answers as the gateway would.
 //
-// The routing case loads `payment-manual` too, which imports `@repo/validators/phone`. That
-// package is not installed in this repo, so the hook below maps it onto the real file in
-// `modules/validators`, the way `manual.test.ts` does.
+// The routing case loads `payment-manual` too.
 
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { afterEach, beforeEach, describe, it } from "node:test";
-import { sslcommerz } from "./sslcommerz.ts";
-import { definePayment, setPaymentStoreResolver } from "../index.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { manual } from "./manual";
+import { sslcommerz } from "./sslcommerz";
+import { definePayment, setPaymentStoreResolver } from "../index";
 import type {
   Payment,
   PaymentEventRecord,
   PaymentRefund,
   PaymentStore,
-} from "../index.ts";
+} from "../index";
 
-const PHONE = new URL("../../validators/files/src/phone.ts", import.meta.url)
-  .href;
-
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier === "@repo/validators/phone") {
-      return { shortCircuit: true, url: PHONE };
-    }
-    return nextResolve(specifier, context);
-  },
-});
-
-const { manual } = await import("../../payment-manual/files/manual.ts");
+// The barrel reads the project's own payment listeners, which can import anything. These
+// tests register their own.
+vi.mock(import("../listeners.generated"), () => ({ paymentListeners: [] }));
 
 const ENV = {
   BETTER_AUTH_URL: "http://localhost:4000",
@@ -94,7 +77,7 @@ function fakeStore(): PaymentStore {
     transition(id, from, to, patch) {
       const row = rows.get(id);
       if (!row || !from.includes(row.status)) {
-        return Promise.resolve();
+        return Promise.resolve(undefined);
       }
       const next = { ...row, ...patch, status: to };
       rows.set(id, next);
@@ -103,7 +86,7 @@ function fakeStore(): PaymentStore {
     updatePayment(id, patch) {
       const row = rows.get(id);
       if (!row) {
-        return Promise.resolve();
+        return Promise.resolve(undefined);
       }
       const next = { ...row, ...patch };
       rows.set(id, next);
@@ -173,7 +156,7 @@ function post(path: string, fields: Record<string, string>): Request {
 }
 
 /** Post an IPN the gateway's answer contradicts, and expect the payment left alone. */
-async function tampered(
+async function expectTamperedRefused(
   fields: Record<string, string>,
   answer: Record<string, string> | undefined
 ): Promise<void> {
@@ -181,15 +164,15 @@ async function tampered(
   if (answer) {
     gatewayWith((p) => validAnswer(p, answer));
   }
-  await assert.rejects(
+
+  await expect(
     client().handleCallback(
       "sslcommerz",
       post("ipn", { status: "VALID", tran_id: payment.id, ...fields }),
       "ipn"
-    ),
-    { code: "callback_invalid" }
-  );
-  assert.equal(rows.get(payment.id)?.status, "pending");
+    )
+  ).rejects.toThrow(expect.objectContaining({ code: "callback_invalid" }));
+  expect(rows.get(payment.id)?.status).toBe("pending");
 }
 
 beforeEach(() => {
@@ -216,59 +199,64 @@ afterEach(() => {
 
 describe("payment-sslcommerz", () => {
   it("offers card, and only when the store is configured", () => {
-    assert.deepEqual(
+    expect(
       sslcommerz()
         .methods(ENV)
-        .map((m) => [m.id, m.available]),
-      [["card", true]]
-    );
-    assert.deepEqual(
+        .map((m) => [m.id, m.available])
+    ).toStrictEqual([["card", true]]);
+    expect(
       sslcommerz()
         .methods({})
-        .map((m) => [m.id, m.available]),
-      [["card", false]]
-    );
+        .map((m) => [m.id, m.available])
+    ).toStrictEqual([["card", false]]);
   });
 
   it("opens a sandbox session with the payment id as tran_id and redirects to it", async () => {
     const { next, payment } = await client().create(order);
-    assert.deepEqual(next, {
+
+    expect(next).toStrictEqual({
       kind: "redirect",
       url: `${SANDBOX}/EasyCheckOut/abc`,
     });
+
     const session = calls[0];
-    assert.equal(session?.url, `${SANDBOX}/gwprocess/v4/api.php`);
+
+    expect(session?.url).toBe(`${SANDBOX}/gwprocess/v4/api.php`);
+
     const form = new URLSearchParams(String(session?.init?.body));
-    assert.equal(form.get("tran_id"), payment.id);
-    assert.equal(form.get("total_amount"), "1250.00");
-    assert.equal(form.get("currency"), "BDT");
-    assert.equal(form.get("store_id"), "teststore");
-    assert.equal(
-      form.get("ipn_url"),
+
+    expect(form.get("tran_id")).toBe(payment.id);
+    expect(form.get("total_amount")).toBe("1250.00");
+    expect(form.get("currency")).toBe("BDT");
+    expect(form.get("store_id")).toBe("teststore");
+    expect(form.get("ipn_url")).toBe(
       "http://localhost:4000/payment/callback/sslcommerz/ipn"
     );
-    assert.equal(
-      form.get("success_url"),
+    expect(form.get("success_url")).toBe(
       "http://localhost:4000/payment/callback/sslcommerz/return/success"
     );
-    assert.equal(rows.get(payment.id)?.providerData?.sessionKey, "abc");
+    expect(rows.get(payment.id)?.providerData?.sessionKey).toBe("abc");
   });
 
   it("uses the live host when SSLCOMMERZ_MODE is live", async () => {
     gateway = () => ({ GatewayPageURL: "https://x/y", status: "SUCCESS" });
     await client({ ...ENV, SSLCOMMERZ_MODE: "live" }).create(order);
-    assert.equal(
-      calls[0]?.url,
+
+    expect(calls[0]?.url).toBe(
       "https://securepay.sslcommerz.com/gwprocess/v4/api.php"
     );
   });
 
   it("refuses a non-BDT payment and closes the row", async () => {
-    await assert.rejects(client().create({ ...order, currency: "USD" }), {
-      code: "invalid_request",
-    });
-    assert.equal(calls.length, 0);
-    assert.equal([...rows.values()][0]?.status, "failed");
+    await expect(
+      client().create({ ...order, currency: "USD" })
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "invalid_request",
+      })
+    );
+    expect(calls).toHaveLength(0);
+    expect([...rows.values()][0]?.status).toBe("failed");
   });
 
   it("maps a refused session onto provider_error with the gateway's reason", async () => {
@@ -276,11 +264,14 @@ describe("payment-sslcommerz", () => {
       failedreason: "Store Credential Error",
       status: "FAILED",
     });
-    await assert.rejects(client().create(order), {
-      code: "provider_error",
-      message: /Store Credential Error/,
-      providerCode: "FAILED",
-    });
+
+    await expect(client().create(order)).rejects.toThrow(
+      expect.objectContaining({
+        code: "provider_error",
+        message: expect.stringMatching(/Store Credential Error/),
+        providerCode: "FAILED",
+      })
+    );
   });
 
   it("a validated IPN moves the payment to successful with settled_amount set", async () => {
@@ -290,16 +281,21 @@ describe("payment-sslcommerz", () => {
       post("ipn", { status: "VALID", tran_id: payment.id, val_id: "VAL1" }),
       "ipn"
     );
-    assert.deepEqual(reply, { kind: "event" });
+
+    expect(reply).toStrictEqual({ kind: "event" });
+
     const row = rows.get(payment.id);
-    assert.equal(row?.status, "successful");
-    assert.equal(row?.settledAmount, 125_000);
-    assert.equal(row?.transactionId, "BANK123");
-    assert.equal(row?.providerData?.bankTranId, "BANK123");
-    assert.equal(row?.providerData?.storeAmount, "1218.75");
+
+    expect(row?.status).toBe("successful");
+    expect(row?.settledAmount).toBe(125_000);
+    expect(row?.transactionId).toBe("BANK123");
+    expect(row?.providerData?.bankTranId).toBe("BANK123");
+    expect(row?.providerData?.storeAmount).toBe("1218.75");
+
     const validation = new URL(calls.at(-1)?.url ?? "");
-    assert.equal(validation.pathname, "/validator/api/validationserverAPI.php");
-    assert.equal(validation.searchParams.get("val_id"), "VAL1");
+
+    expect(validation.pathname).toBe("/validator/api/validationserverAPI.php");
+    expect(validation.searchParams.get("val_id")).toBe("VAL1");
   });
 
   it("ignores a replayed IPN: no second status change, no second event", async () => {
@@ -309,14 +305,12 @@ describe("payment-sslcommerz", () => {
     await client().handleCallback("sslcommerz", ipn(), "ipn");
     gatewayWith((p) => validAnswer(p, { status: "VALIDATED" }));
     await client().handleCallback("sslcommerz", ipn(), "ipn");
-    assert.equal(rows.get(payment.id)?.status, "successful");
-    assert.deepEqual(
-      events.map((e) => [e.fromStatus, e.toStatus]),
-      [
-        [null, "pending"],
-        ["pending", "successful"],
-      ]
-    );
+
+    expect(rows.get(payment.id)?.status).toBe("successful");
+    expect(events.map((e) => [e.fromStatus, e.toStatus])).toStrictEqual([
+      [null, "pending"],
+      ["pending", "successful"],
+    ]);
   });
 
   for (const [name, fields, answer] of [
@@ -338,18 +332,17 @@ describe("payment-sslcommerz", () => {
     ],
   ] as const) {
     it(`fails a tampered IPN with callback_invalid: ${name}`, () =>
-      tampered(fields, answer));
+      expectTamperedRefused(fields, answer));
   }
 
   it("fails an IPN naming a payment that is not an sslcommerz one", async () => {
-    await assert.rejects(
+    await expect(
       client().handleCallback(
         "sslcommerz",
         post("ipn", { tran_id: "nope", val_id: "VAL1" }),
         "ipn"
-      ),
-      { code: "callback_invalid" }
-    );
+      )
+    ).rejects.toThrow(expect.objectContaining({ code: "callback_invalid" }));
   });
 
   it("keeps the payment pending when the validator is unreachable, and says retry", async () => {
@@ -357,21 +350,24 @@ describe("payment-sslcommerz", () => {
     gateway = () => {
       throw new TypeError("network down");
     };
-    await assert.rejects(
+
+    await expect(
       client().handleCallback(
         "sslcommerz",
         post("ipn", { tran_id: payment.id, val_id: "VAL1" }),
         "ipn"
-      ),
-      { code: "provider_error", retryable: true }
+      )
+    ).rejects.toThrow(
+      expect.objectContaining({ code: "provider_error", retryable: true })
     );
-    assert.equal(rows.get(payment.id)?.status, "pending");
+    expect(rows.get(payment.id)?.status).toBe("pending");
   });
 
   it("asks the transaction query on a cancel return, then sends the browser back", async () => {
     const { payment } = await client().create(order);
     gateway = (url) => {
-      assert.equal(url.searchParams.get("tran_id"), payment.id);
+      expect(url.searchParams.get("tran_id")).toBe(payment.id);
+
       return {
         APIConnect: "DONE",
         element: [{ status: "CANCELLED", tran_id: payment.id }],
@@ -382,8 +378,9 @@ describe("payment-sslcommerz", () => {
       post("return/cancel", { status: "CANCELLED", tran_id: payment.id }),
       "return/cancel"
     );
-    assert.deepEqual(reply, { kind: "redirect", url: order.returnUrl });
-    assert.equal(rows.get(payment.id)?.status, "cancelled");
+
+    expect(reply).toStrictEqual({ kind: "redirect", url: order.returnUrl });
+    expect(rows.get(payment.id)?.status).toBe("cancelled");
   });
 
   it("does not believe a FAILED IPN the gateway contradicts", async () => {
@@ -397,7 +394,8 @@ describe("payment-sslcommerz", () => {
       post("ipn", { status: "FAILED", tran_id: payment.id }),
       "ipn"
     );
-    assert.equal(rows.get(payment.id)?.status, "successful");
+
+    expect(rows.get(payment.id)?.status).toBe("successful");
   });
 
   it("records a refund through the refund API with the stored bank_tran_id", async () => {
@@ -408,12 +406,12 @@ describe("payment-sslcommerz", () => {
       "ipn"
     );
     gateway = (url) => {
-      assert.equal(
-        url.pathname,
+      expect(url.pathname).toBe(
         "/validator/api/merchantTransIDvalidationAPI.php"
       );
-      assert.equal(url.searchParams.get("bank_tran_id"), "BANK123");
-      assert.equal(url.searchParams.get("refund_amount"), "500.00");
+      expect(url.searchParams.get("bank_tran_id")).toBe("BANK123");
+      expect(url.searchParams.get("refund_amount")).toBe("500.00");
+
       return {
         APIConnect: "DONE",
         bank_tran_id: "BANK123",
@@ -425,8 +423,9 @@ describe("payment-sslcommerz", () => {
       amount: 50_000,
       note: "damaged",
     });
-    assert.equal(refund.providerRefundId, "REF9");
-    assert.equal(refunds.length, 1);
+
+    expect(refund.providerRefundId).toBe("REF9");
+    expect(refunds).toHaveLength(1);
   });
 
   it("maps a refused refund onto declined and records nothing", async () => {
@@ -441,11 +440,16 @@ describe("payment-sslcommerz", () => {
       errorReason: "Already refunded",
       status: "failed",
     });
-    await assert.rejects(client().refund(payment.id, { amount: 50_000 }), {
-      code: "declined",
-      message: /Already refunded/,
-    });
-    assert.equal(refunds.length, 0);
+
+    await expect(
+      client().refund(payment.id, { amount: 50_000 })
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "declined",
+        message: expect.stringMatching(/Already refunded/),
+      })
+    );
+    expect(refunds).toHaveLength(0);
   });
 
   it("with PAYMENT_PROVIDER=manual,sslcommerz, card goes to sslcommerz and bkash to manual", async () => {
@@ -460,15 +464,17 @@ describe("payment-sslcommerz", () => {
     }).create({ ...ENV, PAYMENT_PROVIDER: "manual,sslcommerz" });
 
     const card = await both.create(order);
-    assert.equal(card.payment.provider, "sslcommerz");
-    assert.equal(card.next.kind, "redirect");
+
+    expect(card.payment.provider).toBe("sslcommerz");
+    expect(card.next.kind).toBe("redirect");
 
     const bkash = await both.create({
       ...order,
       method: "bkash",
       referenceId: "o_2",
     });
-    assert.equal(bkash.payment.provider, "manual");
-    assert.equal(bkash.next.kind, "instructions");
+
+    expect(bkash.payment.provider).toBe("manual");
+    expect(bkash.next.kind).toBe("instructions");
   });
 });

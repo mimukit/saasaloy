@@ -1,9 +1,7 @@
-// Tests for ./record-icon.ts. This file is NOT in the descriptor's `files` list, so
-// `add shell` never copies it into a project; it runs here under `pnpm test:modules`.
+// Tests for ./record-icon.ts.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { recordIcon } from "./record-icon.ts";
+import { describe, expect, it } from "vitest";
+import { recordIcon } from "./record-icon";
 
 const ROWS = [
   { to: "/", icon: "home" },
@@ -12,26 +10,26 @@ const ROWS = [
   { to: "/users", icon: "users" },
 ];
 
-describe("recordIcon", () => {
+describe(recordIcon, () => {
   it("takes the icon of the longest row that holds the path", () => {
-    assert.equal(recordIcon("/shop/orders/abc", ROWS), "orders");
-    assert.equal(recordIcon("/shop/products/abc", ROWS), "shop");
+    expect(recordIcon("/shop/orders/abc", ROWS)).toBe("orders");
+    expect(recordIcon("/shop/products/abc", ROWS)).toBe("shop");
   });
 
   it("matches a row's own path", () => {
-    assert.equal(recordIcon("/users", ROWS), "users");
+    expect(recordIcon("/users", ROWS)).toBe("users");
   });
 
   it("ignores the search and the hash", () => {
-    assert.equal(recordIcon("/users?user=abc#top", ROWS), "users");
+    expect(recordIcon("/users?user=abc#top", ROWS)).toBe("users");
   });
 
   it("needs a whole path segment, not a prefix of one", () => {
-    assert.equal(recordIcon("/usersettings", ROWS), undefined);
+    expect(recordIcon("/usersettings", ROWS)).toBeUndefined();
   });
 
   it("never takes the / row", () => {
-    assert.equal(recordIcon("/nowhere", ROWS), undefined);
-    assert.equal(recordIcon("/", ROWS), undefined);
+    expect(recordIcon("/nowhere", ROWS)).toBeUndefined();
+    expect(recordIcon("/", ROWS)).toBeUndefined();
   });
 });

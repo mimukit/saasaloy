@@ -1,8 +1,7 @@
-// Tests for ./cms-format.ts. Repo-only: the descriptor ships `cms-format.ts`, never this
-// file. Every date is formatted in UTC here, so the result does not depend on the machine.
+// Tests for ./cms-format.ts. Every date is formatted in UTC here, so the result does not
+// depend on the machine.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import {
   chipCounts,
   conflictText,
@@ -11,55 +10,54 @@ import {
   revisionNumbers,
   savedLine,
   shortDate,
-} from "./cms-format.ts";
+} from "./cms-format";
 
 const NOW = new Date("2026-11-07T10:00:00.000Z");
 const UTC = { timeZone: "UTC" };
 const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);
 
-describe("relativeTime", () => {
+describe(relativeTime, () => {
   it("says just now under a minute", () => {
-    assert.equal(relativeTime(ago(0.4), NOW, UTC), "just now");
+    expect(relativeTime(ago(0.4), NOW, UTC)).toBe("just now");
   });
 
   it("counts minutes under an hour", () => {
-    assert.equal(relativeTime(ago(38), NOW, UTC), "38 min ago");
-    assert.equal(relativeTime(ago(1), NOW, UTC), "1 min ago");
+    expect(relativeTime(ago(38), NOW, UTC)).toBe("38 min ago");
+    expect(relativeTime(ago(1), NOW, UTC)).toBe("1 min ago");
   });
 
   it("counts hours under 36 hours, with one hour singular", () => {
-    assert.equal(relativeTime(ago(60), NOW, UTC), "1 hour ago");
-    assert.equal(relativeTime(ago(95), NOW, UTC), "2 hours ago");
-    assert.equal(relativeTime(ago(60 * 26), NOW, UTC), "26 hours ago");
-    assert.equal(relativeTime(ago(60 * 36 - 1), NOW, UTC), "36 hours ago");
+    expect(relativeTime(ago(60), NOW, UTC)).toBe("1 hour ago");
+    expect(relativeTime(ago(95), NOW, UTC)).toBe("2 hours ago");
+    expect(relativeTime(ago(60 * 26), NOW, UTC)).toBe("26 hours ago");
+    expect(relativeTime(ago(60 * 36 - 1), NOW, UTC)).toBe("36 hours ago");
   });
 
   it("shows the date and time from 36 hours on", () => {
-    assert.equal(relativeTime(ago(60 * 36), NOW, UTC), "5 Nov 2026, 22:00");
-    assert.equal(relativeTime(ago(60 * 24 * 3), NOW, UTC), "4 Nov 2026, 10:00");
+    expect(relativeTime(ago(60 * 36), NOW, UTC)).toBe("5 Nov 2026, 22:00");
+    expect(relativeTime(ago(60 * 24 * 3), NOW, UTC)).toBe("4 Nov 2026, 10:00");
   });
 
   it("takes an ISO string as well as a Date", () => {
-    assert.equal(
-      relativeTime("2026-11-07T09:22:00.000Z", NOW, UTC),
+    expect(relativeTime("2026-11-07T09:22:00.000Z", NOW, UTC)).toBe(
       "38 min ago"
     );
   });
 
   it("treats a time a little in the future as just now", () => {
-    assert.equal(relativeTime(ago(-2), NOW, UTC), "just now");
+    expect(relativeTime(ago(-2), NOW, UTC)).toBe("just now");
   });
 });
 
-describe("shortDate", () => {
+describe(shortDate, () => {
   it("writes day, short month and year", () => {
-    assert.equal(shortDate("2026-10-12T08:00:00.000Z", UTC), "12 Oct 2026");
+    expect(shortDate("2026-10-12T08:00:00.000Z", UTC)).toBe("12 Oct 2026");
   });
 });
 
-describe("chipCounts", () => {
+describe(chipCounts, () => {
   it("adds draft and published into current, and everything into all", () => {
-    assert.deepEqual(chipCounts({ archived: 1, draft: 2, published: 3 }), {
+    expect(chipCounts({ archived: 1, draft: 2, published: 3 })).toStrictEqual({
       all: 6,
       archived: 1,
       current: 5,
@@ -69,62 +67,58 @@ describe("chipCounts", () => {
   });
 });
 
-describe("revisionNumbers", () => {
+describe(revisionNumbers, () => {
   it("numbers a newest-first list from the oldest, which is 1", () => {
-    assert.deepEqual(revisionNumbers(5), [5, 4, 3, 2, 1]);
-    assert.deepEqual(revisionNumbers(0), []);
+    expect(revisionNumbers(5)).toStrictEqual([5, 4, 3, 2, 1]);
+    expect(revisionNumbers(0)).toStrictEqual([]);
   });
 });
 
-describe("savedLine", () => {
+describe(savedLine, () => {
   it("names the unpublished edits on a published entry", () => {
-    assert.equal(
+    expect(
       savedLine(
         { hasUnpublishedEdits: true, status: "published", updatedAt: ago(38) },
         NOW,
         UTC
-      ),
-      "Draft saved 38 min ago. Unpublished edits."
-    );
+      )
+    ).toBe("Draft saved 38 min ago. Unpublished edits.");
   });
 
   it("says the live post matches when nothing is pending", () => {
-    assert.equal(
+    expect(
       savedLine(
         { hasUnpublishedEdits: false, status: "published", updatedAt: ago(95) },
         NOW,
         UTC
-      ),
-      "Saved 2 hours ago. The live post matches the draft."
-    );
+      )
+    ).toBe("Saved 2 hours ago. The live post matches the draft.");
   });
 
   it("says a draft is not live", () => {
-    assert.equal(
+    expect(
       savedLine(
         { hasUnpublishedEdits: false, status: "draft", updatedAt: ago(5) },
         NOW,
         UTC
-      ),
-      "Draft saved 5 min ago. Not live."
-    );
+      )
+    ).toBe("Draft saved 5 min ago. Not live.");
   });
 
   it("says an archived entry is offline", () => {
-    assert.equal(
+    expect(
       savedLine(
         { hasUnpublishedEdits: false, status: "archived", updatedAt: ago(5) },
         NOW,
         UTC
-      ),
-      "Archived. Saved 5 min ago."
-    );
+      )
+    ).toBe("Archived. Saved 5 min ago.");
   });
 });
 
-describe("readConflict", () => {
+describe(readConflict, () => {
   it("reads the 409 body the api sends", () => {
-    assert.deepEqual(
+    expect(
       readConflict({
         conflict: {
           updatedAt: "2026-11-07T09:58:00.000Z",
@@ -132,33 +126,31 @@ describe("readConflict", () => {
           version: 4,
         },
         error: { code: "conflict", message: "Reload." },
-      }),
-      {
-        updatedAt: "2026-11-07T09:58:00.000Z",
-        updatedByName: "Tanvir Hasan",
-        version: 4,
-      }
-    );
+      })
+    ).toStrictEqual({
+      updatedAt: "2026-11-07T09:58:00.000Z",
+      updatedByName: "Tanvir Hasan",
+      version: 4,
+    });
   });
 
   it("keeps a null editor name", () => {
-    assert.equal(
+    expect(
       readConflict({
         conflict: { updatedAt: "x", updatedByName: null, version: 2 },
         error: { code: "conflict" },
-      })?.updatedByName,
-      null
-    );
+      })?.updatedByName
+    ).toBeNull();
   });
 
   it("answers null for every other body", () => {
-    assert.equal(readConflict({ error: { code: "slug_taken" } }), null);
-    assert.equal(readConflict(null), null);
-    assert.equal(readConflict("conflict"), null);
+    expect(readConflict({ error: { code: "slug_taken" } })).toBeNull();
+    expect(readConflict(null)).toBeNull();
+    expect(readConflict("conflict")).toBeNull();
   });
 });
 
-describe("conflictText", () => {
+describe(conflictText, () => {
   const conflict = {
     updatedAt: "2026-11-07T09:58:00.000Z",
     updatedByName: "Tanvir Hasan",
@@ -166,58 +158,54 @@ describe("conflictText", () => {
   };
 
   it("names the other editor and the time, as the mockup reads", () => {
-    assert.deepEqual(
+    expect(
       conflictText({
         action: "save",
         conflict,
         now: NOW,
         singular: "Post",
         ...UTC,
-      }),
-      {
-        description:
-          "Tanvir Hasan saved a newer version at 09:58, so your save was not applied. Reload to load the newer version. Your edits in this form are lost on reload, so copy any text you want to keep first.",
-        title: "This post changed in another tab",
-      }
-    );
+      })
+    ).toStrictEqual({
+      description:
+        "Tanvir Hasan saved a newer version at 09:58, so your save was not applied. Reload to load the newer version. Your edits in this form are lost on reload, so copy any text you want to keep first.",
+      title: "This post changed in another tab",
+    });
   });
 
   it("names the action that was refused", () => {
-    assert.match(
+    expect(
       conflictText({
         action: "publish",
         conflict,
         now: NOW,
         singular: "Post",
         ...UTC,
-      }).description,
-      /so your publish was not applied/
-    );
+      }).description
+    ).toMatch(/so your publish was not applied/);
   });
 
   it("writes the date as well when the other save was not today", () => {
-    assert.match(
+    expect(
       conflictText({
         action: "save",
         conflict: { ...conflict, updatedAt: "2026-11-05T09:58:00.000Z" },
         now: NOW,
         singular: "Post",
         ...UTC,
-      }).description,
-      /saved a newer version on 5 Nov 2026 at 09:58/
-    );
+      }).description
+    ).toMatch(/saved a newer version on 5 Nov 2026 at 09:58/);
   });
 
   it("says someone when the other editor's account is gone", () => {
-    assert.match(
+    expect(
       conflictText({
         action: "save",
         conflict: { ...conflict, updatedByName: null },
         now: NOW,
         singular: "Page",
         ...UTC,
-      }).description,
-      /^Someone saved a newer version/
-    );
+      }).description
+    ).toMatch(/^Someone saved a newer version/);
   });
 });

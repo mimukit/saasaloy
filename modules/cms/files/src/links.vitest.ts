@@ -1,11 +1,9 @@
-// Tests for the link rule both the editor and the renderer apply. Repo-only: the descriptor
-// ships `links.ts`, never this file.
+// Tests for the link rule both the editor and the renderer apply.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { isSafeHref } from "./links.ts";
+import { describe, expect, it } from "vitest";
+import { isSafeHref } from "./links";
 
-describe("isSafeHref", () => {
+describe(isSafeHref, () => {
   it("accepts http, https, mailto and tel", () => {
     for (const href of [
       "http://example.com",
@@ -14,7 +12,7 @@ describe("isSafeHref", () => {
       "mailto:team@example.com",
       "tel:+8801700000000",
     ]) {
-      assert.equal(isSafeHref(href), true, href);
+      expect(isSafeHref(href), href).toBeTruthy();
     }
   });
 
@@ -27,7 +25,7 @@ describe("isSafeHref", () => {
       "../b",
       "about",
     ]) {
-      assert.equal(isSafeHref(href), true, href);
+      expect(isSafeHref(href), href).toBeTruthy();
     }
   });
 
@@ -43,7 +41,7 @@ describe("isSafeHref", () => {
       "vbscript:msgbox(1)",
       "file:///etc/passwd",
     ]) {
-      assert.equal(isSafeHref(href), false, JSON.stringify(href));
+      expect(isSafeHref(href), JSON.stringify(href)).toBeFalsy();
     }
   });
 
@@ -58,7 +56,7 @@ describe("isSafeHref", () => {
       undefined,
       null,
     ]) {
-      assert.equal(isSafeHref(href), false, JSON.stringify(href));
+      expect(isSafeHref(href), JSON.stringify(href)).toBeFalsy();
     }
   });
 });

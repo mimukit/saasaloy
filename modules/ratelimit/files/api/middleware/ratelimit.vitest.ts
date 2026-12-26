@@ -1,45 +1,20 @@
-// Tests for the per-route limiter. Repo-only: the descriptor ships `ratelimit.ts` and
-// the policy file, never this one.
+// Tests for the per-route limiter.
 //
-// Two things are faked and nothing else. `hono` is not a dependency of this repo, so the
-// Hono context is a hand-built object carrying the members the middleware actually reads
-// (`env`, `req.header`, `json`, and the matched route path) plus the `res` it writes
-// headers onto. `hono/route` reads the route path from Hono's internal match result, so
-// the resolve hook below swaps it for a stand-in that reads the fake's `req.routePath`.
-// And `@repo/kv` is a bare specifier that only exists inside a scaffolded project, so the
-// resolve hook below points it at the real `modules/kv` core — the same code a generated
-// project gets, with no stub in between.
+// `hono/route` reads the route path from Hono's internal match result, so the mock below
+// swaps it for a stand-in that reads the fake context's `req.routePath`.
 //
 // The providers are the real `kv-memory` one, plus two deliberately broken ones: a
 // provider with no `consume` at all, and one whose `consume` throws.
 
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { afterEach, beforeEach, describe, it, mock } from "node:test";
+import { definePolicy, kv, KvError } from "@repo/kv";
+import { memory } from "@repo/kv/providers/memory";
+import type { Context, MiddlewareHandler } from "hono";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { rateLimit } from "./ratelimit";
 
-const KV_CORE = new URL("../../../../kv/files/src/index.ts", import.meta.url)
-  .href;
-
-const ROUTE_HELPER = `data:text/javascript,${encodeURIComponent(
-  "export const routePath = (c) => c.req.routePath;"
-)}`;
-
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier === "hono/route") {
-      return { shortCircuit: true, url: ROUTE_HELPER };
-    }
-    return specifier === "@repo/kv"
-      ? nextResolve(KV_CORE, context)
-      : nextResolve(specifier, context);
-  },
-});
-
-// Dynamic, and after the hook: a static import is hoisted above `registerHooks`, so
-// `@repo/kv` would be resolved before the mapping exists.
-const { definePolicy, KvError, kv } = await import(KV_CORE);
-const { memory } = await import("../../../../kv-memory/files/memory.ts");
-const { rateLimit } = await import("./ratelimit.ts");
+vi.mock(import("hono/route"), () => ({
+  routePath: (c) => (c.req as unknown as { routePath: string }).routePath,
+}));
 
 // `kv` is the module singleton a scaffolded project patches. Registering into its arrays
 // is exactly what `saasaloy add kv-memory` and `saasaloy add ratelimit` do, so the
@@ -81,21 +56,26 @@ kv.policies.push(
 const MEMORY = { KV_PROVIDER: "memory" };
 
 /** The slice of Hono's context the middleware reads, and the response it writes onto. */
-function honoContext(env, routePath, ip) {
+function honoContext(
+  env: Record<string, string>,
+  routePath: string,
+  ip: string
+): Context {
   return {
     env,
     req: {
       routePath,
-      header: (name) =>
+      header: (name: string) =>
         name.toLowerCase() === "cf-connecting-ip" ? ip : undefined,
     },
     res: new Response(null, { status: 200 }),
-    json: (body, status, headers) => Response.json(body, { headers, status }),
-  };
+    json: (body: unknown, status: number, headers: Record<string, string>) =>
+      Response.json(body, { headers, status }),
+  } as unknown as Context;
 }
 
 /** Run one request through the middleware; returns the response and whether the route ran. */
-async function request(middleware, c) {
+async function request(middleware: MiddlewareHandler, c: Context) {
   let reached = false;
   const answer = await middleware(c, () => {
     reached = true;
@@ -110,40 +90,45 @@ const MID_WINDOW = Date.UTC(2026, 0, 1, 0, 0, 5);
 
 beforeEach(() => {
   store.reset();
-  mock.timers.enable({ apis: ["Date"], now: MID_WINDOW });
+  vi.useFakeTimers({ now: MID_WINDOW, toFake: ["Date"] });
 });
 
 afterEach(() => {
-  mock.timers.reset();
+  vi.useRealTimers();
 });
 
 describe("rateLimit middleware", () => {
   it("answers the eleventh strict request with 429 and a Retry-After", async () => {
     const middleware = rateLimit({ policy: "strict" });
     const statuses = [];
-    let last;
 
-    for (let i = 0; i < 11; i++) {
-      last = await request(
+    for (let i = 0; i < 10; i++) {
+      const allowed = await request(
         middleware,
         honoContext(MEMORY, "/auth/sign-in", "203.0.113.7")
       );
-      statuses.push(last.response.status);
+      statuses.push(allowed.response.status);
     }
-
-    assert.deepEqual(
-      statuses.slice(0, 10),
-      Array.from({ length: 10 }, () => 200)
+    const last = await request(
+      middleware,
+      honoContext(MEMORY, "/auth/sign-in", "203.0.113.7")
     );
-    assert.equal(statuses[10], 429);
-    assert.equal(last.reached, false, "the route must not run once refused");
+
+    expect(statuses).toStrictEqual(Array.from({ length: 10 }, () => 200));
+    expect(last.response.status).toBe(429);
+    expect(last.reached, "the route must not run once refused").toBeFalsy();
 
     const retryAfter = last.response.headers.get("Retry-After");
-    assert.match(retryAfter ?? "", /^\d+$/);
-    assert.ok(Number(retryAfter) > 0, `Retry-After was ${String(retryAfter)}`);
 
-    const body = await last.response.json();
-    assert.equal(body.error.code, "rate_limited");
+    expect(retryAfter ?? "").toMatch(/^\d+$/);
+    expect(
+      Number(retryAfter),
+      `Retry-After was ${String(retryAfter)}`
+    ).toBeGreaterThan(0);
+
+    const body: { error: { code: string } } = await last.response.json();
+
+    expect(body.error.code).toBe("rate_limited");
   });
 
   it("gives two routes on one policy their own budget", async () => {
@@ -162,9 +147,9 @@ describe("rateLimit middleware", () => {
       honoContext(MEMORY, "/auth/sign-up", ip)
     );
 
-    assert.equal(spent.response.status, 429);
-    assert.equal(other.response.status, 200, "a second route shares no bucket");
-    assert.equal(other.reached, true);
+    expect(spent.response.status).toBe(429);
+    expect(other.response.status, "a second route shares no bucket").toBe(200);
+    expect(other.reached).toBeTruthy();
   });
 
   it("counts each address separately", async () => {
@@ -178,7 +163,7 @@ describe("rateLimit middleware", () => {
       honoContext(MEMORY, "/search", "198.51.100.2")
     );
 
-    assert.equal(other.response.status, 200);
+    expect(other.response.status).toBe(200);
   });
 
   it("lets a route override the key so two routes share one budget", async () => {
@@ -196,7 +181,7 @@ describe("rateLimit middleware", () => {
       honoContext(MEMORY, "/auth/sign-up", ip)
     );
 
-    assert.equal(other.response.status, 429, "the explicit key is shared");
+    expect(other.response.status, "the explicit key is shared").toBe(429);
   });
 
   it("sends the RateLimit headers only when the provider reported a count", async () => {
@@ -207,44 +192,42 @@ describe("rateLimit middleware", () => {
       honoContext(MEMORY, "/search", "198.51.100.20")
     );
 
-    assert.equal(response.headers.get("RateLimit-Limit"), "10");
-    assert.equal(response.headers.get("RateLimit-Remaining"), "9");
+    expect(response.headers.get("RateLimit-Limit")).toBe("10");
+    expect(response.headers.get("RateLimit-Remaining")).toBe("9");
   });
 
   it("throws not_supported on the first request when the provider cannot count", async () => {
     // Building the middleware touches no provider — a Worker has no env at module scope.
     const middleware = rateLimit({ policy: "strict" });
 
-    await assert.rejects(
-      () =>
-        request(
-          middleware,
-          honoContext(
-            { KV_PROVIDER: "counterless" },
-            "/search",
-            "198.51.100.30"
-          )
-        ),
-      (error) => {
-        assert.ok(error instanceof KvError);
-        assert.equal(error.code, "not_supported");
-        assert.match(error.message, /counterless/);
+    await expect(() =>
+      request(
+        middleware,
+        honoContext({ KV_PROVIDER: "counterless" }, "/search", "198.51.100.30")
+      )
+    ).rejects.toThrow(
+      expect.toSatisfy((error) => {
+        expect.assert(error instanceof KvError);
+        expect(error.code).toBe("not_supported");
+        expect(error.message).toMatch(/counterless/);
+
         return true;
-      }
+      })
     );
   });
 
   it("throws not_supported for a policy nobody registered", async () => {
     const middleware = rateLimit({ policy: "nope" });
 
-    await assert.rejects(
-      () =>
-        request(middleware, honoContext(MEMORY, "/search", "198.51.100.31")),
-      (error) => {
-        assert.equal(error.code, "not_supported");
-        assert.match(error.message, /nope/);
+    await expect(() =>
+      request(middleware, honoContext(MEMORY, "/search", "198.51.100.31"))
+    ).rejects.toThrow(
+      expect.toSatisfy((error) => {
+        expect(error.code).toBe("not_supported");
+        expect(error.message).toMatch(/nope/);
+
         return true;
-      }
+      })
     );
   });
 
@@ -256,8 +239,8 @@ describe("rateLimit middleware", () => {
       honoContext({ KV_PROVIDER: "broken" }, "/search", "198.51.100.40")
     );
 
-    assert.equal(reached, true);
-    assert.equal(response.status, 200);
+    expect(reached).toBeTruthy();
+    expect(response.status).toBe(200);
   });
 
   it("fails closed on a route that asked for it", async () => {
@@ -268,8 +251,8 @@ describe("rateLimit middleware", () => {
       honoContext({ KV_PROVIDER: "broken" }, "/search", "198.51.100.41")
     );
 
-    assert.equal(reached, false);
-    assert.equal(response.status, 429);
-    assert.equal(response.headers.get("Retry-After"), "10");
+    expect(reached).toBeFalsy();
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("10");
   });
 });

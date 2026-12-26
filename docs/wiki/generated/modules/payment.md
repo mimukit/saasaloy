@@ -54,7 +54,7 @@ PAYMENT_PROVIDER=sslcommerz  uses payment-sslcommerz
 
 ## Files and workspaces it writes
 
-- Workspace `packages/payment`, 9 files.
+- Workspace `packages/payment`, 10 files.
   - Alias `@payment` points at `packages/payment/src`.
 Files:
 - `@api/routes/payment.ts`

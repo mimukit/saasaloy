@@ -1,37 +1,34 @@
-// Tests for the order number and the buyer SMS text. Repo-only.
+// Tests for the order number and the buyer SMS text.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { fillOrderMessage, formatOrderNumber } from "./notify.ts";
+import { describe, expect, it } from "vitest";
+import { fillOrderMessage, formatOrderNumber } from "./notify";
 
-describe("formatOrderNumber", () => {
+describe(formatOrderNumber, () => {
   it("puts the prefix before the sequence number", () => {
-    assert.equal(formatOrderNumber("ORD-", 1001), "ORD-1001");
+    expect(formatOrderNumber("ORD-", 1001)).toBe("ORD-1001");
   });
 
   it("takes an empty prefix", () => {
-    assert.equal(formatOrderNumber("", 1001), "1001");
+    expect(formatOrderNumber("", 1001)).toBe("1001");
   });
 });
 
-describe("fillOrderMessage", () => {
+describe(fillOrderMessage, () => {
   it("fills every placeholder, each as often as it appears", () => {
-    assert.equal(
+    expect(
       fillOrderMessage("{shopName}: {orderNumber} is on its way. {shopName}", {
         orderNumber: "ORD-1001",
         shopName: "Shop",
-      }),
-      "Shop: ORD-1001 is on its way. Shop"
-    );
+      })
+    ).toBe("Shop: ORD-1001 is on its way. Shop");
   });
 
   it("leaves an unknown placeholder as written", () => {
-    assert.equal(
+    expect(
       fillOrderMessage("{orderNumber} {name}", {
         orderNumber: "ORD-1",
         shopName: "Shop",
-      }),
-      "ORD-1 {name}"
-    );
+      })
+    ).toBe("ORD-1 {name}");
   });
 });

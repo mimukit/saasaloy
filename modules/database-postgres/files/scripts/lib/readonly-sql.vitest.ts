@@ -1,15 +1,13 @@
-// Tests for ./readonly.ts. Repo-only, like ./state.test.ts: the descriptor does not ship
-// it. Run them with `pnpm test:modules`.
+// Tests for ./readonly.ts.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import {
   assertReadonlySession,
   buildGrantPlan,
   quoteIdent,
   readonlyRoleName,
-} from "./readonly.ts";
-import type { ClassifiedTable, TableColumns } from "./readonly.ts";
+} from "./readonly";
+import type { ClassifiedTable, TableColumns } from "./readonly";
 
 const CLASSES: ClassifiedTable[] = [
   {
@@ -40,101 +38,92 @@ function plan(
   });
 }
 
-describe("readonlyRoleName", () => {
+describe(readonlyRoleName, () => {
   it("swaps the _dev suffix for _ro", () => {
-    assert.equal(readonlyRoleName("acme_shop_dev"), "acme_shop_ro");
+    expect(readonlyRoleName("acme_shop_dev")).toBe("acme_shop_ro");
   });
 
   it("touches only a trailing _dev", () => {
-    assert.equal(readonlyRoleName("my_dev_tools_dev"), "my_dev_tools_ro");
+    expect(readonlyRoleName("my_dev_tools_dev")).toBe("my_dev_tools_ro");
   });
 });
 
-describe("quoteIdent", () => {
+describe(quoteIdent, () => {
   it("double-quotes a name and doubles an inner quote", () => {
-    assert.equal(quoteIdent("users"), '"users"');
-    assert.equal(quoteIdent('a"b'), '"a""b"');
+    expect(quoteIdent("users")).toBe('"users"');
+    expect(quoteIdent('a"b')).toBe('"a""b"');
   });
 });
 
-describe("buildGrantPlan", () => {
+describe(buildGrantPlan, () => {
   it("creates the role with no password and sets its limits", () => {
     const { statements } = plan();
 
-    assert.match(statements[0] ?? "", /CREATE ROLE "acme_shop_ro" LOGIN;/);
-    assert.match(statements[0] ?? "", /rolname = 'acme_shop_ro'/);
-    assert.ok(statements.every((sql) => !/PASSWORD/i.test(sql)));
-    assert.ok(
-      statements.includes(
-        'ALTER ROLE "acme_shop_ro" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 2'
-      )
+    expect(statements[0] ?? "").toMatch(/CREATE ROLE "acme_shop_ro" LOGIN;/);
+    expect(statements[0] ?? "").toMatch(/rolname = 'acme_shop_ro'/);
+    expect(statements.every((sql) => !/PASSWORD/i.test(sql))).toBeTruthy();
+    expect(statements).toContain(
+      'ALTER ROLE "acme_shop_ro" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 2'
     );
-    assert.ok(
-      statements.includes(
-        'ALTER ROLE "acme_shop_ro" SET default_transaction_read_only = on'
-      )
+    expect(statements).toContain(
+      'ALTER ROLE "acme_shop_ro" SET default_transaction_read_only = on'
     );
-    assert.ok(
-      statements.includes(
-        "ALTER ROLE \"acme_shop_ro\" SET statement_timeout = '15s'"
-      )
+    expect(statements).toContain(
+      "ALTER ROLE \"acme_shop_ro\" SET statement_timeout = '15s'"
     );
-    assert.ok(
-      statements.includes(
-        "ALTER ROLE \"acme_shop_ro\" SET idle_in_transaction_session_timeout = '30s'"
-      )
+    expect(statements).toContain(
+      "ALTER ROLE \"acme_shop_ro\" SET idle_in_transaction_session_timeout = '30s'"
     );
-    assert.ok(
-      statements.includes(
-        'GRANT CONNECT ON DATABASE "acme_shop_production" TO "acme_shop_ro"'
-      )
+    expect(statements).toContain(
+      'GRANT CONNECT ON DATABASE "acme_shop_production" TO "acme_shop_ro"'
     );
-    assert.ok(
-      statements.includes('GRANT USAGE ON SCHEMA public TO "acme_shop_ro"')
+    expect(statements).toContain(
+      'GRANT USAGE ON SCHEMA public TO "acme_shop_ro"'
     );
   });
 
   it("sets log_statement only for a superuser", () => {
     const plain = plan();
-    assert.equal(plain.auditLog, false);
-    assert.ok(plain.statements.every((sql) => !sql.includes("log_statement")));
+
+    expect(plain.auditLog).toBeFalsy();
+    expect(
+      plain.statements.every((sql) => !sql.includes("log_statement"))
+    ).toBeTruthy();
 
     const superuser = plan({ superuser: true });
-    assert.equal(superuser.auditLog, true);
-    assert.ok(
-      superuser.statements.includes(
-        "ALTER ROLE \"acme_shop_ro\" SET log_statement = 'all'"
-      )
+
+    expect(superuser.auditLog).toBeTruthy();
+    expect(superuser.statements).toContain(
+      "ALTER ROLE \"acme_shop_ro\" SET log_statement = 'all'"
     );
   });
 
   it("revokes each table, then grants its pii and plain columns only", () => {
     const { statements, tables } = plan();
 
-    assert.deepEqual(statements.slice(-4), [
+    expect(statements.slice(-4)).toStrictEqual([
       'REVOKE ALL ON TABLE public."accounts" FROM "acme_shop_ro"',
       'GRANT SELECT ("id", "user_id") ON TABLE public."accounts" TO "acme_shop_ro"',
       'REVOKE ALL ON TABLE public."users" FROM "acme_shop_ro"',
       'GRANT SELECT ("id", "email", "name", "created_at") ON TABLE public."users" TO "acme_shop_ro"',
     ]);
-    assert.deepEqual(
-      tables.find((entry) => entry.table === "accounts"),
-      {
-        table: "accounts",
-        granted: ["id", "user_id"],
-        secret: ["password"],
-        unclassified: [],
-      }
-    );
+    expect(tables.find((entry) => entry.table === "accounts")).toStrictEqual({
+      table: "accounts",
+      granted: ["id", "user_id"],
+      secret: ["password"],
+      unclassified: [],
+    });
   });
 
   it("never grants a whole table", () => {
     const { statements } = plan();
 
-    assert.ok(
+    expect(
       statements.every((sql) => !/GRANT SELECT ON|GRANT ALL/.test(sql))
-    );
-    assert.ok(statements.every((sql) => !sql.includes("DEFAULT PRIVILEGES")));
+    ).toBeTruthy();
+    expect(
+      statements.every((sql) => !sql.includes("DEFAULT PRIVILEGES"))
+    ).toBeTruthy();
   });
 
   it("gives an unclassified live column nothing", () => {
@@ -142,12 +131,10 @@ describe("buildGrantPlan", () => {
       live: [{ table: "users", columns: ["id", "email", "phone"] }],
     });
 
-    assert.ok(
-      statements.includes(
-        'GRANT SELECT ("id", "email") ON TABLE public."users" TO "acme_shop_ro"'
-      )
+    expect(statements).toContain(
+      'GRANT SELECT ("id", "email") ON TABLE public."users" TO "acme_shop_ro"'
     );
-    assert.deepEqual(tables[0]?.unclassified, ["phone"]);
+    expect(tables[0]?.unclassified).toStrictEqual(["phone"]);
   });
 
   it("gives an unclassified live table a revoke and no grant", () => {
@@ -155,13 +142,13 @@ describe("buildGrantPlan", () => {
       live: [{ table: "new_things", columns: ["id", "secret_sauce"] }],
     });
 
-    assert.ok(
-      statements.includes(
-        'REVOKE ALL ON TABLE public."new_things" FROM "acme_shop_ro"'
-      )
+    expect(statements).toContain(
+      'REVOKE ALL ON TABLE public."new_things" FROM "acme_shop_ro"'
     );
-    assert.ok(statements.every((sql) => !sql.includes('"new_things" TO')));
-    assert.deepEqual(tables[0]?.unclassified, ["id", "secret_sauce"]);
+    expect(
+      statements.every((sql) => !sql.includes('"new_things" TO'))
+    ).toBeTruthy();
+    expect(tables[0]?.unclassified).toStrictEqual(["id", "secret_sauce"]);
   });
 
   it("skips a classified column the database does not have yet", () => {
@@ -169,10 +156,8 @@ describe("buildGrantPlan", () => {
       live: [{ table: "users", columns: ["id", "email"] }],
     });
 
-    assert.ok(
-      statements.includes(
-        'GRANT SELECT ("id", "email") ON TABLE public."users" TO "acme_shop_ro"'
-      )
+    expect(statements).toContain(
+      'GRANT SELECT ("id", "email") ON TABLE public."users" TO "acme_shop_ro"'
     );
   });
 
@@ -181,36 +166,36 @@ describe("buildGrantPlan", () => {
       live: [{ table: "accounts", columns: ["email", "toString"] }],
     });
 
-    assert.deepEqual(tables[0]?.granted, []);
-    assert.deepEqual(tables[0]?.unclassified, ["email", "toString"]);
+    expect(tables[0]?.granted).toStrictEqual([]);
+    expect(tables[0]?.unclassified).toStrictEqual(["email", "toString"]);
   });
 });
 
-describe("assertReadonlySession", () => {
+describe(assertReadonlySession, () => {
   it("passes the read-only role with the read-only default", () => {
-    assert.doesNotThrow(() => {
+    expect(() => {
       assertReadonlySession(
         { currentUser: "acme_shop_ro", defaultReadOnly: "on" },
         "acme_shop_ro"
       );
-    });
+    }).not.toThrow();
   });
 
   it("refuses another user", () => {
-    assert.throws(() => {
+    expect(() => {
       assertReadonlySession(
         { currentUser: "acme_shop", defaultReadOnly: "on" },
         "acme_shop_ro"
       );
-    }, /Connected as acme_shop, not acme_shop_ro.*Nothing ran/);
+    }).toThrow(/Connected as acme_shop, not acme_shop_ro.*Nothing ran/);
   });
 
   it("refuses a session with the read-only default off", () => {
-    assert.throws(() => {
+    expect(() => {
       assertReadonlySession(
         { currentUser: "acme_shop_ro", defaultReadOnly: "off" },
         "acme_shop_ro"
       );
-    }, /default_transaction_read_only is off.*readonly-grants/);
+    }).toThrow(/default_transaction_read_only is off.*readonly-grants/);
   });
 });

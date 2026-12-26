@@ -1,24 +1,22 @@
 // Tests for the vendor-blind half of packages/storage: provider selection, the
 // presign-or-proxy choice, expiry clamping, the `not_supported` answer for an optional
-// method the provider lacks, and the wrapping that keeps one error shape at the
-// boundary. Repo-only, run by `pnpm test:modules`.
+// method the provider lacks, and the wrapping that keeps one error shape at the boundary.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import { config } from "@repo/config";
 import {
   defineStorage,
   MAX_URL_TTL_SECONDS,
   UPLOAD_URL_TTL_SECONDS,
-} from "./define.ts";
-import { StorageError } from "./provider.ts";
+} from "./define";
+import { StorageError } from "./provider";
 import type {
   PresignedRequest,
   StorageEnv,
   StorageObject,
   StorageProvider,
-} from "./provider.ts";
-import { verifyToken } from "./token.ts";
+} from "./provider";
+import { verifyToken } from "./token";
 
 const KEY = "t/t1/uploads/i/a.txt";
 
@@ -57,43 +55,44 @@ function signing(): StorageProvider {
 describe("STORAGE_PROVIDER selection", () => {
   it("throws when it is unset, naming the variable", () => {
     const registry = defineStorage({ providers: [fake()] });
-    assert.throws(() => registry.create({}), /STORAGE_PROVIDER is not set/);
+
+    expect(() => registry.create({})).toThrow(/STORAGE_PROVIDER is not set/);
   });
 
   it("throws when it names a provider that is not registered", () => {
     const registry = defineStorage({ providers: [fake()] });
-    assert.throws(
-      () => registry.create({ STORAGE_PROVIDER: "nope" }),
+
+    expect(() => registry.create({ STORAGE_PROVIDER: "nope" })).toThrow(
       /STORAGE_PROVIDER is "nope", which is not registered/
     );
   });
 
   it("never falls back to the only installed provider", () => {
-    assert.throws(
-      () => defineStorage({ providers: [fake()] }).create({}),
+    expect(() => defineStorage({ providers: [fake()] }).create({})).toThrow(
       /STORAGE_PROVIDER/
     );
   });
 
   it("says so when nothing at all is registered", () => {
-    assert.throws(
-      () => defineStorage({ providers: [] }).create({ STORAGE_PROVIDER: "x" }),
-      /No providers are registered/
-    );
+    expect(() =>
+      defineStorage({ providers: [] }).create({ STORAGE_PROVIDER: "x" })
+    ).toThrow(/No providers are registered/);
   });
 
   it("selects the named provider and reports its name", () => {
     const client = defineStorage({ providers: [fake()] }).create(env);
-    assert.equal(client.provider, "fake");
-    assert.equal(client.maxUploadBytes, config.storage.maxUploadBytes);
+
+    expect(client.provider).toBe("fake");
+    expect(client.maxUploadBytes).toBe(config.storage.maxUploadBytes);
   });
 });
 
 describe("maxUploadBytes", () => {
   it("defaults to config.storage.maxUploadBytes, 100 MiB as shipped", () => {
     const client = defineStorage({ providers: [fake()] }).create(env);
-    assert.equal(config.storage.maxUploadBytes, 104_857_600);
-    assert.equal(client.maxUploadBytes, config.storage.maxUploadBytes);
+
+    expect(config.storage.maxUploadBytes).toBe(104_857_600);
+    expect(client.maxUploadBytes).toBe(config.storage.maxUploadBytes);
   });
 
   it("takes a registry's own cap over the config leaf", () => {
@@ -101,7 +100,8 @@ describe("maxUploadBytes", () => {
       maxUploadBytes: 512,
       providers: [fake()],
     }).create(env);
-    assert.equal(client.maxUploadBytes, 512);
+
+    expect(client.maxUploadBytes).toBe(512);
   });
 
   it("ignores a leftover STORAGE_MAX_UPLOAD_BYTES in the environment", () => {
@@ -109,17 +109,20 @@ describe("maxUploadBytes", () => {
       ...env,
       STORAGE_MAX_UPLOAD_BYTES: "512",
     } as StorageEnv);
-    assert.equal(client.maxUploadBytes, config.storage.maxUploadBytes);
+
+    expect(client.maxUploadBytes).toBe(config.storage.maxUploadBytes);
   });
 });
 
 describe("key checking", () => {
   it("refuses a key the capability did not build", async () => {
     const client = defineStorage({ providers: [fake()] }).create(env);
-    await assert.rejects(
-      () => client.put("../secrets", "x"),
-      (error: unknown) =>
-        error instanceof StorageError && error.code === "invalid_key"
+
+    await expect(() => client.put("../secrets", "x")).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof StorageError && error.code === "invalid_key"
+      )
     );
   });
 });
@@ -131,19 +134,22 @@ describe("createUploadUrl", () => {
       contentType: "text/plain",
     });
 
-    assert.equal(target.direct, false);
-    assert.equal(target.method, "PUT");
-    assert.ok(target.url.startsWith("/storage/objects?token="));
+    expect(target.direct).toBeFalsy();
+    expect(target.method).toBe("PUT");
+    expect(target.url.startsWith("/storage/objects?token=")).toBeTruthy();
 
     const token = new URL(target.url, "https://x.test").searchParams.get(
       "token"
     );
-    assert.ok(token);
+
+    expect.assert(token);
+
     const claims = await verifyToken(env, token);
-    assert.equal(claims.key, KEY);
-    assert.equal(claims.method, "PUT");
-    assert.equal(claims.maxBytes, config.storage.maxUploadBytes);
-    assert.equal(claims.contentType, "text/plain");
+
+    expect(claims.key).toBe(KEY);
+    expect(claims.method).toBe("PUT");
+    expect(claims.maxBytes).toBe(config.storage.maxUploadBytes);
+    expect(claims.contentType).toBe("text/plain");
   });
 
   it("puts STORAGE_PROXY_URL in front of a proxy link", async () => {
@@ -152,9 +158,10 @@ describe("createUploadUrl", () => {
       STORAGE_PROXY_URL: "https://api.x.test/",
     });
     const target = await client.createUploadUrl(KEY);
-    assert.ok(
+
+    expect(
       target.url.startsWith("https://api.x.test/storage/objects?token=")
-    );
+    ).toBeTruthy();
   });
 
   it("returns the signed target when the provider can sign", async () => {
@@ -163,8 +170,9 @@ describe("createUploadUrl", () => {
       STORAGE_PROVIDER: "fake",
     });
     const target = await client.createUploadUrl(KEY);
-    assert.equal(target.direct, true);
-    assert.ok(target.url.includes("X-Amz-Signature"));
+
+    expect(target.direct).toBeTruthy();
+    expect(target.url).toContain("X-Amz-Signature");
   });
 
   it("clamps expiresIn at 24 hours and defaults to 5 minutes", async () => {
@@ -174,14 +182,18 @@ describe("createUploadUrl", () => {
     const cappedSeconds = Math.round(
       (capped.expiresAt.getTime() - Date.now()) / 1000
     );
-    assert.ok(cappedSeconds <= MAX_URL_TTL_SECONDS);
-    assert.ok(cappedSeconds > MAX_URL_TTL_SECONDS - 5);
+
+    expect(cappedSeconds).toBeLessThanOrEqual(MAX_URL_TTL_SECONDS);
+    expect(cappedSeconds).toBeGreaterThan(MAX_URL_TTL_SECONDS - 5);
 
     const preset = await client.createUploadUrl(KEY);
     const presetSeconds = Math.round(
       (preset.expiresAt.getTime() - Date.now()) / 1000
     );
-    assert.ok(Math.abs(presetSeconds - UPLOAD_URL_TTL_SECONDS) <= 2);
+
+    expect(
+      Math.abs(presetSeconds - UPLOAD_URL_TTL_SECONDS)
+    ).toBeLessThanOrEqual(2);
   });
 });
 
@@ -189,11 +201,18 @@ describe("createDownloadUrl", () => {
   it("signs a GET token for the proxy path", async () => {
     const client = defineStorage({ providers: [fake()] }).create(env);
     const target = await client.createDownloadUrl(KEY);
-    assert.equal(target.direct, false);
+
+    expect(target.direct).toBeFalsy();
+
     const token = new URL(target.url, "https://x.test").searchParams.get(
       "token"
     );
-    assert.equal((await verifyToken(env, token!)).method, "GET");
+
+    expect.assert(token);
+    await expect(verifyToken(env, token)).resolves.toHaveProperty(
+      "method",
+      "GET"
+    );
   });
 });
 
@@ -207,10 +226,11 @@ describe("optional methods", () => {
       client.abortMultipart({ key: KEY, uploadId: "u" }),
     ];
     for (const call of calls) {
-      await assert.rejects(
-        () => call,
-        (error: unknown) =>
-          error instanceof StorageError && error.code === "not_supported"
+      await expect(() => call).rejects.toThrow(
+        expect.toSatisfy(
+          (error: unknown) =>
+            error instanceof StorageError && error.code === "not_supported"
+        )
       );
     }
   });
@@ -224,7 +244,8 @@ describe("optional methods", () => {
         }),
       ],
     }).create(env);
-    assert.deepEqual(await client.createMultipartUpload(KEY), {
+
+    await expect(client.createMultipartUpload(KEY)).resolves.toStrictEqual({
       key: KEY,
       uploadId: "u1",
     });
@@ -242,13 +263,14 @@ describe("error normalization", () => {
       ],
     }).create(env);
 
-    await assert.rejects(
-      () => client.head(KEY),
-      (error: unknown) =>
-        error instanceof StorageError &&
-        error.code === "provider_error" &&
-        error.retryable === false &&
-        error.cause === boom
+    await expect(() => client.head(KEY)).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof StorageError &&
+          error.code === "provider_error" &&
+          error.retryable === false &&
+          error.cause === boom
+      )
     );
   });
 
@@ -261,9 +283,8 @@ describe("error normalization", () => {
       providers: [fake({ head: () => Promise.reject(original) })],
     }).create(env);
 
-    await assert.rejects(
-      () => client.head(KEY),
-      (error: unknown) => error === original
+    await expect(() => client.head(KEY)).rejects.toThrow(
+      expect.toSatisfy((error: unknown) => error === original)
     );
   });
 });

@@ -1,11 +1,10 @@
-// Tests for the order status machine. Repo-only.
+// Tests for the order status machine.
 //
 // The table is plan 0106's grill Q2 table, written out again here on purpose: a change to
 // `ORDER_TRANSITIONS` must also change this list, or the test goes red.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { EcommerceError } from "./errors.ts";
+import { describe, expect, it } from "vitest";
+import { EcommerceError } from "./errors";
 import {
   assertTransition,
   canTransition,
@@ -13,8 +12,8 @@ import {
   isTerminalStatus,
   nextStatuses,
   ORDER_STATUSES,
-} from "./status.ts";
-import type { OrderStatus } from "./status.ts";
+} from "./status";
+import type { OrderStatus } from "./status";
 
 const ALLOWED: readonly (readonly [OrderStatus, OrderStatus])[] = [
   ["placed", "confirmed"],
@@ -29,7 +28,7 @@ const allowed = new Set(ALLOWED.map(([from, to]) => `${from}->${to}`));
 
 describe("order statuses", () => {
   it("are the six the plan names", () => {
-    assert.deepEqual([...ORDER_STATUSES].toSorted(), [
+    expect([...ORDER_STATUSES].toSorted()).toStrictEqual([
       "cancelled",
       "confirmed",
       "delivered",
@@ -40,16 +39,16 @@ describe("order statuses", () => {
   });
 
   it("recognises a status and refuses other text", () => {
-    assert.equal(isOrderStatus("placed"), true);
-    assert.equal(isOrderStatus("paid"), false);
-    assert.equal(isOrderStatus(null), false);
+    expect(isOrderStatus("placed")).toBeTruthy();
+    expect(isOrderStatus("paid")).toBeFalsy();
+    expect(isOrderStatus(null)).toBeFalsy();
   });
 });
 
-describe("canTransition", () => {
+describe(canTransition, () => {
   it("allows every transition in the table", () => {
     for (const [from, to] of ALLOWED) {
-      assert.equal(canTransition(from, to), true, `${from}->${to}`);
+      expect(canTransition(from, to), `${from}->${to}`).toBeTruthy();
     }
   });
 
@@ -60,22 +59,25 @@ describe("canTransition", () => {
         if (allowed.has(`${from}->${to}`)) {
           continue;
         }
-        assert.equal(canTransition(from, to), false, `${from}->${to}`);
+
+        expect(canTransition(from, to), `${from}->${to}`).toBeFalsy();
+
         refused += 1;
       }
     }
-    assert.equal(refused, 36 - ALLOWED.length);
+
+    expect(refused).toBe(36 - ALLOWED.length);
   });
 
   it("refuses an unknown status on either side", () => {
-    assert.equal(canTransition("placed", "paid"), false);
-    assert.equal(canTransition("paid", "confirmed"), false);
+    expect(canTransition("placed", "paid")).toBeFalsy();
+    expect(canTransition("paid", "confirmed")).toBeFalsy();
   });
 });
 
-describe("assertTransition", () => {
+describe(assertTransition, () => {
   it("passes an allowed transition", () => {
-    assert.doesNotThrow(() => assertTransition("confirmed", "shipped"));
+    expect(() => assertTransition("confirmed", "shipped")).not.toThrow();
   });
 
   it("throws invalid_transition for every refused one", () => {
@@ -84,30 +86,30 @@ describe("assertTransition", () => {
         if (allowed.has(`${from}->${to}`)) {
           continue;
         }
-        assert.throws(
-          () => assertTransition(from, to),
-          (error: unknown) =>
-            error instanceof EcommerceError &&
-            error.code === "invalid_transition",
-          `${from}->${to}`
+
+        expect(() => assertTransition(from, to), `${from}->${to}`).toThrow(
+          expect.toSatisfy(
+            (error: unknown) =>
+              error instanceof EcommerceError &&
+              error.code === "invalid_transition"
+          )
         );
       }
     }
   });
 });
 
-describe("nextStatuses", () => {
+describe(nextStatuses, () => {
   it("lists the moves out of each status", () => {
-    assert.deepEqual(nextStatuses("placed"), ["confirmed", "cancelled"]);
-    assert.deepEqual(nextStatuses("confirmed"), ["shipped", "cancelled"]);
-    assert.deepEqual(nextStatuses("shipped"), ["delivered", "returned"]);
-    assert.deepEqual(nextStatuses("delivered"), []);
+    expect(nextStatuses("placed")).toStrictEqual(["confirmed", "cancelled"]);
+    expect(nextStatuses("confirmed")).toStrictEqual(["shipped", "cancelled"]);
+    expect(nextStatuses("shipped")).toStrictEqual(["delivered", "returned"]);
+    expect(nextStatuses("delivered")).toStrictEqual([]);
   });
 
   it("marks delivered, cancelled and returned as terminal", () => {
-    assert.deepEqual(
-      ORDER_STATUSES.filter((status) => isTerminalStatus(status)).toSorted(),
-      ["cancelled", "delivered", "returned"]
-    );
+    expect(
+      ORDER_STATUSES.filter((status) => isTerminalStatus(status)).toSorted()
+    ).toStrictEqual(["cancelled", "delivered", "returned"]);
   });
 });

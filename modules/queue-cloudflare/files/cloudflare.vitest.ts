@@ -1,18 +1,19 @@
-// Tests for the Cloudflare provider: the producer's option passing and error mapping,
-// the consumer's ack / retry / dead-letter split, and the cron tick. Like the core's
-// tests this file is repo-only — the descriptor ships `cloudflare.ts` and nothing else —
-// and it runs on `node:test` via `pnpm test:modules`.
+// Tests for the Cloudflare provider: the producer's option passing and error mapping, the
+// consumer's ack / retry / dead-letter split, and the cron tick.
 //
 // The bindings are stubs, because the real ones exist only inside workerd. What is *not*
-// stubbed is the capability core: `../index` resolves through the shim beside this
-// module to the real `packages/queue` barrel, so a message goes through the same job
-// lookup, validation and error normalization a deployed Worker uses.
+// stubbed is the capability core:
 
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
-import { cloudflare, cloudflareQueueHandlers } from "./cloudflare.ts";
-import { defineJob, defineSchedule, queue } from "../index.ts";
-import { QueueError } from "../provider.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cloudflare, cloudflareQueueHandlers } from "./cloudflare";
+import { defineJob, defineSchedule, queue } from "../index";
+import { QueueError } from "../provider";
+
+// The barrel reads the project's own jobs, schedules and providers, which can import
+// anything. These tests register their own.
+vi.mock(import("../jobs.generated"), () => ({ queueJobs: [] }));
+vi.mock(import("../providers.generated"), () => ({ queueProviders: [] }));
+vi.mock(import("../schedules.generated"), () => ({ queueSchedules: [] }));
 
 /** A `Queue` binding that records instead of sending, or throws what it was given. */
 function stubQueue(failWith?: unknown) {
@@ -102,7 +103,7 @@ describe("cloudflare() — the producer", () => {
 
     await client.enqueue("example", { message: "hi" }, { delaySeconds: 45 });
 
-    assert.deepEqual(JOBS.sent, [
+    expect(JOBS.sent).toStrictEqual([
       {
         body: { job: "example", payload: { message: "hi" } },
         options: { delaySeconds: 45 },
@@ -116,40 +117,43 @@ describe("cloudflare() — the producer", () => {
 
     await client.enqueue("example", { message: "hi" });
 
-    assert.equal(JOBS.sent[0]?.options, undefined);
+    expect(JOBS.sent[0]?.options).toBeUndefined();
   });
 
   it("rejects a durable job and names the follow-up issue", async () => {
     const JOBS = stubQueue();
     const durable = defineJob({ durable: true, handler: () => {}, name: "d" });
 
-    await assert.rejects(
-      () => cloudflare().enqueue({ JOBS }, durable, {}, {}),
-      (error: unknown) => {
-        assert.ok(error instanceof QueueError);
-        assert.equal(error.code, "provider_error");
-        assert.equal(error.retryable, false);
-        assert.match(error.message, /#131/);
+    await expect(() =>
+      cloudflare().enqueue({ JOBS }, durable, {}, {})
+    ).rejects.toThrow(
+      expect.toSatisfy((error: unknown) => {
+        expect.assert(error instanceof QueueError);
+        expect(error.code).toBe("provider_error");
+        expect(error.retryable).toBeFalsy();
+        expect(error.message).toMatch(/#131/);
+
         return true;
-      }
+      })
     );
-    assert.deepEqual(JOBS.sent, []);
+    expect(JOBS.sent).toStrictEqual([]);
   });
 
   it("explains a missing binding instead of throwing a TypeError", async () => {
-    await assert.rejects(
-      () =>
-        cloudflare().enqueue(
-          {},
-          defineJob({ handler: () => {}, name: "x" }),
-          {},
-          {}
-        ),
-      (error: unknown) => {
-        assert.ok(error instanceof QueueError);
-        assert.match(error.message, /No `JOBS` Queues binding/);
+    await expect(() =>
+      cloudflare().enqueue(
+        {},
+        defineJob({ handler: () => {}, name: "x" }),
+        {},
+        {}
+      )
+    ).rejects.toThrow(
+      expect.toSatisfy((error: unknown) => {
+        expect.assert(error instanceof QueueError);
+        expect(error.message).toMatch(/No `JOBS` Queues binding/);
+
         return true;
-      }
+      })
     );
   });
 
@@ -158,21 +162,22 @@ describe("cloudflare() — the producer", () => {
       Object.assign(new Error("too big"), { code: "QUEUE_MESSAGE_TOO_LARGE" })
     );
 
-    await assert.rejects(
-      () =>
-        cloudflare().enqueue(
-          { JOBS },
-          defineJob({ handler: () => {}, name: "x" }),
-          {},
-          {}
-        ),
-      (error: unknown) => {
-        assert.ok(error instanceof QueueError);
-        assert.equal(error.code, "too_large");
-        assert.equal(error.providerCode, "QUEUE_MESSAGE_TOO_LARGE");
-        assert.equal(error.retryable, false);
+    await expect(() =>
+      cloudflare().enqueue(
+        { JOBS },
+        defineJob({ handler: () => {}, name: "x" }),
+        {},
+        {}
+      )
+    ).rejects.toThrow(
+      expect.toSatisfy((error: unknown) => {
+        expect.assert(error instanceof QueueError);
+        expect(error.code).toBe("too_large");
+        expect(error.providerCode).toBe("QUEUE_MESSAGE_TOO_LARGE");
+        expect(error.retryable).toBeFalsy();
+
         return true;
-      }
+      })
     );
   });
 
@@ -181,28 +186,34 @@ describe("cloudflare() — the producer", () => {
       Object.assign(new Error("backlog"), { code: "QUEUE_FULL" })
     );
     const job = defineJob({ handler: () => {}, name: "x" });
-    await assert.rejects(
-      () => cloudflare().enqueue({ JOBS: full }, job, {}, {}),
-      (error: unknown) => {
-        assert.ok(error instanceof QueueError);
-        assert.equal(error.code, "rate_limited");
-        assert.equal(error.retryable, true);
+
+    await expect(() =>
+      cloudflare().enqueue({ JOBS: full }, job, {}, {})
+    ).rejects.toThrow(
+      expect.toSatisfy((error: unknown) => {
+        expect.assert(error instanceof QueueError);
+        expect(error.code).toBe("rate_limited");
+        expect(error.retryable).toBeTruthy();
+
         return true;
-      }
+      })
     );
 
     const odd = stubQueue(
       Object.assign(new Error("who knows"), { code: "E_SOMETHING_NEW" })
     );
-    await assert.rejects(
-      () => cloudflare().enqueue({ JOBS: odd }, job, {}, {}),
-      (error: unknown) => {
-        assert.ok(error instanceof QueueError);
-        assert.equal(error.code, "provider_error");
-        assert.equal(error.providerCode, "E_SOMETHING_NEW");
-        assert.equal(error.retryable, false);
+
+    await expect(() =>
+      cloudflare().enqueue({ JOBS: odd }, job, {}, {})
+    ).rejects.toThrow(
+      expect.toSatisfy((error: unknown) => {
+        expect.assert(error instanceof QueueError);
+        expect(error.code).toBe("provider_error");
+        expect(error.providerCode).toBe("E_SOMETHING_NEW");
+        expect(error.retryable).toBeFalsy();
+
         return true;
-      }
+      })
     );
   });
 });
@@ -249,10 +260,11 @@ describe("cloudflare() — the batch producer", () => {
     try {
       await batch;
     } catch (error) {
-      assert.ok(error instanceof QueueError);
+      expect.assert(error instanceof QueueError);
+
       return error;
     }
-    return assert.fail("the batch did not fail");
+    return expect.unreachable("the batch did not fail");
   }
 
   it("sends one sendBatch call and gives a delay to its own message only", async () => {
@@ -271,7 +283,7 @@ describe("cloudflare() — the batch producer", () => {
       },
     ]);
 
-    assert.deepEqual(JOBS.batches, [
+    expect(JOBS.batches).toStrictEqual([
       [
         { body: { job: "example", payload: { message: "a" } } },
         {
@@ -291,14 +303,10 @@ describe("cloudflare() — the batch producer", () => {
     const items = exampleItems(250);
     await clientFor(JOBS).enqueueBatch(items);
 
-    assert.deepEqual(
-      JOBS.batches.map((batch) => batch.length),
-      [100, 100, 50]
-    );
-    assert.deepEqual(
-      JOBS.batches.flat().map(({ body }) => body),
-      items
-    );
+    expect(JOBS.batches.map((batch) => batch.length)).toStrictEqual([
+      100, 100, 50,
+    ]);
+    expect(JOBS.batches.flat().map(({ body }) => body)).toStrictEqual(items);
   });
 
   it("splits at 256 KB, and counts UTF-8 bytes and metadata", async () => {
@@ -309,10 +317,7 @@ describe("cloudflare() — the batch producer", () => {
       Array.from({ length: 5 }, () => ({ job: "example", payload }))
     );
 
-    assert.deepEqual(
-      JOBS.batches.map((batch) => batch.length),
-      [2, 2, 1]
-    );
+    expect(JOBS.batches.map((batch) => batch.length)).toStrictEqual([2, 2, 1]);
   });
 
   it("refuses a message over 128 KB before the first call", async () => {
@@ -324,11 +329,11 @@ describe("cloudflare() — the batch producer", () => {
       ])
     );
 
-    assert.equal(error.code, "too_large");
-    assert.equal(error.retryable, false);
-    assert.match(error.message, /Batch item 150 .*128000 bytes a message/);
-    assert.equal(error.unsent?.length, 151);
-    assert.deepEqual(JOBS.batches, []);
+    expect(error.code).toBe("too_large");
+    expect(error.retryable).toBeFalsy();
+    expect(error.message).toMatch(/Batch item 150 .*128000 bytes a message/);
+    expect(error.unsent?.length).toBe(151);
+    expect(JOBS.batches).toStrictEqual([]);
   });
 
   it("stops at a failed chunk and lists only the items that were not sent", async () => {
@@ -336,13 +341,12 @@ describe("cloudflare() — the batch producer", () => {
     const items = exampleItems(250);
     const error = await failureOf(clientFor(JOBS).enqueueBatch(items));
 
-    assert.equal(JOBS.batches.length, 1);
-    assert.equal(error.code, "rate_limited");
-    assert.equal(error.retryable, true);
-    assert.equal(error.providerCode, "QUEUE_FULL");
-    assert.match(error.message, /100 of 250 batch items were confirmed/);
-    assert.deepEqual(
-      error.unsent,
+    expect(JOBS.batches).toHaveLength(1);
+    expect(error.code).toBe("rate_limited");
+    expect(error.retryable).toBeTruthy();
+    expect(error.providerCode).toBe("QUEUE_FULL");
+    expect(error.message).toMatch(/100 of 250 batch items were confirmed/);
+    expect(error.unsent).toStrictEqual(
       Array.from({ length: 150 }, (_, index) => index + 100)
     );
 
@@ -350,10 +354,8 @@ describe("cloudflare() — the batch producer", () => {
     await clientFor(JOBS).enqueueBatch(
       items.filter((_, index) => error.unsent?.includes(index))
     );
-    assert.deepEqual(
-      JOBS.batches.flat().map(({ body }) => body),
-      items
-    );
+
+    expect(JOBS.batches.flat().map(({ body }) => body)).toStrictEqual(items);
   });
 
   it("refuses a durable job and a missing binding with nothing sent", async () => {
@@ -364,15 +366,17 @@ describe("cloudflare() — the batch producer", () => {
     const durable = await failureOf(
       clientFor(JOBS).enqueueBatch([...exampleItems(150), { job: "long" }])
     );
-    assert.match(durable.message, /#131/);
-    assert.equal(durable.unsent?.length, 151);
-    assert.deepEqual(JOBS.batches, []);
+
+    expect(durable.message).toMatch(/#131/);
+    expect(durable.unsent?.length).toBe(151);
+    expect(JOBS.batches).toStrictEqual([]);
 
     const unbound = await failureOf(
       clientFor(undefined).enqueueBatch(exampleItems(2))
     );
-    assert.match(unbound.message, /No `JOBS` Queues binding/);
-    assert.deepEqual(unbound.unsent, [0, 1]);
+
+    expect(unbound.message).toMatch(/No `JOBS` Queues binding/);
+    expect(unbound.unsent).toStrictEqual([0, 1]);
   });
 
   it("sends to the binding of an env that a project derived from its own", async () => {
@@ -384,8 +388,8 @@ describe("cloudflare() — the batch producer", () => {
     );
     await queue.create(env).enqueueBatch(exampleItems(2));
 
-    assert.equal(JOBS.batches.length, 0);
-    assert.equal(JOBS_OTP.batches[0]?.length, 2);
+    expect(JOBS.batches).toHaveLength(0);
+    expect(JOBS_OTP.batches[0]?.length).toBe(2);
   });
 });
 
@@ -401,16 +405,16 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
       ctx
     );
 
-    assert.equal(message.settled.acked, 0);
-    assert.deepEqual(message.settled.retries, []);
-    assert.equal(warnings.length, 1);
-    assert.match(warnings[0] ?? "", /QUEUE_PROVIDER is "memory"/);
+    expect(message.settled.acked).toBe(0);
+    expect(message.settled.retries).toStrictEqual([]);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0] ?? "").toMatch(/QUEUE_PROVIDER is "memory"/);
   });
 
   it("warns when QUEUE_PROVIDER is unset", async () => {
     await cloudflareQueueHandlers().queue(stubBatch([]), {}, ctx);
 
-    assert.match(warnings[0] ?? "", /QUEUE_PROVIDER is unset/);
+    expect(warnings[0] ?? "").toMatch(/QUEUE_PROVIDER is unset/);
   });
 
   it("dispatches through the core and acks on success", async () => {
@@ -426,9 +430,9 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
       ctx
     );
 
-    assert.deepEqual(ran, [1]);
-    assert.equal(message.settled.acked, 1);
-    assert.deepEqual(message.settled.retries, []);
+    expect(ran).toStrictEqual([1]);
+    expect(message.settled.acked).toBe(1);
+    expect(message.settled.retries).toStrictEqual([]);
   });
 
   it("retries a retryable failure with 30, 60 then 120 seconds", async () => {
@@ -444,11 +448,13 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
         { QUEUE_PROVIDER: "cloudflare" },
         ctx
       );
-      assert.equal(message.settled.acked, 0);
+
+      expect(message.settled.acked).toBe(0);
+
       delays.push(message.settled.retries[0]);
     }
 
-    assert.deepEqual(delays, [
+    expect(delays).toStrictEqual([
       { delaySeconds: 30 },
       { delaySeconds: 60 },
       { delaySeconds: 120 },
@@ -468,17 +474,19 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
       ctx
     );
 
-    assert.equal(message.settled.acked, 1);
-    assert.deepEqual(message.settled.retries, []);
-    assert.equal(JOBS_DLQ.sent.length, 1);
+    expect(message.settled.acked).toBe(1);
+    expect(message.settled.retries).toStrictEqual([]);
+    expect(JOBS_DLQ.sent).toHaveLength(1);
+
     const body = JOBS_DLQ.sent[0]?.body as {
       body: unknown;
       failure: { code: string; message: string };
       messageId: string;
     };
-    assert.deepEqual(body.body, { job: "doomed", payload: { a: 1 } });
-    assert.equal(body.failure.code, "invalid_job");
-    assert.equal(body.messageId, "msg-1");
+
+    expect(body.body).toStrictEqual({ job: "doomed", payload: { a: 1 } });
+    expect(body.failure.code).toBe("invalid_job");
+    expect(body.messageId).toBe("msg-1");
   });
 
   it("dead-letters a message that names no job", async () => {
@@ -491,8 +499,8 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
       ctx
     );
 
-    assert.equal(message.settled.acked, 1);
-    assert.equal(JOBS_DLQ.sent.length, 1);
+    expect(message.settled.acked).toBe(1);
+    expect(JOBS_DLQ.sent).toHaveLength(1);
   });
 
   it("retries rather than dropping when the DLQ is unreachable", async () => {
@@ -507,9 +515,9 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
       ctx
     );
 
-    assert.equal(message.settled.acked, 0);
-    assert.deepEqual(message.settled.retries, [undefined]);
-    assert.match(errors[0] ?? "", /no `JOBS_DLQ` binding/);
+    expect(message.settled.acked).toBe(0);
+    expect(message.settled.retries).toStrictEqual([undefined]);
+    expect(errors[0] ?? "").toMatch(/no `JOBS_DLQ` binding/);
   });
 
   it("settles every message in a batch", async () => {
@@ -523,8 +531,8 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
       ctx
     );
 
-    assert.equal(first.settled.acked, 1);
-    assert.equal(second.settled.acked, 1);
+    expect(first.settled.acked).toBe(1);
+    expect(second.settled.acked).toBe(1);
   });
 
   // Cloudflare calls the one `queue` export for every queue the Worker consumes, so a
@@ -544,10 +552,10 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
       ctx
     );
 
-    assert.deepEqual(JOBS_DLQ.sent, []);
-    assert.equal(message.settled.acked, 0);
-    assert.deepEqual(message.settled.retries, []);
-    assert.deepEqual(warnings, []);
+    expect(JOBS_DLQ.sent).toStrictEqual([]);
+    expect(message.settled.acked).toBe(0);
+    expect(message.settled.retries).toStrictEqual([]);
+    expect(warnings).toStrictEqual([]);
   });
 
   it("does not run a job the platform dead-lettered", async () => {
@@ -563,10 +571,10 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
       ctx
     );
 
-    assert.deepEqual(ran, []);
-    assert.equal(message.settled.acked, 0);
-    assert.deepEqual(message.settled.retries, []);
-    assert.deepEqual(warnings, []);
+    expect(ran).toStrictEqual([]);
+    expect(message.settled.acked).toBe(0);
+    expect(message.settled.retries).toStrictEqual([]);
+    expect(warnings).toStrictEqual([]);
   });
 
   // Both are the project's own names, and Cloudflare acks a batch nobody settles, so
@@ -584,9 +592,9 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
       ctx
     );
 
-    assert.deepEqual(ran, [1]);
-    assert.equal(message.settled.acked, 1);
-    assert.deepEqual(warnings, []);
+    expect(ran).toStrictEqual([1]);
+    expect(message.settled.acked).toBe(1);
+    expect(warnings).toStrictEqual([]);
   }
 
   it("dispatches a job from an extra job queue", async () => {
@@ -617,19 +625,18 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
       ctx
     );
 
-    assert.deepEqual(JOBS_DLQ.sent, []);
+    expect(JOBS_DLQ.sent).toStrictEqual([]);
     // Unsettled on purpose: the first ack or retry on a message wins, so either one here
     // would decide for the project's own handler set, which runs after this one.
-    assert.equal(wrapped.settled.acked, 0);
-    assert.deepEqual(wrapped.settled.retries, []);
-    assert.equal(warnings.length, 1);
-    assert.match(
-      warnings[0] ?? "",
+    expect(wrapped.settled.acked).toBe(0);
+    expect(wrapped.settled.retries).toStrictEqual([]);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0] ?? "").toMatch(
       /msg-1.*"renamed-dead-letters".*DEAD_LETTER_QUEUE/
     );
-    assert.doesNotMatch(warnings[0] ?? "", /payload-text/);
-    assert.deepEqual(ran, [1]);
-    assert.equal(next.settled.acked, 1);
+    expect(warnings[0] ?? "").not.toMatch(/payload-text/);
+    expect(ran).toStrictEqual([1]);
+    expect(next.settled.acked).toBe(1);
   });
 
   it("still dead-letters a message that only looks like a wrapped one", async () => {
@@ -642,8 +649,8 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
       ctx
     );
 
-    assert.equal(JOBS_DLQ.sent.length, 1);
-    assert.equal(message.settled.acked, 1);
+    expect(JOBS_DLQ.sent).toHaveLength(1);
+    expect(message.settled.acked).toBe(1);
   });
 });
 
@@ -663,8 +670,8 @@ describe("cloudflareQueueHandlers() — the cron tick", () => {
       ctx
     );
 
-    assert.deepEqual(JOBS.sent, []);
-    assert.match(warnings[0] ?? "", /cron tick/);
+    expect(JOBS.sent).toStrictEqual([]);
+    expect(warnings[0] ?? "").toMatch(/cron tick/);
   });
 
   it("enqueues one message per due schedule and skips the rest", async () => {
@@ -686,7 +693,7 @@ describe("cloudflareQueueHandlers() — the cron tick", () => {
       ctx
     );
 
-    assert.deepEqual(JOBS.sent, [
+    expect(JOBS.sent).toStrictEqual([
       {
         body: { job: "example", payload: { message: "tick" } },
         options: undefined,
@@ -712,7 +719,7 @@ describe("cloudflareQueueHandlers() — the cron tick", () => {
       ctx
     );
 
-    assert.equal(JOBS.sent.length, 1);
-    assert.match(errors[0] ?? "", /schedule "bad"/);
+    expect(JOBS.sent).toHaveLength(1);
+    expect(errors[0] ?? "").toMatch(/schedule "bad"/);
   });
 });

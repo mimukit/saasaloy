@@ -1,38 +1,37 @@
 // Tests for the R2 provider: that reads and writes go through the binding, that
 // presigning happens only when all four R2 API values are set, and that an R2 failure
-// arrives as a `StorageError` with the raw code kept. This file is NOT in the
-// descriptor's `files[]`, so `saasaloy add storage-cloudflare` never copies it into a
-// project. Run it with `pnpm test:modules`.
+// arrives as a `StorageError` with the raw code kept.
 //
-// The R2 binding here is a fake object, because workerd is not running. `aws4fetch` is
-// the repo-only stub in ../aws4fetch-stub.ts, mapped onto the `aws4fetch` specifier by
-// the resolve hook below: this repo's root node_modules holds dev tooling and nothing
-// else, so the real package is not installed. That splits the proof in two — this file
-// proves the provider signs the right URL with the right options, and check P3-6 (a
-// real bucket) proves the signature itself.
+// The R2 binding is a fake object. `aws4fetch` is the real package, recorded: the mock
+// notes each `sign` call and then lets the real client sign the URL.
 
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { describe, it } from "node:test";
-import { signCalls } from "../aws4fetch-stub.ts";
-import { defineStorage } from "../../storage/files/src/define.ts";
-import { StorageError } from "../../storage/files/src/provider.ts";
-import type { StorageEnv } from "../../storage/files/src/provider.ts";
+import type * as Aws4fetch from "aws4fetch";
+import { describe, expect, it, vi } from "vitest";
+import { defineStorage } from "../define";
+import { cloudflare } from "./cloudflare";
+import { StorageError } from "../provider";
+import type { StorageEnv } from "../provider";
 
-const STUB = new URL("../aws4fetch-stub.ts", import.meta.url).href;
+const { signCalls } = vi.hoisted(() => ({
+  signCalls: [] as { method: string; signQuery: boolean | undefined }[],
+}));
 
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier === "aws4fetch") {
-      return { shortCircuit: true, url: STUB };
-    }
-    return nextResolve(specifier, context);
-  },
+vi.mock(import("aws4fetch"), async (importOriginal) => {
+  const original = await importOriginal<typeof Aws4fetch>();
+  return {
+    ...original,
+    AwsClient: class extends original.AwsClient {
+      override sign(...args: Parameters<Aws4fetch.AwsClient["sign"]>) {
+        const [input, init] = args;
+        signCalls.push({
+          method: input instanceof Request ? input.method : "GET",
+          signQuery: init?.aws?.signQuery,
+        });
+        return super.sign(...args);
+      }
+    },
+  };
 });
-
-// Imported after the hook is registered, because the provider imports `aws4fetch` at
-// the top of its own file, exactly as the shipped code does.
-const { cloudflare } = await import("./cloudflare.ts");
 
 const KEY = "t/t1/uploads/i1/notes.txt";
 
@@ -122,7 +121,7 @@ function client(env: StorageEnv) {
 
 describe("cloudflare provider: the binding path", () => {
   it("names itself `cloudflare`, the value STORAGE_PROVIDER must hold", () => {
-    assert.equal(cloudflare().name, "cloudflare");
+    expect(cloudflare().name).toBe("cloudflare");
   });
 
   it("puts through the binding, with the content type as http metadata", async () => {
@@ -134,12 +133,13 @@ describe("cloudflare provider: the binding path", () => {
       metadata: { ownerId: "u1" },
     });
 
-    assert.equal(written.key, KEY);
-    assert.equal(written.size, 5);
-    assert.equal(written.contentType, "text/plain");
+    expect(written.key).toBe(KEY);
+    expect(written.size).toBe(5);
+    expect(written.contentType).toBe("text/plain");
 
     const put = bucket.calls.find((call) => call.name === "put");
-    assert.deepEqual(put?.args[2], {
+
+    expect(put?.args[2]).toStrictEqual({
       customMetadata: { ownerId: "u1" },
       httpMetadata: { contentType: "text/plain" },
     });
@@ -149,22 +149,20 @@ describe("cloudflare provider: the binding path", () => {
     const bucket = fakeBucket();
     const files = client(envWith({ BUCKET: bucket }));
 
-    assert.equal((await files.head(KEY))?.size, 5);
-    assert.equal(await (await files.get(KEY))?.text(), "hello");
+    expect((await files.head(KEY))?.size).toBe(5);
+    await expect((await files.get(KEY))?.text()).resolves.toBe("hello");
 
     const listed = await files.list({ limit: 10, prefix: "t/t1/" });
-    assert.equal(listed.truncated, true);
-    assert.equal(listed.cursor, "next-page");
-    assert.deepEqual(
-      listed.objects.map((entry) => entry.key),
-      [KEY]
-    );
+
+    expect(listed.truncated).toBeTruthy();
+    expect(listed.cursor).toBe("next-page");
+    expect(listed.objects.map((entry) => entry.key)).toStrictEqual([KEY]);
 
     await files.delete(KEY);
-    assert.deepEqual(
-      bucket.calls.map((call) => call.name).filter((name) => name !== "put"),
-      ["head", "get", "list", "delete"]
-    );
+
+    expect(
+      bucket.calls.map((call) => call.name).filter((name) => name !== "put")
+    ).toStrictEqual(["head", "get", "list", "delete"]);
   });
 
   it("reads an absent object as null, not as an error", async () => {
@@ -174,19 +172,22 @@ describe("cloudflare provider: the binding path", () => {
         head: () => Promise.resolve(null),
       }),
     });
-    assert.equal(await client(env).head(KEY), null);
-    assert.equal(await client(env).get(KEY), null);
+
+    await expect(client(env).head(KEY)).resolves.toBeNull();
+    await expect(client(env).get(KEY)).resolves.toBeNull();
   });
 
   it("names the wrangler entry when the binding is missing", async () => {
     const env = envWith({ BUCKET: undefined });
-    await assert.rejects(
-      () => client(env).head(KEY),
-      (error: unknown) =>
-        error instanceof StorageError &&
-        error.code === "provider_error" &&
-        error.message.includes("r2_buckets") &&
-        error.message.includes("BUCKET")
+
+    await expect(() => client(env).head(KEY)).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof StorageError &&
+          error.code === "provider_error" &&
+          error.message.includes("r2_buckets") &&
+          error.message.includes("BUCKET")
+      )
     );
   });
 
@@ -195,18 +196,24 @@ describe("cloudflare provider: the binding path", () => {
     const files = client(envWith({ BUCKET: bucket }));
 
     const upload = await files.createMultipartUpload(KEY);
-    assert.deepEqual(upload, { key: KEY, uploadId: "upload-1" });
+
+    expect(upload).toStrictEqual({ key: KEY, uploadId: "upload-1" });
 
     const part = await files.uploadPart(upload, 1, "hello");
-    assert.deepEqual(part, { etag: "part-etag", partNumber: 1 });
+
+    expect(part).toStrictEqual({ etag: "part-etag", partNumber: 1 });
 
     const completed = await files.completeMultipart(upload, [part]);
-    assert.equal(completed.key, KEY);
+
+    expect(completed.key).toBe(KEY);
 
     await files.abortMultipart(upload);
     const complete = bucket.calls.find((call) => call.name === "complete");
-    assert.deepEqual(complete?.args[0], [{ etag: "part-etag", partNumber: 1 }]);
-    assert.ok(bucket.calls.some((call) => call.name === "abort"));
+
+    expect(complete?.args[0]).toStrictEqual([
+      { etag: "part-etag", partNumber: 1 },
+    ]);
+    expect(bucket.calls.some((call) => call.name === "abort")).toBeTruthy();
   });
 });
 
@@ -258,16 +265,16 @@ describe("cloudflare provider: error mapping", () => {
         }),
       });
 
-      await assert.rejects(
-        () => client(env).head(KEY),
-        (error: unknown) => {
-          assert.ok(error instanceof StorageError, label);
-          assert.equal(error.code, code, label);
-          assert.equal(error.retryable, retryable, label);
-          assert.ok(error.providerCode, label);
-          assert.equal(error.cause, raw, label);
+      await expect(() => client(env).head(KEY)).rejects.toThrow(
+        expect.toSatisfy((error: unknown) => {
+          expect.assert(error instanceof StorageError, label);
+          expect(error.code, label).toBe(code);
+          expect(error.retryable, label).toBe(retryable);
+          expect.assert(error.providerCode, label);
+          expect(error.cause, label).toBe(raw);
+
           return true;
-        }
+        })
       );
     }
   });
@@ -279,13 +286,14 @@ describe("cloudflare provider: error mapping", () => {
       }),
     });
 
-    await assert.rejects(
-      () => client(env).head(KEY),
-      (error: unknown) =>
-        error instanceof StorageError &&
-        error.code === "provider_error" &&
-        error.retryable === false &&
-        error.providerCode === undefined
+    await expect(() => client(env).head(KEY)).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof StorageError &&
+          error.code === "provider_error" &&
+          error.retryable === false &&
+          error.providerCode === undefined
+      )
     );
   });
 });
@@ -297,22 +305,22 @@ describe("cloudflare provider: presign or proxy", () => {
       contentType: "text/plain",
     });
 
-    assert.equal(target.direct, true);
-    assert.equal(target.method, "PUT");
+    expect(target.direct).toBeTruthy();
+    expect(target.method).toBe("PUT");
 
     const url = new URL(target.url);
-    assert.equal(url.host, "acct123.r2.cloudflarestorage.com");
-    assert.equal(url.pathname, `/app-storage/${KEY}`);
-    assert.ok(url.searchParams.get("X-Amz-Signature"));
-    assert.equal(url.searchParams.get("X-Amz-Expires"), "300");
+
+    expect(url.host).toBe("acct123.r2.cloudflarestorage.com");
+    expect(url.pathname).toBe(`/app-storage/${KEY}`);
+    expect(url.searchParams.get("X-Amz-Signature")).toMatch(/^[0-9a-f]{64}$/);
+    expect(url.searchParams.get("X-Amz-Expires")).toBe("300");
 
     // The header is deliberately unsigned: a signed content-type a browser normalizes
     // differently is a 403 the caller cannot fix.
-    assert.deepEqual(target.headers, {});
-    assert.deepEqual(
-      signCalls.map((call) => [call.method, call.signQuery]),
-      [["PUT", true]]
-    );
+    expect(target.headers).toStrictEqual({});
+    expect(
+      signCalls.map((call) => [call.method, call.signQuery])
+    ).toStrictEqual([["PUT", true]]);
   });
 
   it("signs a direct download url with the one-hour default", async () => {
@@ -320,8 +328,8 @@ describe("cloudflare provider: presign or proxy", () => {
       KEY
     );
 
-    assert.equal(target.direct, true);
-    assert.equal(new URL(target.url).searchParams.get("X-Amz-Expires"), "3600");
+    expect(target.direct).toBeTruthy();
+    expect(new URL(target.url).searchParams.get("X-Amz-Expires")).toBe("3600");
   });
 
   it("signs a part url carrying the upload id and the part number", async () => {
@@ -333,8 +341,9 @@ describe("cloudflare provider: presign or proxy", () => {
     );
 
     const url = new URL(signed?.url ?? "");
-    assert.equal(url.searchParams.get("uploadId"), "upload-1");
-    assert.equal(url.searchParams.get("partNumber"), "2");
+
+    expect(url.searchParams.get("uploadId")).toBe("upload-1");
+    expect(url.searchParams.get("partNumber")).toBe("2");
   });
 
   it("falls back to the proxy when any one of the four is missing", async () => {
@@ -342,8 +351,8 @@ describe("cloudflare provider: presign or proxy", () => {
       const partial = { ...API_CREDENTIALS, [missing]: undefined };
       const target = await client(envWith(partial)).createUploadUrl(KEY);
 
-      assert.equal(target.direct, false, missing);
-      assert.match(target.url, /^\/storage\/objects\?token=/, missing);
+      expect(target.direct, missing).toBeFalsy();
+      expect(target.url, missing).toMatch(/^\/storage\/objects\?token=/);
     }
   });
 
@@ -351,6 +360,7 @@ describe("cloudflare provider: presign or proxy", () => {
     const signed = await cloudflare().presignPut?.(envWith(), KEY, {
       expiresIn: 300,
     });
-    assert.equal(signed, undefined);
+
+    expect(signed).toBeUndefined();
   });
 });

@@ -24,6 +24,13 @@ async function readDescriptor(name: string): Promise<Record<string, unknown>> {
 interface FileEntry {
   path: string;
   target: string;
+  untested?: string;
+}
+/** The entries a project gets with testing off, without the guards' `untested` notes. */
+function payload(files: FileEntry[]): FileEntry[] {
+  return files
+    .filter((file) => !file.target.endsWith(".test.ts"))
+    .map(({ untested: _untested, ...file }) => file);
 }
 
 interface RowEntry {
@@ -85,7 +92,7 @@ describe("the api-keys core", () => {
   it("ships shared files without an owner-specific plugin", async () => {
     const files = (await readDescriptor("api-keys")).files as FileEntry[];
 
-    expect(files.map((file) => file.target)).toStrictEqual([
+    expect(payload(files).map((file) => file.target)).toStrictEqual([
       "@auth/api-key-owner.ts",
       "@config/sections/api-keys.ts",
       "@auth/plugins/api-key-options.ts",
@@ -113,7 +120,7 @@ describe("the api-keys-organization owner", () => {
 
     // The targets an installed `api-keys` project already holds. `add` adopts a file
     // only at the path the manifest records it under.
-    expect(files).toStrictEqual([
+    expect(payload(files)).toStrictEqual([
       {
         path: "files/auth/api-key-creator.ts",
         target: "@auth/api-key-creator.ts",
@@ -129,11 +136,6 @@ describe("the api-keys-organization owner", () => {
       {
         path: "files/auth/resolvers/api-key.ts",
         target: "@auth/resolvers/api-key.ts",
-      },
-      {
-        path: "files/api/routes/api-keys.vitest.ts",
-        target: "@api/routes/api-keys.test.ts",
-        when: { testing: true },
       },
       {
         path: "files/admin/routes/api-keys.tsx",
@@ -189,7 +191,7 @@ describe("the api-keys-user owner", () => {
   it("ships the owner file at the path the core's auth.ts patches import", async () => {
     const files = (await readDescriptor("api-keys-user")).files as FileEntry[];
 
-    expect(files).toStrictEqual([
+    expect(payload(files)).toStrictEqual([
       {
         path: "files/db/schema/api-keys.ts",
         target: "@db/schema/api-keys.ts",
@@ -207,11 +209,6 @@ describe("the api-keys-user owner", () => {
         target: "@auth/api-key-rules.ts",
       },
       { path: "files/auth/caller.ts", target: "@auth/caller.ts" },
-      {
-        path: "files/api/routes/api-keys.vitest.ts",
-        target: "@api/routes/api-keys.test.ts",
-        when: { testing: true },
-      },
       {
         path: "files/db/seed/api-keys.ts",
         target: "@db/seed/slices/api-keys.ts",

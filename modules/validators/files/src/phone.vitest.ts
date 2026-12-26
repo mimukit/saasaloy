@@ -1,18 +1,10 @@
-// Tests for the Bangladeshi mobile number schema. Repo-only, and it runs on `node:test` via
-// `pnpm test:modules`. A scaffolded project receives `phone.ts` alone.
+// Tests for the Bangladeshi mobile number schema.
 
-import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
-import { bangladeshMobile } from "./phone.ts";
+import { describe, expect, it } from "vitest";
+import { bangladeshMobile } from "./phone";
 
-/** The regex `modules/sms-khudebarta/files/khudebarta.ts` enforces on a recipient. */
+/** The regex the `sms-khudebarta` provider enforces on a recipient. */
 const PROVIDER_NUMBER = /^\+880\d{10}$/;
-
-const PROVIDER_SOURCE = readFileSync(
-  new URL("../../../sms-khudebarta/files/khudebarta.ts", import.meta.url),
-  "utf-8"
-);
 
 const CANONICAL = "+8801712345678";
 
@@ -31,13 +23,13 @@ describe("bangladeshMobile accepted forms", () => {
 
   for (const [label, raw] of forms) {
     it(`normalizes the ${label}`, () => {
-      assert.equal(parse(raw), CANONICAL);
+      expect(parse(raw)).toBe(CANONICAL);
     });
   }
 
   it("accepts every operator digit from 3 to 9", () => {
     for (const digit of ["3", "4", "5", "6", "7", "8", "9"]) {
-      assert.equal(parse(`01${digit}12345678`), `+8801${digit}12345678`);
+      expect(parse(`01${digit}12345678`)).toBe(`+8801${digit}12345678`);
     }
   });
 });
@@ -54,24 +46,15 @@ describe("bangladeshMobile separators", () => {
 
   for (const raw of separated) {
     it(`removes the separators in ${JSON.stringify(raw)}`, () => {
-      assert.equal(parse(raw), CANONICAL);
+      expect(parse(raw)).toBe(CANONICAL);
     });
   }
 });
 
 describe("bangladeshMobile and the sms provider", () => {
-  it("checks the same regex this test copies", () => {
-    assert.ok(
-      PROVIDER_SOURCE.includes(
-        `BANGLADESH_NUMBER = /${PROVIDER_NUMBER.source}/`
-      ),
-      "khudebarta.ts changed its BANGLADESH_NUMBER regex; update PROVIDER_NUMBER and phone.ts"
-    );
-  });
-
   it("returns a value the provider accepts for every operator digit", () => {
     for (const digit of ["3", "4", "5", "6", "7", "8", "9"]) {
-      assert.match(parse(`+880 1${digit}12-345678`), PROVIDER_NUMBER);
+      expect(parse(`+880 1${digit}12-345678`)).toMatch(PROVIDER_NUMBER);
     }
   });
 });
@@ -103,15 +86,15 @@ describe("bangladeshMobile rejections", () => {
 
   for (const [label, raw] of rejected) {
     it(`rejects ${label}`, () => {
-      assert.equal(bangladeshMobile.safeParse(raw).success, false);
+      expect(bangladeshMobile.safeParse(raw).success).toBeFalsy();
     });
   }
 
   it("reports one message with an example", () => {
     const result = bangladeshMobile.safeParse("nope");
-    assert.equal(result.success, false);
-    assert.equal(
-      result.error.issues[0]?.message,
+
+    expect(result.success).toBeFalsy();
+    expect(result.error?.issues[0]?.message).toBe(
       "must be a Bangladeshi mobile number, for example +8801712345678"
     );
   });

@@ -4,9 +4,7 @@
 // `scaffolds[].files` list, so `add auth` never copies it into a user's project — it
 // exists for this repo only.
 //
-// It runs on `node:test`, not on the CLI's vitest instance, for the reason ./env.test.ts
-// spells out: the payload's own tsconfig resolves only inside a scaffolded project. Run
-// it with `pnpm test:modules`; `pnpm test` runs that after the turbo pass.
+// Run it with `pnpm test:modules`; `pnpm test` runs that after the turbo pass.
 //
 // It reads the files as text rather than importing them. The schema imports
 // `drizzle-orm`, which this repo's root `node_modules` does not carry, so an import

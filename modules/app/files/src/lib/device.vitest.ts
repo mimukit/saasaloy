@@ -1,9 +1,7 @@
-// Tests for ./device.ts. This file is NOT in the descriptor's `scaffolds[].files` list, so
-// `add app` never copies it into a user's project. Run it with `pnpm test:modules`.
+// Tests for ./device.ts.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { deviceLabel } from "./device.ts";
+import { describe, expect, it } from "vitest";
+import { deviceLabel } from "./device";
 
 const MAC_CHROME =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -16,45 +14,45 @@ const LINUX_HEADLESS_CHROME =
 const ANDROID_FIREFOX =
   "Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0";
 
-describe("deviceLabel", () => {
+describe(deviceLabel, () => {
   it("names the browser and the system", () => {
-    assert.deepEqual(deviceLabel(MAC_CHROME), {
+    expect(deviceLabel(MAC_CHROME)).toStrictEqual({
       label: "Chrome on macOS",
       mobile: false,
     });
-    assert.deepEqual(deviceLabel(WINDOWS_EDGE), {
+    expect(deviceLabel(WINDOWS_EDGE)).toStrictEqual({
       label: "Edge on Windows",
       mobile: false,
     });
   });
 
   it("names headless Chrome as Chrome, though it also says Safari", () => {
-    assert.deepEqual(deviceLabel(LINUX_HEADLESS_CHROME), {
+    expect(deviceLabel(LINUX_HEADLESS_CHROME)).toStrictEqual({
       label: "Chrome on Linux",
       mobile: false,
     });
   });
 
   it("marks a phone as mobile, though it also says Mac OS X or Linux", () => {
-    assert.deepEqual(deviceLabel(IPHONE_SAFARI), {
+    expect(deviceLabel(IPHONE_SAFARI)).toStrictEqual({
       label: "Safari on iOS",
       mobile: true,
     });
-    assert.deepEqual(deviceLabel(ANDROID_FIREFOX), {
+    expect(deviceLabel(ANDROID_FIREFOX)).toStrictEqual({
       label: "Firefox on Android",
       mobile: true,
     });
   });
 
   it("falls back to what it knows, and never guesses", () => {
-    assert.deepEqual(deviceLabel("curl/8.5.0"), {
+    expect(deviceLabel("curl/8.5.0")).toStrictEqual({
       label: "Unknown device",
       mobile: false,
     });
-    assert.deepEqual(deviceLabel(null), {
+    expect(deviceLabel(null)).toStrictEqual({
       label: "Unknown device",
       mobile: false,
     });
-    assert.equal(deviceLabel("Mozilla/5.0 (X11; Linux x86_64)").label, "Linux");
+    expect(deviceLabel("Mozilla/5.0 (X11; Linux x86_64)").label).toBe("Linux");
   });
 });

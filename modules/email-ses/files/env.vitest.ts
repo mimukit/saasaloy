@@ -1,10 +1,6 @@
-// Repo-only: the descriptor does not ship this file. `scripts/provider-env-keys.test.ts` checks
-// when each key is required; a descriptor states no value format, so that check stays here.
-
-import assert from "node:assert/strict";
-import { it } from "node:test";
+import { expect, test } from "vitest";
 import { createEnv, EnvValidationError } from "@repo/env";
-import { sesEnvPreset } from "./env.ts";
+import { sesEnvPreset } from "./ses";
 
 const env = createEnv({ extends: [sesEnvPreset] });
 const KEYS = {
@@ -13,20 +9,19 @@ const KEYS = {
   SES_SECRET_ACCESS_KEY: "secret",
 };
 
-it("accepts a SES_REGION outside the US", () => {
-  assert.doesNotThrow(() => env({ ...KEYS, SES_REGION: "eu-west-1" }));
+test("accepts a SES_REGION outside the US", () => {
+  expect(() => env({ ...KEYS, SES_REGION: "eu-west-1" })).not.toThrow();
 });
 
-it("rejects a SES_REGION that is not a region name", () => {
-  assert.throws(
-    () => env({ ...KEYS, SES_REGION: "us-east" }),
-    (error) => {
-      assert.ok(error instanceof EnvValidationError);
-      assert.deepEqual(
-        error.issues.map((issue) => issue.key),
-        ["SES_REGION"]
-      );
+test("rejects a SES_REGION that is not a region name", () => {
+  expect(() => env({ ...KEYS, SES_REGION: "us-east" })).toThrow(
+    expect.toSatisfy((error) => {
+      expect.assert(error instanceof EnvValidationError);
+      expect(error.issues.map((issue) => issue.key)).toStrictEqual([
+        "SES_REGION",
+      ]);
+
       return true;
-    }
+    })
   );
 });

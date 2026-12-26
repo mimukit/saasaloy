@@ -1,13 +1,10 @@
-// Tests for ./audit-actions.ts. This file is NOT in the admin descriptor's `files` list,
-// so `add admin` never copies it into a project. It exists for this repo only.
+// Tests for ./audit-actions.ts.
 //
 // It checks the helpers against made-up maps and route lists. The shipped
-// `../routes/audit-coverage.vitest.ts` checks the project's real map against the routes
-// its api serves. Run it with `pnpm test:modules`; the import carries `.ts` because Node's
-// type stripping resolves the real file.
+// `../routes/audit-coverage.test.ts` checks the project's real map against the routes
+// its api serves.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import {
   actionsOfArea,
   adminWriteRoutes,
@@ -19,7 +16,7 @@ import {
   staleActions,
   targetOfAction,
   unauditedRoutes,
-} from "./audit-actions.ts";
+} from "./audit-actions";
 
 const payment = {
   "payment.refund.create": {
@@ -51,9 +48,9 @@ const members = {
 
 const actions = defineAuditActions({ actions: [payment, members, {}] });
 
-describe("defineAuditActions", () => {
+describe(defineAuditActions, () => {
   it("merges every module's map into one", () => {
-    assert.deepEqual(Object.keys(actions).toSorted(), [
+    expect(Object.keys(actions).toSorted()).toStrictEqual([
       "member.remove",
       "payment.refund.create",
       "payment.review.confirm",
@@ -62,48 +59,47 @@ describe("defineAuditActions", () => {
   });
 
   it("is empty with no map registered", () => {
-    assert.deepEqual(defineAuditActions({ actions: [] }), {});
+    expect(defineAuditActions({ actions: [] })).toStrictEqual({});
   });
 
   it("throws on an action two maps both name", () => {
-    assert.throws(
-      () => defineAuditActions({ actions: [members, members] }),
+    expect(() => defineAuditActions({ actions: [members, members] })).toThrow(
       /"member\.remove"/
     );
   });
 
   it("freezes the merged map", () => {
-    assert.ok(Object.isFrozen(actions));
+    expect(Object.isFrozen(actions)).toBeTruthy();
   });
 });
 
-describe("actionsOfArea", () => {
+describe(actionsOfArea, () => {
   it("answers the actions of one area", () => {
-    assert.deepEqual(actionsOfArea("payments", actions), [
+    expect(actionsOfArea("payments", actions)).toStrictEqual([
       "payment.refund.create",
       "payment.review.confirm",
       "payment.review.reject",
     ]);
-    assert.deepEqual(actionsOfArea("widgets", actions), []);
+    expect(actionsOfArea("widgets", actions)).toStrictEqual([]);
   });
 });
 
 describe("areaOfAction and targetOfAction", () => {
   it("answer the area and target of a known action", () => {
-    assert.equal(areaOfAction("member.remove", actions), "members");
-    assert.equal(targetOfAction("payment.refund.create", actions), "payment");
+    expect(areaOfAction("member.remove", actions)).toBe("members");
+    expect(targetOfAction("payment.refund.create", actions)).toBe("payment");
   });
 
   it("answer null for an action no map names, prototype keys included", () => {
-    assert.equal(areaOfAction("widget.polish", actions), null);
-    assert.equal(areaOfAction("toString", actions), null);
-    assert.equal(targetOfAction("constructor", actions), null);
+    expect(areaOfAction("widget.polish", actions)).toBeNull();
+    expect(areaOfAction("toString", actions)).toBeNull();
+    expect(targetOfAction("constructor", actions)).toBeNull();
   });
 });
 
-describe("adminWriteRoutes", () => {
+describe(adminWriteRoutes, () => {
   it("keeps the admin write methods once each, sorted", () => {
-    assert.deepEqual(
+    expect(
       adminWriteRoutes([
         { method: "POST", path: "/admin/orders" },
         { method: "POST", path: "/admin/orders" },
@@ -114,30 +110,28 @@ describe("adminWriteRoutes", () => {
         { method: "ALL", path: "/admin/orders" },
         { method: "PATCH", path: "/me/profile" },
         { method: "PUT", path: "/administrator/x" },
-      ]),
-      [
-        "DELETE /admin/members/:id",
-        "PATCH /admin/members/:id",
-        "POST /admin/orders",
-        "PUT /admin/flags/:key",
-      ]
-    );
+      ])
+    ).toStrictEqual([
+      "DELETE /admin/members/:id",
+      "PATCH /admin/members/:id",
+      "POST /admin/orders",
+      "PUT /admin/flags/:key",
+    ]);
   });
 
   it("leaves out Better Auth's own handler under /admin/auth/", () => {
-    assert.deepEqual(
+    expect(
       adminWriteRoutes([
         { method: "POST", path: "/admin/auth/sign-in/email" },
         { method: "POST", path: "/admin/auth/organization/create" },
-      ]),
-      []
-    );
+      ])
+    ).toStrictEqual([]);
   });
 });
 
-describe("unauditedRoutes", () => {
+describe(unauditedRoutes, () => {
   it("answers the admin write routes no action names", () => {
-    assert.deepEqual(
+    expect(
       unauditedRoutes(
         [
           { method: "POST", path: "/admin/payment/payments/:id/review" },
@@ -145,44 +139,41 @@ describe("unauditedRoutes", () => {
           { method: "PUT", path: "/admin/widgets/:id" },
         ],
         actions
-      ),
-      ["PUT /admin/widgets/:id"]
-    );
+      )
+    ).toStrictEqual(["PUT /admin/widgets/:id"]);
   });
 });
 
-describe("staleActions", () => {
+describe(staleActions, () => {
   it("answers the actions whose route the api does not serve", () => {
-    assert.deepEqual(
+    expect(
       staleActions(
         [
           { method: "POST", path: "/admin/payment/payments/:id/review" },
           { method: "POST", path: "/admin/payment/payments/:id/refunds" },
         ],
         actions
-      ),
-      ["member.remove"]
-    );
+      )
+    ).toStrictEqual(["member.remove"]);
   });
 });
 
 describe("labelOfAction, labelOfArea and auditAreas", () => {
   it("answer an action's words, or its key without any", () => {
-    assert.equal(labelOfAction("member.remove", actions), "Removed a member");
-    assert.equal(
-      labelOfAction("payment.refund.create", actions),
+    expect(labelOfAction("member.remove", actions)).toBe("Removed a member");
+    expect(labelOfAction("payment.refund.create", actions)).toBe(
       "payment.refund.create"
     );
-    assert.equal(labelOfAction("toString", actions), "toString");
+    expect(labelOfAction("toString", actions)).toBe("toString");
   });
 
   it("answer an area's words, or the area capitalized without any", () => {
-    assert.equal(labelOfArea("members", actions), "Team");
-    assert.equal(labelOfArea("payments", actions), "Payments");
+    expect(labelOfArea("members", actions)).toBe("Team");
+    expect(labelOfArea("payments", actions)).toBe("Payments");
   });
 
   it("list every area once, in registry order", () => {
-    assert.deepEqual(auditAreas(actions), [
+    expect(auditAreas(actions)).toStrictEqual([
       { id: "payments", label: "Payments" },
       { id: "members", label: "Team" },
     ]);

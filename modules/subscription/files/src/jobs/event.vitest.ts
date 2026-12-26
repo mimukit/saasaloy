@@ -1,24 +1,21 @@
-// Tests for the `subscription.event` consumer: the scope it reads its store out of, the date
-// revival a queue message needs, and the replay guarantee the whole design rests on.
-// Repo-only, like ./../subscription.test.ts, and it runs on `node:test` via
-// `pnpm test:modules`.
+// Tests for the `subscription.event` consumer: the scope it reads its store out of, the
+// date revival a queue message needs, and the replay guarantee the whole design rests on.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import type {
   BillableSubject,
   Subscription,
   SubscriptionInput,
-} from "../provider.ts";
-import { setSubscriptionStoreResolver } from "../store.ts";
+} from "../provider";
+import { setSubscriptionStoreResolver } from "../store";
 import type {
   SubscriptionEventRecord,
   SubscriptionStore,
   SubscriptionPatch,
-} from "../subscription.ts";
-import { subscriptionEventJob } from "./event.ts";
-import { handleSubscriptionEvent, reviveEvent } from "./event-handler.ts";
-import type { SubscriptionEventPayload } from "./event-handler.ts";
+} from "../subscription";
+import { subscriptionEventJob } from "./event";
+import { handleSubscriptionEvent, reviveEvent } from "./event-handler";
+import type { SubscriptionEventPayload } from "./event-handler";
 
 const SUBJECT: BillableSubject = {
   customerType: "user",
@@ -133,28 +130,30 @@ function payload(overrides: Partial<SubscriptionEventPayload> = {}) {
   } satisfies SubscriptionEventPayload;
 }
 
-describe("reviveEvent", () => {
+describe(reviveEvent, () => {
   it("turns the ISO strings a queue message carries back into dates", () => {
     const event = reviveEvent(payload());
 
-    assert.ok(event.occurredAt instanceof Date);
-    assert.equal(event.occurredAt.toISOString(), "2026-09-08T12:00:00.000Z");
-    assert.ok(event.subscription?.trialEnd instanceof Date);
-    assert.equal(event.subscription?.cancelAt, null);
+    expect.assert(event.occurredAt instanceof Date);
+    expect(event.occurredAt.toISOString()).toBe("2026-09-08T12:00:00.000Z");
+    expect.assert(event.subscription?.trialEnd instanceof Date);
+    expect(event.subscription?.cancelAt).toBeNull();
   });
 
   it("defaults a missing occurredAt rather than minting an Invalid Date", () => {
     const event = reviveEvent(payload({ occurredAt: undefined }));
 
-    assert.ok(!Number.isNaN(event.occurredAt.getTime()));
+    expect(Number.isNaN(event.occurredAt.getTime())).toBeFalsy();
   });
 });
 
-describe("handleSubscriptionEvent", () => {
+describe(handleSubscriptionEvent, () => {
   it("refuses to run outside a store scope, and says what to wrap it in", async () => {
-    await assert.rejects(() => handleSubscriptionEvent(payload()), {
-      message: /No SubscriptionStore is in scope/,
-    });
+    await expect(() => handleSubscriptionEvent(payload())).rejects.toThrow(
+      expect.objectContaining({
+        message: expect.stringMatching(/No SubscriptionStore is in scope/),
+      })
+    );
   });
 
   it("writes the projection from a delivered event", async () => {
@@ -164,10 +163,10 @@ describe("handleSubscriptionEvent", () => {
       handleSubscriptionEvent(payload())
     );
 
-    assert.equal(result.applied, true);
-    assert.equal(rows.length, 1);
-    assert.equal(rows[0]?.plan, "pro");
-    assert.equal(rows[0]?.status, "active");
+    expect(result.applied).toBeTruthy();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.plan).toBe("pro");
+    expect(rows[0]?.status).toBe("active");
   });
 
   it("is a no-op on a redelivered event", async () => {
@@ -180,20 +179,20 @@ describe("handleSubscriptionEvent", () => {
       handleSubscriptionEvent(payload({ subscription: undefined }))
     );
 
-    assert.equal(first.duplicate, false);
-    assert.equal(second.applied, false);
-    assert.equal(second.duplicate, true);
+    expect(first.duplicate).toBeFalsy();
+    expect(second.applied).toBeFalsy();
+    expect(second.duplicate).toBeTruthy();
     // The row write sits inside the guarded body, so the second delivery never reached it.
-    assert.equal(calls.record, 2);
-    assert.equal(calls.upsert, 1);
-    assert.equal(rows.length, 1);
+    expect(calls.record).toBe(2);
+    expect(calls.upsert).toBe(1);
+    expect(rows).toHaveLength(1);
   });
 });
 
-describe("subscriptionEventJob", () => {
+describe(subscriptionEventJob, () => {
   it("registers under the name the routes enqueue", () => {
-    assert.equal(subscriptionEventJob().name, "subscription.event");
-    assert.equal(subscriptionEventJob().durable, false);
+    expect(subscriptionEventJob().name).toBe("subscription.event");
+    expect(subscriptionEventJob().durable).toBeFalsy();
   });
 
   it("runs the handler through the queue's Job shape", async () => {
@@ -204,6 +203,6 @@ describe("subscriptionEventJob", () => {
       await job.run(await job.parse(payload()), {});
     });
 
-    assert.equal(rows.length, 1);
+    expect(rows).toHaveLength(1);
   });
 });

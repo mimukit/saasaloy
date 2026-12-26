@@ -37,7 +37,9 @@ function schemaFiles(): string[] {
       return [];
     }
     return entries
-      .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
+      .filter(
+        (file) => file.endsWith(".ts") && !/\.(?:test|vitest)\.ts$/.test(file)
+      )
       .map((file) => join(dir, file));
   });
 }

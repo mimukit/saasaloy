@@ -1,16 +1,14 @@
-// Tests for ./restored-page.ts. This file is NOT in the descriptor's `files` list, so
-// `add shell` never copies it into a project; it runs here under `pnpm test:modules`.
+// Tests for ./restored-page.ts.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { onRestoredPage } from "./restored-page.ts";
+import { describe, expect, it } from "vitest";
+import { onRestoredPage } from "./restored-page";
 
 // Node has no PageTransitionEvent, so a plain Event carries the one field the rule reads.
 function pageshow(persisted: boolean): Event {
   return Object.assign(new Event("pageshow"), { persisted });
 }
 
-describe("onRestoredPage", () => {
+describe(onRestoredPage, () => {
   it("runs the listener for a page restored from the back-forward cache", () => {
     const target = new EventTarget();
     let runs = 0;
@@ -20,7 +18,7 @@ describe("onRestoredPage", () => {
 
     target.dispatchEvent(pageshow(true));
 
-    assert.equal(runs, 1);
+    expect(runs).toBe(1);
   });
 
   it("does not run the listener for a fresh page load", () => {
@@ -32,7 +30,7 @@ describe("onRestoredPage", () => {
 
     target.dispatchEvent(pageshow(false));
 
-    assert.equal(runs, 0);
+    expect(runs).toBe(0);
   });
 
   it("stops listening once the returned function runs", () => {
@@ -45,6 +43,6 @@ describe("onRestoredPage", () => {
     stop();
     target.dispatchEvent(pageshow(true));
 
-    assert.equal(runs, 0);
+    expect(runs).toBe(0);
   });
 });

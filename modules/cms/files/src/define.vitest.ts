@@ -1,11 +1,9 @@
-// Tests for the collection registry and the field builders. Repo-only: the descriptor ships
-// `define.ts` and `fields.ts`, never this file.
+// Tests for the collection registry and the field builders.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { defineCms, defineCollection } from "./define.ts";
-import { media, richText, seo, slug, slugify, text } from "./fields.ts";
-import { blogCollection } from "./collections/blog.ts";
+import { describe, expect, it } from "vitest";
+import { defineCms, defineCollection } from "./define";
+import { media, richText, seo, slug, slugify, text } from "./fields";
+import { blogCollection } from "./collections/blog";
 
 const DOC = {
   type: "doc",
@@ -28,43 +26,47 @@ function pages() {
 describe("field builders", () => {
   it("text checks required and length", () => {
     const field = text({ label: "Title", required: true, maxLength: 5 });
-    assert.equal(field.kind, "text");
-    assert.equal(field.schema.safeParse("Hello").success, true);
-    assert.equal(field.schema.safeParse("").success, false);
-    assert.equal(field.schema.safeParse("Too long").success, false);
+
+    expect(field.kind).toBe("text");
+    expect(field.schema.safeParse("Hello").success).toBeTruthy();
+    expect(field.schema.safeParse("").success).toBeFalsy();
+    expect(field.schema.safeParse("Too long").success).toBeFalsy();
+
     const optional = text({ label: "Note" }).schema;
+
     // oxlint-disable-next-line unicorn/no-useless-undefined -- the missing value is the case under test
-    assert.equal(optional.safeParse(undefined).success, true);
+    expect(optional.safeParse(undefined).success).toBeTruthy();
   });
 
   it("slug accepts lower-case kebab and refuses the rest", () => {
     const field = slug();
-    assert.equal(field.kind, "slug");
-    assert.equal(field.from, "title");
-    assert.equal(field.schema.safeParse("hello-world-2").success, true);
+
+    expect(field.kind).toBe("slug");
+    expect(field.from).toBe("title");
+    expect(field.schema.safeParse("hello-world-2").success).toBeTruthy();
+
     for (const bad of ["Hello", "hello world", "-a", "a-", "a--b", "", "a/b"]) {
-      assert.equal(field.schema.safeParse(bad).success, false, bad);
+      expect(field.schema.safeParse(bad).success, bad).toBeFalsy();
     }
   });
 
   it("slugify turns a title into a slug the slug field accepts", () => {
-    assert.equal(
-      slugify("  Hello, World! Ünïcode — 2026 "),
+    expect(slugify("  Hello, World! Ünïcode — 2026 ")).toBe(
       "hello-world-unicode-2026"
     );
-    assert.equal(
-      slug().schema.safeParse(slugify("Ship it: v2.0")).success,
-      true
-    );
+    expect(
+      slug().schema.safeParse(slugify("Ship it: v2.0")).success
+    ).toBeTruthy();
   });
 
   it("richText accepts a Tiptap doc and refuses anything else", () => {
     const field = richText({ label: "Body", required: true });
-    assert.equal(field.schema.safeParse(DOC).success, true);
-    assert.equal(field.schema.safeParse("<p>Hi</p>").success, false);
-    assert.equal(field.schema.safeParse({ type: "paragraph" }).success, false);
+
+    expect(field.schema.safeParse(DOC).success).toBeTruthy();
+    expect(field.schema.safeParse("<p>Hi</p>").success).toBeFalsy();
+    expect(field.schema.safeParse({ type: "paragraph" }).success).toBeFalsy();
     // oxlint-disable-next-line unicorn/no-useless-undefined -- the missing value is the case under test
-    assert.equal(field.schema.safeParse(undefined).success, false);
+    expect(field.schema.safeParse(undefined).success).toBeFalsy();
   });
 
   it("media holds a storage key and alt text, and may be empty when optional", () => {
@@ -74,106 +76,102 @@ describe("field builders", () => {
       key: "t/default/public-uploads/o1/a.png",
       alt: "A",
     };
-    assert.equal(field.schema.safeParse(image).success, true);
-    assert.equal(field.schema.safeParse(null).success, true);
-    assert.equal(field.schema.safeParse({ alt: "A" }).success, false);
-    assert.equal(
-      media({ label: "Cover", required: true }).schema.safeParse(null).success,
-      false
-    );
+
+    expect(field.schema.safeParse(image).success).toBeTruthy();
+    expect(field.schema.safeParse(null).success).toBeTruthy();
+    expect(field.schema.safeParse({ alt: "A" }).success).toBeFalsy();
+    expect(
+      media({ label: "Cover", required: true }).schema.safeParse(null).success
+    ).toBeFalsy();
   });
 
   it("seo holds an optional meta title, description and Open Graph image", () => {
     const field = seo();
-    assert.equal(field.schema.safeParse({}).success, true);
+
+    expect(field.schema.safeParse({}).success).toBeTruthy();
     // oxlint-disable-next-line unicorn/no-useless-undefined -- the missing value is the case under test
-    assert.equal(field.schema.safeParse(undefined).success, true);
-    assert.equal(
-      field.schema.safeParse({ metaTitle: "x".repeat(71) }).success,
-      false
-    );
-    assert.equal(
-      field.schema.safeParse({ metaDescription: "x".repeat(161) }).success,
-      false
-    );
+    expect(field.schema.safeParse(undefined).success).toBeTruthy();
+    expect(
+      field.schema.safeParse({ metaTitle: "x".repeat(71) }).success
+    ).toBeFalsy();
+    expect(
+      field.schema.safeParse({ metaDescription: "x".repeat(161) }).success
+    ).toBeFalsy();
   });
 });
 
-describe("defineCollection", () => {
+describe(defineCollection, () => {
   it("builds a data schema from every field except title and slug", () => {
     const collection = pages();
-    assert.deepEqual(Object.keys(collection.dataSchema.shape), ["body"]);
-    assert.equal(collection.dataSchema.safeParse({ body: DOC }).success, true);
+
+    expect(Object.keys(collection.dataSchema.shape)).toStrictEqual(["body"]);
+    expect(collection.dataSchema.safeParse({ body: DOC }).success).toBeTruthy();
   });
 
   it("refuses unknown keys in data", () => {
     const result = pages().dataSchema.safeParse({ body: DOC, extra: 1 });
-    assert.equal(result.success, false);
+
+    expect(result.success).toBeFalsy();
   });
 
   it("requires a text title field and a slug field", () => {
-    assert.throws(
-      () =>
-        defineCollection({
-          name: "x",
-          label: "X",
-          singular: "X",
-          fields: { slug: slug(), body: richText({ label: "Body" }) },
-        } as never),
-      /title/
-    );
-    assert.throws(
-      () =>
-        defineCollection({
-          name: "x",
-          label: "X",
-          singular: "X",
-          fields: { title: text({ label: "Title" }) },
-        } as never),
-      /slug/
-    );
+    expect(() =>
+      defineCollection({
+        name: "x",
+        label: "X",
+        singular: "X",
+        fields: { slug: slug(), body: richText({ label: "Body" }) },
+      } as never)
+    ).toThrow(/title/);
+    expect(() =>
+      defineCollection({
+        name: "x",
+        label: "X",
+        singular: "X",
+        fields: { title: text({ label: "Title" }) },
+      } as never)
+    ).toThrow(/slug/);
   });
 
   it("refuses a name that is not lower-case kebab", () => {
-    assert.throws(
-      () =>
-        defineCollection({
-          name: "Blog Posts",
-          label: "X",
-          singular: "X",
-          fields: { title: text({ label: "Title" }), slug: slug() },
-        }),
-      /name/
-    );
+    expect(() =>
+      defineCollection({
+        name: "Blog Posts",
+        label: "X",
+        singular: "X",
+        fields: { title: text({ label: "Title" }), slug: slug() },
+      })
+    ).toThrow(/name/);
   });
 });
 
-describe("defineCms", () => {
+describe(defineCms, () => {
   it("looks a collection up by name", () => {
     const cms = defineCms({ collections: [pages(), blogCollection()] });
-    assert.equal(cms.collection("pages").name, "pages");
-    assert.equal(cms.has("blog"), true);
-    assert.equal(cms.has("nope"), false);
-    assert.deepEqual(
-      cms.collections.map((collection) => collection.name),
-      ["pages", "blog"]
-    );
+
+    expect(cms.collection("pages").name).toBe("pages");
+    expect(cms.has("blog")).toBeTruthy();
+    expect(cms.has("nope")).toBeFalsy();
+    expect(cms.collections.map((collection) => collection.name)).toStrictEqual([
+      "pages",
+      "blog",
+    ]);
   });
 
   it("throws on an unknown collection", () => {
     const cms = defineCms({ collections: [pages()] });
-    assert.throws(() => cms.collection("nope" as never), /not registered/);
+
+    expect(() => cms.collection("nope" as never)).toThrow(/not registered/);
   });
 
   it("throws on a collection registered twice", () => {
-    assert.throws(
-      () => defineCms({ collections: [pages(), pages()] }),
+    expect(() => defineCms({ collections: [pages(), pages()] })).toThrow(
       /registered twice/
     );
   });
 
   it("accepts an empty registry", () => {
-    assert.deepEqual(defineCms({ collections: [] }).collections, []);
+    expect(defineCms({ collections: [] }).collections).toStrictEqual([]);
   });
 });
 
@@ -181,7 +179,7 @@ describe("blog collection", () => {
   const blog = blogCollection();
 
   it("declares title, slug, body, cover, excerpt and seo", () => {
-    assert.deepEqual(Object.keys(blog.fields), [
+    expect(Object.keys(blog.fields)).toStrictEqual([
       "title",
       "slug",
       "body",
@@ -192,10 +190,10 @@ describe("blog collection", () => {
   });
 
   it("accepts a post with only a body", () => {
-    assert.equal(blog.dataSchema.safeParse({ body: DOC }).success, true);
+    expect(blog.dataSchema.safeParse({ body: DOC }).success).toBeTruthy();
   });
 
   it("refuses a post with no body", () => {
-    assert.equal(blog.dataSchema.safeParse({}).success, false);
+    expect(blog.dataSchema.safeParse({}).success).toBeFalsy();
   });
 });

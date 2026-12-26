@@ -1,29 +1,27 @@
 // Tests for the daily dunning sweep: which rows it locks, which it leaves, and what it
-// sends. Repo-only, like ../subscription.test.ts, and it runs on `node:test` via
-// `pnpm test:modules`.
+// sends.
 //
-// The clock is a parameter (`runPastDueLockout(db, now, days)`), so the boundary is driven
-// rather than waited for. That is the whole reason the sweep's body is a plain function and
-// the job is a four-line wrapper around it.
+// The clock is a parameter (`runPastDueLockout(db, now, days)`), so the boundary is
+// driven rather than waited for. That is the whole reason the sweep's body is a plain
+// function and the job is a four-line wrapper around it.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import { config } from "@repo/config";
-import { setSubscriptionNotifier } from "../notify.ts";
+import { setSubscriptionNotifier } from "../notify";
 import type {
   SubscriptionNotification,
   SubscriptionRecipient,
-} from "../notify.ts";
-import type { BillableSubject, Subscription } from "../provider.ts";
-import { setSubscriptionStoreResolver } from "../store.ts";
-import type { SubscriptionStore, SubscriptionPatch } from "../subscription.ts";
+} from "../notify";
+import type { BillableSubject, Subscription } from "../provider";
+import { setSubscriptionStoreResolver } from "../store";
+import type { SubscriptionStore, SubscriptionPatch } from "../subscription";
 import {
   SUBSCRIPTION_PAST_DUE_LOCKOUT_CRON,
   SUBSCRIPTION_PAST_DUE_LOCKOUT_JOB,
   pastDueLockoutJob,
   pastDueLockoutSchedule,
   runPastDueLockout,
-} from "./past-due-lockout.ts";
+} from "./past-due-lockout";
 
 const SUBJECT: BillableSubject = {
   customerType: "user",
@@ -115,20 +113,20 @@ function fakeStore(seed: Subscription[] = []) {
   };
 }
 
-describe("runPastDueLockout", () => {
+describe(runPastDueLockout, () => {
   it("locks a past_due row older than the window and sends the locked email", async () => {
     const { rows, sent: mail, store } = fakeStore([row()]);
 
     const result = await runPastDueLockout(store, NOW, 14);
 
-    assert.equal(result.locked, 1);
-    assert.equal(result.notified, 1);
-    assert.deepEqual(rows[0]?.lockedAt, NOW);
-    assert.equal(mail[0]?.kind, "account.locked");
-    assert.equal(mail[0]?.to.email, "ada@example.com");
+    expect(result.locked).toBe(1);
+    expect(result.notified).toBe(1);
+    expect(rows[0]?.lockedAt).toStrictEqual(NOW);
+    expect(mail[0]?.kind).toBe("account.locked");
+    expect(mail[0]?.to.email).toBe("ada@example.com");
     // The notification carries the row as it now stands, so the template can say the lock
     // happened rather than reading a row that still looks unlocked.
-    assert.deepEqual(mail[0]?.subscription.lockedAt, NOW);
+    expect(mail[0]?.subscription.lockedAt).toStrictEqual(NOW);
   });
 
   it("leaves a row still inside the window alone", async () => {
@@ -136,9 +134,9 @@ describe("runPastDueLockout", () => {
 
     const result = await runPastDueLockout(store, NOW, 30);
 
-    assert.equal(result.locked, 0);
-    assert.equal(rows[0]?.lockedAt, undefined);
-    assert.equal(mail.length, 0);
+    expect(result.locked).toBe(0);
+    expect(rows[0]?.lockedAt).toBeUndefined();
+    expect(mail).toHaveLength(0);
   });
 
   it("leaves an active row alone however old it is", async () => {
@@ -151,8 +149,8 @@ describe("runPastDueLockout", () => {
 
     const result = await runPastDueLockout(store, NOW, 14);
 
-    assert.equal(result.locked, 0);
-    assert.equal(rows[0]?.lockedAt, undefined);
+    expect(result.locked).toBe(0);
+    expect(rows[0]?.lockedAt).toBeUndefined();
   });
 
   it("locks nothing twice, so a second tick the same day sends no second email", async () => {
@@ -161,8 +159,8 @@ describe("runPastDueLockout", () => {
     await runPastDueLockout(store, NOW, 14);
     const second = await runPastDueLockout(store, NOW, 14);
 
-    assert.equal(second.locked, 0);
-    assert.equal(mail.length, 1);
+    expect(second.locked).toBe(0);
+    expect(mail).toHaveLength(1);
   });
 
   it("still locks the row when the subject has no address to write to", async () => {
@@ -171,10 +169,10 @@ describe("runPastDueLockout", () => {
 
     const result = await runPastDueLockout(store, NOW, 14);
 
-    assert.equal(result.locked, 1);
-    assert.equal(result.notified, 0);
-    assert.deepEqual(rows[0]?.lockedAt, NOW);
-    assert.equal(mail.length, 0);
+    expect(result.locked).toBe(1);
+    expect(result.notified).toBe(0);
+    expect(rows[0]?.lockedAt).toStrictEqual(NOW);
+    expect(mail).toHaveLength(0);
   });
 
   it("sweeps every matching row, not just the first", async () => {
@@ -186,24 +184,21 @@ describe("runPastDueLockout", () => {
 
     const result = await runPastDueLockout(store, NOW, 14);
 
-    assert.equal(result.locked, 3);
+    expect(result.locked).toBe(3);
   });
 });
 
-describe("pastDueLockoutJob", () => {
+describe(pastDueLockoutJob, () => {
   it("registers under a name the schedule enqueues", () => {
-    assert.equal(pastDueLockoutJob().name, SUBSCRIPTION_PAST_DUE_LOCKOUT_JOB);
-    assert.equal(
-      pastDueLockoutSchedule().job,
+    expect(pastDueLockoutJob().name).toBe(SUBSCRIPTION_PAST_DUE_LOCKOUT_JOB);
+    expect(pastDueLockoutSchedule().job).toBe(
       SUBSCRIPTION_PAST_DUE_LOCKOUT_JOB
     );
-    assert.equal(
-      pastDueLockoutSchedule().cron,
+    expect(pastDueLockoutSchedule().cron).toBe(
       SUBSCRIPTION_PAST_DUE_LOCKOUT_CRON
     );
     // A distinct name, because `defineSchedule` requires one and a trace reads it.
-    assert.notEqual(
-      pastDueLockoutSchedule().name,
+    expect(pastDueLockoutSchedule().name).not.toBe(
       SUBSCRIPTION_PAST_DUE_LOCKOUT_JOB
     );
   });
@@ -216,7 +211,7 @@ describe("pastDueLockoutJob", () => {
     await job.run(await job.parse({}), {});
 
     // The shipped 14 days of grace, and the row is 20 days past due, so it is locked.
-    assert.equal(config.subscription.lockoutDays, 14);
-    assert.ok(rows[0]?.lockedAt instanceof Date);
+    expect(config.subscription.lockoutDays).toBe(14);
+    expect.assert(rows[0]?.lockedAt instanceof Date);
   });
 });

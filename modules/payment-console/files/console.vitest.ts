@@ -1,16 +1,16 @@
 // Tests for the local hosted checkout: the redirect `create` answers, the page it serves,
-// and the form post that moves the payment. Repo-only: the descriptor ships `console.ts`
-// and nothing else. It runs on `node:test` via `pnpm test:modules`.
+// and the form post that moves the payment.
 //
-// `../index` resolves through the shim beside this module to the real
-// `packages/payment` barrel, so the selection, the conditional update and the event rows
-// are the ones a deployed Worker runs. Only the database is a fake.
+// Only the database is a fake.
 
-import assert from "node:assert/strict";
-import { beforeEach, describe, it } from "node:test";
-import { consolePayment } from "./console.ts";
-import { definePayment, setPaymentStoreResolver } from "../index.ts";
-import type { Payment, PaymentEventRecord, PaymentStore } from "../index.ts";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { consolePayment } from "./console";
+import { definePayment, setPaymentStoreResolver } from "../index";
+import type { Payment, PaymentEventRecord, PaymentStore } from "../index";
+
+// The barrel reads the project's own payment listeners, which can import anything. These
+// tests register their own.
+vi.mock(import("../listeners.generated"), () => ({ paymentListeners: [] }));
 
 const ENV = {
   BETTER_AUTH_URL: "http://localhost:4000",
@@ -57,7 +57,7 @@ function fakeStore(): PaymentStore {
     transition(id, from, to, patch) {
       const row = rows.get(id);
       if (!row || !from.includes(row.status)) {
-        return Promise.resolve();
+        return Promise.resolve(undefined);
       }
       const next = { ...row, ...patch, status: to };
       rows.set(id, next);
@@ -99,12 +99,12 @@ beforeEach(() => {
 describe("payment-console", () => {
   it("offers card and redirects to its own checkout page on the api origin", async () => {
     const c = client();
-    assert.deepEqual(
-      c.methods().map((m) => m.id),
-      ["card"]
-    );
+
+    expect(c.methods().map((m) => m.id)).toStrictEqual(["card"]);
+
     const { next, payment } = await c.create(order);
-    assert.deepEqual(next, {
+
+    expect(next).toStrictEqual({
       kind: "redirect",
       url: `http://localhost:4000/payment/callback/console/checkout/${payment.id}`,
     });
@@ -117,12 +117,15 @@ describe("payment-console", () => {
       new Request(`http://localhost:4000/x`),
       `checkout/${payment.id}`
     );
-    assert.equal(reply.kind, "response");
+
+    expect(reply.kind).toBe("response");
+
     const html = await (reply as { response: Response }).response.text();
-    assert.match(html, /action="\/payment\/callback\/console\/complete"/);
-    assert.match(html, /value="pay"/);
-    assert.match(html, /value="cancel"/);
-    assert.match(html, /1,250\.00/);
+
+    expect(html).toMatch(/action="\/payment\/callback\/console\/complete"/);
+    expect(html).toMatch(/value="pay"/);
+    expect(html).toMatch(/value="cancel"/);
+    expect(html).toMatch(/1,250\.00/);
   });
 
   it("Pay makes the payment successful with two events, then returns the browser", async () => {
@@ -132,17 +135,17 @@ describe("payment-console", () => {
       complete(payment.id, "pay"),
       "complete"
     );
-    assert.deepEqual(reply, { kind: "redirect", url: order.returnUrl });
+
+    expect(reply).toStrictEqual({ kind: "redirect", url: order.returnUrl });
+
     const row = rows.get(payment.id);
-    assert.equal(row?.status, "successful");
-    assert.equal(row?.settledAmount, 125_000);
-    assert.deepEqual(
-      events.map((e) => [e.fromStatus, e.toStatus]),
-      [
-        [null, "pending"],
-        ["pending", "successful"],
-      ]
-    );
+
+    expect(row?.status).toBe("successful");
+    expect(row?.settledAmount).toBe(125_000);
+    expect(events.map((e) => [e.fromStatus, e.toStatus])).toStrictEqual([
+      [null, "pending"],
+      ["pending", "successful"],
+    ]);
   });
 
   it("Cancel makes the payment cancelled", async () => {
@@ -152,18 +155,19 @@ describe("payment-console", () => {
       complete(payment.id, "cancel"),
       "complete"
     );
-    assert.equal(rows.get(payment.id)?.status, "cancelled");
+
+    expect(rows.get(payment.id)?.status).toBe("cancelled");
   });
 
   it("refuses a form without a valid action", async () => {
     const { payment } = await client().create(order);
-    await assert.rejects(
+
+    await expect(
       client().handleCallback(
         "console",
         complete(payment.id, "steal"),
         "complete"
-      ),
-      { code: "callback_invalid" }
-    );
+      )
+    ).rejects.toThrow(expect.objectContaining({ code: "callback_invalid" }));
   });
 });

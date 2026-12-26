@@ -1,14 +1,8 @@
-// Tests for the console provider's default sender. Repo-only: the descriptor ships
-// `console.ts` and nothing else, and this file runs on `node:test` via `pnpm test:modules`.
-//
-// `../provider` resolves through the shim beside this module to the real `packages/email`
-// contract, and the send goes through the real core in `modules/email`, so `resolve()`'s
-// fallback to `defaultFrom` is what is under test.
+// Tests for the console provider's default sender.
 
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it, mock } from "node:test";
-import { defineEmail } from "../../email/files/src/define.ts";
-import { consoleEmail } from "./console.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defineEmail } from "../define";
+import { consoleEmail } from "./console";
 
 const MESSAGE = { to: "user@example.com", subject: "Hi", html: "<p>Hi</p>" };
 
@@ -16,13 +10,13 @@ let logged: string[];
 
 beforeEach(() => {
   logged = [];
-  mock.method(console, "log", (line: string) => {
+  vi.spyOn(console, "log").mockImplementation((line: string) => {
     logged.push(line);
   });
 });
 
 afterEach(() => {
-  mock.restoreAll();
+  vi.restoreAllMocks();
 });
 
 describe("consoleEmail: default sender", () => {
@@ -30,21 +24,24 @@ describe("consoleEmail: default sender", () => {
     await defineEmail({ providers: [consoleEmail()] })
       .create({ EMAIL_PROVIDER: "console" })
       .send(MESSAGE);
-    assert.match(logged.join("\n"), /^from: +dev@localhost$/m);
+
+    expect(logged.join("\n")).toMatch(/^from: +dev@localhost$/m);
   });
 
   it("logs the sender consoleEmail({ from }) names instead", async () => {
     await defineEmail({ providers: [consoleEmail({ from: "app@test.local" })] })
       .create({ EMAIL_PROVIDER: "console" })
       .send(MESSAGE);
-    assert.match(logged.join("\n"), /^from: +app@test\.local$/m);
+
+    expect(logged.join("\n")).toMatch(/^from: +app@test\.local$/m);
   });
 
   it("still logs EMAIL_FROM when it is set", async () => {
     await defineEmail({ providers: [consoleEmail()] })
       .create({ EMAIL_PROVIDER: "console", EMAIL_FROM: "app@example.com" })
       .send(MESSAGE);
-    assert.match(logged.join("\n"), /^from: +app@example\.com$/m);
+
+    expect(logged.join("\n")).toMatch(/^from: +app@example\.com$/m);
   });
 });
 
@@ -56,7 +53,7 @@ describe("consoleEmail: idempotency key", () => {
     const first = await mail.send({ ...MESSAGE, idempotencyKey: "order-7" });
     const second = await mail.send({ ...MESSAGE, idempotencyKey: "order-7" });
 
-    assert.equal(logged.length, 2);
-    assert.notEqual(first.messageId, second.messageId);
+    expect(logged).toHaveLength(2);
+    expect(first.messageId).not.toBe(second.messageId);
   });
 });

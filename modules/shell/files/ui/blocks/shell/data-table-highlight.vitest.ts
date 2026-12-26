@@ -1,54 +1,48 @@
-// Tests for ./data-table-highlight.ts. This file is NOT in the descriptor's `files` list,
-// so `add shell` never copies it into a user's project; it exists for this repo only, the
-// same way ./data-table-cards.test.ts does. Run them with `pnpm test:modules`.
-//
-// The import needs the explicit `.ts` extension because Node's type stripping resolves the
-// real file rather than a bundler's guess.
+// Tests for ./data-table-highlight.ts.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { stepHighlight, tableKeysLive } from "./data-table-highlight.ts";
+import { describe, expect, it } from "vitest";
+import { stepHighlight, tableKeysLive } from "./data-table-highlight";
 
 const rows = ["a", "b", "c"];
 
-describe("stepHighlight", () => {
+describe(stepHighlight, () => {
   it("returns null for an empty list", () => {
-    assert.equal(stepHighlight([], null, null, 1), null);
-    assert.equal(stepHighlight([], "a", "a", -1), null);
+    expect(stepHighlight([], null, null, 1)).toBeNull();
+    expect(stepHighlight([], "a", "a", -1)).toBeNull();
   });
 
   it("starts J at the first row and K at the last when nothing is picked", () => {
-    assert.equal(stepHighlight(rows, null, null, 1), "a");
-    assert.equal(stepHighlight(rows, null, null, -1), "c");
+    expect(stepHighlight(rows, null, null, 1)).toBe("a");
+    expect(stepHighlight(rows, null, null, -1)).toBe("c");
   });
 
   it("moves one row from the highlight", () => {
-    assert.equal(stepHighlight(rows, "a", null, 1), "b");
-    assert.equal(stepHighlight(rows, "c", null, -1), "b");
+    expect(stepHighlight(rows, "a", null, 1)).toBe("b");
+    expect(stepHighlight(rows, "c", null, -1)).toBe("b");
   });
 
   it("stops at either end rather than wrapping", () => {
-    assert.equal(stepHighlight(rows, "c", null, 1), "c");
-    assert.equal(stepHighlight(rows, "a", null, -1), "a");
+    expect(stepHighlight(rows, "c", null, 1)).toBe("c");
+    expect(stepHighlight(rows, "a", null, -1)).toBe("a");
   });
 
   it("starts from the selection when nothing is highlighted", () => {
-    assert.equal(stepHighlight(rows, null, "b", 1), "c");
-    assert.equal(stepHighlight(rows, null, "b", -1), "a");
+    expect(stepHighlight(rows, null, "b", 1)).toBe("c");
+    expect(stepHighlight(rows, null, "b", -1)).toBe("a");
   });
 
   it("prefers the highlight over the selection", () => {
-    assert.equal(stepHighlight(rows, "a", "c", 1), "b");
+    expect(stepHighlight(rows, "a", "c", 1)).toBe("b");
   });
 
   it("treats an id that left the list as no pick", () => {
-    assert.equal(stepHighlight(rows, "gone", null, 1), "a");
-    assert.equal(stepHighlight(rows, "gone", "also-gone", -1), "c");
-    assert.equal(stepHighlight(rows, "gone", "b", 1), "c");
+    expect(stepHighlight(rows, "gone", null, 1)).toBe("a");
+    expect(stepHighlight(rows, "gone", "also-gone", -1)).toBe("c");
+    expect(stepHighlight(rows, "gone", "b", 1)).toBe("c");
   });
 });
 
-describe("tableKeysLive", () => {
+describe(tableKeysLive, () => {
   // A stand-in element: `control` says whether it sits in a button, link or field.
   const element = (control: boolean) => ({
     closest: (selector: string) =>
@@ -58,19 +52,19 @@ describe("tableKeysLive", () => {
   const table = { contains: (node: unknown) => node === inside };
 
   it("acts with nothing focused", () => {
-    assert.equal(tableKeysLive(null, table), true);
+    expect(tableKeysLive(null, table)).toBeTruthy();
   });
 
   it("acts with the page body focused", () => {
-    assert.equal(tableKeysLive(element(false), table), true);
+    expect(tableKeysLive(element(false), table)).toBeTruthy();
   });
 
   it("acts with the focus on one of the table's own controls", () => {
-    assert.equal(tableKeysLive(inside, table), true);
+    expect(tableKeysLive(inside, table)).toBeTruthy();
   });
 
   it("leaves the key to a focused control outside the table", () => {
-    assert.equal(tableKeysLive(element(true), table), false);
-    assert.equal(tableKeysLive(element(true), null), false);
+    expect(tableKeysLive(element(true), table)).toBeFalsy();
+    expect(tableKeysLive(element(true), null)).toBeFalsy();
   });
 });

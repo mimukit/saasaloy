@@ -1,12 +1,11 @@
-// Tests for the isolate cache behind the web client. Repo-only.
+// Tests for the isolate cache behind the web client.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import {
   CMS_CACHE_MAX_ENTRIES,
   CMS_CACHE_TTL_SECONDS,
   createTtlCache,
-} from "./cache.ts";
+} from "./cache";
 
 function clock(start = 1_000_000) {
   let now = start;
@@ -18,9 +17,9 @@ function clock(start = 1_000_000) {
   };
 }
 
-describe("createTtlCache", () => {
+describe(createTtlCache, () => {
   it("defaults the web TTL to 60 seconds", () => {
-    assert.equal(CMS_CACHE_TTL_SECONDS, 60);
+    expect(CMS_CACHE_TTL_SECONDS).toBe(60);
   });
 
   it("serves a written value until its TTL runs out", () => {
@@ -28,20 +27,25 @@ describe("createTtlCache", () => {
     const cache = createTtlCache<string>(time.now);
     cache.write("a", "one", 60);
     time.advance(59_999);
-    assert.equal(cache.read("a"), "one");
+
+    expect(cache.read("a")).toBe("one");
+
     time.advance(1);
-    assert.equal(cache.read("a"), undefined);
+
+    expect(cache.read("a")).toBeUndefined();
   });
 
   it("misses a key it never saw", () => {
     const cache = createTtlCache<string>(clock().now);
-    assert.equal(cache.read("nope"), undefined);
+
+    expect(cache.read("nope")).toBeUndefined();
   });
 
   it("writes nothing when the TTL is 0", () => {
     const cache = createTtlCache<string>(clock().now);
     cache.write("a", "one", 0);
-    assert.equal(cache.read("a"), undefined);
+
+    expect(cache.read("a")).toBeUndefined();
   });
 
   it("forgets every key on clear", () => {
@@ -49,8 +53,9 @@ describe("createTtlCache", () => {
     cache.write("a", "one", 60);
     cache.write("b", "two", 60);
     cache.clear();
-    assert.equal(cache.read("a"), undefined);
-    assert.equal(cache.read("b"), undefined);
+
+    expect(cache.read("a")).toBeUndefined();
+    expect(cache.read("b")).toBeUndefined();
   });
 
   it("keeps an expired write from coming back after a rewrite", () => {
@@ -59,7 +64,8 @@ describe("createTtlCache", () => {
     cache.write("a", "one", 60);
     time.advance(61_000);
     cache.write("a", "two", 60);
-    assert.equal(cache.read("a"), "two");
+
+    expect(cache.read("a")).toBe("two");
   });
 });
 
@@ -74,12 +80,15 @@ describe("createTtlCache at its size limit", () => {
     time.advance(2000);
     // The cache is full. The expired entry goes, and every live one stays.
     cache.write("next", 1, 60);
-    assert.equal(cache.read("key-1"), 1);
-    assert.equal(cache.read("next"), 1);
+
+    expect(cache.read("key-1")).toBe(1);
+    expect(cache.read("next")).toBe(1);
+
     // Full again, with nothing expired: the oldest write goes.
     cache.write("one-more", 2, 60);
-    assert.equal(cache.read("key-1"), undefined);
-    assert.equal(cache.read("key-2"), 2);
-    assert.equal(cache.read("one-more"), 2);
+
+    expect(cache.read("key-1")).toBeUndefined();
+    expect(cache.read("key-2")).toBe(2);
+    expect(cache.read("one-more")).toBe(2);
   });
 });

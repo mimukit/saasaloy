@@ -1,28 +1,26 @@
-// Tests for the district list. Repo-only: the descriptor ships `districts.ts`, never this
-// file. It runs on `node:test` via `pnpm test:modules`.
+// Tests for the district list.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { BANGLADESH_DISTRICTS } from "./districts.ts";
+import { describe, expect, it } from "vitest";
+import { BANGLADESH_DISTRICTS } from "./districts";
 
-describe("BANGLADESH_DISTRICTS", () => {
+describe("BANGLADESH_DISTRICTS list", () => {
   it("holds the 64 districts", () => {
-    assert.equal(BANGLADESH_DISTRICTS.length, 64);
+    expect(BANGLADESH_DISTRICTS).toHaveLength(64);
   });
 
   it("names each district once, in any case", () => {
     const names = BANGLADESH_DISTRICTS.map((name) => name.toLowerCase());
-    assert.equal(new Set(names).size, names.length);
+
+    expect(new Set(names).size).toBe(names.length);
   });
 
   it("lists them in alphabetical order with no blank name", () => {
-    assert.ok(
+    expect(
       BANGLADESH_DISTRICTS.every((name) => name.trim() === name && name !== "")
-    );
-    assert.deepEqual(
-      [...BANGLADESH_DISTRICTS].toSorted((a, b) => a.localeCompare(b, "en")),
-      [...BANGLADESH_DISTRICTS]
-    );
+    ).toBeTruthy();
+    expect(
+      [...BANGLADESH_DISTRICTS].toSorted((a, b) => a.localeCompare(b, "en"))
+    ).toStrictEqual([...BANGLADESH_DISTRICTS]);
   });
 
   it("includes the capital and the renamed districts by their current names", () => {
@@ -34,7 +32,7 @@ describe("BANGLADESH_DISTRICTS", () => {
       "Bogura",
       "Jashore",
     ]) {
-      assert.ok(BANGLADESH_DISTRICTS.includes(name), name);
+      expect(BANGLADESH_DISTRICTS, name).toContain(name);
     }
   });
 });

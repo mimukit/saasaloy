@@ -1,41 +1,18 @@
-// Tests for the manual provider: the instructions `create` answers, the submission checks,
-// the transaction id normalization, and the review flow the core runs on top of them.
-// Repo-only: the descriptor ships `manual.ts` and nothing else. It runs on `node:test` via
-// `pnpm test:modules`.
+// Tests for the manual provider: the instructions `create` answers, the submission
+// checks, the transaction id normalization, and the review flow the core runs on top of
+// them.
 //
-// `../index` resolves through the shim beside this module to the real `packages/payment`
-// barrel, so the selection, the status machine and the event rows are the ones a deployed
-// Worker runs. Only the database is a fake, and it enforces the partial unique index on
-// `(provider, transaction_id_normalized)` the way the payment schema declares it.
-//
-// `@repo/validators/phone` is a workspace package in a generated project and is not
-// installed in this repo, so the hook below maps it onto the real file in
-// `modules/validators`. The provider is imported after the hook is registered.
+// Only the database is a fake, and it enforces the partial unique index on `(provider,
+// transaction_id_normalized)` the way the payment schema declares it.
 
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { beforeEach, describe, it } from "node:test";
-import {
-  definePayment,
-  PaymentError,
-  setPaymentStoreResolver,
-} from "../index.ts";
-import type { Payment, PaymentEventRecord, PaymentStore } from "../index.ts";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { definePayment, PaymentError, setPaymentStoreResolver } from "../index";
+import type { Payment, PaymentEventRecord, PaymentStore } from "../index";
+import { manual, normalizeSender, normalizeTransactionId } from "./manual";
 
-const PHONE = new URL("../../validators/files/src/phone.ts", import.meta.url)
-  .href;
-
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier === "@repo/validators/phone") {
-      return { shortCircuit: true, url: PHONE };
-    }
-    return nextResolve(specifier, context);
-  },
-});
-
-const { manual, normalizeSender, normalizeTransactionId } =
-  await import("./manual.ts");
+// The barrel reads the project's own payment listeners, which can import anything. These
+// tests register their own.
+vi.mock(import("../listeners.generated"), () => ({ paymentListeners: [] }));
 
 const ENV = { PAYMENT_PROVIDER: "manual" };
 
@@ -122,7 +99,7 @@ function fakeStore(): PaymentStore {
         row.status !== "successful" ||
         row.refundedAmount + amount > row.amount
       ) {
-        return Promise.resolve();
+        return Promise.resolve(undefined);
       }
       const next = { ...row, refundedAmount: row.refundedAmount + amount };
       rows.set(id, next);
@@ -131,7 +108,7 @@ function fakeStore(): PaymentStore {
     transition(id, from, to, patch) {
       const row = rows.get(id);
       if (!row || !from.includes(row.status)) {
-        return Promise.resolve();
+        return Promise.resolve(undefined);
       }
       const next = { ...row, ...patch, status: to };
       if (
@@ -152,7 +129,7 @@ function fakeStore(): PaymentStore {
     updatePayment(id, patch) {
       const row = rows.get(id);
       if (!row) {
-        return Promise.resolve();
+        return Promise.resolve(undefined);
       }
       const next = { ...row, ...patch };
       rows.set(id, next);
@@ -195,23 +172,20 @@ beforeEach(() => {
 describe("payment-manual methods", () => {
   it("offers only the configured methods and reports card unavailable", () => {
     const listed = manual(OPTIONS).methods({});
-    assert.deepEqual(
-      listed.map((m) => [m.id, m.available]),
-      [
-        ["bkash", true],
-        ["nagad", false],
-        ["rocket", false],
-        ["bank", true],
-        ["cod", false],
-        ["card", false],
-      ]
-    );
-    assert.deepEqual(
+
+    expect(listed.map((m) => [m.id, m.available])).toStrictEqual([
+      ["bkash", true],
+      ["nagad", false],
+      ["rocket", false],
+      ["bank", true],
+      ["cod", false],
+      ["card", false],
+    ]);
+    expect(
       client()
         .methods()
-        .map((m) => m.id),
-      ["bkash", "bank"]
-    );
+        .map((m) => m.id)
+    ).toStrictEqual(["bkash", "bank"]);
   });
 
   it("lists the public account of each configured wallet and bank, and none for cod", () => {
@@ -219,85 +193,85 @@ describe("payment-manual methods", () => {
       methods: { ...OPTIONS.methods, cod: {} },
     }).methods();
     const byId = new Map(listed.map((m) => [m.id, m.account]));
-    assert.deepEqual(byId.get("bkash"), {
+
+    expect(byId.get("bkash")).toStrictEqual({
       kind: "personal",
       label: "bKash personal",
       name: "Rahim",
       number: "01712345678",
     });
-    assert.deepEqual(byId.get("bank"), {
+    expect(byId.get("bank")).toStrictEqual({
       kind: "bank",
       label: "City Bank",
       name: "Rahim Traders",
       number: "1501 2345 6789 01",
     });
-    assert.equal(byId.get("cod"), undefined);
+    expect(byId.get("cod")).toBeUndefined();
   });
 
   it("lists no account for a method with none configured", () => {
     const nagad = manual(OPTIONS)
       .methods({})
       .find((m) => m.id === "nagad");
-    assert.equal(nagad?.account, undefined);
+
+    expect(nagad?.account).toBeUndefined();
   });
 
   it("offers nothing with no options, the bare call the install row writes", () => {
-    assert.deepEqual(client({}).methods(), []);
+    expect(client({}).methods()).toStrictEqual([]);
   });
 
   it("refuses a malformed wallet account at construction", () => {
-    assert.throws(
-      () =>
-        manual({ methods: { nagad: { account: "12345", kind: "personal" } } }),
-      /methods\.nagad\.account/
-    );
+    expect(() =>
+      manual({ methods: { nagad: { account: "12345", kind: "personal" } } })
+    ).toThrow(/methods\.nagad\.account/);
   });
 
   it("refuses a bank account with a missing field at construction", () => {
-    assert.throws(
-      () =>
-        manual({
-          methods: {
-            bank: {
-              accountName: "R",
-              accountNumber: "1",
-              bankName: "",
-              branch: "G",
-            },
+    expect(() =>
+      manual({
+        methods: {
+          bank: {
+            accountName: "R",
+            accountNumber: "1",
+            bankName: "",
+            branch: "G",
           },
-        }),
-      /methods\.bank\.bankName/
-    );
+        },
+      })
+    ).toThrow(/methods\.bank\.bankName/);
   });
 });
 
 describe("payment-manual create", () => {
   it("answers instructions with the configured bkash account, the amount and the fields", async () => {
     const { next, payment } = await client().create(bkashOrder());
-    assert.equal(next.kind, "instructions");
+
+    expect(next.kind).toBe("instructions");
+
     const { instructions } = next as Extract<
       typeof next,
       { kind: "instructions" }
     >;
-    assert.deepEqual(instructions.account, {
+
+    expect(instructions.account).toStrictEqual({
       kind: "personal",
       label: "bKash personal",
       name: "Rahim",
       number: "01712345678",
     });
-    assert.match(
-      instructions.note ?? "",
+    expect(instructions.note ?? "").toMatch(
       /Send exactly BDT\s1,250\.00\. Use Send Money/
     );
-    assert.deepEqual(
-      instructions.fields.map((f) => f.id),
-      ["transactionId", "senderAccount", "amount"]
-    );
-    assert.equal(payment.provider, "manual");
-    assert.equal(payment.method, "bkash");
+    expect(instructions.fields.map((f) => f.id)).toStrictEqual([
+      "transactionId",
+      "senderAccount",
+      "amount",
+    ]);
+    expect(payment.provider).toBe("manual");
+    expect(payment.method).toBe("bkash");
     // The core keeps the instructions, which is what the admin page reads.
-    assert.deepEqual(
-      rows.get(payment.id)?.providerData?.instructions,
+    expect(rows.get(payment.id)?.providerData?.instructions).toStrictEqual(
       instructions
     );
   });
@@ -308,67 +282,71 @@ describe("payment-manual create", () => {
       typeof next,
       { kind: "instructions" }
     >;
-    assert.equal(instructions.account?.number, "1501 2345 6789 01");
-    assert.equal(instructions.account?.label, "City Bank");
-    assert.match(
-      instructions.note ?? "",
+
+    expect(instructions.account?.number).toBe("1501 2345 6789 01");
+    expect(instructions.account?.label).toBe("City Bank");
+    expect(instructions.note ?? "").toMatch(
       /Branch: Gulshan\. Routing number: 225261725\./
     );
   });
 
   it("throws method_unavailable for card", async () => {
-    await assert.rejects(client().create({ ...bkashOrder(), method: "card" }), {
-      code: "method_unavailable",
-    });
+    await expect(
+      client().create({ ...bkashOrder(), method: "card" })
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "method_unavailable",
+      })
+    );
   });
 
   it("throws method_unavailable for a method with no account", async () => {
-    await assert.rejects(
-      client().create({ ...bkashOrder(), method: "nagad" }),
-      {
+    await expect(
+      client().create({ ...bkashOrder(), method: "nagad" })
+    ).rejects.toThrow(
+      expect.objectContaining({
         code: "method_unavailable",
-      }
+      })
     );
   });
 
   it("refuses a wallet payment that is not in BDT and closes the row", async () => {
-    await assert.rejects(
-      client().create({ ...bkashOrder(), currency: "USD" }),
-      {
+    await expect(
+      client().create({ ...bkashOrder(), currency: "USD" })
+    ).rejects.toThrow(
+      expect.objectContaining({
         code: "invalid_request",
         providerCode: "unsupported_currency",
-      }
+      })
     );
-    assert.deepEqual(
-      [...rows.values()].map((r) => r.status),
-      ["failed"]
-    );
+    expect([...rows.values()].map((r) => r.status)).toStrictEqual(["failed"]);
   });
 });
 
 describe("payment-manual submit and review", () => {
   it("moves the payment to submitted with the normalized values", async () => {
     const payment = await submitted();
-    assert.equal(payment.status, "submitted");
-    assert.equal(payment.transactionId, "8n7a5d2k1p");
-    assert.equal(payment.transactionIdNormalized, "8N7A5D2K1P");
-    assert.equal(payment.senderAccount, "+8801812345678");
-    assert.equal(payment.claimedAmount, 125_000);
-    assert.ok(payment.submittedAt instanceof Date);
-    assert.deepEqual(
-      events.map((e) => [e.fromStatus, e.toStatus]),
-      [
-        [null, "pending"],
-        ["pending", "submitted"],
-      ]
-    );
+
+    expect(payment.status).toBe("submitted");
+    expect(payment.transactionId).toBe("8n7a5d2k1p");
+    expect(payment.transactionIdNormalized).toBe("8N7A5D2K1P");
+    expect(payment.senderAccount).toBe("+8801812345678");
+    expect(payment.claimedAmount).toBe(125_000);
+    expect.assert(payment.submittedAt instanceof Date);
+    expect(events.map((e) => [e.fromStatus, e.toStatus])).toStrictEqual([
+      [null, "pending"],
+      ["pending", "submitted"],
+    ]);
   });
 
   it("answers duplicate_transaction for a second payment with the same id", async () => {
     await submitted("8N7A5D2K1P");
-    await assert.rejects(submitted(" 8n7a5d2k1p "), {
-      code: "duplicate_transaction",
-    });
+
+    await expect(submitted(" 8n7a5d2k1p ")).rejects.toThrow(
+      expect.objectContaining({
+        code: "duplicate_transaction",
+      })
+    );
   });
 
   it("confirms to successful, and two concurrent confirms give one success and one conflict", async () => {
@@ -380,47 +358,62 @@ describe("payment-manual submit and review", () => {
     ]);
     const won = results.filter((r) => r.status === "fulfilled");
     const lost = results.filter((r) => r.status === "rejected");
-    assert.equal(won.length, 1);
-    assert.equal(lost.length, 1);
-    assert.equal((lost[0] as PromiseRejectedResult).reason.code, "conflict");
+
+    expect(won).toHaveLength(1);
+    expect(lost).toHaveLength(1);
+    expect((lost[0] as PromiseRejectedResult).reason.code).toBe("conflict");
+
     const row = rows.get(payment.id);
-    assert.equal(row?.status, "successful");
-    assert.equal(row?.settledAmount, 125_000);
-    assert.ok(row?.settledAt instanceof Date);
+
+    expect(row?.status).toBe("successful");
+    expect(row?.settledAmount).toBe(125_000);
+    expect.assert(row?.settledAt instanceof Date);
   });
 
   it("lets a rejected transaction id be submitted again on a new payment", async () => {
     const first = await submitted();
-    await assert.rejects(submitted(), { code: "duplicate_transaction" });
+
+    await expect(submitted()).rejects.toThrow(
+      expect.objectContaining({ code: "duplicate_transaction" })
+    );
+
     await client().reject(first.id, { reason: "not_found" });
     const again = await submitted();
-    assert.equal(again.status, "submitted");
-    assert.equal(again.transactionIdNormalized, "8N7A5D2K1P");
-    assert.equal(rows.get(first.id)?.status, "failed");
+
+    expect(again.status).toBe("submitted");
+    expect(again.transactionIdNormalized).toBe("8N7A5D2K1P");
+    expect(rows.get(first.id)?.status).toBe("failed");
   });
 
   it("refuses a malformed submission and leaves the payment pending", async () => {
     const c = client();
     const { payment } = await c.create(bkashOrder());
-    await assert.rejects(
-      c.submit(payment.id, { ...submission, senderAccount: "12345" }),
-      {
+
+    await expect(
+      c.submit(payment.id, { ...submission, senderAccount: "12345" })
+    ).rejects.toThrow(
+      expect.objectContaining({
         code: "invalid_request",
         providerCode: "senderAccount",
-      }
+      })
     );
-    await assert.rejects(c.submit(payment.id, { ...submission, amount: 0 }), {
-      code: "invalid_request",
-      providerCode: "amount",
-    });
-    await assert.rejects(
-      c.submit(payment.id, { ...submission, transactionId: "SHORT" }),
-      {
+    await expect(
+      c.submit(payment.id, { ...submission, amount: 0 })
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "invalid_request",
+        providerCode: "amount",
+      })
+    );
+    await expect(
+      c.submit(payment.id, { ...submission, transactionId: "SHORT" })
+    ).rejects.toThrow(
+      expect.objectContaining({
         code: "invalid_request",
         providerCode: "transactionId",
-      }
+      })
     );
-    assert.equal(rows.get(payment.id)?.status, "pending");
+    expect(rows.get(payment.id)?.status).toBe("pending");
   });
 
   it("records a refund staff sent by hand, with no vendor id", async () => {
@@ -431,9 +424,10 @@ describe("payment-manual submit and review", () => {
       amount: 25_000,
       note: "sent back by bKash",
     });
-    assert.equal(refund.amount, 25_000);
-    assert.equal(refund.providerRefundId, null);
-    assert.equal(after.refundedAmount, 25_000);
+
+    expect(refund.amount).toBe(25_000);
+    expect(refund.providerRefundId).toBeNull();
+    expect(after.refundedAmount).toBe(25_000);
   });
 
   it("ignores anything posted to its callback surface", async () => {
@@ -444,7 +438,8 @@ describe("payment-manual submit and review", () => {
       }),
       "x"
     );
-    assert.deepEqual(reply, { kind: "ignored" });
+
+    expect(reply).toStrictEqual({ kind: "ignored" });
   });
 });
 
@@ -464,23 +459,26 @@ describe("payment-manual cash on delivery", () => {
   const codOrder = () => ({ ...bkashOrder(), method: "cod" });
 
   it("offers cod once it is configured", () => {
-    assert.ok(
+    expect(
       codClient()
         .methods()
         .some((m) => m.id === "cod" && m.label === "Cash on delivery")
-    );
+    ).toBeTruthy();
   });
 
   it("answers instructions with no account, no fields and the default note", async () => {
     const { next } = await codClient().create(codOrder());
-    assert.equal(next.kind, "instructions");
+
+    expect(next.kind).toBe("instructions");
+
     const { instructions } = next as Extract<
       typeof next,
       { kind: "instructions" }
     >;
-    assert.equal(instructions.account, undefined);
-    assert.deepEqual(instructions.fields, []);
-    assert.match(instructions.note ?? "", /Pay BDT\s1,250\.00 in cash/);
+
+    expect(instructions.account).toBeUndefined();
+    expect(instructions.fields).toStrictEqual([]);
+    expect(instructions.note ?? "").toMatch(/Pay BDT\s1,250\.00 in cash/);
   });
 
   it("answers the configured note in place of the default", async () => {
@@ -491,21 +489,25 @@ describe("payment-manual cash on delivery", () => {
       typeof next,
       { kind: "instructions" }
     >;
-    assert.match(instructions.note ?? "", /Cash or bKash to the rider\.$/);
+
+    expect(instructions.note ?? "").toMatch(/Cash or bKash to the rider\.$/);
   });
 
   it("refuses a submission, and staff confirm it from pending", async () => {
     const c = codClient();
     const { payment } = await c.create(codOrder());
-    await assert.rejects(c.submit(payment.id, submission), {
-      code: "invalid_request",
-      providerCode: "no_submission",
-    });
+
+    await expect(c.submit(payment.id, submission)).rejects.toThrow(
+      expect.objectContaining({
+        code: "invalid_request",
+        providerCode: "no_submission",
+      })
+    );
 
     const confirmed = await c.confirm(payment.id, { actorUserId: "staff_1" });
 
-    assert.equal(confirmed.status, "successful");
-    assert.equal(confirmed.settledAmount, 125_000);
+    expect(confirmed.status).toBe("successful");
+    expect(confirmed.settledAmount).toBe(125_000);
   });
 
   it("rejects from pending with delivery_refused as failed", async () => {
@@ -514,66 +516,74 @@ describe("payment-manual cash on delivery", () => {
 
     const rejected = await c.reject(payment.id, { reason: "delivery_refused" });
 
-    assert.equal(rejected.status, "failed");
-    assert.equal(events.at(-1)?.reason, "delivery_refused");
+    expect(rejected.status).toBe("failed");
+    expect(events.at(-1)?.reason).toBe("delivery_refused");
   });
 
   it("throws method_unavailable for cod when it is not configured", async () => {
-    await assert.rejects(client().create(codOrder()), {
-      code: "method_unavailable",
-    });
+    await expect(client().create(codOrder())).rejects.toThrow(
+      expect.objectContaining({
+        code: "method_unavailable",
+      })
+    );
   });
 
   it("refuses a cod note that is not a string at construction", () => {
-    assert.throws(
-      () => manual({ methods: { cod: { note: 5 as unknown as string } } }),
-      /methods\.cod\.note/
-    );
+    expect(() =>
+      manual({ methods: { cod: { note: 5 as unknown as string } } })
+    ).toThrow(/methods\.cod\.note/);
   });
 });
 
 describe("payment-manual normalization", () => {
   it("trims and upper-cases a transaction id and checks its shape per method", () => {
-    assert.deepEqual(normalizeTransactionId("bkash", "  8n7a5d2k1p "), {
+    expect(normalizeTransactionId("bkash", "  8n7a5d2k1p ")).toStrictEqual({
       normalized: "8N7A5D2K1P",
       typed: "8n7a5d2k1p",
     });
-    assert.equal(
-      normalizeTransactionId("nagad", "71a2b3c4").normalized,
+    expect(normalizeTransactionId("nagad", "71a2b3c4").normalized).toBe(
       "71A2B3C4"
     );
-    assert.equal(
-      normalizeTransactionId("bank", "ft24/123-abc").normalized,
+    expect(normalizeTransactionId("bank", "ft24/123-abc").normalized).toBe(
       "FT24/123-ABC"
     );
-    assert.throws(() => normalizeTransactionId("bkash", "8N7A5D2K1"), {
-      code: "invalid_request",
-    });
-    assert.throws(() => normalizeTransactionId("bkash", "8N7A5D2K1P!"), {
-      code: "invalid_request",
-    });
-    assert.throws(() => normalizeTransactionId("rocket", ""), {
-      code: "invalid_request",
-    });
-    assert.throws(() => normalizeTransactionId("toString", "8N7A5D2K1P"), {
-      code: "method_unavailable",
-    });
+    expect(() => normalizeTransactionId("bkash", "8N7A5D2K1")).toThrow(
+      expect.objectContaining({
+        code: "invalid_request",
+      })
+    );
+    expect(() => normalizeTransactionId("bkash", "8N7A5D2K1P!")).toThrow(
+      expect.objectContaining({
+        code: "invalid_request",
+      })
+    );
+    expect(() => normalizeTransactionId("rocket", "")).toThrow(
+      expect.objectContaining({
+        code: "invalid_request",
+      })
+    );
+    expect(() => normalizeTransactionId("toString", "8N7A5D2K1P")).toThrow(
+      expect.objectContaining({
+        code: "method_unavailable",
+      })
+    );
   });
 
   it("normalizes a wallet sender through bangladeshMobile and a bank sender to digits", () => {
-    assert.equal(normalizeSender("bkash", "017-1234-5678"), "+8801712345678");
-    assert.equal(normalizeSender("rocket", "8801912345678"), "+8801912345678");
-    assert.throws(() => normalizeSender("nagad", "01212345678"), {
-      code: "invalid_request",
-      providerCode: "senderAccount",
-    });
-    assert.equal(
-      normalizeSender("bank", "1501 2345-6789 01"),
-      "15012345678901"
+    expect(normalizeSender("bkash", "017-1234-5678")).toBe("+8801712345678");
+    expect(normalizeSender("rocket", "8801912345678")).toBe("+8801912345678");
+    expect(() => normalizeSender("nagad", "01212345678")).toThrow(
+      expect.objectContaining({
+        code: "invalid_request",
+        providerCode: "senderAccount",
+      })
     );
-    assert.throws(() => normalizeSender("bank", "12ab"), {
-      code: "invalid_request",
-      providerCode: "senderAccount",
-    });
+    expect(normalizeSender("bank", "1501 2345-6789 01")).toBe("15012345678901");
+    expect(() => normalizeSender("bank", "12ab")).toThrow(
+      expect.objectContaining({
+        code: "invalid_request",
+        providerCode: "senderAccount",
+      })
+    );
   });
 });

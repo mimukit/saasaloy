@@ -1,12 +1,11 @@
-// Tests for the usage reader, ported from PrimeShopr's `usage.test.ts`. Repo-only.
+// Tests for the usage reader, ported from PrimeShopr's `usage.test.ts`.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { turnUsage, usageFields } from "./turn.ts";
+import { describe, expect, it } from "vitest";
+import { turnUsage, usageFields } from "./turn";
 
-describe("usageFields", () => {
+describe(usageFields, () => {
   it("splits the input into cached and uncached tokens", () => {
-    assert.deepEqual(
+    expect(
       usageFields(
         {
           inputTokens: 8000,
@@ -21,19 +20,18 @@ describe("usageFields", () => {
         },
         ["get_order", "propose_action"],
         3
-      ),
-      {
-        steps: 3,
-        tools: "get_order, propose_action",
-        inputTokens: 8000,
-        cachedInputTokens: 6000,
-        uncachedInputTokens: 2000,
-        outputTokens: 300,
-        reasoningTokens: 200,
-        totalTokens: 8300,
-        cachePercent: 75,
-      }
-    );
+      )
+    ).toStrictEqual({
+      steps: 3,
+      tools: "get_order, propose_action",
+      inputTokens: 8000,
+      cachedInputTokens: 6000,
+      uncachedInputTokens: 2000,
+      outputTokens: 300,
+      reasoningTokens: 200,
+      totalTokens: 8300,
+      cachePercent: 75,
+    });
   });
 
   it("counts a missing number as 0", () => {
@@ -55,13 +53,14 @@ describe("usageFields", () => {
       [],
       1
     );
-    assert.equal(fields.inputTokens, 0);
-    assert.equal(fields.totalTokens, 0);
-    assert.equal(fields.cachePercent, 0);
+
+    expect(fields.inputTokens).toBe(0);
+    expect(fields.totalTokens).toBe(0);
+    expect(fields.cachePercent).toBe(0);
   });
 });
 
-describe("turnUsage", () => {
+describe(turnUsage, () => {
   it("reads the usage, the tools of every step in order, and the step count", () => {
     const usage = {
       inputTokens: 1000,
@@ -74,7 +73,8 @@ describe("turnUsage", () => {
       outputTokenDetails: { textTokens: 40, reasoningTokens: 10 },
       totalTokens: 1050,
     };
-    assert.deepEqual(
+
+    expect(
       turnUsage({
         usage,
         steps: [
@@ -82,18 +82,17 @@ describe("turnUsage", () => {
           { toolCalls: [{ toolName: "propose_action" }] },
           { toolCalls: [] },
         ],
-      }),
-      {
-        steps: 3,
-        tools: "get_order, run_sql, propose_action",
-        inputTokens: 1000,
-        cachedInputTokens: 900,
-        uncachedInputTokens: 100,
-        outputTokens: 50,
-        reasoningTokens: 10,
-        totalTokens: 1050,
-        cachePercent: 90,
-      }
-    );
+      })
+    ).toStrictEqual({
+      steps: 3,
+      tools: "get_order, run_sql, propose_action",
+      inputTokens: 1000,
+      cachedInputTokens: 900,
+      uncachedInputTokens: 100,
+      outputTokens: 50,
+      reasoningTokens: 10,
+      totalTokens: 1050,
+      cachePercent: 90,
+    });
   });
 });

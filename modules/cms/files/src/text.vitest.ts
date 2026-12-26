@@ -1,14 +1,13 @@
-// Tests for the plain-text helpers behind the excerpt and SEO fallbacks. Repo-only.
+// Tests for the plain-text helpers behind the excerpt and SEO fallbacks.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { excerptOf, plainText, seoFallbacks } from "./text.ts";
+import { describe, expect, it } from "vitest";
+import { excerptOf, plainText, seoFallbacks } from "./text";
 
 function paragraph(text: string) {
   return { type: "paragraph", content: [{ type: "text", text }] };
 }
 
-describe("plainText", () => {
+describe(plainText, () => {
   it("joins block text with spaces and skips images", () => {
     const doc = {
       type: "doc" as const,
@@ -29,71 +28,74 @@ describe("plainText", () => {
         },
       ],
     };
-    assert.equal(plainText(doc), "Intro One Two bold");
+
+    expect(plainText(doc)).toBe("Intro One Two bold");
   });
 
   it("returns an empty string for an empty or missing document", () => {
-    assert.equal(plainText({ type: "doc" }), "");
+    expect(plainText({ type: "doc" })).toBe("");
     // oxlint-disable-next-line unicorn/no-useless-undefined -- the missing value is the case under test
-    assert.equal(plainText(undefined), "");
+    expect(plainText(undefined)).toBe("");
   });
 });
 
-describe("excerptOf", () => {
+describe(excerptOf, () => {
   const long = "word ".repeat(60).trim();
   const doc = { type: "doc" as const, content: [paragraph(long)] };
 
   it("uses the manual excerpt when it has text", () => {
-    assert.equal(excerptOf({ excerpt: "  Mine  ", body: doc }), "Mine");
+    expect(excerptOf({ excerpt: "  Mine  ", body: doc })).toBe("Mine");
   });
 
   it("falls back to the first 160 characters of the body", () => {
     const result = excerptOf({ excerpt: "", body: doc });
-    assert.ok(
+
+    expect.assert(
       result.length <= 160 && result.length > 150,
       String(result.length)
     );
-    assert.ok(result.endsWith("…"));
-    assert.ok(long.startsWith(result.slice(0, -1).trimEnd()));
+    expect(result.endsWith("…")).toBeTruthy();
+    expect(long.startsWith(result.slice(0, -1).trimEnd())).toBeTruthy();
   });
 
   it("keeps a short body whole", () => {
-    assert.equal(
-      excerptOf({ body: { type: "doc", content: [paragraph("Short.")] } }),
-      "Short."
-    );
+    expect(
+      excerptOf({ body: { type: "doc", content: [paragraph("Short.")] } })
+    ).toBe("Short.");
   });
 });
 
-describe("seoFallbacks", () => {
+describe(seoFallbacks, () => {
   const cover = { objectId: "o1", key: "k1", alt: "Cover" };
 
   it("falls back to the title, the excerpt and the cover", () => {
-    assert.deepEqual(
-      seoFallbacks({ title: "Hello", excerpt: "About it", cover }),
-      { metaTitle: "Hello", metaDescription: "About it", ogImage: cover }
-    );
+    expect(
+      seoFallbacks({ title: "Hello", excerpt: "About it", cover })
+    ).toStrictEqual({
+      metaTitle: "Hello",
+      metaDescription: "About it",
+      ogImage: cover,
+    });
   });
 
   it("prefers the SEO overrides", () => {
     const og = { objectId: "o2", key: "k2" };
-    assert.deepEqual(
+
+    expect(
       seoFallbacks({
         title: "Hello",
         excerpt: "About it",
         cover,
         seo: { metaTitle: "T", metaDescription: "D", ogImage: og },
-      }),
-      { metaTitle: "T", metaDescription: "D", ogImage: og }
-    );
+      })
+    ).toStrictEqual({ metaTitle: "T", metaDescription: "D", ogImage: og });
   });
 
   it("treats blank overrides as empty", () => {
-    assert.equal(
+    expect(
       seoFallbacks({ title: "Hello", excerpt: "", seo: { metaTitle: " " } })
-        .metaTitle,
-      "Hello"
-    );
-    assert.equal(seoFallbacks({ title: "Hello", excerpt: "" }).ogImage, null);
+        .metaTitle
+    ).toBe("Hello");
+    expect(seoFallbacks({ title: "Hello", excerpt: "" }).ogImage).toBeNull();
   });
 });

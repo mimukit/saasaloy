@@ -1,19 +1,16 @@
-// Tests for the Plunk provider's error mapping. Repo-only: the descriptor ships `plunk.ts` and
-// `env.ts` and nothing else, and this file runs on `node:test` via `pnpm test:modules`.
+// Tests for the Plunk provider's error mapping.
 //
-// `fetch` is stubbed, so nothing touches the network. `../provider` resolves through the shim
-// beside this module to the real `packages/email` contract. The expected table pins the mapping
+// `fetch` is stubbed, so nothing touches the network. The expected table pins the mapping
 // in `plunk.ts` as it stands; it does not change it.
 
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
-import { plunk } from "./plunk.ts";
-import { EmailError } from "../provider.ts";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { plunk } from "./plunk";
+import { EmailError } from "../provider";
 import type {
   EmailEnv,
   EmailErrorCode,
   ResolvedEmailMessage,
-} from "../provider.ts";
+} from "../provider";
 
 const ENV: EmailEnv = { EMAIL_PROVIDER: "plunk", PLUNK_API_KEY: "sk_test" };
 
@@ -52,10 +49,12 @@ async function sendError(): Promise<EmailError> {
   try {
     await plunk().send(ENV, MESSAGE);
   } catch (error) {
-    assert.ok(error instanceof EmailError, "send threw a non-EmailError");
+    expect.assert(error instanceof EmailError, "send threw a non-EmailError");
+
     return error;
   }
-  assert.fail("send resolved, but a rejection was expected");
+
+  expect.unreachable("send resolved, but a rejection was expected");
 }
 
 interface Mapping {
@@ -77,10 +76,10 @@ async function expectMapping({ status, code, expected, retryable }: Mapping) {
   });
   const error = await sendError();
 
-  assert.equal(error.code, expected);
-  assert.equal(error.retryable, retryable);
-  assert.equal(error.providerCode, code ?? String(status));
-  assert.equal(calls.length, 1);
+  expect(error.code).toBe(expected);
+  expect(error.retryable).toBe(retryable);
+  expect(error.providerCode).toBe(code ?? String(status));
+  expect(calls).toHaveLength(1);
 }
 
 describe("plunk: status mapping", () => {
@@ -110,9 +109,9 @@ describe("plunk: status mapping", () => {
     respondWith(422, { code: "MESSAGE_SIZE_EXCEEDED", message: "too big" });
     const error = await sendError();
 
-    assert.equal(error.code, "too_large");
-    assert.equal(error.providerCode, "MESSAGE_SIZE_EXCEEDED");
-    assert.match(error.message, /too big/);
+    expect(error.code).toBe("too_large");
+    expect(error.providerCode).toBe("MESSAGE_SIZE_EXCEEDED");
+    expect(error.message).toMatch(/too big/);
   });
 
   it("keeps the per-field detail of a 422 in the message", async () => {
@@ -124,7 +123,7 @@ describe("plunk: status mapping", () => {
     });
     const error = await sendError();
 
-    assert.match(error.message, /Invalid payload — to\.0: Invalid email/);
+    expect(error.message).toMatch(/Invalid payload — to\.0: Invalid email/);
   });
 
   it("tolerates a non-JSON error body and names the status", async () => {
@@ -134,10 +133,10 @@ describe("plunk: status mapping", () => {
       );
     const error = await sendError();
 
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, true);
-    assert.equal(error.providerCode, "502");
-    assert.match(error.message, /HTTP 502/);
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeTruthy();
+    expect(error.providerCode).toBe("502");
+    expect(error.message).toMatch(/HTTP 502/);
   });
 });
 
@@ -147,41 +146,47 @@ describe("plunk: request failures", () => {
     next = () => Promise.reject(cause);
     const error = await sendError();
 
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, true);
-    assert.equal(error.cause, cause);
-    assert.match(error.message, /request failed/);
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeTruthy();
+    expect(error.cause).toBe(cause);
+    expect(error.message).toMatch(/request failed/);
   });
 
   it("names a timeout apart from other failures", async () => {
     next = () => Promise.reject(new DOMException("timed out", "TimeoutError"));
     const error = await sendError();
 
-    assert.equal(error.retryable, true);
-    assert.match(error.message, /timed out/);
+    expect(error.retryable).toBeTruthy();
+    expect(error.message).toMatch(/timed out/);
   });
 
   it("throws before the request when PLUNK_API_KEY is unset", async () => {
-    await assert.rejects(
-      plunk().send({ EMAIL_PROVIDER: "plunk" }, MESSAGE),
-      (error: unknown) =>
-        error instanceof EmailError &&
-        error.code === "provider_error" &&
-        /PLUNK_API_KEY/.test(error.message)
+    await expect(
+      plunk().send({ EMAIL_PROVIDER: "plunk" }, MESSAGE)
+    ).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof EmailError &&
+          error.code === "provider_error" &&
+          /PLUNK_API_KEY/.test(error.message)
+      )
     );
-    assert.equal(calls.length, 0);
+    expect(calls).toHaveLength(0);
   });
 
   it("refuses a plain-HTTP PLUNK_API_URL that is not loopback", async () => {
-    await assert.rejects(
+    await expect(
       plunk().send(
         { ...ENV, PLUNK_API_URL: "http://plunk.example.com" },
         MESSAGE
-      ),
-      (error: unknown) =>
-        error instanceof EmailError && /must use HTTPS/.test(error.message)
+      )
+    ).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof EmailError && /must use HTTPS/.test(error.message)
+      )
     );
-    assert.equal(calls.length, 0);
+    expect(calls).toHaveLength(0);
   });
 });
 
@@ -190,16 +195,16 @@ describe("plunk: success", () => {
     respondWith(200, { data: { emails: [{ email: "msg_1" }] } });
     const result = await plunk().send(ENV, MESSAGE);
 
-    assert.equal(result.messageId, "msg_1");
-    assert.equal(calls[0], "https://next-api.useplunk.com/v1/send");
+    expect(result.messageId).toBe("msg_1");
+    expect(calls[0]).toBe("https://next-api.useplunk.com/v1/send");
   });
 
   it("throws when a 2xx carries no message id", async () => {
     respondWith(200, {});
     const error = await sendError();
 
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
   });
 });
 
@@ -210,17 +215,20 @@ async function keyedError(key = KEY): Promise<EmailError> {
   try {
     await plunk().send(ENV, { ...MESSAGE, idempotencyKey: key });
   } catch (error) {
-    assert.ok(error instanceof EmailError, "send threw a non-EmailError");
+    expect.assert(error instanceof EmailError, "send threw a non-EmailError");
+
     return error;
   }
-  assert.fail("send resolved, but a rejection was expected");
+
+  expect.unreachable("send resolved, but a rejection was expected");
 }
 
 async function expectKeyRefused(key: string): Promise<void> {
   const error = await keyedError(key);
-  assert.equal(error.code, "invalid_message");
-  assert.equal(error.retryable, false);
-  assert.equal(calls.length, 0);
+
+  expect(error.code).toBe("invalid_message");
+  expect(error.retryable).toBeFalsy();
+  expect(calls).toHaveLength(0);
 }
 
 function sentKey(call = 0): string | null {
@@ -248,14 +256,16 @@ describe("plunk: idempotency key", () => {
   it("sends the caller's key in the Idempotency-Key header, and not in the body", async () => {
     respondWith(200, ACCEPTED);
     await plunk().send(ENV, { ...MESSAGE, idempotencyKey: KEY });
-    assert.equal(sentKey(), KEY);
-    assert.equal(String(inits[0]?.body).includes(KEY), false);
+
+    expect(sentKey()).toBe(KEY);
+    expect(String(inits[0]?.body).includes(KEY)).toBeFalsy();
   });
 
   it("sends no header when the caller gives no key", async () => {
     respondWith(200, ACCEPTED);
     await plunk().send(ENV, MESSAGE);
-    assert.equal(sentKey(), null);
+
+    expect(sentKey()).toBeNull();
   });
 
   it("delivers once when a send that timed out after acceptance is retried with its key", async () => {
@@ -276,15 +286,17 @@ describe("plunk: idempotency key", () => {
       accept();
       return Promise.reject(new DOMException("timed out", "TimeoutError"));
     };
-    assert.equal((await keyedError()).retryable, true);
+
+    await expect(keyedError()).resolves.toHaveProperty("retryable", true);
 
     next = () => Promise.resolve(accept());
     const error = await keyedError();
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.equal(error.providerCode, "IDEMPOTENCY_KEY_REUSED");
-    assert.match(error.message, /the first request answered HTTP 200/);
-    assert.equal(deliveries, 1);
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.providerCode).toBe("IDEMPOTENCY_KEY_REUSED");
+    expect(error.message).toMatch(/the first request answered HTTP 200/);
+    expect(deliveries).toBe(1);
   });
 
   for (const [original, retryable, detail] of [
@@ -295,23 +307,26 @@ describe("plunk: idempotency key", () => {
     it(`maps a 409 whose first request status is ${original} to provider_error, retryable ${retryable}`, async () => {
       respondWith(409, keyReused(original));
       const error = await keyedError();
-      assert.equal(error.code, "provider_error");
-      assert.equal(error.retryable, retryable);
-      assert.equal(error.providerCode, "IDEMPOTENCY_KEY_REUSED");
-      assert.match(error.message, detail);
+
+      expect(error.code).toBe("provider_error");
+      expect(error.retryable).toBe(retryable);
+      expect(error.providerCode).toBe("IDEMPOTENCY_KEY_REUSED");
+      expect(error.message).toMatch(detail);
     });
   }
 
   it("keeps an unreadable 2xx not retryable, because Plunk refuses the key and returns no id", async () => {
     respondWith(200, {});
-    assert.equal((await keyedError()).retryable, false);
+
+    await expect(keyedError()).resolves.toHaveProperty("retryable", false);
   });
 
   it("accepts a key at the vendor cap", async () => {
     respondWith(200, ACCEPTED);
     const key = "k".repeat(255);
     await plunk().send(ENV, { ...MESSAGE, idempotencyKey: key });
-    assert.equal(sentKey(), key);
+
+    expect(sentKey()).toBe(key);
   });
 
   for (const [why, key] of [
@@ -334,13 +349,13 @@ async function expectRedirectRefused(status: number): Promise<void> {
     );
   const error = await sendError();
 
-  assert.equal(error.code, "provider_error");
-  assert.equal(error.retryable, false);
-  assert.equal(error.providerCode, String(status));
-  assert.equal(error.message, `plunk: refused redirect (HTTP ${status})`);
-  assert.equal(calls.length, 1);
+  expect(error.code).toBe("provider_error");
+  expect(error.retryable).toBeFalsy();
+  expect(error.providerCode).toBe(String(status));
+  expect(error.message).toBe(`plunk: refused redirect (HTTP ${status})`);
+  expect(calls).toHaveLength(1);
   // Workers throw on `redirect: "error"`, so the provider must ask for "manual".
-  assert.equal(inits[0]?.redirect, "manual");
+  expect(inits[0]?.redirect).toBe("manual");
 }
 
 describe("plunk: redirects", () => {

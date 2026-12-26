@@ -1,18 +1,14 @@
-// Tests for the Growaloy provider. Repo-only: the descriptor does not ship this file, and it runs
-// on `node:test` via `pnpm test:modules`.
+// Tests for the Growaloy provider.
 //
-// `fetch` is stubbed, so nothing touches the network. `../provider` resolves through the shim
-// beside this module to the real `packages/sms` contract, so `SmsError`'s retryable coercion is
-// the one a deployed Worker gets.
+// `fetch` is stubbed, so nothing touches the network.
 //
 // The error table below is transcribed from https://growaloy.com/docs/sms/errors.md (read
 // 2026-12-16) and plan 0140's error map.
 
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
-import { growaloy } from "./growaloy.ts";
-import { SmsError } from "../provider.ts";
-import type { ResolvedSmsMessage, SmsEnv, SmsErrorCode } from "../provider.ts";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { growaloy } from "./growaloy";
+import { SmsError } from "../provider";
+import type { ResolvedSmsMessage, SmsEnv, SmsErrorCode } from "../provider";
 
 const ENV: SmsEnv = {
   SMS_PROVIDER: "growaloy",
@@ -111,13 +107,15 @@ async function sendError(
   try {
     await growaloy().send(env, msg);
   } catch (error) {
-    assert.ok(
+    expect.assert(
       error instanceof SmsError,
       `expected SmsError, got ${String(error)}`
     );
+
     return error;
   }
-  assert.fail("expected send() to throw");
+
+  expect.unreachable("expected send() to throw");
 }
 
 function rawReply(text: string, status: number): void {
@@ -143,13 +141,14 @@ function requestCount(): number {
 
 describe("growaloy: success", () => {
   it("is selected by the name `growaloy`", () => {
-    assert.equal(growaloy().name, "growaloy");
+    expect(growaloy().name).toBe("growaloy");
   });
 
   it("returns the first messages[].id on a 201", async () => {
     respondWith({ body: created(["msg_1"]), status: 201 });
     const result = await growaloy().send(ENV, message());
-    assert.deepEqual(result, { messageId: "msg_1" });
+
+    expect(result).toStrictEqual({ messageId: "msg_1" });
   });
 
   it("returns the first messages[].id on a 200 replay with the same body and recipients", async () => {
@@ -161,25 +160,30 @@ describe("growaloy: success", () => {
       ENV,
       message({ idempotencyKey: "otp-1" })
     );
-    assert.deepEqual(result, { messageId: "msg_1" });
+
+    expect(result).toStrictEqual({ messageId: "msg_1" });
   });
 
   it("posts exactly { to, body } with Bearer and Idempotency-Key headers", async () => {
     await growaloy().send(ENV, message({ idempotencyKey: "order-7-shipped" }));
 
-    assert.equal(calls.length, 1);
+    expect(calls).toHaveLength(1);
+
     const [call] = calls;
-    assert.equal(call.url, "https://api.growaloy.com/v1/messages");
-    assert.ok(!call.url.includes("secret-key"));
-    assert.equal(call.init.method, "POST");
-    assert.equal(call.headers.get("authorization"), "Bearer secret-key");
-    assert.equal(call.headers.get("idempotency-key"), "order-7-shipped");
-    assert.equal(call.headers.get("content-type"), "application/json");
-    assert.equal(call.headers.get("accept"), "application/json");
+
+    expect.assert(call);
+
+    expect(call.url).toBe("https://api.growaloy.com/v1/messages");
+    expect(call.url.includes("secret-key")).toBeFalsy();
+    expect(call.init.method).toBe("POST");
+    expect(call.headers.get("authorization")).toBe("Bearer secret-key");
+    expect(call.headers.get("idempotency-key")).toBe("order-7-shipped");
+    expect(call.headers.get("content-type")).toBe("application/json");
+    expect(call.headers.get("accept")).toBe("application/json");
     // Workers reject `redirect: "error"`, so the provider must ask for `"manual"`.
-    assert.equal(call.init.redirect, "manual");
-    assert.ok(call.init.signal instanceof AbortSignal);
-    assert.deepEqual(call.body, { to: ["+8801712345678"], body: BODY });
+    expect(call.init.redirect).toBe("manual");
+    expect.assert(call.init.signal instanceof AbortSignal);
+    expect(call.body).toStrictEqual({ to: ["+8801712345678"], body: BODY });
   });
 
   it("honors GROWALOY_API_URL, trailing slash and all", async () => {
@@ -187,7 +191,8 @@ describe("growaloy: success", () => {
       { ...ENV, GROWALOY_API_URL: "https://test.growaloy.example/" },
       message()
     );
-    assert.equal(calls[0].url, "https://test.growaloy.example/v1/messages");
+
+    expect(calls[0]?.url).toBe("https://test.growaloy.example/v1/messages");
   });
 
   it("sends the caller key verbatim", async () => {
@@ -195,31 +200,35 @@ describe("growaloy: success", () => {
       ENV,
       message({ idempotencyKey: " Key With Spaces " })
     );
-    assert.equal(calls[0].headers.get("idempotency-key"), "Key With Spaces");
+
+    expect(calls[0]?.headers.get("idempotency-key")).toBe("Key With Spaces");
     // `Headers` trims surrounding whitespace by the Fetch spec; the provider passed it as given.
-    assert.equal(
-      (calls[0].init.headers as Record<string, string>)["idempotency-key"],
-      " Key With Spaces "
-    );
+    expect(
+      (calls[0]?.init.headers as Record<string, string> | undefined)?.[
+        "idempotency-key"
+      ]
+    ).toBe(" Key With Spaces ");
   });
 
   it("makes a different UUID for each send that has no caller key", async () => {
     await growaloy().send(ENV, message());
     await growaloy().send(ENV, message());
-    const first = calls[0].headers.get("idempotency-key") ?? "";
-    const second = calls[1].headers.get("idempotency-key") ?? "";
-    assert.match(first, UUID);
-    assert.match(second, UUID);
-    assert.notEqual(first, second);
+    const first = calls[0]?.headers.get("idempotency-key") ?? "";
+    const second = calls[1]?.headers.get("idempotency-key") ?? "";
+
+    expect(first).toMatch(UUID);
+    expect(second).toMatch(UUID);
+    expect(first).not.toBe(second);
   });
 
   it("sends the whole list in one request and returns the first id", async () => {
     const to = ["+8801711111111", "+8801822222222"];
     respondWith({ body: created(["msg_a", "msg_b"], to), status: 201 });
     const result = await growaloy().send(ENV, message({ to }));
-    assert.equal(calls.length, 1);
-    assert.deepEqual(calls[0].body.to, to);
-    assert.deepEqual(result, { messageId: "msg_a" });
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.body.to).toStrictEqual(to);
+    expect(result).toStrictEqual({ messageId: "msg_a" });
   });
 
   it("returns the first id when some recipients were skipped", async () => {
@@ -231,7 +240,8 @@ describe("growaloy: success", () => {
       status: 201,
     });
     const result = await growaloy().send(ENV, message({ to }));
-    assert.deepEqual(result, { messageId: "msg_a" });
+
+    expect(result).toStrictEqual({ messageId: "msg_a" });
   });
 
   it("never sends from or SMS_FROM", async () => {
@@ -239,15 +249,20 @@ describe("growaloy: success", () => {
       { ...ENV, SMS_FROM: "ACME" },
       message({ from: "OTHER" })
     );
-    const raw = String(calls[0].init.body);
-    assert.ok(!raw.includes("ACME"));
-    assert.ok(!raw.includes("OTHER"));
-    assert.deepEqual(Object.keys(calls[0].body).toSorted(), ["body", "to"]);
+    const raw = String(calls[0]?.init.body);
+
+    expect(raw.includes("ACME")).toBeFalsy();
+    expect(raw.includes("OTHER")).toBeFalsy();
+    expect(Object.keys(calls[0]?.body ?? {}).toSorted()).toStrictEqual([
+      "body",
+      "to",
+    ]);
   });
 
   it("passes a body of exactly 1600 code points, emoji included", async () => {
     await growaloy().send(ENV, message({ body: "😀".repeat(1600) }));
-    assert.equal(calls.length, 1);
+
+    expect(calls).toHaveLength(1);
   });
 });
 
@@ -301,15 +316,17 @@ describe("growaloy: refused before any request", () => {
   for (const [label, env, overrides, expected] of cases) {
     it(`${label} → ${expected}, not retryable`, async () => {
       const error = await sendError(env, message(overrides));
-      assert.equal(error.code, expected);
-      assert.equal(error.retryable, false);
-      assert.equal(requestCount(), 0);
+
+      expect(error.code).toBe(expected);
+      expect(error.retryable).toBeFalsy();
+      expect(requestCount()).toBe(0);
     });
   }
 
   it("accepts a 128-character key", async () => {
     await growaloy().send(ENV, message({ idempotencyKey: "k".repeat(128) }));
-    assert.equal(calls.length, 1);
+
+    expect(calls).toHaveLength(1);
   });
 
   it("accepts exactly 1000 recipients", async () => {
@@ -319,7 +336,8 @@ describe("growaloy: refused before any request", () => {
     );
     respondWith({ body: created(["msg_1"], to), status: 201 });
     await growaloy().send(ENV, message({ to }));
-    assert.equal(calls.length, 1);
+
+    expect(calls).toHaveLength(1);
   });
 });
 
@@ -348,48 +366,54 @@ describe("growaloy: error map", () => {
 
       respondWith({ body: failure(code, text), status });
       const keyed = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
-      assert.equal(keyed.code, expected);
-      assert.equal(keyed.retryable, withKey);
-      assert.equal(keyed.providerCode, code);
-      assert.match(keyed.message, new RegExp(text));
+
+      expect(keyed.code).toBe(expected);
+      expect(keyed.retryable).toBe(withKey);
+      expect(keyed.providerCode).toBe(code);
+      expect(keyed.message).toMatch(new RegExp(text));
 
       respondWith({ body: failure(code, text), status });
       const unkeyed = await sendError(ENV, message());
-      assert.equal(unkeyed.code, expected);
-      assert.equal(unkeyed.retryable, withoutKey);
-      assert.equal(unkeyed.providerCode, code);
+
+      expect(unkeyed.code).toBe(expected);
+      expect(unkeyed.retryable).toBe(withoutKey);
+      expect(unkeyed.providerCode).toBe(code);
     });
   }
 
   it("uses the HTTP status as providerCode when the error body has no code", async () => {
     respondWith({ body: { error: { message: "x" } }, status: 422 });
     const error = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.equal(error.providerCode, "422");
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.providerCode).toBe("422");
   });
 
   it("treats a 429 with no code as rate_limited", async () => {
     respondWith({ body: {}, status: 429 });
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "rate_limited");
-    assert.equal(error.retryable, true);
-    assert.equal(error.providerCode, "429");
+
+    expect(error.code).toBe("rate_limited");
+    expect(error.retryable).toBeTruthy();
+    expect(error.providerCode).toBe("429");
   });
 
   it("throws provider_error, not retryable, on a 2xx with no messages list", async () => {
     respondWith({ body: { ok: true }, status: 201 });
     const error = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.equal(error.providerCode, "201");
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.providerCode).toBe("201");
   });
 
   it("throws provider_error on a 202, even with a messages list", async () => {
     respondWith({ body: created(), status: 202 });
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
   });
 
   it("throws provider_error when the first message has no id", async () => {
@@ -398,9 +422,10 @@ describe("growaloy: error map", () => {
       status: 201,
     });
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.match(error.message, /no id/);
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.message).toMatch(/no id/);
   });
 
   it("throws opted_out when every recipient was skipped", async () => {
@@ -409,9 +434,10 @@ describe("growaloy: error map", () => {
       status: 201,
     });
     const error = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
-    assert.equal(error.code, "opted_out");
-    assert.equal(error.retryable, false);
-    assert.equal(error.providerCode, "skipped");
+
+    expect(error.code).toBe("opted_out");
+    expect(error.retryable).toBeFalsy();
+    expect(error.providerCode).toBe("skipped");
   });
 
   it("reads a skipped entry that is an object with to", async () => {
@@ -424,7 +450,8 @@ describe("growaloy: error map", () => {
       status: 201,
     });
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "opted_out");
+
+    expect(error.code).toBe("opted_out");
   });
 });
 
@@ -451,31 +478,35 @@ describe("growaloy: ambiguous failures", () => {
     it(`${label} is retryable with a caller key`, async () => {
       arrange();
       const error = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
-      assert.equal(error.code, "provider_error");
-      assert.equal(error.retryable, true);
+
+      expect(error.code).toBe("provider_error");
+      expect(error.retryable).toBeTruthy();
     });
 
     it(`${label} is not retryable without a caller key`, async () => {
       arrange();
       const error = await sendError(ENV, message());
-      assert.equal(error.code, "provider_error");
-      assert.equal(error.retryable, false);
+
+      expect(error.code).toBe("provider_error");
+      expect(error.retryable).toBeFalsy();
     });
   }
 
   it("does not retry an unreadable 4xx body, even with a caller key", async () => {
     rawReply("<html>Not Found</html>", 404);
     const error = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.equal(error.providerCode, "404");
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.providerCode).toBe("404");
   });
 
   it("treats an unreadable 429 as rate_limited", async () => {
     rawReply("Too Many Requests", 429);
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "rate_limited");
-    assert.equal(error.retryable, true);
+
+    expect(error.code).toBe("rate_limited");
+    expect(error.retryable).toBeTruthy();
   });
 
   it("keeps a body read that fails mid-stream retryable only with a caller key", async () => {
@@ -495,29 +526,35 @@ describe("growaloy: ambiguous failures", () => {
 
     cut();
     const keyed = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
-    assert.equal(keyed.code, "provider_error");
-    assert.equal(keyed.retryable, true);
+
+    expect(keyed.code).toBe("provider_error");
+    expect(keyed.retryable).toBeTruthy();
 
     cut();
     const unkeyed = await sendError(ENV, message());
-    assert.equal(unkeyed.retryable, false);
+
+    expect(unkeyed.retryable).toBeFalsy();
   });
 
   it("names the status and the first 200 characters of an unreadable body", async () => {
     rawReply(`<html>\n  <body>${"x".repeat(500)}</body>\n</html>`, 502);
     const error = await sendError(ENV, message());
-    assert.equal(error.providerCode, "502");
+
+    expect(error.providerCode).toBe("502");
+
     const extract = error.message.split("(HTTP 502): ")[1] ?? "";
-    assert.equal(extract.length, 200);
-    assert.ok(extract.startsWith("<html> <body>xxx"));
+
+    expect(extract).toHaveLength(200);
+    expect(extract.startsWith("<html> <body>xxx")).toBeTruthy();
   });
 
   it("names a timeout and keeps the cause", async () => {
     const abort = new DOMException("timed out", "TimeoutError");
     rejectFetch(abort);
     const error = await sendError(ENV, message());
-    assert.match(error.message, /timed out/);
-    assert.equal(error.cause, abort);
+
+    expect(error.message).toMatch(/timed out/);
+    expect(error.cause).toBe(abort);
   });
 
   it("refuses a redirect, never retryable, even with a caller key", async () => {
@@ -530,9 +567,10 @@ describe("growaloy: ambiguous failures", () => {
       )) as typeof fetch;
 
     const error = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.match(error.message, /redirect \(HTTP 302\)/);
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.message).toMatch(/redirect \(HTTP 302\)/);
   });
 });
 
@@ -549,10 +587,10 @@ describe("growaloy: replay check", () => {
       status: 200,
     });
     const error = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
-    assert.equal(error.code, "invalid_message");
-    assert.equal(error.retryable, false);
-    assert.match(
-      error.message,
+
+    expect(error.code).toBe("invalid_message");
+    expect(error.retryable).toBeFalsy();
+    expect(error.message).toMatch(
       /idempotency key otp-1 was used for a different message/
     );
   });
@@ -563,8 +601,9 @@ describe("growaloy: replay check", () => {
       status: 200,
     });
     const error = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
-    assert.equal(error.code, "invalid_message");
-    assert.equal(error.retryable, false);
+
+    expect(error.code).toBe("invalid_message");
+    expect(error.retryable).toBeFalsy();
   });
 
   it("throws invalid_message when a sent recipient is in neither messages nor skipped", async () => {
@@ -579,7 +618,8 @@ describe("growaloy: replay check", () => {
         idempotencyKey: "otp-1",
       })
     );
-    assert.equal(error.code, "invalid_message");
+
+    expect(error.code).toBe("invalid_message");
   });
 
   it("accepts a replay whose sent recipient is in skipped", async () => {
@@ -597,7 +637,8 @@ describe("growaloy: replay check", () => {
         idempotencyKey: "otp-1",
       })
     );
-    assert.deepEqual(result, { messageId: "msg_1" });
+
+    expect(result).toStrictEqual({ messageId: "msg_1" });
   });
 });
 
@@ -624,22 +665,26 @@ describe("growaloy: delivery status", () => {
       "msg_1"
     );
 
-    assert.equal(calls.length, 1);
+    expect(calls).toHaveLength(1);
+
     const [call] = calls;
-    assert.equal(call.url, "https://test.growaloy.example/v1/messages/msg_1");
-    assert.equal(call.init.method, "GET");
-    assert.equal(call.init.body, undefined);
-    assert.equal(call.headers.get("authorization"), "Bearer secret-key");
-    assert.equal(call.headers.get("accept"), "application/json");
-    assert.equal(call.init.redirect, "manual");
-    assert.ok(call.init.signal instanceof AbortSignal);
+
+    expect.assert(call);
+
+    expect(call.url).toBe("https://test.growaloy.example/v1/messages/msg_1");
+    expect(call.init.method).toBe("GET");
+    expect(call.init.body).toBeUndefined();
+    expect(call.headers.get("authorization")).toBe("Bearer secret-key");
+    expect(call.headers.get("accept")).toBe("application/json");
+    expect(call.init.redirect).toBe("manual");
+    expect.assert(call.init.signal instanceof AbortSignal);
   });
 
   it("escapes the id into one path segment", async () => {
     respondWith({ body: found("queued", { id: "a/b?c" }), status: 200 });
     await growaloy().status?.(ENV, "a/b?c");
-    assert.equal(
-      calls[0].url,
+
+    expect(calls[0]?.url).toBe(
       "https://api.growaloy.com/v1/messages/a%2Fb%3Fc"
     );
   });
@@ -656,7 +701,8 @@ describe("growaloy: delivery status", () => {
         body: found(word, { providerStatus: "submitted" }),
         status: 200,
       });
-      assert.deepEqual(await growaloy().status?.(ENV, "msg_1"), {
+
+      await expect(growaloy().status?.(ENV, "msg_1")).resolves.toStrictEqual({
         status: expected,
         text: word,
         providerCode: "submitted",
@@ -672,7 +718,8 @@ describe("growaloy: delivery status", () => {
       }),
       status: 200,
     });
-    assert.deepEqual(await growaloy().status?.(ENV, "msg_1"), {
+
+    await expect(growaloy().status?.(ENV, "msg_1")).resolves.toStrictEqual({
       status: "delivered",
       text: "delivered",
       providerCode: "delivered",
@@ -683,7 +730,8 @@ describe("growaloy: delivery status", () => {
   it("leaves deliveredAt out when Growaloy sends null or a word that is not a date", async () => {
     for (const deliveredAt of [null, "soon"]) {
       respondWith({ body: found("delivered", { deliveredAt }), status: 200 });
-      assert.deepEqual(await growaloy().status?.(ENV, "msg_1"), {
+
+      await expect(growaloy().status?.(ENV, "msg_1")).resolves.toStrictEqual({
         status: "delivered",
         text: "delivered",
       });
@@ -692,7 +740,8 @@ describe("growaloy: delivery status", () => {
 
   it("leaves providerCode out while providerStatus is null", async () => {
     respondWith({ body: found("queued"), status: 200 });
-    assert.deepEqual(await growaloy().status?.(ENV, "msg_1"), {
+
+    await expect(growaloy().status?.(ENV, "msg_1")).resolves.toStrictEqual({
       status: "pending",
       text: "queued",
     });
@@ -703,7 +752,8 @@ describe("growaloy: delivery status", () => {
       body: found("bounced", { providerStatus: "failed" }),
       status: 200,
     });
-    assert.deepEqual(await growaloy().status?.(ENV, "msg_1"), {
+
+    await expect(growaloy().status?.(ENV, "msg_1")).resolves.toStrictEqual({
       status: "unknown",
       reason: "undocumented_status",
       text: "bounced",
@@ -714,12 +764,14 @@ describe("growaloy: delivery status", () => {
   it("does not read an inherited property as a status", async () => {
     respondWith({ body: found("toString"), status: 200 });
     const report = await growaloy().status?.(ENV, "msg_1");
-    assert.equal(report?.reason, "undocumented_status");
+
+    expect(report?.reason).toBe("undocumented_status");
   });
 
   it("answers unknown (id_mismatch) when the answer names another message", async () => {
     respondWith({ body: found("delivered", { id: "msg_2" }), status: 200 });
-    assert.deepEqual(await growaloy().status?.(ENV, "msg_1"), {
+
+    await expect(growaloy().status?.(ENV, "msg_1")).resolves.toStrictEqual({
       status: "unknown",
       reason: "id_mismatch",
       text: "delivered",
@@ -734,7 +786,8 @@ describe("growaloy: delivery status", () => {
   ] as const) {
     it(`answers unknown (http_error) on ${label}, with the HTTP status`, async () => {
       respondWith({ body: failure("not_found", "message not found"), status });
-      assert.deepEqual(await growaloy().status?.(ENV, "msg_1"), {
+
+      await expect(growaloy().status?.(ENV, "msg_1")).resolves.toStrictEqual({
         status: "unknown",
         reason: "http_error",
         httpStatus: status,
@@ -744,17 +797,19 @@ describe("growaloy: delivery status", () => {
 
   it("answers unknown (redirect) on a 3xx and sends no second request", async () => {
     rawReply("", 302);
-    assert.deepEqual(await growaloy().status?.(ENV, "msg_1"), {
+
+    await expect(growaloy().status?.(ENV, "msg_1")).resolves.toStrictEqual({
       status: "unknown",
       reason: "redirect",
       httpStatus: 302,
     });
-    assert.equal(requestCount(), 1);
+    expect(requestCount()).toBe(1);
   });
 
   it("answers unknown (request_failed) on a network failure", async () => {
     rejectFetch(new TypeError("connection reset"));
-    assert.deepEqual(await growaloy().status?.(ENV, "msg_1"), {
+
+    await expect(growaloy().status?.(ENV, "msg_1")).resolves.toStrictEqual({
       status: "unknown",
       reason: "request_failed",
     });
@@ -762,7 +817,8 @@ describe("growaloy: delivery status", () => {
 
   it("answers unknown (timeout) when the request times out", async () => {
     rejectFetch(new DOMException("timed out", "TimeoutError"));
-    assert.deepEqual(await growaloy().status?.(ENV, "msg_1"), {
+
+    await expect(growaloy().status?.(ENV, "msg_1")).resolves.toStrictEqual({
       status: "unknown",
       reason: "timeout",
     });
@@ -776,16 +832,16 @@ describe("growaloy: delivery status", () => {
     it(`answers unknown (unreadable) on ${label}`, async () => {
       rawReply(text, 200);
       const report = await growaloy().status?.(ENV, "msg_1");
-      assert.equal(report?.status, "unknown");
-      assert.equal(report?.reason, "unreadable");
+
+      expect(report?.status).toBe("unknown");
+      expect(report?.reason).toBe("unreadable");
     });
   }
 
   it("answers unknown (not_configured) with no request when GROWALOY_API_KEY is unset", async () => {
-    assert.deepEqual(
-      await growaloy().status?.({ SMS_PROVIDER: "growaloy" }, "msg_1"),
-      { status: "unknown", reason: "not_configured" }
-    );
-    assert.equal(requestCount(), 0);
+    await expect(
+      growaloy().status?.({ SMS_PROVIDER: "growaloy" }, "msg_1")
+    ).resolves.toStrictEqual({ status: "unknown", reason: "not_configured" });
+    expect(requestCount()).toBe(0);
   });
 });

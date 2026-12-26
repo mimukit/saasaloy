@@ -1,19 +1,18 @@
 // Tests for `generate` and `streamChat` on the real AI SDK and the ai-mock provider: the
 // streamed reply, the retries and the error edge, the error and usage log lines, and the
-// tool approval round trip as `useChat` drives it. Repo-only: no test file ships.
+// tool approval round trip as `useChat` drives it.
 
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APICallError, jsonSchema, readUIMessageStream, tool } from "ai";
 import type { UIMessage, UIMessageChunk } from "ai";
 import type { LanguageModelV4 } from "@ai-sdk/provider";
-import { mock } from "../../ai-mock/files/mock.ts";
-import type { MockScript } from "../../ai-mock/files/mock.ts";
-import { defineAi } from "../index.ts";
-import { AiError } from "../provider.ts";
-import type { AiProvider } from "../provider.ts";
-import { generate, streamChat } from "./chat.ts";
-import type { ChatErrorBody } from "./chat.ts";
+import { mock } from "../providers/mock";
+import type { MockScript } from "../providers/mock";
+import { defineAi } from "../index";
+import { AiError } from "../provider";
+import type { AiProvider } from "../provider";
+import { generate, streamChat } from "./chat";
+import type { ChatErrorBody } from "./chat";
 
 const ENV = { AI_PROVIDER: "mock" };
 
@@ -119,22 +118,23 @@ async function assistantOf(chunks: UIMessageChunk[]): Promise<UIMessage> {
   for await (const message of readUIMessageStream({ stream })) {
     last = message;
   }
-  assert.ok(last, "the stream built no message");
+
+  expect.assert(last, "the stream built no message");
+
   return last;
 }
 
 let printed: unknown[][] = [];
-const realConsoleError = console.error;
 
 beforeEach(() => {
   printed = [];
-  console.error = (...args: unknown[]) => {
+  vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
     printed.push(args);
-  };
+  });
 });
 
 afterEach(() => {
-  console.error = realConsoleError;
+  vi.restoreAllMocks();
 });
 
 /** True when anything printed to `console.error` carries a stack. */
@@ -148,7 +148,7 @@ function printedStack(): boolean {
   );
 }
 
-describe("streamChat", () => {
+describe(streamChat, () => {
   it("streams the reply and ends in a finish chunk and [DONE]", async () => {
     const { log } = recorder();
     const response = await streamChat({
@@ -157,19 +157,25 @@ describe("streamChat", () => {
       log,
       messages: [user("hello there friend")],
     });
-    assert.equal(
+
+    expect(
       response.headers.get("x-vercel-ai-ui-message-stream"),
-      "v1",
       "useChat reads the UI message stream header"
-    );
+    ).toBe("v1");
+
     const data = await events(response);
-    assert.equal(data.at(-1), "[DONE]");
+
+    expect(data.at(-1)).toBe("[DONE]");
+
     const chunks = chunksOf(data);
-    assert.equal(chunks.at(-1)?.type, "finish");
+
+    expect(chunks.at(-1)?.type).toBe("finish");
+
     const text = chunks
       .map((chunk) => (chunk.type === "text-delta" ? chunk.delta : ""))
       .join("");
-    assert.equal(text, "hello there friend");
+
+    expect(text).toBe("hello there friend");
   });
 
   it("streams the reasoning and the source parts", async () => {
@@ -183,8 +189,12 @@ describe("streamChat", () => {
     const types = new Set(
       chunksOf(await events(response)).map((chunk) => chunk.type)
     );
-    assert.ok(types.has("reasoning-delta"), "the stream sent no reasoning");
-    assert.ok(types.has("source-url"), "the stream sent no source");
+
+    expect(
+      types.has("reasoning-delta"),
+      "the stream sent no reasoning"
+    ).toBeTruthy();
+    expect(types.has("source-url"), "the stream sent no source").toBeTruthy();
   });
 
   it("logs one usage line per turn with every usage field", async () => {
@@ -197,16 +207,19 @@ describe("streamChat", () => {
     });
     await response.text();
     const usage = lines.filter((line) => line.message === "ai usage");
-    assert.equal(usage.length, 1);
+
+    expect(usage).toHaveLength(1);
+
     const fields = usage[0]?.fields ?? {};
     for (const name of USAGE_FIELDS) {
-      assert.ok(name in fields, `the usage line has no ${name}`);
+      expect(name in fields, `the usage line has no ${name}`).toBeTruthy();
     }
-    assert.equal(fields.steps, 1);
-    assert.equal(fields.outputTokens, 3);
-    assert.equal(fields.feature, "chat");
-    assert.equal(fields.provider, "mock");
-    assert.equal(fields.model, "mock/echo");
+
+    expect(fields.steps).toBe(1);
+    expect(fields.outputTokens).toBe(3);
+    expect(fields.feature).toBe("chat");
+    expect(fields.provider).toBe("mock");
+    expect(fields.model).toBe("mock/echo");
   });
 
   it("retries a 429 three times, then ends the stream with a rate_limited error and logs it", async () => {
@@ -219,33 +232,46 @@ describe("streamChat", () => {
       messages: [user("/mock error 429\nhello")],
     });
     const chunks = chunksOf(await events(response));
-    assert.equal(calls.doStream, 3);
+
+    expect(calls.doStream).toBe(3);
+
     const error = chunks.find((chunk) => chunk.type === "error");
-    assert.ok(error?.type === "error", "the stream sent no error chunk");
+
+    expect.assert(error, "the stream sent no error chunk");
+
     const body = JSON.parse(error.errorText) as ChatErrorBody;
-    assert.equal(body.code, "rate_limited");
-    assert.equal(body.retryable, true);
+
+    expect(body.code).toBe("rate_limited");
+    expect(body.retryable).toBeTruthy();
+
     const errors = lines.filter((line) => line.level === "error");
-    assert.equal(errors.length, 1);
-    assert.equal(errors[0]?.fields.code, "rate_limited");
-    assert.equal(errors[0]?.fields.retryable, true);
-    assert.equal(printedStack(), false, "a stack reached console.error");
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.fields.code).toBe("rate_limited");
+    expect(errors[0]?.fields.retryable).toBeTruthy();
+    expect(printedStack(), "a stack reached console.error").toBeFalsy();
   });
 
   it("runs an approved tool on the next request", async () => {
     const { result, runs } = await approvalRoundTrip(true);
-    assert.equal(runs.length, 1);
+
+    expect(runs).toHaveLength(1);
+
     const part = result.parts.find((p) => p.type === "tool-delete_note");
-    assert.ok(part?.type === "tool-delete_note");
-    assert.equal(part.state, "output-available");
+
+    expect.assert(part?.type === "tool-delete_note" && "state" in part);
+    expect(part.state).toBe("output-available");
   });
 
   it("skips a denied tool on the next request", async () => {
     const { result, runs } = await approvalRoundTrip(false);
-    assert.equal(runs.length, 0);
+
+    expect(runs).toHaveLength(0);
+
     const part = result.parts.find((p) => p.type === "tool-delete_note");
-    assert.ok(part?.type === "tool-delete_note");
-    assert.equal(part.state, "output-denied");
+
+    expect.assert(part?.type === "tool-delete_note" && "state" in part);
+    expect(part.state).toBe("output-denied");
   });
 });
 
@@ -284,11 +310,12 @@ async function approvalRoundTrip(approved: boolean) {
       })
     )
   );
-  assert.ok(
+
+  expect(
     first.some((chunk) => chunk.type === "tool-approval-request"),
     "the first request sent no approval request"
-  );
-  assert.equal(runs.length, 0, "the tool ran before the answer");
+  ).toBeTruthy();
+  expect(runs).toHaveLength(0);
 
   const asked = await assistantOf(first);
   const answered: UIMessage = {
@@ -320,7 +347,7 @@ async function approvalRoundTrip(approved: boolean) {
   return { result, runs };
 }
 
-describe("generate", () => {
+describe(generate, () => {
   it("returns the reply and logs the usage line", async () => {
     const { lines, log } = recorder();
     const { text } = await generate({
@@ -329,11 +356,15 @@ describe("generate", () => {
       log,
       prompt: "short answer",
     });
-    assert.equal(text, "short answer");
+
+    expect(text).toBe("short answer");
+
     const usage = lines.filter((line) => line.message === "ai usage");
-    assert.equal(usage.length, 1);
+
+    expect(usage).toHaveLength(1);
+
     for (const name of USAGE_FIELDS) {
-      assert.ok(name in (usage[0]?.fields ?? {}), `no ${name}`);
+      expect(name in (usage[0]?.fields ?? {}), `no ${name}`).toBeTruthy();
     }
   });
 
@@ -346,17 +377,20 @@ describe("generate", () => {
       log,
       prompt: "/mock error 429\nhello",
     }).then(
-      () => assert.fail("generate should throw"),
+      () => expect.unreachable("generate should throw"),
       (error: unknown) => error
     );
-    assert.ok(failure instanceof AiError);
-    assert.equal(failure.code, "rate_limited");
-    assert.equal(failure.retryable, true);
-    assert.equal(calls.doGenerate, 3);
+
+    expect.assert(failure instanceof AiError);
+    expect(failure.code).toBe("rate_limited");
+    expect(failure.retryable).toBeTruthy();
+    expect(calls.doGenerate).toBe(3);
+
     const errors = lines.filter((line) => line.level === "error");
-    assert.equal(errors.length, 1);
-    assert.equal(errors[0]?.fields.code, "rate_limited");
-    assert.equal(printedStack(), false, "a stack reached console.error");
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.fields.code).toBe("rate_limited");
+    expect(printedStack(), "a stack reached console.error").toBeFalsy();
   });
 
   it("throws a missing model id as AiError not_configured and logs it", async () => {
@@ -365,12 +399,16 @@ describe("generate", () => {
       defaultModel: "",
       providers: [counted().provider],
     }).create(ENV);
-    await assert.rejects(
-      generate({ ai, feature: "summary", log, prompt: "hi" }),
-      (error: unknown) =>
-        error instanceof AiError && error.code === "not_configured"
+
+    await expect(
+      generate({ ai, feature: "summary", log, prompt: "hi" })
+    ).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof AiError && error.code === "not_configured"
+      )
     );
-    assert.equal(lines.filter((line) => line.level === "error").length, 1);
+    expect(lines.filter((line) => line.level === "error")).toHaveLength(1);
   });
 });
 
@@ -387,9 +425,10 @@ describe("the ai-mock failure", () => {
         ],
       })
       .then(
-        () => assert.fail("the call should fail"),
+        () => expect.unreachable("the call should fail"),
         (error: unknown) => error
       );
-    assert.ok(APICallError.isInstance(failure));
+
+    expect(APICallError.isInstance(failure)).toBeTruthy();
   });
 });

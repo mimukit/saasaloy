@@ -1,16 +1,15 @@
-// Repo-only: runs on `node:test` via `pnpm test:modules`. `fetch` is stubbed, so nothing touches
-// the network; `aws4fetch` is the real package from the root devDependencies, so the signature in
-// each captured request is the one a project sends.
+// `fetch` is stubbed, so nothing touches the network; `aws4fetch` is the real package
+// from the root devDependencies, so the signature in each captured request is the one a
+// project sends.
 
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
-import { ses } from "./ses.ts";
-import { EmailError } from "../provider.ts";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ses } from "./ses";
+import { EmailError } from "../provider";
 import type {
   EmailEnv,
   EmailErrorCode,
   ResolvedEmailMessage,
-} from "../provider.ts";
+} from "../provider";
 
 const ENV: EmailEnv = {
   EMAIL_PROVIDER: "ses",
@@ -62,10 +61,12 @@ async function sendError(
   try {
     await ses().send(env, message);
   } catch (error) {
-    assert.ok(error instanceof EmailError, "send threw a non-EmailError");
+    expect.assert(error instanceof EmailError, "send threw a non-EmailError");
+
     return error;
   }
-  assert.fail("send resolved, but a rejection was expected");
+
+  expect.unreachable("send resolved, but a rejection was expected");
 }
 
 describe("ses: request", () => {
@@ -73,27 +74,29 @@ describe("ses: request", () => {
     respondWith(200, { MessageId: "0102-abc" });
     const result = await ses().send(ENV, MESSAGE);
 
-    assert.equal(result.messageId, "0102-abc");
-    assert.equal(requests.length, 1);
+    expect(result.messageId).toBe("0102-abc");
+    expect(requests).toHaveLength(1);
+
     const [request] = requests;
-    assert.equal(request.method, "POST");
-    assert.equal(
-      request.url,
+
+    expect.assert(request);
+
+    expect(request.method).toBe("POST");
+    expect(request.url).toBe(
       "https://email.eu-west-1.amazonaws.com/v2/email/outbound-emails"
     );
-    assert.match(
-      request.headers.get("authorization") ?? "",
+    expect(request.headers.get("authorization") ?? "").toMatch(
       /^AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE\/\d{8}\/eu-west-1\/ses\/aws4_request, /
     );
-    assert.ok(request.headers.get("x-amz-date"));
-    assert.equal(request.redirect, "manual");
+    expect(request.headers.get("x-amz-date")).toMatch(/^\d{8}T\d{6}Z$/);
+    expect(request.redirect).toBe("manual");
   });
 
   it("maps the message onto Content.Simple with UTF-8 parts", async () => {
     respondWith(200, { MessageId: "id" });
     await ses().send(ENV, { ...MESSAGE, replyTo: "help@example.com" });
 
-    assert.deepEqual(await requests[0].json(), {
+    await expect(requests[0]?.json()).resolves.toStrictEqual({
       FromEmailAddress: "app@example.com",
       Destination: { ToAddresses: ["a@example.com", "b@example.com"] },
       ReplyToAddresses: ["help@example.com"],
@@ -113,40 +116,43 @@ describe("ses: request", () => {
     respondWith(200, { MessageId: "id" });
     await ses().send(ENV, MESSAGE);
 
-    const payload = (await requests[0].json()) as Record<string, unknown>;
-    assert.equal("ReplyToAddresses" in payload, false);
+    const payload = (await requests[0]?.json()) as Record<string, unknown>;
+
+    expect("ReplyToAddresses" in payload).toBeFalsy();
   });
 
   it("throws when a 2xx carries no MessageId", async () => {
     respondWith(200, {});
     const error = await sendError();
 
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
   });
 });
 
 async function expectRegionRefused(region: string) {
   const error = await sendError({ ...ENV, SES_REGION: region });
 
-  assert.equal(error.code, "provider_error");
-  assert.match(error.message, /SES_REGION/);
-  assert.equal(requests.length, 0);
+  expect(error.code).toBe("provider_error");
+  expect(error.message).toMatch(/SES_REGION/);
+  expect(requests).toHaveLength(0);
 }
 
 async function expectRegionAccepted(region: string) {
   respondWith(200, { MessageId: "id" });
   await ses().send({ ...ENV, SES_REGION: region }, MESSAGE);
 
-  assert.equal(new URL(requests[0].url).host, `email.${region}.amazonaws.com`);
+  expect(new URL(requests[0]?.url ?? "").host).toBe(
+    `email.${region}.amazonaws.com`
+  );
 }
 
 async function expectKeyRequired(key: string) {
   const error = await sendError({ ...ENV, [key]: "" });
 
-  assert.equal(error.code, "provider_error");
-  assert.match(error.message, new RegExp(key));
-  assert.equal(requests.length, 0);
+  expect(error.code).toBe("provider_error");
+  expect(error.message).toMatch(new RegExp(key));
+  expect(requests).toHaveLength(0);
 }
 
 describe("ses: configuration checks", () => {
@@ -198,10 +204,10 @@ async function expectMapping({ status, type, expected, retryable }: Mapping) {
   );
   const error = await sendError();
 
-  assert.equal(error.code, expected);
-  assert.equal(error.retryable, retryable);
-  assert.equal(error.providerCode, type ?? String(status));
-  assert.equal(requests.length, 1);
+  expect(error.code).toBe(expected);
+  expect(error.retryable).toBe(retryable);
+  expect(error.providerCode).toBe(type ?? String(status));
+  expect(requests).toHaveLength(1);
 }
 
 describe("ses: error mapping", () => {
@@ -273,9 +279,9 @@ describe("ses: error mapping", () => {
     });
     const error = await sendError();
 
-    assert.equal(error.code, "sender_not_verified");
-    assert.equal(error.providerCode, "MailFromDomainNotVerifiedException");
-    assert.match(error.message, /MAIL FROM domain not verified/);
+    expect(error.code).toBe("sender_not_verified");
+    expect(error.providerCode).toBe("MailFromDomainNotVerifiedException");
+    expect(error.message).toMatch(/MAIL FROM domain not verified/);
   });
 
   it("reads the type from a body code when no __type is present", async () => {
@@ -285,9 +291,9 @@ describe("ses: error mapping", () => {
     });
     const error = await sendError();
 
-    assert.equal(error.code, "rate_limited");
-    assert.equal(error.providerCode, "TooManyRequestsException");
-    assert.match(error.message, /slow down/);
+    expect(error.code).toBe("rate_limited");
+    expect(error.providerCode).toBe("TooManyRequestsException");
+    expect(error.message).toMatch(/slow down/);
   });
 
   it("keeps an unlisted type in providerCode with the status mapping", async () => {
@@ -298,17 +304,17 @@ describe("ses: error mapping", () => {
     );
     const error = await sendError();
 
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.equal(error.providerCode, "SomethingNewException");
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.providerCode).toBe("SomethingNewException");
   });
 
   it("makes exactly one fetch call on a 503", async () => {
     respondWith(503, { message: "unavailable" });
     const error = await sendError();
 
-    assert.equal(error.retryable, true);
-    assert.equal(requests.length, 1);
+    expect(error.retryable).toBeTruthy();
+    expect(requests).toHaveLength(1);
   });
 
   it("tolerates a non-JSON error body and names the status", async () => {
@@ -318,10 +324,10 @@ describe("ses: error mapping", () => {
       );
     const error = await sendError();
 
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, true);
-    assert.equal(error.providerCode, "502");
-    assert.match(error.message, /HTTP 502/);
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeTruthy();
+    expect(error.providerCode).toBe("502");
+    expect(error.message).toMatch(/HTTP 502/);
   });
 });
 
@@ -331,18 +337,18 @@ describe("ses: request failures", () => {
     next = () => Promise.reject(cause);
     const error = await sendError();
 
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, true);
-    assert.equal(error.cause, cause);
-    assert.match(error.message, /request failed/);
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeTruthy();
+    expect(error.cause).toBe(cause);
+    expect(error.message).toMatch(/request failed/);
   });
 
   it("names a timeout apart from other failures", async () => {
     next = () => Promise.reject(new DOMException("timed out", "TimeoutError"));
     const error = await sendError();
 
-    assert.equal(error.retryable, true);
-    assert.match(error.message, /timed out/);
+    expect(error.retryable).toBeTruthy();
+    expect(error.message).toMatch(/timed out/);
   });
 });
 
@@ -353,9 +359,10 @@ describe("ses: idempotency key", () => {
     await ses().send(ENV, { ...MESSAGE, idempotencyKey: "order-7-shipped" });
 
     const [plain, keyed] = requests;
-    assert.ok(plain && keyed);
-    assert.equal(await keyed.text(), await plain.text());
-    assert.deepEqual([...keyed.headers.keys()], [...plain.headers.keys()]);
+
+    expect.assert(plain && keyed);
+    await expect(keyed.text()).resolves.toBe(await plain.text());
+    expect([...keyed.headers.keys()]).toStrictEqual([...plain.headers.keys()]);
   });
 });
 
@@ -369,13 +376,13 @@ async function expectRedirectRefused(status: number): Promise<void> {
     );
   const error = await sendError();
 
-  assert.equal(error.code, "provider_error");
-  assert.equal(error.retryable, false);
-  assert.equal(error.providerCode, String(status));
-  assert.equal(error.message, `ses: refused redirect (HTTP ${status})`);
-  assert.equal(requests.length, 1);
+  expect(error.code).toBe("provider_error");
+  expect(error.retryable).toBeFalsy();
+  expect(error.providerCode).toBe(String(status));
+  expect(error.message).toBe(`ses: refused redirect (HTTP ${status})`);
+  expect(requests).toHaveLength(1);
   // Workers throw on `redirect: "error"`, so the provider must ask for "manual".
-  assert.equal(requests[0]?.redirect, "manual");
+  expect(requests[0]?.redirect).toBe("manual");
 }
 
 describe("ses: redirects", () => {

@@ -1,15 +1,11 @@
-// Repo-only: the descriptor ships `reloop.ts` and `env.ts`, and this file runs on `node:test`
-// via `pnpm test:modules` with `fetch` stubbed.
-
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
-import { reloop } from "./reloop.ts";
-import { EmailError } from "../provider.ts";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { reloop } from "./reloop";
+import { EmailError } from "../provider";
 import type {
   EmailEnv,
   EmailErrorCode,
   ResolvedEmailMessage,
-} from "../provider.ts";
+} from "../provider";
 
 const ENV: EmailEnv = { EMAIL_PROVIDER: "reloop", RELOOP_API_KEY: "rl_test" };
 
@@ -45,10 +41,12 @@ async function sendError(env: EmailEnv = ENV): Promise<EmailError> {
   try {
     await reloop().send(env, MESSAGE);
   } catch (error) {
-    assert.ok(error instanceof EmailError, "send threw a non-EmailError");
+    expect.assert(error instanceof EmailError, "send threw a non-EmailError");
+
     return error;
   }
-  assert.fail("send resolved, but a rejection was expected");
+
+  expect.unreachable("send resolved, but a rejection was expected");
 }
 
 interface Mapping {
@@ -74,11 +72,11 @@ async function expectMapping({ status, code, expected, retryable }: Mapping) {
   });
   const error = await sendError();
 
-  assert.equal(error.code, expected);
-  assert.equal(error.retryable, retryable);
-  assert.equal(error.providerCode, code ?? String(status));
-  assert.equal(error.message, "reloop: rejected");
-  assert.equal(calls.length, 1);
+  expect(error.code).toBe(expected);
+  expect(error.retryable).toBe(retryable);
+  expect(error.providerCode).toBe(code ?? String(status));
+  expect(error.message).toBe("reloop: rejected");
+  expect(calls).toHaveLength(1);
 }
 
 describe("reloop: error mapping", () => {
@@ -170,8 +168,8 @@ describe("reloop: error mapping", () => {
     respondWith(400, { code: "payload_too_large", message: "too big" });
     const error = await sendError();
 
-    assert.equal(error.code, "too_large");
-    assert.equal(error.providerCode, "payload_too_large");
+    expect(error.code).toBe("too_large");
+    expect(error.providerCode).toBe("payload_too_large");
   });
 
   it("keeps the errors[] detail of a validation_error in the message", async () => {
@@ -185,8 +183,7 @@ describe("reloop: error mapping", () => {
     });
     const error = await sendError();
 
-    assert.equal(
-      error.message,
+    expect(error.message).toBe(
       "reloop: Invalid request — reply_to: must be on the from domain; to.0: Invalid email"
     );
   });
@@ -195,8 +192,8 @@ describe("reloop: error mapping", () => {
     respondWith(429, { error: { code: "rate_limited", message: "slow down" } });
     const error = await sendError();
 
-    assert.equal(error.providerCode, "rate_limited");
-    assert.match(error.message, /slow down/);
+    expect(error.providerCode).toBe("rate_limited");
+    expect(error.message).toMatch(/slow down/);
   });
 
   it("tolerates a non-JSON error body and names the status", async () => {
@@ -206,10 +203,10 @@ describe("reloop: error mapping", () => {
       );
     const error = await sendError();
 
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, true);
-    assert.equal(error.providerCode, "502");
-    assert.match(error.message, /HTTP 502/);
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeTruthy();
+    expect(error.providerCode).toBe("502");
+    expect(error.message).toMatch(/HTTP 502/);
   });
 });
 
@@ -219,27 +216,27 @@ describe("reloop: request failures", () => {
     next = () => Promise.reject(cause);
     const error = await sendError();
 
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, true);
-    assert.equal(error.cause, cause);
-    assert.match(error.message, /request failed/);
-    assert.equal(calls.length, 1);
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeTruthy();
+    expect(error.cause).toBe(cause);
+    expect(error.message).toMatch(/request failed/);
+    expect(calls).toHaveLength(1);
   });
 
   it("names a timeout apart from other failures", async () => {
     next = () => Promise.reject(new DOMException("timed out", "TimeoutError"));
     const error = await sendError();
 
-    assert.equal(error.retryable, true);
-    assert.match(error.message, /timed out/);
+    expect(error.retryable).toBeTruthy();
+    expect(error.message).toMatch(/timed out/);
   });
 
   it("throws before the request when RELOOP_API_KEY is unset", async () => {
     const error = await sendError({ EMAIL_PROVIDER: "reloop" });
 
-    assert.equal(error.code, "provider_error");
-    assert.match(error.message, /RELOOP_API_KEY/);
-    assert.equal(calls.length, 0);
+    expect(error.code).toBe("provider_error");
+    expect(error.message).toMatch(/RELOOP_API_KEY/);
+    expect(calls).toHaveLength(0);
   });
 
   it("refuses a plain-HTTP RELOOP_API_URL that is not loopback", async () => {
@@ -248,16 +245,16 @@ describe("reloop: request failures", () => {
       RELOOP_API_URL: "http://reloop.example.com",
     });
 
-    assert.equal(error.code, "provider_error");
-    assert.match(error.message, /must use HTTPS/);
-    assert.equal(calls.length, 0);
+    expect(error.code).toBe("provider_error");
+    expect(error.message).toMatch(/must use HTTPS/);
+    expect(calls).toHaveLength(0);
   });
 
   it("refuses a RELOOP_API_URL that is not a URL", async () => {
     const error = await sendError({ ...ENV, RELOOP_API_URL: "reloop.sh" });
 
-    assert.match(error.message, /not a valid URL/);
-    assert.equal(calls.length, 0);
+    expect(error.message).toMatch(/not a valid URL/);
+    expect(calls).toHaveLength(0);
   });
 });
 
@@ -277,17 +274,19 @@ describe("reloop: request and success", () => {
       replyTo: "support@example.com",
     });
 
-    assert.equal(result.messageId, "log_1");
-    assert.equal(calls[0].url, "https://reloop.sh/api/mail/v1/send");
-    const { init } = calls[0];
-    assert.equal(init.method, "POST");
-    assert.equal(init.redirect, "manual");
-    assert.ok(init.signal instanceof AbortSignal);
-    assert.deepEqual(init.headers, {
+    expect(result.messageId).toBe("log_1");
+    expect(calls[0]?.url).toBe("https://reloop.sh/api/mail/v1/send");
+
+    const { init = {} } = calls[0] ?? {};
+
+    expect(init.method).toBe("POST");
+    expect(init.redirect).toBe("manual");
+    expect.assert(init.signal instanceof AbortSignal);
+    expect(init.headers).toStrictEqual({
       "x-api-key": "rl_test",
       "content-type": "application/json",
     });
-    assert.deepEqual(JSON.parse(String(init.body)), {
+    expect(JSON.parse(String(init.body))).toStrictEqual({
       from: "app@example.com",
       to: ["user@example.com", "other@example.com"],
       subject: "Hi",
@@ -301,7 +300,7 @@ describe("reloop: request and success", () => {
     respondWith(200, OK);
     await reloop().send(ENV, MESSAGE);
 
-    assert.equal("reply_to" in JSON.parse(String(calls[0].init.body)), false);
+    expect("reply_to" in JSON.parse(String(calls[0]?.init.body))).toBeFalsy();
   });
 
   it("appends the send path to a self-hosted origin, trailing slash or not", async () => {
@@ -315,16 +314,16 @@ describe("reloop: request and success", () => {
       MESSAGE
     );
 
-    assert.equal(calls[0].url, "https://mail.example.com/api/mail/v1/send");
-    assert.equal(calls[1].url, "http://localhost:3000/api/mail/v1/send");
+    expect(calls[0]?.url).toBe("https://mail.example.com/api/mail/v1/send");
+    expect(calls[1]?.url).toBe("http://localhost:3000/api/mail/v1/send");
   });
 
   it("throws, not retryable, when a 2xx carries no id, even with a messageId", async () => {
     respondWith(200, { success: true, messageId: "<abc@reloop.sh>" });
     const error = await sendError();
 
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
   });
 });
 
@@ -334,17 +333,20 @@ async function keyedError(key = KEY): Promise<EmailError> {
   try {
     await reloop().send(ENV, { ...MESSAGE, idempotencyKey: key });
   } catch (error) {
-    assert.ok(error instanceof EmailError, "send threw a non-EmailError");
+    expect.assert(error instanceof EmailError, "send threw a non-EmailError");
+
     return error;
   }
-  assert.fail("send resolved, but a rejection was expected");
+
+  expect.unreachable("send resolved, but a rejection was expected");
 }
 
 async function expectKeyRefused(key: string): Promise<void> {
   const error = await keyedError(key);
-  assert.equal(error.code, "invalid_message");
-  assert.equal(error.retryable, false);
-  assert.equal(calls.length, 0);
+
+  expect(error.code).toBe("invalid_message");
+  expect(error.retryable).toBeFalsy();
+  expect(calls).toHaveLength(0);
 }
 
 function sentKey(call = 0): string | null {
@@ -358,7 +360,7 @@ function vendorThatDeduplicates() {
   return {
     deliveries,
     accept(): Response {
-      const { init } = calls.at(-1) ?? { init: {} };
+      const init: RequestInit = calls.at(-1)?.init ?? {};
       const key = new Headers(init.headers).get("idempotency-key");
       const body = String(init.body);
       const first = key === null ? undefined : seen.get(key);
@@ -383,14 +385,16 @@ describe("reloop: idempotency key", () => {
   it("sends the caller's key in the Idempotency-Key header, and not in the body", async () => {
     respondWith(200, { id: "log_1", messageId: "<smtp>" });
     await reloop().send(ENV, { ...MESSAGE, idempotencyKey: KEY });
-    assert.equal(sentKey(), KEY);
-    assert.equal(String(calls[0]?.init.body).includes(KEY), false);
+
+    expect(sentKey()).toBe(KEY);
+    expect(String(calls[0]?.init.body).includes(KEY)).toBeFalsy();
   });
 
   it("sends no header when the caller gives no key", async () => {
     respondWith(200, { id: "log_1", messageId: "<smtp>" });
     await reloop().send(ENV, MESSAGE);
-    assert.equal(sentKey(), null);
+
+    expect(sentKey()).toBeNull();
   });
 
   it("delivers once when a send that timed out after acceptance is retried with its key", async () => {
@@ -400,15 +404,17 @@ describe("reloop: idempotency key", () => {
       return Promise.reject(new DOMException("timed out", "TimeoutError"));
     };
     const error = await keyedError();
-    assert.equal(error.retryable, true);
+
+    expect(error.retryable).toBeTruthy();
 
     next = () => Promise.resolve(vendor.accept());
     const result = await reloop().send(ENV, {
       ...MESSAGE,
       idempotencyKey: KEY,
     });
-    assert.equal(result.messageId, "log_1");
-    assert.equal(vendor.deliveries.length, 1);
+
+    expect(result.messageId).toBe("log_1");
+    expect(vendor.deliveries).toHaveLength(1);
   });
 
   it("reports a key reused for another message as invalid_message", async () => {
@@ -420,9 +426,10 @@ describe("reloop: idempotency key", () => {
       subject: "First",
     });
     const error = await keyedError();
-    assert.equal(error.code, "invalid_message");
-    assert.equal(error.retryable, false);
-    assert.equal(vendor.deliveries.length, 1);
+
+    expect(error.code).toBe("invalid_message");
+    expect(error.retryable).toBeFalsy();
+    expect(vendor.deliveries).toHaveLength(1);
   });
 
   for (const { status, code, expected, retryable } of [
@@ -460,23 +467,26 @@ describe("reloop: idempotency key", () => {
     it(`maps ${status} ${code} to ${expected}, retryable ${retryable}`, async () => {
       respondWith(status, { code, message: "rejected" });
       const error = await keyedError();
-      assert.equal(error.code, expected);
-      assert.equal(error.retryable, retryable);
-      assert.equal(error.providerCode, code);
+
+      expect(error.code).toBe(expected);
+      expect(error.retryable).toBe(retryable);
+      expect(error.providerCode).toBe(code);
     });
   }
 
   it("makes an unreadable 2xx retryable only with a caller key", async () => {
     respondWith(200, {});
-    assert.equal((await keyedError()).retryable, true);
-    assert.equal((await sendError()).retryable, false);
+
+    await expect(keyedError()).resolves.toHaveProperty("retryable", true);
+    await expect(sendError()).resolves.toHaveProperty("retryable", false);
   });
 
   it("accepts a key at the vendor cap", async () => {
     respondWith(200, { id: "log_1", messageId: "<smtp>" });
     const key = "k".repeat(500);
     await reloop().send(ENV, { ...MESSAGE, idempotencyKey: key });
-    assert.equal(sentKey(), key);
+
+    expect(sentKey()).toBe(key);
   });
 
   for (const [why, key] of [
@@ -499,13 +509,13 @@ async function expectRedirectRefused(status: number): Promise<void> {
     );
   const error = await sendError();
 
-  assert.equal(error.code, "provider_error");
-  assert.equal(error.retryable, false);
-  assert.equal(error.providerCode, String(status));
-  assert.equal(error.message, `reloop: refused redirect (HTTP ${status})`);
-  assert.equal(calls.length, 1);
+  expect(error.code).toBe("provider_error");
+  expect(error.retryable).toBeFalsy();
+  expect(error.providerCode).toBe(String(status));
+  expect(error.message).toBe(`reloop: refused redirect (HTTP ${status})`);
+  expect(calls).toHaveLength(1);
   // Workers throw on `redirect: "error"`, so the provider must ask for "manual".
-  assert.equal(calls[0]?.init.redirect, "manual");
+  expect(calls[0]?.init.redirect).toBe("manual");
 }
 
 describe("reloop: redirects", () => {

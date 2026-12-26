@@ -94,6 +94,13 @@
       "target": "@api/lib/file-uploads.ts"
     },
     {
+      "path": "files/api/lib/file-uploads.vitest.ts",
+      "target": "@api/lib/file-uploads.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/api/lib/storage-sweep.ts",
       "target": "@api/lib/storage-sweep.ts"
     },
@@ -126,6 +133,13 @@
       "target": "@ui/lib/public-image.ts"
     },
     {
+      "path": "files/ui/lib/public-image.vitest.ts",
+      "target": "@ui/lib/public-image.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/admin/routes/files.tsx",
       "target": "@admin/routes/files.tsx"
     }
@@ -152,6 +166,13 @@
         {
           "path": "files/src/sweep.ts",
           "target": "src/sweep.ts"
+        },
+        {
+          "path": "files/src/sweep.vitest.ts",
+          "target": "src/sweep.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/job.ts",

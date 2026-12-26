@@ -1,13 +1,11 @@
 // Tests for the Worker-path upload checks. The cap, the signature and the key ownership
 // are what stop a caller storing a 2 GB body, an HTML page named receipt.png, or a key
-// from someone else's record. This file is repo-only — it is not in the descriptor's
-// scaffold list — and runs on `node:test` via `pnpm test:modules`.
+// from someone else's record.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { buildKey } from "./keys.ts";
-import { StorageError } from "./provider.ts";
-import { ownsKey, readLimited, sniffType } from "./upload.ts";
+import { describe, expect, it } from "vitest";
+import { buildKey } from "./keys";
+import { StorageError } from "./provider";
+import { ownsKey, readLimited, sniffType } from "./upload";
 
 /** A body with no Content-Length: the chunks arrive one by one. */
 function chunked(...chunks: number[]): ReadableStream<Uint8Array> {
@@ -30,15 +28,16 @@ const WEBP = text("RIFF\0\0\0\0WEBPVP8 ");
 const GIF = text("GIF89a\u0001\0");
 const PDF = text("%PDF-1.7\n");
 
-describe("readLimited", () => {
+describe(readLimited, () => {
   it("returns every byte at or under the cap", async () => {
     const result = await readLimited(chunked(3, 4, 3), 10);
-    assert.equal(result?.byteLength, 10);
-    assert.ok(result?.every((value) => value === 7));
+
+    expect(result?.byteLength).toBe(10);
+    expect(result?.every((value) => value === 7)).toBeTruthy();
   });
 
   it("returns null past the cap, with no Content-Length to go on", async () => {
-    assert.equal(await readLimited(chunked(4, 4, 4), 10), null);
+    await expect(readLimited(chunked(4, 4, 4), 10)).resolves.toBeNull();
   });
 
   it("cancels the stream at the cap instead of reading the rest", async () => {
@@ -49,22 +48,23 @@ describe("readLimited", () => {
         controller.enqueue(new Uint8Array(4));
       },
     });
-    assert.equal(await readLimited(endless, 10), null);
-    assert.ok(pulled < 10, `pulled ${pulled} chunks`);
+
+    await expect(readLimited(endless, 10)).resolves.toBeNull();
+    expect(pulled, `pulled ${pulled} chunks`).toBeLessThan(10);
   });
 
   it("reads a missing body as zero bytes", async () => {
-    assert.equal((await readLimited(null, 10))?.byteLength, 0);
+    expect((await readLimited(null, 10))?.byteLength).toBe(0);
   });
 
   it("throws on a cap that is not a positive whole number", async () => {
     for (const cap of [Number.NaN, 0, -1, 1.5]) {
-      await assert.rejects(readLimited(chunked(1), cap), RangeError);
+      await expect(readLimited(chunked(1), cap)).rejects.toThrow(RangeError);
     }
   });
 });
 
-describe("sniffType", () => {
+describe(sniffType, () => {
   const all = [
     "image/jpeg",
     "image/png",
@@ -74,39 +74,39 @@ describe("sniffType", () => {
   ] as const;
 
   it("names each signature it knows", () => {
-    assert.deepEqual(sniffType(JPEG, all), {
+    expect(sniffType(JPEG, all)).toStrictEqual({
       type: "image/jpeg",
       extension: "jpg",
     });
-    assert.deepEqual(sniffType(PNG, all), {
+    expect(sniffType(PNG, all)).toStrictEqual({
       type: "image/png",
       extension: "png",
     });
-    assert.deepEqual(sniffType(WEBP, all), {
+    expect(sniffType(WEBP, all)).toStrictEqual({
       type: "image/webp",
       extension: "webp",
     });
-    assert.deepEqual(sniffType(GIF, all), {
+    expect(sniffType(GIF, all)).toStrictEqual({
       type: "image/gif",
       extension: "gif",
     });
-    assert.deepEqual(sniffType(PDF, all), {
+    expect(sniffType(PDF, all)).toStrictEqual({
       type: "application/pdf",
       extension: "pdf",
     });
   });
 
   it("refuses a PNG renamed .pdf when only PDF is allowed", () => {
-    assert.equal(sniffType(PNG, ["application/pdf"]), null);
+    expect(sniffType(PNG, ["application/pdf"])).toBeNull();
   });
 
   it("refuses bytes with no known signature", () => {
-    assert.equal(sniffType(text("<html><body>"), all), null);
-    assert.equal(sniffType(new Uint8Array(), all), null);
+    expect(sniffType(text("<html><body>"), all)).toBeNull();
+    expect(sniffType(new Uint8Array(), all)).toBeNull();
   });
 });
 
-describe("ownsKey", () => {
+describe(ownsKey, () => {
   const parts = { tenantId: "u1", scope: "payment-receipts", id: "p1" };
   const own = buildKey({
     ...parts,
@@ -114,39 +114,43 @@ describe("ownsKey", () => {
   });
 
   it("accepts a key under the caller's own prefix", () => {
-    assert.equal(ownsKey(own, parts), true);
+    expect(ownsKey(own, parts)).toBeTruthy();
   });
 
   it("refuses another tenant, another scope and another record", () => {
-    assert.equal(ownsKey(own, { ...parts, tenantId: "u2" }), false);
-    assert.equal(ownsKey(own, { ...parts, scope: "support" }), false);
-    assert.equal(ownsKey(own, { ...parts, id: "p2" }), false);
+    expect(ownsKey(own, { ...parts, tenantId: "u2" })).toBeFalsy();
+    expect(ownsKey(own, { ...parts, scope: "support" })).toBeFalsy();
+    expect(ownsKey(own, { ...parts, id: "p2" })).toBeFalsy();
   });
 
   it("refuses a key that only shares a prefix with the record id", () => {
     const longer = buildKey({ ...parts, id: "p10", filename: "a.png" });
-    assert.equal(ownsKey(longer, parts), false);
+
+    expect(ownsKey(longer, parts)).toBeFalsy();
   });
 
   it("refuses a key with a traversal in it", () => {
-    assert.equal(
-      ownsKey("t/u1/payment-receipts/p1/../../u2/x.png", parts),
-      false
-    );
-    assert.equal(ownsKey("t/u1/payment-receipts/p1/..", parts), false);
+    expect(
+      ownsKey("t/u1/payment-receipts/p1/../../u2/x.png", parts)
+    ).toBeFalsy();
+    expect(ownsKey("t/u1/payment-receipts/p1/..", parts)).toBeFalsy();
   });
 
   it("applies the filename pattern when one is given", () => {
     const uuidImage = /^[a-f\d-]{36}\.(jpg|png|webp)$/;
-    assert.equal(ownsKey(own, parts, { filename: uuidImage }), true);
+
+    expect(ownsKey(own, parts, { filename: uuidImage })).toBeTruthy();
+
     const named = buildKey({ ...parts, filename: "my-receipt.png" });
-    assert.equal(ownsKey(named, parts, { filename: uuidImage }), false);
+
+    expect(ownsKey(named, parts, { filename: uuidImage })).toBeFalsy();
   });
 
   it("throws when the route passes parts that are not key segments", () => {
-    assert.throws(
-      () => ownsKey(own, { ...parts, tenantId: "../u2" }),
-      (error) => error instanceof StorageError && error.code === "invalid_key"
+    expect(() => ownsKey(own, { ...parts, tenantId: "../u2" })).toThrow(
+      expect.toSatisfy(
+        (error) => error instanceof StorageError && error.code === "invalid_key"
+      )
     );
   });
 });

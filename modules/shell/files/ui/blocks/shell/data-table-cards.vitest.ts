@@ -1,25 +1,14 @@
-// Tests for ./data-table-cards.ts. This file is NOT in the descriptor's `files` list, so
-// `add shell` never copies it into a user's project; it exists for this repo only, the
-// same way ../../lib/shell/nav-counts.test.ts does.
-//
-// It runs on `node:test` because vite has to load a tsconfig for every file it transforms,
-// and this payload's tsconfig resolves only inside a scaffolded project. Run them with
-// `pnpm test:modules`.
-//
-// The import needs the explicit `.ts` extension because Node's type stripping resolves the
-// real file rather than a bundler's guess. Shipped payload code keeps the extensionless
-// style; only this repo-only file differs.
+// Tests for ./data-table-cards.ts.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { cardSlots } from "./data-table-cards.ts";
-import type { CardSlotColumn } from "./data-table-cards.ts";
+import { describe, expect, it } from "vitest";
+import { cardSlots } from "./data-table-cards";
+import type { CardSlotColumn } from "./data-table-cards";
 
 function ids(columns: readonly CardSlotColumn[]): string[] {
   return columns.map((column) => column.id);
 }
 
-describe("cardSlots", () => {
+describe(cardSlots, () => {
   it("makes the first column the title and every other column a line by default", () => {
     const slots = cardSlots([
       { id: "name" },
@@ -27,9 +16,9 @@ describe("cardSlots", () => {
       { id: "joined" },
     ]);
 
-    assert.deepEqual(ids(slots.title), ["name"]);
-    assert.deepEqual(ids(slots.trailing), []);
-    assert.deepEqual(ids(slots.lines), ["email", "joined"]);
+    expect(ids(slots.title)).toStrictEqual(["name"]);
+    expect(ids(slots.trailing)).toStrictEqual([]);
+    expect(ids(slots.lines)).toStrictEqual(["email", "joined"]);
   });
 
   it("lets an explicit title elsewhere turn the first column into a line", () => {
@@ -39,8 +28,8 @@ describe("cardSlots", () => {
       { id: "submitted" },
     ]);
 
-    assert.deepEqual(ids(slots.title), ["reference"]);
-    assert.deepEqual(ids(slots.lines), ["method", "submitted"]);
+    expect(ids(slots.title)).toStrictEqual(["reference"]);
+    expect(ids(slots.lines)).toStrictEqual(["method", "submitted"]);
   });
 
   it("puts a trailing column at the right of the title row, not in the lines", () => {
@@ -50,9 +39,9 @@ describe("cardSlots", () => {
       { id: "date" },
     ]);
 
-    assert.deepEqual(ids(slots.title), ["name"]);
-    assert.deepEqual(ids(slots.trailing), ["amount"]);
-    assert.deepEqual(ids(slots.lines), ["date"]);
+    expect(ids(slots.title)).toStrictEqual(["name"]);
+    expect(ids(slots.trailing)).toStrictEqual(["amount"]);
+    expect(ids(slots.lines)).toStrictEqual(["date"]);
   });
 
   it("leaves a hidden column out of every slot", () => {
@@ -62,9 +51,9 @@ describe("cardSlots", () => {
       { id: "email" },
     ]);
 
-    assert.deepEqual(ids(slots.title), ["name"]);
-    assert.deepEqual(ids(slots.trailing), []);
-    assert.deepEqual(ids(slots.lines), ["email"]);
+    expect(ids(slots.title)).toStrictEqual(["name"]);
+    expect(ids(slots.trailing)).toStrictEqual([]);
+    expect(ids(slots.lines)).toStrictEqual(["email"]);
   });
 
   it("keeps column order inside each slot", () => {
@@ -78,9 +67,9 @@ describe("cardSlots", () => {
       { id: "g" },
     ]);
 
-    assert.deepEqual(ids(slots.title), ["c", "f"]);
-    assert.deepEqual(ids(slots.trailing), ["b", "e"]);
-    assert.deepEqual(ids(slots.lines), ["a", "d", "g"]);
+    expect(ids(slots.title)).toStrictEqual(["c", "f"]);
+    expect(ids(slots.trailing)).toStrictEqual(["b", "e"]);
+    expect(ids(slots.lines)).toStrictEqual(["a", "d", "g"]);
   });
 
   it("returns the column objects themselves, so a caller keeps its own fields", () => {
@@ -91,6 +80,6 @@ describe("cardSlots", () => {
     };
     const slots = cardSlots([{ id: "name" }, amount]);
 
-    assert.equal(slots.trailing[0], amount);
+    expect(slots.trailing[0]).toBe(amount);
   });
 });

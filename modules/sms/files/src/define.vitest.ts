@@ -1,14 +1,12 @@
-// Tests for the vendor-blind half of packages/sms: provider selection, the E.164 check on every
-// recipient, the empty-body check and the wrapping of a raw provider throw. Provider selection
-// follows the rule AGENTS.md states for every capability: `SMS_PROVIDER` is required, and an
-// unset or unknown value throws at construction. This file is repo-only (the descriptor does not
-// list it), and it runs on `node:test` via `pnpm test:modules`.
+// Tests for the vendor-blind half of packages/sms: provider selection, the E.164 check on
+// every recipient, the empty-body check and the wrapping of a raw provider throw.
+// Provider selection follows the rule AGENTS.md states for every capability:
+// `SMS_PROVIDER` is required, and an unset or unknown value throws at construction.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { defineSms } from "./define.ts";
-import { SmsError } from "./provider.ts";
-import type { ResolvedSmsMessage, SmsProvider } from "./provider.ts";
+import { describe, expect, it } from "vitest";
+import { defineSms } from "./define";
+import { SmsError } from "./provider";
+import type { ResolvedSmsMessage, SmsProvider } from "./provider";
 
 /** A provider that records what it was handed and sends nothing. */
 function recorder(name: string) {
@@ -40,21 +38,22 @@ function isInvalidMessage(error: unknown): boolean {
 describe("defineSms: provider selection", () => {
   it("throws when SMS_PROVIDER is unset", () => {
     const registry = defineSms({ providers: [recorder("console").provider] });
-    assert.throws(() => registry.create({}), /SMS_PROVIDER is not set/);
+
+    expect(() => registry.create({})).toThrow(/SMS_PROVIDER is not set/);
   });
 
   it("throws when SMS_PROVIDER names an unregistered provider, and lists the registered ones", () => {
     const registry = defineSms({ providers: [recorder("console").provider] });
-    assert.throws(
-      () => registry.create({ SMS_PROVIDER: "twilio" }),
+
+    expect(() => registry.create({ SMS_PROVIDER: "twilio" })).toThrow(
       /SMS_PROVIDER is "twilio", which is not registered\. Registered providers: console\./
     );
   });
 
   it("names the install command when no provider is registered", () => {
     const registry = defineSms({ providers: [] });
-    assert.throws(
-      () => registry.create({ SMS_PROVIDER: "console" }),
+
+    expect(() => registry.create({ SMS_PROVIDER: "console" })).toThrow(
       /saasaloy add sms-console/
     );
   });
@@ -66,11 +65,13 @@ describe("defineSms: provider selection", () => {
       providers: [first.provider, second.provider],
     }).create({ SMS_PROVIDER: "khudebarta" });
 
-    assert.equal(client.provider, "khudebarta");
+    expect(client.provider).toBe("khudebarta");
+
     const result = await client.send({ to: "+14155550123", body: "Hi" });
-    assert.equal(result.messageId, "khudebarta-1");
-    assert.equal(first.sent.length, 0);
-    assert.equal(second.sent.length, 1);
+
+    expect(result.messageId).toBe("khudebarta-1");
+    expect(first.sent).toHaveLength(0);
+    expect(second.sent).toHaveLength(1);
   });
 });
 
@@ -79,8 +80,8 @@ describe("defineSms: recipient and body checks", () => {
     const { provider, sent } = recorder("console");
     await clientFor(provider).send({ to: "+14155550123", body: "Hi" });
 
-    assert.deepEqual(sent[0]?.to, ["+14155550123"]);
-    assert.equal(sent[0]?.estimatedSegments, 1);
+    expect(sent[0]?.to).toStrictEqual(["+14155550123"]);
+    expect(sent[0]?.estimatedSegments).toBe(1);
   });
 
   for (const [label, number] of [
@@ -90,41 +91,41 @@ describe("defineSms: recipient and body checks", () => {
   ] as const) {
     it(`rejects ${label} as invalid_message, before the provider is called`, async () => {
       const { provider, sent } = recorder("console");
-      await assert.rejects(
-        clientFor(provider).send({ to: number, body: "Hi" }),
-        isInvalidMessage
-      );
-      assert.equal(sent.length, 0);
+
+      await expect(
+        clientFor(provider).send({ to: number, body: "Hi" })
+      ).rejects.toThrow(expect.toSatisfy(isInvalidMessage));
+      expect(sent).toHaveLength(0);
     });
   }
 
   it("rejects the whole send when one of several recipients is not E.164", async () => {
     const { provider, sent } = recorder("console");
-    await assert.rejects(
+
+    await expect(
       clientFor(provider).send({
         to: ["+14155550123", "555-0123"],
         body: "Hi",
-      }),
-      isInvalidMessage
-    );
-    assert.equal(sent.length, 0);
+      })
+    ).rejects.toThrow(expect.toSatisfy(isInvalidMessage));
+    expect(sent).toHaveLength(0);
   });
 
   it("rejects an empty recipient list as invalid_message", async () => {
     const { provider } = recorder("console");
-    await assert.rejects(
-      clientFor(provider).send({ to: [], body: "Hi" }),
-      isInvalidMessage
-    );
+
+    await expect(
+      clientFor(provider).send({ to: [], body: "Hi" })
+    ).rejects.toThrow(expect.toSatisfy(isInvalidMessage));
   });
 
   it("rejects an empty body as invalid_message", async () => {
     const { provider, sent } = recorder("console");
-    await assert.rejects(
-      clientFor(provider).send({ to: "+14155550123", body: "" }),
-      isInvalidMessage
-    );
-    assert.equal(sent.length, 0);
+
+    await expect(
+      clientFor(provider).send({ to: "+14155550123", body: "" })
+    ).rejects.toThrow(expect.toSatisfy(isInvalidMessage));
+    expect(sent).toHaveLength(0);
   });
 });
 
@@ -136,13 +137,15 @@ describe("defineSms: idempotency key", () => {
       body: "Hi",
       idempotencyKey: " order-42-shipped ",
     });
-    assert.equal(sent[0]?.idempotencyKey, " order-42-shipped ");
+
+    expect(sent[0]?.idempotencyKey).toBe(" order-42-shipped ");
   });
 
   it("leaves an absent key absent", async () => {
     const { provider, sent } = recorder("console");
     await clientFor(provider).send({ to: "+14155550123", body: "Hi" });
-    assert.equal("idempotencyKey" in (sent[0] ?? {}), false);
+
+    expect("idempotencyKey" in (sent[0] ?? {})).toBeFalsy();
   });
 
   it("sets no length cap of its own", async () => {
@@ -153,7 +156,8 @@ describe("defineSms: idempotency key", () => {
       body: "Hi",
       idempotencyKey: key,
     });
-    assert.equal(sent[0]?.idempotencyKey, key);
+
+    expect(sent[0]?.idempotencyKey).toBe(key);
   });
 
   for (const [label, key] of [
@@ -162,15 +166,15 @@ describe("defineSms: idempotency key", () => {
   ] as const) {
     it(`rejects ${label} as invalid_message, before the provider is called`, async () => {
       const { provider, sent } = recorder("console");
-      await assert.rejects(
+
+      await expect(
         clientFor(provider).send({
           to: "+14155550123",
           body: "Hi",
           idempotencyKey: key,
-        }),
-        isInvalidMessage
-      );
-      assert.equal(sent.length, 0);
+        })
+      ).rejects.toThrow(expect.toSatisfy(isInvalidMessage));
+      expect(sent).toHaveLength(0);
     });
   }
 });
@@ -183,13 +187,16 @@ describe("defineSms: a raw provider throw", () => {
       send: () => Promise.reject(cause),
     });
 
-    await assert.rejects(
-      client.send({ to: "+14155550123", body: "Hi" }),
-      (error: unknown) =>
-        error instanceof SmsError &&
-        error.code === "provider_error" &&
-        error.retryable === false &&
-        error.cause === cause
+    await expect(
+      client.send({ to: "+14155550123", body: "Hi" })
+    ).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof SmsError &&
+          error.code === "provider_error" &&
+          error.retryable === false &&
+          error.cause === cause
+      )
     );
   });
 
@@ -202,17 +209,17 @@ describe("defineSms: a raw provider throw", () => {
       send: () => Promise.reject(original),
     });
 
-    await assert.rejects(
-      client.send({ to: "+14155550123", body: "Hi" }),
-      (error: unknown) => error === original
-    );
+    await expect(
+      client.send({ to: "+14155550123", body: "Hi" })
+    ).rejects.toThrow(expect.toSatisfy((error: unknown) => error === original));
   });
 });
 
 describe("defineSms: delivery status", () => {
   it("answers unknown (unsupported) when the provider has no lookup", async () => {
     const client = clientFor(recorder("console").provider);
-    assert.deepEqual(await client.status("m-1"), {
+
+    await expect(client.status("m-1")).resolves.toStrictEqual({
       status: "unknown",
       reason: "unsupported",
     });
@@ -233,8 +240,8 @@ describe("defineSms: delivery status", () => {
       },
     });
 
-    assert.equal(await client.status("m-7"), report);
-    assert.deepEqual(asked, [["gateway", "m-7"]]);
+    await expect(client.status("m-7")).resolves.toBe(report);
+    expect(asked).toStrictEqual([["gateway", "m-7"]]);
   });
 
   it("answers unknown (request_failed) when the provider's lookup throws", async () => {
@@ -242,7 +249,8 @@ describe("defineSms: delivery status", () => {
       ...recorder("bespoke").provider,
       status: () => Promise.reject(new TypeError("fetch failed")),
     });
-    assert.deepEqual(await client.status("m-1"), {
+
+    await expect(client.status("m-1")).resolves.toStrictEqual({
       status: "unknown",
       reason: "request_failed",
     });

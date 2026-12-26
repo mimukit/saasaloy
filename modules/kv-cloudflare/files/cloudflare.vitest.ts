@@ -1,17 +1,14 @@
-// Tests for the Workers KV provider against stub bindings. Repo-only — the descriptor
-// ships `cloudflare.ts` and nothing else — and it runs on `node:test` via
-// `pnpm test:modules`.
+// Tests for the Workers KV provider against stub bindings.
 //
 // There is no Cloudflare account in the loop. What is worth checking here is the part
 // that is ours: which binding name each call reaches for and how a `list` page is mapped
-// onto `KvListResult`. `cloudflare.contract.vitest.ts` runs the cases every provider
-// shares, the status mapping included. `../provider` resolves through the shim beside this module to the real contract.
+// onto `KvListResult`. `cloudflare.contract.test.ts` runs the cases every provider
+// shares, the status mapping included.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { cloudflare } from "./cloudflare.ts";
-import { KvError } from "../provider.ts";
-import type { KvEnv, Policy } from "../provider.ts";
+import { describe, expect, it } from "vitest";
+import { cloudflare } from "./cloudflare";
+import { KvError } from "../provider";
+import type { KvEnv, Policy } from "../provider";
 
 const STRICT: Policy = { limit: 10, name: "strict", periodSeconds: 10 };
 
@@ -51,8 +48,9 @@ function env(extra: Record<string, unknown> = {}): KvEnv {
 describe("cloudflare kv provider", () => {
   it("declares the platform's TTL floor", () => {
     const provider = cloudflare();
-    assert.equal(provider.name, "cloudflare");
-    assert.equal(provider.minTtlSeconds, 60);
+
+    expect(provider.name).toBe("cloudflare");
+    expect(provider.minTtlSeconds).toBe(60);
   });
 
   it("passes a TTL as expirationTtl, and omits the property without one", async () => {
@@ -63,8 +61,8 @@ describe("cloudflare kv provider", () => {
     await provider.set(scope, "k", "v", { ttlSeconds: 300 });
     await provider.set(scope, "k2", "v", {});
 
-    assert.deepEqual(namespace.puts[0]?.options, { expirationTtl: 300 });
-    assert.deepEqual(namespace.puts[1]?.options, {});
+    expect(namespace.puts[0]?.options).toStrictEqual({ expirationTtl: 300 });
+    expect(namespace.puts[1]?.options).toStrictEqual({});
   });
 
   it("maps an incomplete list page onto a cursor, and a complete one onto none", async () => {
@@ -77,18 +75,19 @@ describe("cloudflare kv provider", () => {
       { KV: withMore } as unknown as KvEnv,
       { limit: 2, prefix: "a" }
     );
-    assert.deepEqual(result, {
+
+    expect(result).toStrictEqual({
       complete: false,
       cursor: "c1",
       keys: ["a", "b"],
     });
-    assert.deepEqual(withMore.lists[0], { limit: 2, prefix: "a" });
+    expect(withMore.lists[0]).toStrictEqual({ limit: 2, prefix: "a" });
 
     const last = namespaceStub({ keys: [{ name: "z" }], list_complete: true });
-    assert.deepEqual(
-      await cloudflare().list({ KV: last } as unknown as KvEnv, {}),
-      { complete: true, keys: ["z"] }
-    );
+
+    await expect(
+      cloudflare().list({ KV: last } as unknown as KvEnv, {})
+    ).resolves.toStrictEqual({ complete: true, keys: ["z"] });
   });
 
   it("caps a limit the binding would refuse", async () => {
@@ -96,19 +95,20 @@ describe("cloudflare kv provider", () => {
     await cloudflare().list({ KV: namespace } as unknown as KvEnv, {
       limit: 5000,
     });
-    assert.deepEqual(namespace.lists[0], { limit: 1000 });
+
+    expect(namespace.lists[0]).toStrictEqual({ limit: 1000 });
   });
 
   it("names the KV binding when it is absent", async () => {
-    await assert.rejects(
-      () => cloudflare().get({}, "k"),
-      (error: unknown) => {
-        assert.ok(error instanceof KvError);
-        assert.equal(error.code, "provider_error");
-        assert.match(error.message, /`KV` KV binding/);
-        assert.match(error.message, /kv_namespaces/);
+    await expect(() => cloudflare().get({}, "k")).rejects.toThrow(
+      expect.toSatisfy((error: unknown) => {
+        expect.assert(error instanceof KvError);
+        expect(error.code).toBe("provider_error");
+        expect(error.message).toMatch(/`KV` KV binding/);
+        expect(error.message).toMatch(/kv_namespaces/);
+
         return true;
-      }
+      })
     );
   });
 
@@ -117,15 +117,17 @@ describe("cloudflare kv provider", () => {
     // Non-null: the provider declares `consume`.
     const consume = provider.consume as NonNullable<typeof provider.consume>;
 
-    await assert.rejects(
-      async () => await consume(env(), { key: "1.2.3.4", policy: STRICT }),
-      (error: unknown) => {
-        assert.ok(error instanceof KvError);
-        assert.equal(error.code, "not_supported");
-        assert.match(error.message, /RL_STRICT/);
-        assert.match(error.message, /ratelimits/);
+    await expect(
+      consume(env(), { key: "1.2.3.4", policy: STRICT })
+    ).rejects.toThrow(
+      expect.toSatisfy((error: unknown) => {
+        expect.assert(error instanceof KvError);
+        expect(error.code).toBe("not_supported");
+        expect(error.message).toMatch(/RL_STRICT/);
+        expect(error.message).toMatch(/ratelimits/);
+
         return true;
-      }
+      })
     );
   });
 
@@ -143,35 +145,37 @@ describe("cloudflare kv provider", () => {
     });
 
     const result = await consume(scope, { key: "1.2.3.4", policy: STRICT });
-    assert.deepEqual(result, { success: false });
-    assert.deepEqual(calls, [{ key: "1.2.3.4" }]);
+
+    expect(result).toStrictEqual({ success: false });
+    expect(calls).toStrictEqual([{ key: "1.2.3.4" }]);
   });
 
   it("refuses a period the binding cannot express", async () => {
     const provider = cloudflare();
     const consume = provider.consume as NonNullable<typeof provider.consume>;
 
-    await assert.rejects(
-      async () =>
-        await consume(env(), {
-          key: "k",
-          policy: { limit: 5, name: "odd", periodSeconds: 30 },
-        }),
-      (error: unknown) => {
-        assert.ok(error instanceof KvError);
-        assert.equal(error.code, "not_supported");
-        assert.match(error.message, /10 or 60/);
+    await expect(
+      consume(env(), {
+        key: "k",
+        policy: { limit: 5, name: "odd", periodSeconds: 30 },
+      })
+    ).rejects.toThrow(
+      expect.toSatisfy((error: unknown) => {
+        expect.assert(error instanceof KvError);
+        expect(error.code).toBe("not_supported");
+        expect(error.message).toMatch(/10 or 60/);
+
         return true;
-      }
+      })
     );
   });
 
   it("honours a custom binding name", async () => {
     const namespace = namespaceStub();
     const scope = { CACHE: namespace } as unknown as KvEnv;
-    assert.equal(
-      await cloudflare({ binding: "CACHE" }).get(scope, "k"),
-      '"stored"'
-    );
+
+    await expect(
+      cloudflare({ binding: "CACHE" }).get(scope, "k")
+    ).resolves.toBe('"stored"');
   });
 });

@@ -44,7 +44,7 @@ pnpm install
 
 ## Files and workspaces it writes
 
-- Workspace `packages/auth`, 17 files.
+- Workspace `packages/auth`, 22 files.
   - Alias `@auth` points at `packages/auth/src`.
 Files:
 - `@api/routes/auth.ts`

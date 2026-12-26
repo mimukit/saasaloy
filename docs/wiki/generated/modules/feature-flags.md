@@ -39,7 +39,7 @@ This module declares no environment variables.
 
 ## Files and workspaces it writes
 
-- Workspace `packages/feature-flags`, 9 files.
+- Workspace `packages/feature-flags`, 11 files.
   - Alias `@flags` points at `packages/feature-flags/src`.
 Files:
 - `@config/sections/feature-flags.ts`
@@ -47,6 +47,7 @@ Files:
 - `@api/routes/feature-flags.ts`
 - `@api/lib/flags.ts`
 - `@api/middleware/maintenance.ts`
+- `@api/middleware/maintenance.test.ts`
 - `@db/schema/feature-flags.ts`
 - `@db/repositories/feature-flags.ts`
 - `@validators/feature-flags.ts`

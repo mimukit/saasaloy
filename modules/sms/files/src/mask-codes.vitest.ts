@@ -1,42 +1,34 @@
-// Repo-only: the descriptor ships `mask-codes.ts`, never this file.
+import { describe, expect, it } from "vitest";
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { maskCodes } from "./mask-codes";
 
-import { maskCodes } from "./mask-codes.ts";
-
-describe("maskCodes", () => {
+describe(maskCodes, () => {
   it("masks a six-digit code in a provider error", () => {
-    assert.equal(
-      maskCodes('rejected "482913 is your Acme code"'),
+    expect(maskCodes('rejected "482913 is your Acme code"')).toBe(
       'rejected "•••••• is your Acme code"'
     );
   });
 
   it("keeps a phone number and a short error code", () => {
-    assert.equal(
-      maskCodes("+8801700000001: account_error: -66"),
+    expect(maskCodes("+8801700000001: account_error: -66")).toBe(
       "+8801700000001: account_error: -66"
     );
   });
 
   it("masks a four- and an eight-digit run, and leaves a nine-digit one", () => {
-    assert.equal(
-      maskCodes("1234 12345678 123456789"),
+    expect(maskCodes("1234 12345678 123456789")).toBe(
       "•••• •••••••• 123456789"
     );
   });
 
   it("masks a code joined by a plus or an underscore", () => {
-    assert.equal(
-      maskCodes("code+482913+is code_482913"),
+    expect(maskCodes("code+482913+is code_482913")).toBe(
       "code+••••••+is code_••••••"
     );
   });
 
   it("keeps a reference joined by hyphens", () => {
-    assert.equal(
-      maskCodes("INV-2026-000001 and TKT-10003"),
+    expect(maskCodes("INV-2026-000001 and TKT-10003")).toBe(
       "INV-2026-000001 and TKT-10003"
     );
   });

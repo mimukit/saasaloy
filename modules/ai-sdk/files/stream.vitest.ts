@@ -1,9 +1,8 @@
-// Tests for the tool-call reader, ported from PrimeShopr's `stream.test.ts`. Repo-only.
+// Tests for the tool-call reader, ported from PrimeShopr's `stream.test.ts`.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import type { UIMessage } from "ai";
-import { asRecord, isFinishedCall, toolCallsOf } from "./stream.ts";
+import { asRecord, isFinishedCall, toolCallsOf } from "./stream";
 
 // A finished assistant message, written by hand in the shape a UI message stream ends with.
 const MESSAGE: UIMessage = {
@@ -43,9 +42,9 @@ const MESSAGE: UIMessage = {
   ],
 };
 
-describe("toolCallsOf", () => {
+describe(toolCallsOf, () => {
   it("lists each tool part in order, with its name, and skips the rest", () => {
-    assert.deepEqual(toolCallsOf(MESSAGE), [
+    expect(toolCallsOf(MESSAGE)).toStrictEqual([
       {
         id: "c1",
         name: "run_sql",
@@ -79,11 +78,11 @@ describe("toolCallsOf", () => {
   });
 
   it("gives no calls when there is no message", () => {
-    assert.deepEqual(toolCallsOf(), []);
+    expect(toolCallsOf()).toStrictEqual([]);
   });
 
   it("counts a call as finished when it answered or threw", () => {
-    assert.deepEqual(toolCallsOf(MESSAGE).map(isFinishedCall), [
+    expect(toolCallsOf(MESSAGE).map(isFinishedCall)).toStrictEqual([
       true,
       false,
       true,
@@ -92,11 +91,11 @@ describe("toolCallsOf", () => {
   });
 });
 
-describe("asRecord", () => {
+describe(asRecord, () => {
   it("keeps an object and wraps anything else", () => {
-    assert.deepEqual(asRecord({ a: 1 }), { a: 1 });
-    assert.deepEqual(asRecord([1, 2]), { value: [1, 2] });
-    assert.deepEqual(asRecord("text"), { value: "text" });
-    assert.deepEqual(asRecord(null), { value: null });
+    expect(asRecord({ a: 1 })).toStrictEqual({ a: 1 });
+    expect(asRecord([1, 2])).toStrictEqual({ value: [1, 2] });
+    expect(asRecord("text")).toStrictEqual({ value: "text" });
+    expect(asRecord(null)).toStrictEqual({ value: null });
   });
 });

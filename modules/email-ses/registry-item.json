@@ -36,8 +36,22 @@
       "target": "@email/providers/ses.ts"
     },
     {
+      "path": "files/ses.vitest.ts",
+      "target": "@email/providers/ses.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/env.ts",
       "target": "@email/env/ses.ts"
+    },
+    {
+      "path": "files/env.vitest.ts",
+      "target": "@email/env/ses.test.ts",
+      "when": {
+        "testing": true
+      }
     }
   ],
   "entries": [

@@ -65,8 +65,22 @@
       "target": "@ai/providers/gateway.ts"
     },
     {
+      "path": "files/gateway.vitest.ts",
+      "target": "@ai/providers/gateway.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/env.ts",
       "target": "@ai/env/gateway.ts"
+    },
+    {
+      "path": "files/env.vitest.ts",
+      "target": "@ai/env/gateway.test.ts",
+      "when": {
+        "testing": true
+      }
     }
   ],
   "scaffolds": [],

@@ -45,6 +45,8 @@ pnpm install
 
 Files:
 - `@kv/providers/upstash.ts`
+- `@kv/providers/upstash.fake.ts`
+- `@kv/providers/upstash.test.ts`
 - `@kv/env/upstash.ts`
 
 ## Patches it applies

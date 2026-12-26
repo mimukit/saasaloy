@@ -1,17 +1,14 @@
-// Tests for the Bulk SMS Dhaka provider. Repo-only: the descriptor does not ship this file, and it
-// runs on `node:test` via `pnpm test:modules`.
+// Tests for the Bulk SMS Dhaka provider.
 //
-// `fetch` is stubbed, so nothing touches the network. `../provider` resolves through the shim
-// beside this module to the real `packages/sms` contract, so `SmsError`'s retryable coercion is
-// the one a deployed Worker gets.
+// `fetch` is stubbed, so nothing touches the network.
 //
-// The code table below is transcribed from https://bulksmsdhaka.net/developers/v2 (read 2026-12-06).
+// The code table below is transcribed from https://bulksmsdhaka.net/developers/v2 (read
+// 2026-12-06).
 
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
-import { bulksmsdhaka } from "./bulksmsdhaka.ts";
-import { SmsError } from "../provider.ts";
-import type { ResolvedSmsMessage, SmsEnv, SmsErrorCode } from "../provider.ts";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { bulksmsdhaka } from "./bulksmsdhaka";
+import { SmsError } from "../provider";
+import type { ResolvedSmsMessage, SmsEnv, SmsErrorCode } from "../provider";
 
 const ENV: SmsEnv = {
   SMS_PROVIDER: "bulksmsdhaka",
@@ -98,13 +95,15 @@ async function sendError(
   try {
     await bulksmsdhaka().send(env, msg);
   } catch (error) {
-    assert.ok(
+    expect.assert(
       error instanceof SmsError,
       `expected SmsError, got ${String(error)}`
     );
+
     return error;
   }
-  assert.fail("expected send() to throw");
+
+  expect.unreachable("expected send() to throw");
 }
 
 function rawReply(text: string, status: number): void {
@@ -114,42 +113,48 @@ function rawReply(text: string, status: number): void {
 
 describe("bulksmsdhaka: success", () => {
   it("is selected by the name `bulksmsdhaka`", () => {
-    assert.equal(bulksmsdhaka().name, "bulksmsdhaka");
+    expect(bulksmsdhaka().name).toBe("bulksmsdhaka");
   });
 
   it("returns an integer message_id as a string messageId", async () => {
     respondWith(ok(accepted(98_765)));
     const result = await bulksmsdhaka().send(ENV, message());
-    assert.deepEqual(result, { messageId: "98765" });
+
+    expect(result).toStrictEqual({ messageId: "98765" });
   });
 
   it("accepts success whatever data.status holds", async () => {
     respondWith(ok(accepted(5, "Failed")));
     const result = await bulksmsdhaka().send(ENV, message());
-    assert.deepEqual(result, { messageId: "5" });
+
+    expect(result).toStrictEqual({ messageId: "5" });
   });
 
   it("posts JSON with a Bearer header, no key in the URL or body, and to without the +", async () => {
     await bulksmsdhaka().send(ENV, message());
 
-    assert.equal(calls.length, 1);
+    expect(calls).toHaveLength(1);
+
     const [call] = calls;
-    assert.equal(call.url, "https://bulksmsdhaka.net/api/v2/sms/send");
-    assert.ok(!call.url.includes("secret-key"));
-    assert.ok(!call.url.includes("?"));
-    assert.equal(call.init.method, "POST");
-    assert.equal(call.headers.get("authorization"), "Bearer secret-key");
-    assert.equal(call.headers.get("content-type"), "application/json");
-    assert.equal(call.headers.get("accept"), "application/json");
+
+    expect.assert(call);
+
+    expect(call.url).toBe("https://bulksmsdhaka.net/api/v2/sms/send");
+    expect(call.url.includes("secret-key")).toBeFalsy();
+    expect(call.url.includes("?")).toBeFalsy();
+    expect(call.init.method).toBe("POST");
+    expect(call.headers.get("authorization")).toBe("Bearer secret-key");
+    expect(call.headers.get("content-type")).toBe("application/json");
+    expect(call.headers.get("accept")).toBe("application/json");
     // Workers reject `redirect: "error"`, so the provider must ask for `"manual"`.
-    assert.equal(call.init.redirect, "manual");
-    assert.ok(call.init.signal instanceof AbortSignal);
-    assert.deepEqual(call.body, {
+    expect(call.init.redirect).toBe("manual");
+    expect.assert(call.init.signal instanceof AbortSignal);
+    expect(call.body).toStrictEqual({
       to: "8801712345678",
       sender_id: "ACME",
       message: "Your code is 123456",
     });
-    assert.ok(!JSON.stringify(call.body).includes("secret-key"));
+    expect(JSON.stringify(call.body).includes("secret-key")).toBeFalsy();
   });
 
   it("honors BULKSMSDHAKA_API_URL, trailing slash and all", async () => {
@@ -157,7 +162,8 @@ describe("bulksmsdhaka: success", () => {
       { ...ENV, BULKSMSDHAKA_API_URL: "https://relay.example.com/" },
       message()
     );
-    assert.equal(calls[0].url, "https://relay.example.com/api/v2/sms/send");
+
+    expect(calls[0]?.url).toBe("https://relay.example.com/api/v2/sms/send");
   });
 
   it("sends one request per recipient and returns the first id", async () => {
@@ -167,11 +173,11 @@ describe("bulksmsdhaka: success", () => {
       message({ to: ["+8801711111111", "+8801822222222"] })
     );
 
-    assert.deepEqual(
-      calls.map((call) => call.body.to),
-      ["8801711111111", "8801822222222"]
-    );
-    assert.deepEqual(result, { messageId: "111" });
+    expect(calls.map((call) => call.body.to)).toStrictEqual([
+      "8801711111111",
+      "8801822222222",
+    ]);
+    expect(result).toStrictEqual({ messageId: "111" });
   });
 });
 
@@ -181,9 +187,10 @@ describe("bulksmsdhaka: refused before any request", () => {
       { ...ENV, BULKSMSDHAKA_API_KEY: undefined },
       message()
     );
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.equal(calls.length, 0);
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(calls).toHaveLength(0);
   });
 
   it("throws provider_error when the API key is blank", async () => {
@@ -191,15 +198,17 @@ describe("bulksmsdhaka: refused before any request", () => {
       { ...ENV, BULKSMSDHAKA_API_KEY: "" },
       message()
     );
-    assert.equal(error.code, "provider_error");
-    assert.equal(calls.length, 0);
+
+    expect(error.code).toBe("provider_error");
+    expect(calls).toHaveLength(0);
   });
 
   it("throws invalid_message when there is no sender", async () => {
     const error = await sendError(ENV, message({ from: undefined }));
-    assert.equal(error.code, "invalid_message");
-    assert.equal(error.retryable, false);
-    assert.equal(calls.length, 0);
+
+    expect(error.code).toBe("invalid_message");
+    expect(error.retryable).toBeFalsy();
+    expect(calls).toHaveLength(0);
   });
 
   it("throws invalid_number for a non-+880 recipient anywhere in to[]", async () => {
@@ -207,16 +216,18 @@ describe("bulksmsdhaka: refused before any request", () => {
       ENV,
       message({ to: ["+8801711111111", "+14155550123"] })
     );
-    assert.equal(error.code, "invalid_number");
-    assert.equal(error.retryable, false);
-    assert.match(error.message, /\+14155550123/);
-    assert.equal(calls.length, 0);
+
+    expect(error.code).toBe("invalid_number");
+    expect(error.retryable).toBeFalsy();
+    expect(error.message).toMatch(/\+14155550123/);
+    expect(calls).toHaveLength(0);
   });
 
   it("throws invalid_number for a +880 number with the wrong length", async () => {
     const error = await sendError(ENV, message({ to: ["+880171"] }));
-    assert.equal(error.code, "invalid_number");
-    assert.equal(calls.length, 0);
+
+    expect(error.code).toBe("invalid_number");
+    expect(calls).toHaveLength(0);
   });
 });
 
@@ -258,18 +269,19 @@ describe("bulksmsdhaka: rejections", () => {
       respondWith({ body: rejected(code, text), status });
       const error = await sendError(ENV, message());
 
-      assert.equal(error.code, expected);
-      assert.equal(error.retryable, retryable);
-      assert.equal(error.providerCode, code);
-      assert.match(error.message, new RegExp(text));
+      expect(error.code).toBe(expected);
+      expect(error.retryable).toBe(retryable);
+      expect(error.providerCode).toBe(code);
+      expect(error.message).toMatch(new RegExp(text));
     });
   }
 
   it("throws on an HTTP 200 that carries success: false", async () => {
     respondWith(ok(rejected("INVALID_API_KEY", "Invalid API key")));
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "account_error");
-    assert.equal(error.providerCode, "INVALID_API_KEY");
+
+    expect(error.code).toBe("account_error");
+    expect(error.providerCode).toBe("INVALID_API_KEY");
   });
 
   it("uses the HTTP status as providerCode when the error body has no code", async () => {
@@ -278,34 +290,38 @@ describe("bulksmsdhaka: rejections", () => {
       status: 422,
     });
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.equal(error.providerCode, "422");
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.providerCode).toBe("422");
   });
 
   it("does not retry a JSON HTTP 500 with no error code", async () => {
     respondWith({ body: { success: false }, status: 500 });
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.equal(error.providerCode, "500");
-    assert.match(error.message, /no error code/);
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.providerCode).toBe("500");
+    expect(error.message).toMatch(/no error code/);
   });
 
   it("throws provider_error, not retryable, on a 2xx body without success: true", async () => {
     respondWith(ok({ data: { message_id: 1 } }));
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.equal(error.providerCode, "200");
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.providerCode).toBe("200");
   });
 
   it("throws provider_error when success is true but message_id is missing", async () => {
     respondWith(ok({ success: true, data: { status: "Pending" } }));
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.match(error.message, /message_id/);
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.message).toMatch(/message_id/);
   });
 
   it("stops at the first rejection, leaving earlier recipients sent", async () => {
@@ -318,9 +334,10 @@ describe("bulksmsdhaka: rejections", () => {
       ENV,
       message({ to: ["+8801711111111", "+8801822222222", "+8801933333333"] })
     );
-    assert.equal(error.code, "rate_limited");
-    assert.equal(error.retryable, false);
-    assert.equal(calls.length, 2);
+
+    expect(error.code).toBe("rate_limited");
+    expect(error.retryable).toBeFalsy();
+    expect(calls).toHaveLength(2);
   });
 });
 
@@ -328,10 +345,11 @@ describe("bulksmsdhaka: transport failures", () => {
   it("does not retry a bare HTTP 500, naming the status", async () => {
     rawReply("Internal Server Error", 500);
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.equal(error.providerCode, "500");
-    assert.match(error.message, /unreadable response \(HTTP 500\)/);
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.providerCode).toBe("500");
+    expect(error.message).toMatch(/unreadable response \(HTTP 500\)/);
   });
 
   it("maps an HTTP 200 HTML page to provider_error, naming its first 200 characters", async () => {
@@ -339,18 +357,22 @@ describe("bulksmsdhaka: transport failures", () => {
     rawReply(page, 200);
 
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+
     const extract = error.message.split("(HTTP 200): ")[1] ?? "";
-    assert.equal(extract.length, 200);
-    assert.ok(extract.startsWith("<html> <body>xxx"));
+
+    expect(extract).toHaveLength(200);
+    expect(extract.startsWith("<html> <body>xxx")).toBeTruthy();
   });
 
   it("says the body was empty", async () => {
     rawReply("", 503);
     const error = await sendError(ENV, message());
-    assert.match(error.message, /\(HTTP 503\): \(empty body\)/);
-    assert.equal(error.retryable, false);
+
+    expect(error.message).toMatch(/\(HTTP 503\): \(empty body\)/);
+    expect(error.retryable).toBeFalsy();
   });
 
   it("refuses a redirect instead of following it", async () => {
@@ -363,9 +385,10 @@ describe("bulksmsdhaka: transport failures", () => {
       )) as typeof fetch;
 
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.match(error.message, /redirect \(HTTP 302\)/);
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.message).toMatch(/redirect \(HTTP 302\)/);
   });
 
   it("maps a thrown fetch to provider_error, not retryable, with the cause", async () => {
@@ -373,9 +396,10 @@ describe("bulksmsdhaka: transport failures", () => {
     globalThis.fetch = (() => Promise.reject(failure)) as typeof fetch;
 
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.equal(error.cause, failure);
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.cause).toBe(failure);
   });
 
   it("maps a timeout to provider_error, not retryable", async () => {
@@ -383,9 +407,10 @@ describe("bulksmsdhaka: transport failures", () => {
     globalThis.fetch = (() => Promise.reject(abort)) as typeof fetch;
 
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.match(error.message, /timed out/);
-    assert.equal(error.cause, abort);
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.message).toMatch(/timed out/);
+    expect(error.cause).toBe(abort);
   });
 });

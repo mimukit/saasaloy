@@ -1,15 +1,13 @@
-// Tests for ./prune.ts. Repo-only, like ./branch-name.test.ts: the descriptor does not
-// ship it. Run them with `pnpm test:modules`.
+// Tests for ./prune.ts.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import {
   branchDatabaseName,
   testDatabaseName,
   workerDatabaseName,
-} from "./branch-name.ts";
-import { looksForeign, planPrune, readRefs } from "./prune.ts";
-import type { DatabaseInfo, PruneInput, SkipReason } from "./prune.ts";
+} from "./branch-name";
+import { looksForeign, planPrune, readRefs } from "./prune";
+import type { DatabaseInfo, PruneInput, SkipReason } from "./prune";
 
 const PREFIX = "app_dev";
 const CLONE = "aaaaaaaaaaaa";
@@ -63,27 +61,26 @@ function reasons(
   );
 }
 
-describe("planPrune", () => {
+describe(planPrune, () => {
   it("drops this clone's databases for a closed branch, test database included", () => {
     const plan = planPrune(
       input({ databases: [db("feat-b"), db("feat-b", { test: true })] })
     );
-    assert.deepEqual(
-      plan.candidates.map((d) => d.name),
-      [
-        branchDatabaseName(PREFIX, "feat-b"),
-        testDatabaseName(branchDatabaseName(PREFIX, "feat-b")),
-      ]
-    );
-    assert.deepEqual(plan.skipped, []);
+
+    expect(plan.candidates.map((d) => d.name)).toStrictEqual([
+      branchDatabaseName(PREFIX, "feat-b"),
+      testDatabaseName(branchDatabaseName(PREFIX, "feat-b")),
+    ]);
+    expect(plan.skipped).toStrictEqual([]);
   });
 
   it("never drops the default database or its test database: default", () => {
     const main = { name: PREFIX, sessions: 0 };
     const mainTest = { name: testDatabaseName(PREFIX), sessions: 0 };
     const plan = planPrune(input({ databases: [main, mainTest] }));
-    assert.deepEqual(plan.candidates, []);
-    assert.deepEqual(reasons(plan), {
+
+    expect(plan.candidates).toStrictEqual([]);
+    expect(reasons(plan)).toStrictEqual({
       [PREFIX]: "default",
       [mainTest.name]: "default",
     });
@@ -97,8 +94,9 @@ describe("planPrune", () => {
         remoteBranches: ["main", "feat-r"],
       })
     );
-    assert.deepEqual(plan.candidates, []);
-    assert.deepEqual(Object.values(reasons(plan)), [
+
+    expect(plan.candidates).toStrictEqual([]);
+    expect(Object.values(reasons(plan))).toStrictEqual([
       "branch open",
       "branch open",
     ]);
@@ -115,8 +113,11 @@ describe("planPrune", () => {
         },
       })
     );
-    assert.deepEqual(asked, ["feat-x"]);
-    assert.deepEqual(Object.values(reasons(plan)), ["foreign, no merged PR"]);
+
+    expect(asked).toStrictEqual(["feat-x"]);
+    expect(Object.values(reasons(plan))).toStrictEqual([
+      "foreign, no merged PR",
+    ]);
   });
 
   it("keeps another clone's database when gh is missing: foreign, gh missing", () => {
@@ -126,7 +127,8 @@ describe("planPrune", () => {
         mergedPr: () => "gh missing",
       })
     );
-    assert.deepEqual(Object.values(reasons(plan)), ["foreign, gh missing"]);
+
+    expect(Object.values(reasons(plan))).toStrictEqual(["foreign, gh missing"]);
   });
 
   it("drops another clone's database once its PR merged", () => {
@@ -136,14 +138,16 @@ describe("planPrune", () => {
         mergedPr: () => "merged",
       })
     );
-    assert.equal(plan.candidates.length, 1);
+
+    expect(plan.candidates).toHaveLength(1);
   });
 
   it("never asks gh about this clone's databases", () => {
     planPrune(
       input({
         databases: [db("feat-b")],
-        mergedPr: () => assert.fail("gh asked about a database of this clone"),
+        mergedPr: () =>
+          expect.unreachable("gh asked about a database of this clone"),
       })
     );
   });
@@ -154,7 +158,8 @@ describe("planPrune", () => {
         databases: [{ name: branchDatabaseName(PREFIX, "old"), sessions: 0 }],
       })
     );
-    assert.deepEqual(Object.values(reasons(plan)), ["unmapped"]);
+
+    expect(Object.values(reasons(plan))).toStrictEqual(["unmapped"]);
   });
 
   it("judges an unmapped database by the refs with --include-unmapped", () => {
@@ -168,11 +173,9 @@ describe("planPrune", () => {
         includeUnmapped: true,
       })
     );
-    assert.deepEqual(
-      plan.candidates.map((d) => d.name),
-      [closed.name]
-    );
-    assert.deepEqual(reasons(plan), {
+
+    expect(plan.candidates.map((d) => d.name)).toStrictEqual([closed.name]);
+    expect(reasons(plan)).toStrictEqual({
       [open.name]: "branch open",
       [openTest.name]: "branch open",
     });
@@ -193,8 +196,9 @@ describe("planPrune", () => {
     const plan = planPrune(
       input({ databases: [other], mergedPr: () => "merged" })
     );
-    assert.deepEqual(plan.candidates, []);
-    assert.deepEqual(Object.values(reasons(plan)), ["other project"]);
+
+    expect(plan.candidates).toStrictEqual([]);
+    expect(Object.values(reasons(plan))).toStrictEqual(["other project"]);
   });
 
   it("keeps an unmapped name of another project with --include-unmapped: other project", () => {
@@ -209,8 +213,9 @@ describe("planPrune", () => {
         includeUnmapped: true,
       })
     );
-    assert.deepEqual(plan.candidates, []);
-    assert.deepEqual(Object.values(reasons(plan)), [
+
+    expect(plan.candidates).toStrictEqual([]);
+    expect(Object.values(reasons(plan))).toStrictEqual([
       "other project",
       "other project",
       "other project",
@@ -221,8 +226,9 @@ describe("planPrune", () => {
     const plan = planPrune(
       input({ databases: [db("feat-b", { sessions: 1 })] })
     );
-    assert.deepEqual(plan.candidates, []);
-    assert.deepEqual(Object.values(reasons(plan)), ["in use"]);
+
+    expect(plan.candidates).toStrictEqual([]);
+    expect(Object.values(reasons(plan))).toStrictEqual(["in use"]);
   });
 });
 
@@ -244,8 +250,9 @@ describe("planPrune: worker clones", () => {
         localBranches: ["main", "feat-a"],
       })
     );
-    assert.deepEqual(plan.candidates, []);
-    assert.deepEqual(reasons(plan), {
+
+    expect(plan.candidates).toStrictEqual([]);
+    expect(reasons(plan)).toStrictEqual({
       [test.name]: "branch open",
       [clone(test, 1).name]: "base kept",
       [clone(test, 2).name]: "base kept",
@@ -257,26 +264,28 @@ describe("planPrune: worker clones", () => {
     const plan = planPrune(
       input({ databases: [mainTest, clone(mainTest, 1)] })
     );
-    assert.deepEqual(plan.candidates, []);
-    assert.equal(reasons(plan)[clone(mainTest, 1).name], "base kept");
+
+    expect(plan.candidates).toStrictEqual([]);
+    expect(reasons(plan)[clone(mainTest, 1).name]).toBe("base kept");
   });
 
   it("drops a clone with its test database once the branch closes", () => {
     const test = db("feat-b", { test: true });
     const plan = planPrune(input({ databases: [clone(test, 1), test] }));
-    assert.deepEqual(
-      plan.candidates.map((d) => d.name),
-      [test.name, clone(test, 1).name]
-    );
+
+    expect(plan.candidates.map((d) => d.name)).toStrictEqual([
+      test.name,
+      clone(test, 1).name,
+    ]);
   });
 
   it("drops a clone whose test database is gone, without --include-unmapped", () => {
     const test = db("feat-b", { test: true });
     const plan = planPrune(input({ databases: [clone(test, 3)] }));
-    assert.deepEqual(
-      plan.candidates.map((d) => d.name),
-      [clone(test, 3).name]
-    );
+
+    expect(plan.candidates.map((d) => d.name)).toStrictEqual([
+      clone(test, 3).name,
+    ]);
   });
 
   it("keeps a clone of a long test database while its base is kept", () => {
@@ -287,17 +296,16 @@ describe("planPrune: worker clones", () => {
         localBranches: ["main", `feature-${"x".repeat(80)}`],
       })
     );
-    assert.equal(reasons(plan)[clone(test, 2).name], "base kept");
+
+    expect(reasons(plan)[clone(test, 2).name]).toBe("base kept");
   });
 
   it("keeps a clone with an open session even when its base goes: in use", () => {
     const test = db("feat-b", { test: true });
     const plan = planPrune(input({ databases: [test, clone(test, 1, 1)] }));
-    assert.deepEqual(
-      plan.candidates.map((d) => d.name),
-      [test.name]
-    );
-    assert.equal(reasons(plan)[clone(test, 1).name], "in use");
+
+    expect(plan.candidates.map((d) => d.name)).toStrictEqual([test.name]);
+    expect(reasons(plan)[clone(test, 1).name]).toBe("in use");
   });
 
   it("judges a mapped branch database whose name ends in _w<N> as a branch", () => {
@@ -305,35 +313,34 @@ describe("planPrune: worker clones", () => {
     const plan = planPrune(
       input({ databases: [branch], localBranches: ["main", "feat-w2"] })
     );
-    assert.deepEqual(reasons(plan), { [branch.name]: "branch open" });
+
+    expect(reasons(plan)).toStrictEqual({ [branch.name]: "branch open" });
   });
 });
 
-describe("looksForeign", () => {
+describe(looksForeign, () => {
   it("flags a dev segment after the prefix and nothing else", () => {
-    assert.equal(looksForeign("app_dev", "app_dev_tools_dev"), true);
-    assert.equal(
-      looksForeign("app_dev", "app_dev_tools_dev_feat_a_test"),
-      true
-    );
-    assert.equal(looksForeign("app_dev", "app_dev_feat_a"), false);
-    assert.equal(looksForeign("app_dev", "app_dev_devices"), false);
-    assert.equal(looksForeign("app_dev", "app_dev_issue_7_abcdef_test"), false);
-    assert.equal(looksForeign("app_dev", "app_dev"), false);
+    expect(looksForeign("app_dev", "app_dev_tools_dev")).toBeTruthy();
+    expect(
+      looksForeign("app_dev", "app_dev_tools_dev_feat_a_test")
+    ).toBeTruthy();
+    expect(looksForeign("app_dev", "app_dev_feat_a")).toBeFalsy();
+    expect(looksForeign("app_dev", "app_dev_devices")).toBeFalsy();
+    expect(looksForeign("app_dev", "app_dev_issue_7_abcdef_test")).toBeFalsy();
+    expect(looksForeign("app_dev", "app_dev")).toBeFalsy();
   });
 });
 
-describe("readRefs", () => {
+describe(readRefs, () => {
   it("splits local and remote names and drops the remote HEAD", () => {
-    assert.deepEqual(
+    expect(
       readRefs([
         "refs/heads/main",
         "refs/heads/feat/a",
         "refs/remotes/origin/HEAD",
         "refs/remotes/origin/main",
         "refs/remotes/upstream/feat/b",
-      ]),
-      { local: ["main", "feat/a"], remote: ["main", "feat/b"] }
-    );
+      ])
+    ).toStrictEqual({ local: ["main", "feat/a"], remote: ["main", "feat/b"] });
   });
 });

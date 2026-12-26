@@ -1,12 +1,11 @@
-// Tests for the payment listener's dispatch. Repo-only.
+// Tests for the payment listener's dispatch.
 
-import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   orderPaymentListener,
   setOrderPaymentHandler,
-} from "./payment-listener.ts";
-import type { OrderPaymentChange } from "./payment-listener.ts";
+} from "./payment-listener";
+import type { OrderPaymentChange } from "./payment-listener";
 
 function change(referenceType: string): OrderPaymentChange {
   return {
@@ -26,7 +25,7 @@ function change(referenceType: string): OrderPaymentChange {
   };
 }
 
-describe("orderPaymentListener", () => {
+describe(orderPaymentListener, () => {
   afterEach(() => {
     setOrderPaymentHandler(undefined);
   });
@@ -37,7 +36,8 @@ describe("orderPaymentListener", () => {
       seen.push(next.payment.referenceId);
     });
     await orderPaymentListener()({}, change("order"));
-    assert.deepEqual(seen, ["order-1"]);
+
+    expect(seen).toStrictEqual(["order-1"]);
   });
 
   it("ignores a payment for anything but an order", async () => {
@@ -46,12 +46,12 @@ describe("orderPaymentListener", () => {
       called = true;
     });
     await orderPaymentListener()({}, change("subscription"));
-    assert.equal(called, false);
+
+    expect(called).toBeFalsy();
   });
 
   it("throws for an order payment while no handler is registered", async () => {
-    await assert.rejects(
-      orderPaymentListener()({}, change("order")),
+    await expect(orderPaymentListener()({}, change("order"))).rejects.toThrow(
       /handler/
     );
   });

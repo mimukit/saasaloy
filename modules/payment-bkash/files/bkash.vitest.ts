@@ -1,29 +1,29 @@
-// Tests for the bKash provider: checkout, the browser return, the webhook, refunds and the
-// token job, against the V2 (non-beta) wire shapes. Repo-only: the descriptor ships
-// `bkash.ts` and `env.ts` and nothing else. It runs on `node:test` via `pnpm test:modules`.
+// Tests for the bKash provider: checkout, the browser return, the webhook, refunds and
+// the token job, against the V2 (non-beta) wire shapes.
 //
-// `../index` resolves through the shim beside this module to the real `packages/payment`
-// barrel, so the selection, the conditional update and the event rows are the ones a
-// deployed Worker runs. The database, the KV store and bKash itself are fakes: `fetch` is
-// replaced for each test and answers from a route table. A route may answer a plain object
-// (HTTP 200), a `Response`, or an `Error` to reject the request.
+// The database, the KV store and bKash itself are fakes: `fetch` is replaced for each
+// test and answers from a route table. A route may answer a plain object (HTTP 200), a
+// `Response`, or an `Error` to reject the request.
 
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BKASH_TOKEN_JOB,
   bkash,
   bkashTokenJob,
   bkashTokenSchedule,
   runBkashToken,
-} from "./bkash.ts";
+} from "./bkash";
 import {
   definePayment,
   setPaymentProviderEnv,
   setPaymentStoreResolver,
-} from "../index.ts";
-import type { Payment, PaymentEventRecord, PaymentStore } from "../index.ts";
+} from "../index";
+import type { Payment, PaymentEventRecord, PaymentStore } from "../index";
 import type { KvClient } from "@repo/kv";
+
+// The barrel reads the project's own payment listeners, which can import anything. These
+// tests register their own.
+vi.mock(import("../listeners.generated"), () => ({ paymentListeners: [] }));
 
 const ENV = {
   BETTER_AUTH_URL: "http://localhost:4000",
@@ -98,7 +98,7 @@ function fakeStore(): PaymentStore {
     reserveRefund(id, amount) {
       const row = rows.get(id);
       if (!row) {
-        return Promise.resolve();
+        return Promise.resolve(undefined);
       }
       const next = { ...row, refundedAmount: row.refundedAmount + amount };
       rows.set(id, next);
@@ -107,7 +107,7 @@ function fakeStore(): PaymentStore {
     transition(id, from, to, patch) {
       const row = rows.get(id);
       if (!row || !from.includes(row.status)) {
-        return Promise.resolve();
+        return Promise.resolve(undefined);
       }
       const next = { ...row, ...patch, status: to };
       rows.set(id, next);
@@ -116,7 +116,7 @@ function fakeStore(): PaymentStore {
     updatePayment(id, patch) {
       const row = rows.get(id);
       if (!row) {
-        return Promise.resolve();
+        return Promise.resolve(undefined);
       }
       const next = { ...row, ...patch };
       rows.set(id, next);
@@ -135,7 +135,7 @@ function fakeKv(): KvClient {
       [namespace, ...parts].join(":"),
     set: (key: string, value: unknown) => {
       kvData.set(key, value);
-      return Promise.resolve();
+      return Promise.resolve(undefined);
     },
   } as unknown as KvClient;
 }
@@ -229,18 +229,21 @@ async function settled(): Promise<Payment> {
   routes[EXECUTE] = executed(payment);
   await returning(payment, "paymentID=P1&status=success");
   const row = rows.get(payment.id);
-  assert.ok(row);
+
+  expect.assert(row);
+
   return row;
 }
 
 /** One "already completed" execute code, settled through `query/payment`. */
-function fallsThrough(code: string) {
+function expectFallThrough(code: string) {
   return async () => {
     const payment = await created();
     routes[EXECUTE] = () => ({ errorMessageEn: "done", externalCode: code });
     routes[QUERY] = queried(payment);
     await returning(payment, "paymentID=P1&status=success");
-    assert.equal(rows.get(payment.id)?.status, "successful");
+
+    expect(rows.get(payment.id)?.status).toBe("successful");
   };
 }
 
@@ -286,30 +289,34 @@ afterEach(() => {
 
 describe("payment-bkash: checkout", () => {
   it("offers bkash only when configured", () => {
-    assert.deepEqual(
+    expect(
       client()
         .methods()
-        .map((m) => m.id),
-      ["bkash"]
-    );
+        .map((m) => m.id)
+    ).toStrictEqual(["bkash"]);
+
     const { BKASH_APP_KEY: _key, ...missing } = ENV;
-    assert.deepEqual(client(missing).methods(), []);
+
+    expect(client(missing).methods()).toStrictEqual([]);
   });
 
   it("create posts the V2 body and keeps bKash's paymentId and signature", async () => {
     routes[CREATE] = createAnswer;
     const { next, payment } = await client().create(order);
-    assert.deepEqual(next, {
+
+    expect(next).toStrictEqual({
       kind: "redirect",
       url: "https://sandbox.payment.bkash.com/?paymentId=P1",
     });
-    assert.deepEqual(payment.providerData, {
+    expect(payment.providerData).toStrictEqual({
       paymentId: "P1",
       signature: "SIG1",
     });
+
     const call = calls[0];
-    assert.equal(call?.path, CREATE);
-    assert.deepEqual(call?.body, {
+
+    expect(call?.path).toBe(CREATE);
+    expect(call?.body).toStrictEqual({
       amount: "499.00",
       callbackURL: `http://localhost:4000/payment/callback/bkash/return/${payment.id}`,
       currency: "BDT",
@@ -317,9 +324,11 @@ describe("payment-bkash: checkout", () => {
       merchantInvoiceNumber: payment.id,
       payerReference: "o_1",
     });
-    assert.equal(call?.headers.get("authorization"), "tok");
-    assert.equal(call?.headers.get("x-app-key"), "key");
-    assert.ok(call?.signal, "every call carries a timeout signal");
+    expect(call?.headers.get("authorization")).toBe("tok");
+    expect(call?.headers.get("x-app-key")).toBe("key");
+    expect(call?.signal, "every call carries a timeout signal").toBeInstanceOf(
+      AbortSignal
+    );
   });
 
   it("accepts the redirect URL spelled bKashURL", async () => {
@@ -328,17 +337,22 @@ describe("payment-bkash: checkout", () => {
       paymentId: "P1",
     });
     const { next } = await client().create(order);
-    assert.deepEqual(next, {
+
+    expect(next).toStrictEqual({
       kind: "redirect",
       url: "https://sandbox.payment.bkash.com/?paymentId=P1",
     });
   });
 
   it("refuses a currency other than BDT and fails the row", async () => {
-    await assert.rejects(client().create({ ...order, currency: "USD" }), {
-      code: "invalid_request",
-    });
-    assert.equal([...rows.values()][0]?.status, "failed");
+    await expect(
+      client().create({ ...order, currency: "USD" })
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "invalid_request",
+      })
+    );
+    expect([...rows.values()][0]?.status).toBe("failed");
   });
 
   it("maps an externalCode refusal and keeps bKash's message", async () => {
@@ -346,12 +360,16 @@ describe("payment-bkash: checkout", () => {
       errorMessageEn: "Invalid amount",
       externalCode: "2006",
     });
-    await assert.rejects(client().create(order), (error: Error) => {
-      assert.equal((error as { code?: string }).code, "invalid_request");
-      assert.equal((error as { providerCode?: string }).providerCode, "2006");
-      assert.match(error.message, /Invalid amount$/);
-      return true;
-    });
+
+    await expect(client().create(order)).rejects.toThrow(
+      expect.toSatisfy((error: Error) => {
+        expect((error as { code?: string }).code).toBe("invalid_request");
+        expect((error as { providerCode?: string }).providerCode).toBe("2006");
+        expect(error.message).toMatch(/Invalid amount$/);
+
+        return true;
+      })
+    );
   });
 
   it("reads an error answer on HTTP 400 for its code", async () => {
@@ -363,23 +381,33 @@ describe("payment-bkash: checkout", () => {
         },
         { status: 400 }
       );
-    await assert.rejects(client().create(order), {
-      code: "invalid_request",
-      providerCode: "2049",
-    });
+
+    await expect(client().create(order)).rejects.toThrow(
+      expect.objectContaining({
+        code: "invalid_request",
+        providerCode: "2049",
+      })
+    );
   });
 
   it("a 5xx with no code is retryable, a 4xx with no code is not", async () => {
     routes[CREATE] = () => new Response("down", { status: 502 });
-    await assert.rejects(client().create(order), {
-      providerCode: "http_502",
-      retryable: true,
-    });
+
+    await expect(client().create(order)).rejects.toThrow(
+      expect.objectContaining({
+        providerCode: "http_502",
+        retryable: true,
+      })
+    );
+
     routes[CREATE] = () => new Response("", { status: 403 });
-    await assert.rejects(client().create(order), {
-      providerCode: "http_403",
-      retryable: false,
-    });
+
+    await expect(client().create(order)).rejects.toThrow(
+      expect.objectContaining({
+        providerCode: "http_403",
+        retryable: false,
+      })
+    );
   });
 
   it("treats 503 as maintenance and retryable", async () => {
@@ -387,11 +415,14 @@ describe("payment-bkash: checkout", () => {
       errorMessageEn: "System is undergoing maintenance",
       externalCode: "503",
     });
-    await assert.rejects(client().create(order), {
-      code: "provider_error",
-      providerCode: "503",
-      retryable: true,
-    });
+
+    await expect(client().create(order)).rejects.toThrow(
+      expect.objectContaining({
+        code: "provider_error",
+        providerCode: "503",
+        retryable: true,
+      })
+    );
   });
 
   it("gives every call a 30-second timeout", async () => {
@@ -406,7 +437,8 @@ describe("payment-bkash: checkout", () => {
     } finally {
       AbortSignal.timeout = realTimeout;
     }
-    assert.deepEqual(asked, [30_000]);
+
+    expect(asked).toStrictEqual([30_000]);
   });
 
   it("maps an unknown code to provider_error, and 2056 is not retryable", async () => {
@@ -414,20 +446,26 @@ describe("payment-bkash: checkout", () => {
       errorMessageEn: "Invalid Payment State",
       externalCode: "2056",
     });
-    await assert.rejects(client().create(order), {
-      code: "provider_error",
-      providerCode: "2056",
-      retryable: false,
-    });
+
+    await expect(client().create(order)).rejects.toThrow(
+      expect.objectContaining({
+        code: "provider_error",
+        providerCode: "2056",
+        retryable: false,
+      })
+    );
   });
 
   it("a timeout throws retryable with providerCode timeout", async () => {
     routes[CREATE] = () => timeout();
-    await assert.rejects(client().create(order), {
-      code: "provider_error",
-      providerCode: "timeout",
-      retryable: true,
-    });
+
+    await expect(client().create(order)).rejects.toThrow(
+      expect.objectContaining({
+        code: "provider_error",
+        providerCode: "timeout",
+        retryable: true,
+      })
+    );
   });
 });
 
@@ -439,19 +477,22 @@ describe("payment-bkash: the browser return", () => {
       payment,
       "paymentID=P1&status=success&signature=SIG1"
     );
-    assert.deepEqual(reply, { kind: "redirect", url: order.returnUrl });
-    assert.deepEqual(calls.at(-1)?.body, { paymentId: "P1" });
+
+    expect(reply).toStrictEqual({ kind: "redirect", url: order.returnUrl });
+    expect(calls.at(-1)?.body).toStrictEqual({ paymentId: "P1" });
+
     const row = rows.get(payment.id);
-    assert.equal(row?.status, "successful");
-    assert.equal(row?.settledAmount, 49_900);
-    assert.equal(row?.transactionId, "abc123");
-    assert.equal(row?.transactionIdNormalized, "ABC123");
+
+    expect(row?.status).toBe("successful");
+    expect(row?.settledAmount).toBe(49_900);
+    expect(row?.transactionId).toBe("abc123");
+    expect(row?.transactionIdNormalized).toBe("ABC123");
   });
 
   for (const code of ["2062", "2068", "2117"]) {
     it(
       `falls through to query/payment when execute answers ${code}`,
-      fallsThrough(code)
+      expectFallThrough(code)
     );
   }
 
@@ -460,22 +501,25 @@ describe("payment-bkash: the browser return", () => {
     routes[EXECUTE] = () => timeout();
     routes[QUERY] = queried(payment);
     await returning(payment, "paymentID=P1&status=success");
-    assert.equal(rows.get(payment.id)?.status, "successful");
-    assert.deepEqual(
-      calls.map((c) => c.path),
-      [CREATE, EXECUTE, QUERY]
-    );
+
+    expect(rows.get(payment.id)?.status).toBe("successful");
+    expect(calls.map((c) => c.path)).toStrictEqual([CREATE, EXECUTE, QUERY]);
   });
 
   it("leaves the payment pending when neither execute nor query answers", async () => {
     const payment = await created();
     routes[EXECUTE] = () => timeout();
     routes[QUERY] = () => timeout();
-    await assert.rejects(returning(payment, "paymentID=P1&status=success"), {
-      providerCode: "timeout",
-      retryable: true,
-    });
-    assert.equal(rows.get(payment.id)?.status, "pending");
+
+    await expect(
+      returning(payment, "paymentID=P1&status=success")
+    ).rejects.toThrow(
+      expect.objectContaining({
+        providerCode: "timeout",
+        retryable: true,
+      })
+    );
+    expect(rows.get(payment.id)?.status).toBe("pending");
   });
 
   it("a declined execute fails the payment and keeps bKash's message", async () => {
@@ -486,9 +530,10 @@ describe("payment-bkash: the browser return", () => {
     });
     await returning(payment, "paymentID=P1&status=success");
     const row = rows.get(payment.id);
-    assert.equal(row?.status, "failed");
-    assert.equal(row?.providerData?.declineCode, "2023");
-    assert.equal(row?.providerData?.declineMessage, "Insufficient Balance");
+
+    expect(row?.status).toBe("failed");
+    expect(row?.providerData?.declineCode).toBe("2023");
+    expect(row?.providerData?.declineMessage).toBe("Insufficient Balance");
   });
 
   it("an execute answering 2069 cancels the payment", async () => {
@@ -498,7 +543,8 @@ describe("payment-bkash: the browser return", () => {
       externalCode: "2069",
     });
     await returning(payment, "paymentID=P1&status=success");
-    assert.equal(rows.get(payment.id)?.status, "cancelled");
+
+    expect(rows.get(payment.id)?.status).toBe("cancelled");
   });
 
   it("reads a beta-shaped statusCode refusal, and statusCode 0000 as success", async () => {
@@ -508,75 +554,92 @@ describe("payment-bkash: the browser return", () => {
       statusMessage: "Insufficient Balance",
     });
     await returning(refused, "paymentID=P1&status=success");
-    assert.equal(rows.get(refused.id)?.status, "failed");
-    assert.equal(rows.get(refused.id)?.providerData?.declineCode, "2023");
+
+    expect(rows.get(refused.id)?.status).toBe("failed");
+    expect(rows.get(refused.id)?.providerData?.declineCode).toBe("2023");
 
     const paid = await created();
     routes[EXECUTE] = executed(paid, { statusCode: "0000" });
     await returning(paid, "paymentID=P1&status=success");
-    assert.equal(rows.get(paid.id)?.status, "successful");
+
+    expect(rows.get(paid.id)?.status).toBe("successful");
   });
 
   it("refuses an underpayment and leaves the payment pending", async () => {
     const payment = await created();
     routes[EXECUTE] = executed(payment, { amount: "4.99" });
-    await assert.rejects(returning(payment, "paymentID=P1&status=success"), {
-      code: "provider_error",
-      providerCode: "mismatch",
-    });
-    assert.equal(rows.get(payment.id)?.status, "pending");
+
+    await expect(
+      returning(payment, "paymentID=P1&status=success")
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "provider_error",
+        providerCode: "mismatch",
+      })
+    );
+    expect(rows.get(payment.id)?.status).toBe("pending");
   });
 
   it("refuses a query answer naming another invoice under merchantInvoice", async () => {
     const payment = await created();
     routes[EXECUTE] = () => ({ externalCode: "2117" });
     routes[QUERY] = queried(payment, { merchantInvoice: "someone-else" });
-    await assert.rejects(returning(payment, "paymentID=P1&status=success"), {
-      providerCode: "mismatch",
-    });
-    assert.equal(rows.get(payment.id)?.status, "pending");
+
+    await expect(
+      returning(payment, "paymentID=P1&status=success")
+    ).rejects.toThrow(
+      expect.objectContaining({
+        providerCode: "mismatch",
+      })
+    );
+    expect(rows.get(payment.id)?.status).toBe("pending");
   });
 
   it("a cancelled checkout leaves the payment cancelled, after a status re-read", async () => {
     const payment = await created();
     routes[QUERY] = queried(payment, { transactionStatus: "Initiated" });
     await returning(payment, "paymentID=P1&status=cancel");
-    assert.equal(rows.get(payment.id)?.status, "cancelled");
-    assert.deepEqual(
-      calls.map((c) => c.path),
-      [CREATE, QUERY]
-    );
+
+    expect(rows.get(payment.id)?.status).toBe("cancelled");
+    expect(calls.map((c) => c.path)).toStrictEqual([CREATE, QUERY]);
   });
 
   it("a cancel that bKash reports completed settles instead", async () => {
     const payment = await created();
     routes[QUERY] = queried(payment);
     await returning(payment, "paymentID=P1&status=cancel");
-    assert.equal(rows.get(payment.id)?.status, "successful");
+
+    expect(rows.get(payment.id)?.status).toBe("successful");
   });
 
   it("a failure return marks the payment failed", async () => {
     const payment = await created();
     routes[QUERY] = queried(payment, { transactionStatus: "Initiated" });
     await returning(payment, "paymentID=P1&status=failure");
-    assert.equal(rows.get(payment.id)?.status, "failed");
+
+    expect(rows.get(payment.id)?.status).toBe("failed");
   });
 
   it("refuses a return whose paymentID the payment was not created with", async () => {
     const payment = await created();
-    await assert.rejects(returning(payment, "paymentID=OTHER&status=cancel"), {
-      code: "callback_invalid",
-    });
-    assert.equal(rows.get(payment.id)?.status, "pending");
+
+    await expect(
+      returning(payment, "paymentID=OTHER&status=cancel")
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "callback_invalid",
+      })
+    );
+    expect(rows.get(payment.id)?.status).toBe("pending");
   });
 
   it("refuses a return whose signature differs from the create answer's", async () => {
     const payment = await created();
-    await assert.rejects(
-      returning(payment, "paymentID=P1&status=success&signature=FORGED"),
-      { code: "callback_invalid" }
-    );
-    assert.equal(rows.get(payment.id)?.status, "pending");
+
+    await expect(
+      returning(payment, "paymentID=P1&status=success&signature=FORGED")
+    ).rejects.toThrow(expect.objectContaining({ code: "callback_invalid" }));
+    expect(rows.get(payment.id)?.status).toBe("pending");
   });
 
   it("settles a row the beta API created, which keeps paymentID", async () => {
@@ -587,7 +650,8 @@ describe("payment-bkash: the browser return", () => {
     });
     routes[EXECUTE] = executed(payment);
     await returning(payment, "paymentID=P1&status=success");
-    assert.equal(rows.get(payment.id)?.status, "successful");
+
+    expect(rows.get(payment.id)?.status).toBe("successful");
   });
 });
 
@@ -608,9 +672,10 @@ describe("payment-bkash: the webhook", () => {
     const reply = await notify({
       Message: JSON.stringify({ paymentID: "P1" }),
     });
-    assert.deepEqual(reply, { kind: "event" });
-    assert.equal(rows.get(payment.id)?.status, "successful");
-    assert.deepEqual(calls.at(-1)?.body, { paymentId: "P1" });
+
+    expect(reply).toStrictEqual({ kind: "event" });
+    expect(rows.get(payment.id)?.status).toBe("successful");
+    expect(calls.at(-1)?.body).toStrictEqual({ paymentId: "P1" });
   });
 
   it("ignores a notification bKash does not recognise", async () => {
@@ -619,7 +684,8 @@ describe("payment-bkash: the webhook", () => {
       errorMessageEn: "Invalid Payment ID",
       externalCode: "2002",
     });
-    assert.deepEqual(await notify({ paymentId: "FORGED" }), {
+
+    await expect(notify({ paymentId: "FORGED" })).resolves.toStrictEqual({
       kind: "ignored",
     });
   });
@@ -629,8 +695,9 @@ describe("payment-bkash: the webhook", () => {
       SubscribeURL: "https://evil.example/confirm",
       Type: "SubscriptionConfirmation",
     });
-    assert.deepEqual(reply, { kind: "ignored" });
-    assert.equal(calls.length, 0);
+
+    expect(reply).toStrictEqual({ kind: "ignored" });
+    expect(calls).toHaveLength(0);
   });
 });
 
@@ -647,10 +714,13 @@ describe("payment-bkash: refunds", () => {
       amount: 10_000,
       note: "damaged",
     });
-    assert.equal(refund.providerRefundId, "R1");
+
+    expect(refund.providerRefundId).toBe("R1");
+
     const call = calls.at(-1);
-    assert.equal(call?.path, REFUND);
-    assert.deepEqual(call?.body, {
+
+    expect(call?.path).toBe(REFUND);
+    expect(call?.body).toStrictEqual({
       paymentId: "P1",
       reason: "damaged",
       refundAmount: "100.00",
@@ -666,11 +736,16 @@ describe("payment-bkash: refunds", () => {
         "The reversal amount cannot be greater than the original transaction amount",
       externalCode: "2026",
     });
-    await assert.rejects(client().refund(payment.id, { amount: 10_000 }), {
-      code: "declined",
-      providerCode: "2026",
-    });
-    assert.equal(rows.get(payment.id)?.refundedAmount, 0);
+
+    await expect(
+      client().refund(payment.id, { amount: 10_000 })
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "declined",
+        providerCode: "2026",
+      })
+    );
+    expect(rows.get(payment.id)?.refundedAmount).toBe(0);
   });
 
   it("refuses a refund more than 60 days after settlement, before any call", async () => {
@@ -680,11 +755,16 @@ describe("payment-bkash: refunds", () => {
       settledAt: new Date(Date.now() - 61 * 24 * 60 * 60 * 1000),
     });
     const before = calls.length;
-    await assert.rejects(client().refund(payment.id, { amount: 10_000 }), {
-      code: "invalid_request",
-      providerCode: "refund_window",
-    });
-    assert.equal(calls.length, before);
+
+    await expect(
+      client().refund(payment.id, { amount: 10_000 })
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "invalid_request",
+        providerCode: "refund_window",
+      })
+    );
+    expect(calls).toHaveLength(before);
   });
 
   it("refunds a row the beta API created", async () => {
@@ -695,7 +775,8 @@ describe("payment-bkash: refunds", () => {
       refundTrxId: "R1",
     });
     await client().refund(payment.id, { amount: 10_000 });
-    assert.equal(calls.at(-1)?.body.paymentId, "P1");
+
+    expect(calls.at(-1)?.body.paymentId).toBe("P1");
   });
 
   describe("a refund call with no answer", () => {
@@ -714,8 +795,9 @@ describe("payment-bkash: refunds", () => {
         ],
       });
       const { refund } = await client().refund(payment.id, { amount: 10_000 });
-      assert.equal(refund.providerRefundId, "R1");
-      assert.deepEqual(calls.at(-1)?.body, {
+
+      expect(refund.providerRefundId).toBe("R1");
+      expect(calls.at(-1)?.body).toStrictEqual({
         paymentId: "P1",
         trxId: "abc123",
       });
@@ -728,12 +810,17 @@ describe("payment-bkash: refunds", () => {
         originalTrxId: "abc123",
         refundTransactions: [],
       });
-      await assert.rejects(client().refund(payment.id, { amount: 10_000 }), {
-        code: "provider_error",
-        providerCode: "refund_not_found",
-        retryable: false,
-      });
-      assert.equal(rows.get(payment.id)?.refundedAmount, 0);
+
+      await expect(
+        client().refund(payment.id, { amount: 10_000 })
+      ).rejects.toThrow(
+        expect.objectContaining({
+          code: "provider_error",
+          providerCode: "refund_not_found",
+          retryable: false,
+        })
+      );
+      expect(rows.get(payment.id)?.refundedAmount).toBe(0);
     });
 
     it("counts an earlier refund and records the newest refundTrxId", async () => {
@@ -757,7 +844,8 @@ describe("payment-bkash: refunds", () => {
         ],
       });
       const { refund } = await client().refund(payment.id, { amount: 10_000 });
-      assert.equal(refund.providerRefundId, "R1");
+
+      expect(refund.providerRefundId).toBe("R1");
     });
 
     it("is refund_not_found when only the earlier refund shows", async () => {
@@ -773,11 +861,16 @@ describe("payment-bkash: refunds", () => {
           },
         ],
       });
-      await assert.rejects(client().refund(payment.id, { amount: 10_000 }), {
-        providerCode: "refund_not_found",
-        retryable: false,
-      });
-      assert.equal(rows.get(payment.id)?.refundedAmount, 5000);
+
+      await expect(
+        client().refund(payment.id, { amount: 10_000 })
+      ).rejects.toThrow(
+        expect.objectContaining({
+          providerCode: "refund_not_found",
+          retryable: false,
+        })
+      );
+      expect(rows.get(payment.id)?.refundedAmount).toBe(5000);
     });
 
     it("is unknown and not retryable when the sum fits neither case", async () => {
@@ -788,10 +881,15 @@ describe("payment-bkash: refunds", () => {
           { refundAmount: "50.00", refundTransactionStatus: "Completed" },
         ],
       });
-      await assert.rejects(client().refund(payment.id, { amount: 10_000 }), {
-        providerCode: "refund_unknown",
-        retryable: false,
-      });
+
+      await expect(
+        client().refund(payment.id, { amount: 10_000 })
+      ).rejects.toThrow(
+        expect.objectContaining({
+          providerCode: "refund_unknown",
+          retryable: false,
+        })
+      );
     });
   });
 });
@@ -813,39 +911,45 @@ describe("payment-bkash: the token job", () => {
   });
 
   it("registers a quarter-hour schedule for its own job", () => {
-    assert.deepEqual(bkashTokenSchedule(), {
+    expect(bkashTokenSchedule()).toStrictEqual({
       cron: "*/15 * * * *",
       job: BKASH_TOKEN_JOB,
       name: "payment.bkash.token.quarter-hour",
       payload: {},
     });
-    assert.equal(bkashTokenJob(deps).name, BKASH_TOKEN_JOB);
+    expect(bkashTokenJob(deps).name).toBe(BKASH_TOKEN_JOB);
   });
 
   it("does nothing while the token has more than 20 minutes left", async () => {
     stored(30 * 60_000);
-    assert.equal(await runBkashToken(fakeKv(), ENV, now), "none");
-    assert.equal(calls.length, 0);
+
+    await expect(runBkashToken(fakeKv(), ENV, now)).resolves.toBe("none");
+    expect(calls).toHaveLength(0);
   });
 
   it("refreshes inside the 20-minute window with the V2 body and headers", async () => {
     stored(10 * 60_000);
     routes[REFRESH] = granted;
-    assert.equal(await runBkashToken(fakeKv(), ENV, now), "refreshed");
+
+    await expect(runBkashToken(fakeKv(), ENV, now)).resolves.toBe("refreshed");
+
     const record = kvData.get("payment:bkash:token") as {
       idToken: string;
       expiresAt: number;
     };
-    assert.equal(record.idToken, "new");
-    assert.equal(record.expiresAt, now.getTime() + 3_600_000);
+
+    expect(record.idToken).toBe("new");
+    expect(record.expiresAt).toBe(now.getTime() + 3_600_000);
+
     const call = calls[0];
-    assert.deepEqual(call?.body, {
+
+    expect(call?.body).toStrictEqual({
       app_key: "key",
       app_secret: "secret",
       refresh_token: "ref",
     });
-    assert.equal(call?.headers.get("username"), "user");
-    assert.equal(call?.headers.get("password"), "pass");
+    expect(call?.headers.get("username")).toBe("user");
+    expect(call?.headers.get("password")).toBe("pass");
   });
 
   it("falls a refused refresh through to a grant", async () => {
@@ -855,7 +959,8 @@ describe("payment-bkash: the token job", () => {
       externalCode: "9999",
     });
     routes[GRANT] = granted;
-    assert.equal(await runBkashToken(fakeKv(), ENV, now), "granted");
+
+    await expect(runBkashToken(fakeKv(), ENV, now)).resolves.toBe("granted");
   });
 
   it("a refused grant dead-letters with bKash's code and message", async () => {
@@ -864,28 +969,34 @@ describe("payment-bkash: the token job", () => {
       errorMessageEn: "App key does not exist",
       externalCode: "9999",
     });
-    await assert.rejects(runBkashToken(fakeKv(), ENV, now), (error: Error) => {
-      assert.equal((error as { providerCode?: string }).providerCode, "9999");
-      assert.equal((error as { retryable?: boolean }).retryable, false);
-      assert.match(error.message, /App key does not exist$/);
-      return true;
-    });
+
+    await expect(runBkashToken(fakeKv(), ENV, now)).rejects.toThrow(
+      expect.toSatisfy((error: Error) => {
+        expect((error as { providerCode?: string }).providerCode).toBe("9999");
+        expect((error as { retryable?: boolean }).retryable).toBeFalsy();
+        expect(error.message).toMatch(/App key does not exist$/);
+
+        return true;
+      })
+    );
   });
 
   it("a grant answer with no id_token is a refusal", async () => {
     kvData.clear();
     routes[GRANT] = () => ({ token_type: "Bearer" });
-    await assert.rejects(runBkashToken(fakeKv(), ENV, now), {
-      providerCode: "no_token",
-    });
-    assert.equal(kvData.get("payment:bkash:token"), undefined);
+
+    await expect(runBkashToken(fakeKv(), ENV, now)).rejects.toThrow(
+      expect.objectContaining({
+        providerCode: "no_token",
+      })
+    );
+    expect(kvData.get("payment:bkash:token")).toBeUndefined();
   });
 
   it("skips when the provider is not configured", async () => {
-    assert.equal(
-      await runBkashToken(fakeKv(), { KV_PROVIDER: "memory" }, now),
-      "skipped"
-    );
+    await expect(
+      runBkashToken(fakeKv(), { KV_PROVIDER: "memory" }, now)
+    ).resolves.toBe("skipped");
   });
 
   it("the registered job reads env through the provider env port", async () => {
@@ -893,10 +1004,10 @@ describe("payment-bkash: the token job", () => {
     routes[GRANT] = granted;
     setPaymentProviderEnv(ENV);
     await bkashTokenJob(deps).run({}, {});
-    assert.equal(
-      (kvData.get("payment:bkash:token") as { idToken: string }).idToken,
-      "new"
-    );
+
+    expect(
+      (kvData.get("payment:bkash:token") as { idToken: string }).idToken
+    ).toBe("new");
   });
 
   it("a cold start grants once and a concurrent one is told to retry", async () => {
@@ -904,12 +1015,17 @@ describe("payment-bkash: the token job", () => {
     routes[GRANT] = granted;
     routes[CREATE] = createAnswer;
     kvData.set("payment:bkash:token:granting", Date.now());
-    await assert.rejects(client().create(order), {
-      providerCode: "token_pending",
-      retryable: true,
-    });
+
+    await expect(client().create(order)).rejects.toThrow(
+      expect.objectContaining({
+        providerCode: "token_pending",
+        retryable: true,
+      })
+    );
+
     kvData.delete("payment:bkash:token:granting");
     await client().create(order);
-    assert.equal(calls.filter((c) => c.path === GRANT).length, 1);
+
+    expect(calls.filter((c) => c.path === GRANT)).toHaveLength(1);
   });
 });

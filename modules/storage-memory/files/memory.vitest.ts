@@ -1,14 +1,10 @@
-// Tests for the local provider. It is the one provider that can be exercised end to
-// end in this repo: no account, no binding, no network. This file is NOT in the
-// descriptor's `files[]`, so `saasaloy add storage-memory` never copies it into a
-// project. Run it with `pnpm test:modules`.
+// Tests for the local provider.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { defineStorage } from "../../storage/files/src/define.ts";
-import { StorageError } from "../../storage/files/src/provider.ts";
-import type { StorageEnv } from "../../storage/files/src/provider.ts";
-import { memory } from "./memory.ts";
+import { describe, expect, it } from "vitest";
+import { defineStorage } from "../define";
+import { StorageError } from "../provider";
+import type { StorageEnv } from "../provider";
+import { memory } from "./memory";
 
 const KEY = "t/t1/uploads/i1/notes.txt";
 
@@ -23,7 +19,7 @@ function client() {
 
 describe("memory provider", () => {
   it("names itself `memory`, the value STORAGE_PROVIDER must hold", () => {
-    assert.equal(memory().name, "memory");
+    expect(memory().name).toBe("memory");
   });
 
   it("puts, heads, gets, lists and deletes, with no network", async () => {
@@ -32,26 +28,28 @@ describe("memory provider", () => {
     const written = await files.put(KEY, "hello", {
       contentType: "text/plain",
     });
-    assert.equal(written.key, KEY);
-    assert.equal(written.size, 5);
+
+    expect(written.key).toBe(KEY);
+    expect(written.size).toBe(5);
 
     const head = await files.head(KEY);
-    assert.equal(head?.size, 5);
-    assert.equal(head?.contentType, "text/plain");
+
+    expect(head?.size).toBe(5);
+    expect(head?.contentType).toBe("text/plain");
 
     const object = await files.get(KEY);
-    assert.equal(await object?.text(), "hello");
+
+    await expect(object?.text()).resolves.toBe("hello");
 
     const listed = await files.list({ prefix: "t/t1/" });
-    assert.deepEqual(
-      listed.objects.map((entry) => entry.key),
-      [KEY]
-    );
-    assert.equal(listed.truncated, false);
+
+    expect(listed.objects.map((entry) => entry.key)).toStrictEqual([KEY]);
+    expect(listed.truncated).toBeFalsy();
 
     await files.delete(KEY);
-    assert.equal(await files.head(KEY), null);
-    assert.equal(await files.get(KEY), null);
+
+    await expect(files.head(KEY)).resolves.toBeNull();
+    await expect(files.get(KEY)).resolves.toBeNull();
   });
 
   it("reads every body shape the contract admits", async () => {
@@ -68,15 +66,17 @@ describe("memory provider", () => {
       const key = `t/t1/uploads/${name}/a.txt`;
       await files.put(key, body);
       const object = await files.get(key);
-      assert.equal(await object?.text(), "abc", name);
+
+      await expect(object?.text()).resolves.toBe("abc");
     }
   });
 
   it("serves the same object body twice", async () => {
     const files = client();
     await files.put(KEY, "hello");
-    assert.equal(await (await files.get(KEY))?.text(), "hello");
-    assert.equal(await (await files.get(KEY))?.text(), "hello");
+
+    await expect((await files.get(KEY))?.text()).resolves.toBe("hello");
+    await expect((await files.get(KEY))?.text()).resolves.toBe("hello");
   });
 
   it("pages a list and takes its own cursor back", async () => {
@@ -86,17 +86,19 @@ describe("memory provider", () => {
     }
 
     const first = await files.list({ limit: 2, prefix: "t/t1/" });
-    assert.equal(first.objects.length, 2);
-    assert.equal(first.truncated, true);
+
+    expect(first.objects).toHaveLength(2);
+    expect(first.truncated).toBeTruthy();
 
     const second = await files.list({
       cursor: first.cursor,
       limit: 2,
       prefix: "t/t1/",
     });
-    assert.equal(second.objects.length, 1);
-    assert.equal(second.truncated, false);
-    assert.equal(second.objects[0]?.key, "t/t1/uploads/i3/a.txt");
+
+    expect(second.objects).toHaveLength(1);
+    expect(second.truncated).toBeFalsy();
+    expect(second.objects[0]?.key).toBe("t/t1/uploads/i3/a.txt");
   });
 
   it("keeps one tenant's prefix out of another's list", async () => {
@@ -105,27 +107,29 @@ describe("memory provider", () => {
     await files.put("t/t2/uploads/i1/a.txt", "two");
 
     const listed = await files.list({ prefix: "t/t1/" });
-    assert.deepEqual(
-      listed.objects.map((entry) => entry.key),
-      ["t/t1/uploads/i1/a.txt"]
-    );
+
+    expect(listed.objects.map((entry) => entry.key)).toStrictEqual([
+      "t/t1/uploads/i1/a.txt",
+    ]);
   });
 
   it("deletes an absent key without complaining", async () => {
-    await assert.doesNotReject(() => client().delete(KEY));
+    await expect(client().delete(KEY)).resolves.toBeUndefined();
   });
 
   it("falls back to the proxy target, because it signs nothing", async () => {
     const provider = memory();
-    assert.equal(provider.presignPut, undefined);
-    assert.equal(provider.presignGet, undefined);
+
+    expect(provider.presignPut).toBeUndefined();
+    expect(provider.presignGet).toBeUndefined();
 
     const target = await client().createUploadUrl(KEY, {
       contentType: "text/plain",
     });
-    assert.equal(target.direct, false);
-    assert.equal(target.method, "PUT");
-    assert.match(target.url, /^\/storage\/objects\?token=/);
+
+    expect(target.direct).toBeFalsy();
+    expect(target.method).toBe("PUT");
+    expect(target.url).toMatch(/^\/storage\/objects\?token=/);
   });
 });
 
@@ -140,17 +144,17 @@ describe("memory multipart", () => {
     for (const [index, chunk] of ["one,", "two,", "three"].entries()) {
       parts.push(await files.uploadPart(upload, index + 1, chunk));
     }
-    assert.deepEqual(
-      parts.map((part) => part.partNumber),
-      [1, 2, 3]
-    );
+
+    expect(parts.map((part) => part.partNumber)).toStrictEqual([1, 2, 3]);
 
     const completed = await files.completeMultipart(upload, parts);
-    assert.equal(completed.size, "one,two,three".length);
+
+    expect(completed.size).toBe("one,two,three".length);
 
     const object = await files.get(KEY);
-    assert.equal(await object?.text(), "one,two,three");
-    assert.equal(object?.contentType, "text/csv");
+
+    await expect(object?.text()).resolves.toBe("one,two,three");
+    expect(object?.contentType).toBe("text/csv");
   });
 
   it("assembles in the order the caller lists, not the order parts arrived", async () => {
@@ -161,14 +165,18 @@ describe("memory multipart", () => {
     const first = await files.uploadPart(upload, 1, "first-");
 
     await files.completeMultipart(upload, [first, second]);
-    assert.equal(await (await files.get(KEY))?.text(), "first-second");
+
+    await expect((await files.get(KEY))?.text()).resolves.toBe("first-second");
   });
 
   it("refuses to complete an upload it never started", async () => {
-    await assert.rejects(
-      () => client().completeMultipart({ key: KEY, uploadId: "nope" }, []),
-      (error: unknown) =>
-        error instanceof StorageError && error.code === "not_found"
+    await expect(() =>
+      client().completeMultipart({ key: KEY, uploadId: "nope" }, [])
+    ).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof StorageError && error.code === "not_found"
+      )
     );
   });
 
@@ -178,21 +186,24 @@ describe("memory multipart", () => {
     await files.uploadPart(upload, 1, "one");
     await files.abortMultipart(upload);
 
-    await assert.rejects(
-      () => files.completeMultipart(upload, []),
-      (error: unknown) =>
-        error instanceof StorageError && error.code === "not_found"
+    await expect(() => files.completeMultipart(upload, [])).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof StorageError && error.code === "not_found"
+      )
     );
-    assert.equal(await files.head(KEY), null);
+    await expect(files.head(KEY)).resolves.toBeNull();
   });
 
   it("refuses a part number below 1", async () => {
     const files = client();
     const upload = await files.createMultipartUpload(KEY);
-    await assert.rejects(
-      () => files.uploadPart(upload, 0, "one"),
-      (error: unknown) =>
-        error instanceof StorageError && error.code === "provider_error"
+
+    await expect(() => files.uploadPart(upload, 0, "one")).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof StorageError && error.code === "provider_error"
+      )
     );
   });
 });

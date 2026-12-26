@@ -1,16 +1,14 @@
-// Tests for the `db:seed` guard in ./seed.ts. Repo-only, like ./branch-name.test.ts: the
-// descriptor does not ship it. Run them with `pnpm test:modules`.
+// Tests for the `db:seed` guard in ./seed.ts.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import type { Context } from "./context.ts";
+import { describe, expect, it } from "vitest";
+import type { Context } from "./context";
 import {
   assertSeedServer,
   assertSeedTarget,
   assertTestTarget,
   refuseProduction,
   seedUrl,
-} from "./seed.ts";
+} from "./seed";
 
 function context(databaseUrl?: string): Context {
   const values = new Map<string, string>();
@@ -29,91 +27,83 @@ function context(databaseUrl?: string): Context {
 
 const LOCAL = "postgres://postgres:postgres@127.0.0.1:5432";
 
-describe("refuseProduction", () => {
+describe(refuseProduction, () => {
   it("refuses NODE_ENV=production", () => {
-    assert.throws(
-      () => refuseProduction({ NODE_ENV: "production" }),
+    expect(() => refuseProduction({ NODE_ENV: "production" })).toThrow(
       /production/
     );
   });
 
   it("lets every other NODE_ENV through", () => {
-    refuseProduction({});
-    refuseProduction({ NODE_ENV: "development" });
+    expect(() => refuseProduction({})).not.toThrow();
+    expect(() => refuseProduction({ NODE_ENV: "development" })).not.toThrow();
   });
 });
 
-describe("seedUrl", () => {
+describe(seedUrl, () => {
   it("prefers DATABASE_URL from the environment", () => {
-    assert.equal(
+    expect(
       seedUrl(context(`${LOCAL}/app_dev`), {
         DATABASE_URL: `${LOCAL}/app_dev_x`,
-      }),
-      `${LOCAL}/app_dev_x`
-    );
+      })
+    ).toBe(`${LOCAL}/app_dev_x`);
   });
 
   it("falls back to apps/api/.env", () => {
-    assert.equal(seedUrl(context(`${LOCAL}/app_dev`), {}), `${LOCAL}/app_dev`);
+    expect(seedUrl(context(`${LOCAL}/app_dev`), {})).toBe(`${LOCAL}/app_dev`);
   });
 
   it("asks for db:setup when neither has one", () => {
-    assert.throws(() => seedUrl(context(), {}), /pnpm db:setup/);
+    expect(() => seedUrl(context(), {})).toThrow(/pnpm db:setup/);
   });
 });
 
-describe("assertSeedTarget", () => {
+describe(assertSeedTarget, () => {
   it("accepts the plain database and a branch one, and names it", () => {
-    assert.equal(assertSeedTarget("app_dev", `${LOCAL}/app_dev`), "app_dev");
-    assert.equal(
-      assertSeedTarget("app_dev", `${LOCAL}/app_dev_issue_207_abc123`),
-      "app_dev_issue_207_abc123"
-    );
+    expect(assertSeedTarget("app_dev", `${LOCAL}/app_dev`)).toBe("app_dev");
+    expect(
+      assertSeedTarget("app_dev", `${LOCAL}/app_dev_issue_207_abc123`)
+    ).toBe("app_dev_issue_207_abc123");
   });
 
   it("refuses postgres, the maintenance database", () => {
-    assert.throws(
-      () => assertSeedTarget("app_dev", `${LOCAL}/postgres`),
+    expect(() => assertSeedTarget("app_dev", `${LOCAL}/postgres`)).toThrow(
       /Refusing to seed "postgres"/
     );
   });
 
   it("refuses another project's database", () => {
-    assert.throws(
-      () => assertSeedTarget("app_dev", `${LOCAL}/shop_dev`),
+    expect(() => assertSeedTarget("app_dev", `${LOCAL}/shop_dev`)).toThrow(
       /Refusing to seed/
     );
   });
 
   it("refuses a string that is not a URL", () => {
-    assert.throws(() => assertSeedTarget("app_dev", "app_dev"), /not a URL/);
+    expect(() => assertSeedTarget("app_dev", "app_dev")).toThrow(/not a URL/);
   });
 });
 
-describe("assertTestTarget", () => {
+describe(assertTestTarget, () => {
   it("accepts the checkout's test database, and names it", () => {
-    assert.equal(
-      assertTestTarget(context(), `${LOCAL}/app_dev_test`),
+    expect(assertTestTarget(context(), `${LOCAL}/app_dev_test`)).toBe(
       "app_dev_test"
     );
   });
 
   it("follows the branch: a branch checkout gets its own test database", () => {
     const branch = { ...context(), database: "app_dev_issue_207_abc123" };
-    assert.equal(
-      assertTestTarget(branch, `${LOCAL}/app_dev_issue_207_abc123_test`),
-      "app_dev_issue_207_abc123_test"
-    );
-    assert.throws(
-      () => assertTestTarget(branch, `${LOCAL}/app_dev_test`),
+
+    expect(
+      assertTestTarget(branch, `${LOCAL}/app_dev_issue_207_abc123_test`)
+    ).toBe("app_dev_issue_207_abc123_test");
+    expect(() => assertTestTarget(branch, `${LOCAL}/app_dev_test`)).toThrow(
       /only app_dev_issue_207_abc123_test/
     );
   });
 
   it("refuses the development database and a branch one", () => {
     for (const database of ["app_dev", "app_dev_issue_207_abc123"]) {
-      assert.throws(
-        () => assertTestTarget(context(), `${LOCAL}/${database}`),
+      expect(() => assertTestTarget(context(), `${LOCAL}/${database}`)).toThrow(
         new RegExp(`Refusing to use "${database}" as the test database`)
       );
     }
@@ -121,22 +111,20 @@ describe("assertTestTarget", () => {
 
   it("refuses postgres and another project's test database", () => {
     for (const database of ["postgres", "shop_dev_test"]) {
-      assert.throws(
-        () => assertTestTarget(context(), `${LOCAL}/${database}`),
+      expect(() => assertTestTarget(context(), `${LOCAL}/${database}`)).toThrow(
         /only app_dev_test/
       );
     }
   });
 
   it("refuses a string that is not a URL", () => {
-    assert.throws(
-      () => assertTestTarget(context(), "app_dev_test"),
+    expect(() => assertTestTarget(context(), "app_dev_test")).toThrow(
       /not a URL/
     );
   });
 });
 
-describe("assertSeedServer", () => {
+describe(assertSeedServer, () => {
   const REMOTE = "postgres://app:secret@db.example.com:5432";
 
   it("lets the URL from apps/api/.env through", () => {
@@ -150,29 +138,26 @@ describe("assertSeedServer", () => {
   });
 
   it("refuses a shell DATABASE_URL on another server, and names both hosts", () => {
-    assert.throws(
-      () =>
-        assertSeedServer(context(`${LOCAL}/app_dev`), {
-          DATABASE_URL: `${REMOTE}/app_dev`,
-        }),
-      /db\.example\.com:5432.*127\.0\.0\.1:5432/
-    );
+    expect(() =>
+      assertSeedServer(context(`${LOCAL}/app_dev`), {
+        DATABASE_URL: `${REMOTE}/app_dev`,
+      })
+    ).toThrow(/db\.example\.com:5432.*127\.0\.0\.1:5432/);
   });
 
   it("refuses a shell DATABASE_URL when apps/api/.env has none", () => {
-    assert.throws(
-      () => assertSeedServer(context(), { DATABASE_URL: `${LOCAL}/app_dev` }),
-      /Run pnpm db:setup first/
-    );
+    expect(() =>
+      assertSeedServer(context(), { DATABASE_URL: `${LOCAL}/app_dev` })
+    ).toThrow(/Run pnpm db:setup first/);
   });
 
   it("never prints the password", () => {
-    assert.throws(
-      () =>
-        assertSeedServer(context(`${LOCAL}/app_dev`), {
-          DATABASE_URL: `${REMOTE}/app_dev`,
-        }),
-      (error: Error) => !error.message.includes("secret")
+    expect(() =>
+      assertSeedServer(context(`${LOCAL}/app_dev`), {
+        DATABASE_URL: `${REMOTE}/app_dev`,
+      })
+    ).toThrow(
+      expect.toSatisfy((error: Error) => !error.message.includes("secret"))
     );
   });
 });

@@ -52,7 +52,7 @@ SUBSCRIPTION_PROVIDER=stripe  uses subscription-stripe
 
 ## Files and workspaces it writes
 
-- Workspace `packages/subscription`, 17 files.
+- Workspace `packages/subscription`, 22 files.
   - Alias `@subscription` points at `packages/subscription/src`.
 Files:
 - `@api/routes/subscription.ts`
@@ -65,6 +65,7 @@ Files:
 - `@email/templates/trial-ending.ts`
 - `@email/templates/payment-failed.ts`
 - `@email/templates/account-locked.ts`
+- `@email/subscription-templates.test.ts`
 - `@db/schema/subscription.ts`
 - `@db/seed/slices/subscriptions.ts`
 - `@db/seed/slices/subscription-events.ts`

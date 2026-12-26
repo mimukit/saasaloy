@@ -1,11 +1,7 @@
-// Repo-only: the descriptor does not ship this file. `scripts/provider-env-keys.test.ts` checks
-// when each key is required; a descriptor states no value format, so that check stays here.
-
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import { createEnv, EnvValidationError } from "@repo/env";
-import { aiPreset } from "../../ai/files/src/env-preset.ts";
-import { gatewayEnvPreset } from "./env.ts";
+import { aiPreset } from "../env-preset";
+import { gatewayEnvPreset } from "./gateway";
 
 const env = createEnv({ extends: [aiPreset, gatewayEnvPreset] });
 
@@ -21,7 +17,8 @@ function failures(source: Record<string, string>): string[] {
   try {
     env(source);
   } catch (error) {
-    assert.ok(error instanceof EnvValidationError);
+    expect.assert(error instanceof EnvValidationError);
+
     return error.issues
       .map((issue) => `${issue.key} (${issue.module})`)
       .toSorted();
@@ -31,13 +28,12 @@ function failures(source: Record<string, string>): string[] {
 
 describe("AI_GATEWAY_HEADERS format", () => {
   it("accepts AI_GATEWAY_HEADERS as a JSON object of strings", () => {
-    assert.deepEqual(
+    expect(
       failures({
         ...FILLED,
         AI_GATEWAY_HEADERS: '{"cf-aig-gateway-id":"main"}',
-      }),
-      []
-    );
+      })
+    ).toStrictEqual([]);
   });
 
   it("refuses AI_GATEWAY_HEADERS that is not a JSON object of strings", () => {
@@ -48,11 +44,10 @@ describe("AI_GATEWAY_HEADERS format", () => {
       "not json",
       '"main"',
     ]) {
-      assert.deepEqual(
+      expect(
         failures({ ...FILLED, AI_GATEWAY_HEADERS: headers }),
-        ["AI_GATEWAY_HEADERS (ai-gateway)"],
         headers
-      );
+      ).toStrictEqual(["AI_GATEWAY_HEADERS (ai-gateway)"]);
     }
   });
 });

@@ -1,11 +1,6 @@
-// Tests for ./registry.ts. This file is NOT in the descriptor's `files` list, so
-// `add command` never copies it into a user's project; it exists for this repo only.
-//
-// It runs on `node:test` under `pnpm test:modules`. The import carries the explicit `.ts`
-// extension because Node's type stripping resolves the real file.
+// Tests for ./registry.ts.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import type {
   Command,
   CommandGroup,
@@ -25,7 +20,7 @@ import {
   quickActionCommands,
   resolveBindings,
   shortcutSections,
-} from "./registry.ts";
+} from "./registry";
 
 function command(
   id: `${string}.${string}`,
@@ -55,35 +50,33 @@ const devOptions = () => ({
   warned: new Set<string>(),
 });
 
-describe("parseShortcut", () => {
+describe(parseShortcut, () => {
   it("reads one chord with the Mod modifier", () => {
-    assert.deepEqual(parseShortcut("Mod+K"), [
+    expect(parseShortcut("Mod+K")).toStrictEqual([
       { key: "K", mod: true, ctrl: false, alt: false, shift: false },
     ]);
   });
 
   it("reads a space-separated sequence as its steps", () => {
     const steps = parseShortcut("G U");
-    assert.equal(steps.length, 2);
-    assert.deepEqual(
-      steps.map((step) => step.key),
-      ["G", "U"]
-    );
+
+    expect(steps).toHaveLength(2);
+    expect(steps.map((step) => step.key)).toStrictEqual(["G", "U"]);
   });
 
   it("keeps a typed character and names a named key canonically", () => {
-    assert.equal(parseShortcut("?")[0]?.key, "?");
-    assert.equal(parseShortcut("esc")[0]?.key, "Escape");
-    assert.equal(parseShortcut("Mod+Backspace")[0]?.key, "Backspace");
+    expect(parseShortcut("?")[0]?.key).toBe("?");
+    expect(parseShortcut("esc")[0]?.key).toBe("Escape");
+    expect(parseShortcut("Mod+Backspace")[0]?.key).toBe("Backspace");
   });
 
   it("throws on an empty shortcut and on an unknown modifier", () => {
-    assert.throws(() => parseShortcut("  "), /cannot be empty/);
-    assert.throws(() => parseShortcut("Hyper+K"), /unknown modifier "Hyper"/);
+    expect(() => parseShortcut("  ")).toThrow(/cannot be empty/);
+    expect(() => parseShortcut("Hyper+K")).toThrow(/unknown modifier "Hyper"/);
   });
 });
 
-describe("findConflicts", () => {
+describe(findConflicts, () => {
   it("finds two commands on the same chord and names both ids", () => {
     const resolved = mergeRegistrations([
       registration("a", "global", [
@@ -94,10 +87,10 @@ describe("findConflicts", () => {
       ]),
     ]);
     const conflicts = findConflicts(resolved);
-    assert.equal(conflicts.length, 1);
-    assert.equal(conflicts[0]?.kind, "same-chord");
-    assert.throws(
-      () => resolveBindings(resolved, devOptions()),
+
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]?.kind).toBe("same-chord");
+    expect(() => resolveBindings(resolved, devOptions())).toThrow(
       /"shell\.toggle-sidebar".*"admin\.bold"/
     );
   });
@@ -110,8 +103,9 @@ describe("findConflicts", () => {
       ]),
     ]);
     const conflicts = findConflicts(resolved);
-    assert.equal(conflicts.length, 1);
-    assert.equal(conflicts[0]?.kind, "sequence-prefix");
+
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]?.kind).toBe("sequence-prefix");
   });
 
   it("counts Ctrl as Mod, since Mod is Control on Windows and Linux", () => {
@@ -123,8 +117,9 @@ describe("findConflicts", () => {
       ]),
     ]);
     const conflicts = findConflicts(resolved);
-    assert.equal(conflicts.length, 1);
-    assert.equal(conflicts[0]?.second.command.id, "admin.bold");
+
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]?.second.command.id).toBe("admin.bold");
   });
 
   it("lets two sequences share a first step when neither is a prefix", () => {
@@ -134,7 +129,8 @@ describe("findConflicts", () => {
         command("admin.go-to-users", "navigation", { shortcut: "G U" }),
       ]),
     ]);
-    assert.deepEqual(findConflicts(resolved), []);
+
+    expect(findConflicts(resolved)).toStrictEqual([]);
   });
 
   it("finds a conflict across scopes, since every mounted scope overlaps", () => {
@@ -146,7 +142,8 @@ describe("findConflicts", () => {
         command("shell.table-clear-highlight", "page", { shortcut: "Esc" }),
       ]),
     ]);
-    assert.equal(findConflicts(resolved).length, 1);
+
+    expect(findConflicts(resolved)).toHaveLength(1);
   });
 
   it("counts a command whose `when` is false, since it still owns its key", () => {
@@ -156,7 +153,8 @@ describe("findConflicts", () => {
         command("admin.two", "actions", { shortcut: "C", when: () => false }),
       ]),
     ]);
-    assert.equal(findConflicts(resolved).length, 1);
+
+    expect(findConflicts(resolved)).toHaveLength(1);
   });
 
   it("in production warns once and keeps the first binding", () => {
@@ -176,16 +174,16 @@ describe("findConflicts", () => {
     };
     const kept = resolveBindings(resolved, options);
     resolveBindings(resolved, options);
-    assert.deepEqual(
-      kept.map((entry) => entry.command.id),
-      ["admin.first"]
-    );
-    assert.equal(messages.length, 1);
-    assert.match(messages[0] ?? "", /"admin\.first".*"admin\.second"/);
+
+    expect(kept.map((entry) => entry.command.id)).toStrictEqual([
+      "admin.first",
+    ]);
+    expect(messages).toHaveLength(1);
+    expect(messages[0] ?? "").toMatch(/"admin\.first".*"admin\.second"/);
   });
 });
 
-describe("paletteGroups", () => {
+describe(paletteGroups, () => {
   const registrations = [
     registration("app", "global", [
       command("admin.theme-dark", "preferences"),
@@ -205,19 +203,22 @@ describe("paletteGroups", () => {
 
   it("orders the groups page, navigation, actions, preferences", () => {
     const groups = paletteGroups(mergeRegistrations(registrations));
-    assert.deepEqual(
-      groups.map((group) => group.label),
-      ["Users", "Navigation", "Actions", "Preferences"]
-    );
+
+    expect(groups.map((group) => group.label)).toStrictEqual([
+      "Users",
+      "Navigation",
+      "Actions",
+      "Preferences",
+    ]);
   });
 
   it("labels the page group by its registration", () => {
     const [first] = paletteGroups(mergeRegistrations(registrations));
-    assert.equal(first?.label, "Users");
-    assert.deepEqual(
-      first?.items.map((entry) => entry.command.id),
-      ["admin.show-admins"]
-    );
+
+    expect(first?.label).toBe("Users");
+    expect(first?.items.map((entry) => entry.command.id)).toStrictEqual([
+      "admin.show-admins",
+    ]);
   });
 
   it("leaves the data-table scope out of the palette but lists it in the sheet", () => {
@@ -225,12 +226,15 @@ describe("paletteGroups", () => {
     const ids = paletteGroups(resolved).flatMap((group) =>
       group.items.map((entry) => entry.command.id)
     );
-    assert.equal(ids.includes("shell.table-next-row"), false);
+
+    expect(ids.includes("shell.table-next-row")).toBeFalsy();
+
     const sections = shortcutSections(resolved);
-    assert.deepEqual(
-      sections.map((section) => section.label),
-      ["Navigation", "Data table"]
-    );
+
+    expect(sections.map((section) => section.label)).toStrictEqual([
+      "Navigation",
+      "Data table",
+    ]);
   });
 
   it("hides a command while its `when` is false, and shows it again after", () => {
@@ -247,9 +251,12 @@ describe("paletteGroups", () => {
         "Users"
       ),
     ]);
-    assert.deepEqual(paletteGroups(resolved), []);
+
+    expect(paletteGroups(resolved)).toStrictEqual([]);
+
     selected = true;
-    assert.equal(paletteGroups(resolved)[0]?.items.length, 1);
+
+    expect(paletteGroups(resolved)[0]?.items.length).toBe(1);
   });
 
   it("leaves out a hidden id and an empty group", () => {
@@ -258,10 +265,10 @@ describe("paletteGroups", () => {
         command("command.open-palette", "actions", { shortcut: "Mod+K" }),
       ]),
     ]);
-    assert.deepEqual(
-      paletteGroups(resolved, new Set(["command.open-palette"])),
-      []
-    );
+
+    expect(
+      paletteGroups(resolved, new Set(["command.open-palette"]))
+    ).toStrictEqual([]);
   });
 });
 
@@ -288,20 +295,24 @@ describe("palette row order", () => {
       resolved,
       new Set(["command.open-palette"])
     ).find((group) => group.key === "actions");
-    assert.deepEqual(
-      actions?.items.map((entry) => entry.command.id),
-      ["shell.toggle-sidebar", "command.show-shortcuts", "admin.sign-out"]
-    );
+
+    expect(actions?.items.map((entry) => entry.command.id)).toStrictEqual([
+      "shell.toggle-sidebar",
+      "command.show-shortcuts",
+      "admin.sign-out",
+    ]);
   });
 
   it("keeps declaration order in the sheet's General section", () => {
     const general = shortcutSections(resolved).find(
       (section) => section.key === "general"
     );
-    assert.deepEqual(
-      general?.items.map((entry) => entry.command.id),
-      ["command.open-palette", "command.show-shortcuts", "shell.toggle-sidebar"]
-    );
+
+    expect(general?.items.map((entry) => entry.command.id)).toStrictEqual([
+      "command.open-palette",
+      "command.show-shortcuts",
+      "shell.toggle-sidebar",
+    ]);
   });
 
   it("keeps declaration order among one owner's rows", () => {
@@ -313,14 +324,15 @@ describe("palette row order", () => {
         ]),
       ])
     )[0];
-    assert.deepEqual(
-      navigation?.items.map((entry) => entry.command.id),
-      ["admin.go-to-overview", "admin.go-to-users"]
-    );
+
+    expect(navigation?.items.map((entry) => entry.command.id)).toStrictEqual([
+      "admin.go-to-overview",
+      "admin.go-to-users",
+    ]);
   });
 });
 
-describe("pageExample", () => {
+describe(pageExample, () => {
   const navigation = (titles: string[]) =>
     paletteGroups(
       mergeRegistrations([
@@ -335,22 +347,21 @@ describe("pageExample", () => {
     );
 
   it("names the second Navigation row, past the root page", () => {
-    assert.equal(
-      pageExample(navigation(["Go to Dashboard", "Go to Users"])),
+    expect(pageExample(navigation(["Go to Dashboard", "Go to Users"]))).toBe(
       "users"
     );
   });
 
   it("names the only Navigation row when there is one", () => {
-    assert.equal(pageExample(navigation(["Go to Home"])), "home");
+    expect(pageExample(navigation(["Go to Home"]))).toBe("home");
   });
 
   it("names no page when there is no Navigation row", () => {
-    assert.equal(pageExample([]), undefined);
+    expect(pageExample([])).toBeUndefined();
   });
 });
 
-describe("mergeRegistrations", () => {
+describe(mergeRegistrations, () => {
   const repeated = () => [
     registration("a", "global", [command("admin.one", "actions")]),
     registration("b", "global", [
@@ -360,8 +371,7 @@ describe("mergeRegistrations", () => {
   ];
 
   it("throws on a repeated id in development, naming the id", () => {
-    assert.throws(
-      () => mergeRegistrations(repeated(), devOptions()),
+    expect(() => mergeRegistrations(repeated(), devOptions())).toThrow(
       /"admin\.one" is declared twice/
     );
   });
@@ -377,12 +387,12 @@ describe("mergeRegistrations", () => {
     };
     mergeRegistrations(repeated(), options);
     const resolved = mergeRegistrations(repeated(), options);
-    assert.deepEqual(
-      resolved.map((entry) => `${entry.command.id}:${entry.command.group}`),
-      ["admin.one:actions", "admin.two:actions"]
-    );
-    assert.equal(messages.length, 1);
-    assert.match(messages[0] ?? "", /"admin\.one"/);
+
+    expect(
+      resolved.map((entry) => `${entry.command.id}:${entry.command.group}`)
+    ).toStrictEqual(["admin.one:actions", "admin.two:actions"]);
+    expect(messages).toHaveLength(1);
+    expect(messages[0] ?? "").toMatch(/"admin\.one"/);
   });
 
   it("keeps the first command of a repeated id", () => {
@@ -393,14 +403,14 @@ describe("mergeRegistrations", () => {
         command("admin.two", "actions"),
       ]),
     ]);
-    assert.deepEqual(
-      resolved.map((entry) => `${entry.command.id}:${entry.command.group}`),
-      ["admin.one:actions", "admin.two:actions"]
-    );
+
+    expect(
+      resolved.map((entry) => `${entry.command.id}:${entry.command.group}`)
+    ).toStrictEqual(["admin.one:actions", "admin.two:actions"]);
   });
 });
 
-describe("placeRegistration", () => {
+describe(placeRegistration, () => {
   it("replaces a held id in its place and appends a new one", () => {
     const first = registration("a", "global", []);
     const second = registration("b", "route", []);
@@ -408,7 +418,8 @@ describe("placeRegistration", () => {
       command("admin.one", "actions"),
     ]);
     const list = placeRegistration(placeRegistration([], first), second);
-    assert.deepEqual(placeRegistration(list, again), [again, second]);
+
+    expect(placeRegistration(list, again)).toStrictEqual([again, second]);
   });
 
   it("leaves a replaced entry alone when its old unregister runs", () => {
@@ -417,23 +428,25 @@ describe("placeRegistration", () => {
       command("admin.one", "actions"),
     ]);
     const list = placeRegistration([first], again);
-    assert.deepEqual(dropRegistration(list, first), [again]);
-    assert.deepEqual(dropRegistration(list, again), []);
+
+    expect(dropRegistration(list, first)).toStrictEqual([again]);
+    expect(dropRegistration(list, again)).toStrictEqual([]);
   });
 });
 
-describe("chordKeycaps", () => {
+describe(chordKeycaps, () => {
   it("draws Mod as ⌘ on macOS and Ctrl elsewhere", () => {
     const [chord] = parseShortcut("Mod+K");
-    assert.ok(chord);
-    assert.deepEqual(chordKeycaps(chord, "mac"), ["⌘", "K"]);
-    assert.deepEqual(chordKeycaps(chord, "windows"), ["Ctrl", "K"]);
+
+    expect.assert(chord);
+    expect(chordKeycaps(chord, "mac")).toStrictEqual(["⌘", "K"]);
+    expect(chordKeycaps(chord, "windows")).toStrictEqual(["Ctrl", "K"]);
   });
 });
 
 // The hints the shell shows while a sequence such as G then a letter waits for its next
 // key: which commands it reaches, and which keys are still to press.
-describe("pendingShortcuts", () => {
+describe(pendingShortcuts, () => {
   const bound = () =>
     mergeRegistrations(
       [
@@ -457,32 +470,30 @@ describe("pendingShortcuts", () => {
     );
 
   it("lists the commands in progress with the keys still to press", () => {
-    assert.deepEqual(
+    expect(
       pendingShortcuts(
         bound(),
         ["admin.go-to-users", "admin.go-to-new-user"],
         "linux"
-      ),
-      [
-        { shortcut: "G U", title: "Go to Users", rest: [["U"]] },
-        { shortcut: "G N", title: "Go to New user", rest: [["N"]] },
-      ]
-    );
+      )
+    ).toStrictEqual([
+      { shortcut: "G U", title: "Go to Users", rest: [["U"]] },
+      { shortcut: "G N", title: "Go to New user", rest: [["N"]] },
+    ]);
   });
 
   it("lists nothing when no sequence is in progress", () => {
-    assert.deepEqual(pendingShortcuts(bound(), [], "linux"), []);
+    expect(pendingShortcuts(bound(), [], "linux")).toStrictEqual([]);
   });
 
   it("skips an id that has no shortcut or is not bound", () => {
-    assert.deepEqual(
-      pendingShortcuts(bound(), ["admin.sign-out", "admin.gone"], "linux"),
-      []
-    );
+    expect(
+      pendingShortcuts(bound(), ["admin.sign-out", "admin.gone"], "linux")
+    ).toStrictEqual([]);
   });
 });
 
-describe("quickActionCommands", () => {
+describe(quickActionCommands, () => {
   it("lists the available commands marked quickAction, in registry order", () => {
     let open = true;
     const resolved = mergeRegistrations(
@@ -503,14 +514,15 @@ describe("quickActionCommands", () => {
       ],
       devOptions()
     );
-    assert.deepEqual(
-      quickActionCommands(resolved).map((entry) => entry.id),
-      ["command.show-shortcuts", "app.export"]
-    );
+
+    expect(
+      quickActionCommands(resolved).map((entry) => entry.id)
+    ).toStrictEqual(["command.show-shortcuts", "app.export"]);
+
     open = false;
-    assert.deepEqual(
-      quickActionCommands(resolved).map((entry) => entry.id),
-      ["command.show-shortcuts"]
-    );
+
+    expect(
+      quickActionCommands(resolved).map((entry) => entry.id)
+    ).toStrictEqual(["command.show-shortcuts"]);
   });
 });

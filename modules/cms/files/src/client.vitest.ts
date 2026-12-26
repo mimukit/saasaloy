@@ -1,10 +1,9 @@
 // Tests for the web client: the public routes over fetch, behind the 60-second isolate
-// cache that also keeps 404s and redirects. Repo-only.
+// cache that also keeps 404s and redirects.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { createTtlCache } from "./cache.ts";
-import { CmsClientError, createCmsClient } from "./client.ts";
+import { describe, expect, it } from "vitest";
+import { createTtlCache } from "./cache";
+import { CmsClientError, createCmsClient } from "./client";
 
 const ENTRY = {
   id: "e1",
@@ -66,20 +65,25 @@ describe("createCmsClient().entry", () => {
   it("reads a published entry from the public route", async () => {
     const { cms, calls } = client(() => json({ entry: ENTRY }));
     const found = await cms.entry("blog", "hello");
-    assert.deepEqual(found, { kind: "entry", entry: ENTRY });
-    assert.equal(calls[0]?.url, "http://api.test/cms/blog/entries/hello");
-    assert.equal(calls[0]?.init?.redirect, "manual");
+
+    expect(found).toStrictEqual({ kind: "entry", entry: ENTRY });
+    expect(calls[0]?.url).toBe("http://api.test/cms/blog/entries/hello");
+    expect(calls[0]?.init?.redirect).toBe("manual");
   });
 
   it("encodes the slug into the path", async () => {
     const { cms, calls } = client(() => json({}, 404));
     await cms.entry("blog", "a b/c");
-    assert.equal(calls[0]?.url, "http://api.test/cms/blog/entries/a%20b%2Fc");
+
+    expect(calls[0]?.url).toBe("http://api.test/cms/blog/entries/a%20b%2Fc");
   });
 
   it("answers missing for a 404", async () => {
     const { cms } = client(() => json({ error: { code: "not_found" } }, 404));
-    assert.deepEqual(await cms.entry("blog", "draft"), { kind: "missing" });
+
+    await expect(cms.entry("blog", "draft")).resolves.toStrictEqual({
+      kind: "missing",
+    });
   });
 
   it("answers redirect with the body's slug for a 301", async () => {
@@ -88,7 +92,8 @@ describe("createCmsClient().entry", () => {
         location: "/cms/blog/entries/new-slug",
       })
     );
-    assert.deepEqual(await cms.entry("blog", "old"), {
+
+    await expect(cms.entry("blog", "old")).resolves.toStrictEqual({
       kind: "redirect",
       slug: "new-slug",
     });
@@ -102,7 +107,8 @@ describe("createCmsClient().entry", () => {
           headers: { location: "/cms/blog/entries/from-header" },
         })
     );
-    assert.deepEqual(await cms.entry("blog", "old"), {
+
+    await expect(cms.entry("blog", "old")).resolves.toStrictEqual({
       kind: "redirect",
       slug: "from-header",
     });
@@ -113,14 +119,23 @@ describe("createCmsClient().entry", () => {
     const { cms, calls } = client(() =>
       status === 500 ? json({}, 500) : json({ entry: ENTRY })
     );
-    await assert.rejects(cms.entry("blog", "hello"), (error: unknown) => {
-      assert.ok(error instanceof CmsClientError);
-      assert.equal(error.status, 500);
-      return true;
-    });
+
+    await expect(cms.entry("blog", "hello")).rejects.toThrow(
+      expect.toSatisfy((error: unknown) => {
+        expect.assert(error instanceof CmsClientError);
+        expect(error.status).toBe(500);
+
+        return true;
+      })
+    );
+
     status = 200;
-    assert.equal((await cms.entry("blog", "hello")).kind, "entry");
-    assert.equal(calls.length, 2);
+
+    await expect(cms.entry("blog", "hello")).resolves.toHaveProperty(
+      "kind",
+      "entry"
+    );
+    expect(calls).toHaveLength(2);
   });
 
   it("serves an entry from the cache for 60 seconds, then reads again", async () => {
@@ -128,34 +143,40 @@ describe("createCmsClient().entry", () => {
     await cms.entry("blog", "hello");
     time.advance(59_000);
     await cms.entry("blog", "hello");
-    assert.equal(calls.length, 1);
+
+    expect(calls).toHaveLength(1);
+
     time.advance(1000);
     await cms.entry("blog", "hello");
-    assert.equal(calls.length, 2);
+
+    expect(calls).toHaveLength(2);
   });
 
   it("caches a 404", async () => {
     const { cms, calls } = client(() => json({}, 404));
     await cms.entry("blog", "draft");
     await cms.entry("blog", "draft");
-    assert.equal(calls.length, 1);
+
+    expect(calls).toHaveLength(1);
   });
 
   it("caches a redirect", async () => {
     const { cms, calls } = client(() => json({ slug: "new" }, 301));
     await cms.entry("blog", "old");
-    assert.deepEqual(await cms.entry("blog", "old"), {
+
+    await expect(cms.entry("blog", "old")).resolves.toStrictEqual({
       kind: "redirect",
       slug: "new",
     });
-    assert.equal(calls.length, 1);
+    expect(calls).toHaveLength(1);
   });
 
   it("keeps two collections apart in the cache", async () => {
     const { cms, calls } = client(() => json({}, 404));
     await cms.entry("blog", "x");
     await cms.entry("news", "x");
-    assert.equal(calls.length, 2);
+
+    expect(calls).toHaveLength(2);
   });
 });
 
@@ -164,8 +185,9 @@ describe("createCmsClient().list", () => {
 
   it("reads a page of the public list", async () => {
     const { cms, calls } = client(() => json(PAGE));
-    assert.deepEqual(await cms.list("blog", 2), PAGE);
-    assert.equal(calls[0]?.url, "http://api.test/cms/blog/entries?page=2");
+
+    await expect(cms.list("blog", 2)).resolves.toStrictEqual(PAGE);
+    expect(calls[0]?.url).toBe("http://api.test/cms/blog/entries?page=2");
   });
 
   it("caches each page by its number", async () => {
@@ -173,17 +195,19 @@ describe("createCmsClient().list", () => {
     await cms.list("blog", 1);
     await cms.list("blog", 1);
     await cms.list("blog", 2);
-    assert.equal(calls.length, 2);
+
+    expect(calls).toHaveLength(2);
   });
 
   it("throws CmsClientError when the collection is unknown", async () => {
     const { cms } = client(() => json({}, 404));
-    await assert.rejects(cms.list("nope", 1), CmsClientError);
+
+    await expect(cms.list("nope", 1)).rejects.toThrow(CmsClientError);
   });
 });
 
 describe("createCmsClient options", () => {
   it("refuses an empty api URL", () => {
-    assert.throws(() => createCmsClient({ apiUrl: "" }), /PUBLIC_API_URL/);
+    expect(() => createCmsClient({ apiUrl: "" })).toThrow(/PUBLIC_API_URL/);
   });
 });

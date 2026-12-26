@@ -1,23 +1,20 @@
-// Tests for the vendor-blind half of packages/subscription: provider selection, the wrapping
-// that keeps one error shape at the boundary, and the plan table's own rules. Like the
-// queue's define.test.ts this file is repo-only — it is not in the descriptor's scaffold
-// list — and it runs on `node:test` via `pnpm test:modules`.
+// Tests for the vendor-blind half of packages/subscription: provider selection, the
+// wrapping that keeps one error shape at the boundary, and the plan table's own rules.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import {
   defaultPlan,
   defineSubscription,
   definePlans,
   findPlan,
-} from "./define.ts";
-import { SubscriptionError } from "./provider.ts";
+} from "./define";
+import { SubscriptionError } from "./provider";
 import type {
   SubscriptionProvider,
   CheckoutResult,
   HostContext,
   Invoice,
-} from "./provider.ts";
+} from "./provider";
 
 const ctx: HostContext = { auth: null, headers: new Headers() };
 const subject = { customerType: "user", referenceId: "user_1" };
@@ -55,17 +52,15 @@ describe("createSubscription — provider selection", () => {
       providers: [stub("console"), stub("stripe")],
     });
 
-    assert.equal(
-      subscription.create({ SUBSCRIPTION_PROVIDER: "stripe" }).provider,
-      "stripe"
-    );
+    expect(
+      subscription.create({ SUBSCRIPTION_PROVIDER: "stripe" }).provider
+    ).toBe("stripe");
   });
 
   it("throws when SUBSCRIPTION_PROVIDER is unset, rather than falling back to the only one", () => {
     const subscription = defineSubscription({ providers: [stub()] });
 
-    assert.throws(
-      () => subscription.create({}),
+    expect(() => subscription.create({})).toThrow(
       /SUBSCRIPTION_PROVIDER is not set\..*Registered providers: console\./s
     );
   });
@@ -73,8 +68,9 @@ describe("createSubscription — provider selection", () => {
   it("throws when SUBSCRIPTION_PROVIDER names a provider that is not registered", () => {
     const subscription = defineSubscription({ providers: [stub()] });
 
-    assert.throws(
-      () => subscription.create({ SUBSCRIPTION_PROVIDER: "polar" }),
+    expect(() =>
+      subscription.create({ SUBSCRIPTION_PROVIDER: "polar" })
+    ).toThrow(
       /SUBSCRIPTION_PROVIDER is "polar", which is not registered\..*Registered providers: console\./s
     );
   });
@@ -82,8 +78,7 @@ describe("createSubscription — provider selection", () => {
   it("names the install command when nothing is registered at all", () => {
     const subscription = defineSubscription({ providers: [] });
 
-    assert.throws(
-      () => subscription.create({}),
+    expect(() => subscription.create({})).toThrow(
       /saasaloy add subscription-console/
     );
   });
@@ -111,8 +106,8 @@ describe("SubscriptionError wrapping", () => {
       .create(env)
       .createCheckout(ctx, checkoutInput);
 
-    assert.equal(result.url, "https://example.test/checkout");
-    assert.deepEqual(seen, [{ env, hostCtx: ctx, input: checkoutInput }]);
+    expect(result.url).toBe("https://example.test/checkout");
+    expect(seen).toStrictEqual([{ env, hostCtx: ctx, input: checkoutInput }]);
   });
 
   it("wraps a raw throw as provider_error, keeping the cause", async () => {
@@ -123,17 +118,19 @@ describe("SubscriptionError wrapping", () => {
       ],
     });
 
-    await assert.rejects(
-      () =>
-        subscription
-          .create({ SUBSCRIPTION_PROVIDER: "console" })
-          .createCheckout(ctx, checkoutInput),
-      (error: unknown) =>
-        error instanceof SubscriptionError &&
-        error.code === "provider_error" &&
-        error.retryable === false &&
-        error.cause === raw &&
-        /console: createCheckout failed/.test(error.message)
+    await expect(() =>
+      subscription
+        .create({ SUBSCRIPTION_PROVIDER: "console" })
+        .createCheckout(ctx, checkoutInput)
+    ).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof SubscriptionError &&
+          error.code === "provider_error" &&
+          error.retryable === false &&
+          error.cause === raw &&
+          /console: createCheckout failed/.test(error.message)
+      )
     );
   });
 
@@ -148,13 +145,15 @@ describe("SubscriptionError wrapping", () => {
       ],
     });
 
-    await assert.rejects(
-      () =>
-        subscription
-          .create({ SUBSCRIPTION_PROVIDER: "console" })
-          .createPortal(ctx, { returnUrl: "https://example.test", subject }),
-      (error: unknown) =>
-        error instanceof SubscriptionError && error.code === "provider_error"
+    await expect(() =>
+      subscription
+        .create({ SUBSCRIPTION_PROVIDER: "console" })
+        .createPortal(ctx, { returnUrl: "https://example.test", subject })
+    ).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof SubscriptionError && error.code === "provider_error"
+      )
     );
   });
 
@@ -169,13 +168,11 @@ describe("SubscriptionError wrapping", () => {
       ],
     });
 
-    await assert.rejects(
-      () =>
-        subscription
-          .create({ SUBSCRIPTION_PROVIDER: "console" })
-          .createCheckout(ctx, checkoutInput),
-      (error: unknown) => error === mapped
-    );
+    await expect(() =>
+      subscription
+        .create({ SUBSCRIPTION_PROVIDER: "console" })
+        .createCheckout(ctx, checkoutInput)
+    ).rejects.toThrow(expect.toSatisfy((error: unknown) => error === mapped));
   });
 
   it("wraps every contract method, not only checkout", async () => {
@@ -203,16 +200,18 @@ describe("SubscriptionError wrapping", () => {
     ];
 
     for (const call of calls) {
-      await assert.rejects(
-        call,
-        (error: unknown) =>
-          error instanceof SubscriptionError && error.code === "provider_error"
+      await expect(call).rejects.toThrow(
+        expect.toSatisfy(
+          (error: unknown) =>
+            error instanceof SubscriptionError &&
+            error.code === "provider_error"
+        )
       );
     }
   });
 });
 
-describe("definePlans", () => {
+describe(definePlans, () => {
   it("fills the maps and marks the plan with no providerIds as the default", () => {
     const plans = definePlans([
       { id: "free", name: "Free" },
@@ -225,76 +224,80 @@ describe("definePlans", () => {
       },
     ]);
 
-    assert.deepEqual(
-      plans.map((plan) => [plan.id, plan.isDefault]),
-      [
-        ["free", true],
-        ["pro", false],
-      ]
-    );
-    assert.deepEqual(plans[0]?.features, {});
-    assert.deepEqual(plans[0]?.limits, {});
-    assert.equal(plans[1]?.trialDays, 14);
-    assert.equal(defaultPlan(plans).id, "free");
+    expect(plans.map((plan) => [plan.id, plan.isDefault])).toStrictEqual([
+      ["free", true],
+      ["pro", false],
+    ]);
+    expect(plans[0]?.features).toStrictEqual({});
+    expect(plans[0]?.limits).toStrictEqual({});
+    expect(plans[1]?.trialDays).toBe(14);
+    expect(defaultPlan(plans).id).toBe("free");
   });
 
   it("refuses a list with no default plan", () => {
-    assert.throws(
-      () =>
-        definePlans([
-          {
-            id: "pro",
-            name: "Pro",
-            providerIds: { stripe: { monthly: "price_1" } },
-          },
-        ]),
-      (error: unknown) =>
-        error instanceof SubscriptionError &&
-        error.code === "invalid_request" &&
-        /No default plan/.test(error.message)
+    expect(() =>
+      definePlans([
+        {
+          id: "pro",
+          name: "Pro",
+          providerIds: { stripe: { monthly: "price_1" } },
+        },
+      ])
+    ).toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof SubscriptionError &&
+          error.code === "invalid_request" &&
+          /No default plan/.test(error.message)
+      )
     );
   });
 
   it("refuses a list with two default plans", () => {
-    assert.throws(
-      () =>
-        definePlans([
-          { id: "free", name: "Free" },
-          { id: "starter", name: "Starter" },
-        ]),
-      (error: unknown) =>
-        error instanceof SubscriptionError &&
-        /More than one default/.test(error.message)
+    expect(() =>
+      definePlans([
+        { id: "free", name: "Free" },
+        { id: "starter", name: "Starter" },
+      ])
+    ).toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof SubscriptionError &&
+          /More than one default/.test(error.message)
+      )
     );
   });
 
   it("refuses two plans sharing an id", () => {
-    assert.throws(
-      () =>
-        definePlans([
-          { id: "free", name: "Free" },
-          {
-            id: "free",
-            name: "Free again",
-            providerIds: { stripe: { monthly: "price_1" } },
-          },
-        ]),
-      (error: unknown) =>
-        error instanceof SubscriptionError &&
-        /share the id "free"/.test(error.message)
+    expect(() =>
+      definePlans([
+        { id: "free", name: "Free" },
+        {
+          id: "free",
+          name: "Free again",
+          providerIds: { stripe: { monthly: "price_1" } },
+        },
+      ])
+    ).toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof SubscriptionError &&
+          /share the id "free"/.test(error.message)
+      )
     );
   });
 
   it("findPlan names the registered ids when the id is unknown", () => {
     const plans = definePlans([{ id: "free", name: "Free" }]);
 
-    assert.equal(findPlan(plans, "free").name, "Free");
-    assert.throws(
-      () => findPlan(plans, "enterprise"),
-      (error: unknown) =>
-        error instanceof SubscriptionError &&
-        error.code === "not_found" &&
-        /Registered plans: free\./.test(error.message)
+    expect(findPlan(plans, "free").name).toBe("Free");
+    expect(() => findPlan(plans, "enterprise")).toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof SubscriptionError &&
+          error.code === "not_found" &&
+          /Registered plans: free\./.test(error.message)
+      )
     );
   });
 });

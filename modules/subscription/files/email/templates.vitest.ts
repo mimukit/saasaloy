@@ -1,19 +1,17 @@
-// Tests that the three subscription emails render, and that each one carries the fact it exists
-// to deliver. Repo-only, and it runs on `node:test` via `pnpm test:modules`.
+// Tests that the three subscription emails render, and that each one carries the fact it
+// exists to deliver.
 //
-// `./render.ts` and `./provider.ts` beside this file are resolution shims, not shipped
-// files — see the header on `./render.ts`. They let these templates be exercised in place,
-// against the real renderer from `modules/email`.
+// They let these templates be exercised in place, against the real renderer from
+// `modules/email`.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { accountLocked } from "./templates/account-locked.ts";
-import { paymentFailed } from "./templates/payment-failed.ts";
-import { trialEnding } from "./templates/trial-ending.ts";
+import { describe, expect, it } from "vitest";
+import { accountLocked } from "./templates/account-locked";
+import { paymentFailed } from "./templates/payment-failed";
+import { trialEnding } from "./templates/trial-ending";
 
 const SUBSCRIPTION_URL = "https://admin.example.com/subscription";
 
-describe("trialEnding", () => {
+describe(trialEnding, () => {
   it("names the plan and the date in the subject and the body", () => {
     const message = trialEnding({
       appName: "Acme",
@@ -23,11 +21,11 @@ describe("trialEnding", () => {
       planName: "Pro",
     });
 
-    assert.match(message.subject, /Acme/);
-    assert.match(message.subject, /2026-10-01/);
-    assert.match(message.html, /Pro/);
-    assert.match(message.html, /2026-10-01/);
-    assert.ok(message.html.includes(SUBSCRIPTION_URL));
+    expect(message.subject).toMatch(/Acme/);
+    expect(message.subject).toMatch(/2026-10-01/);
+    expect(message.html).toMatch(/Pro/);
+    expect(message.html).toMatch(/2026-10-01/);
+    expect(message.html).toContain(SUBSCRIPTION_URL);
   });
 
   it("escapes a name carrying markup", () => {
@@ -39,11 +37,11 @@ describe("trialEnding", () => {
       planName: "Pro",
     });
 
-    assert.ok(!message.html.includes("<script>"));
+    expect(message.html.includes("<script>")).toBeFalsy();
   });
 });
 
-describe("paymentFailed", () => {
+describe(paymentFailed, () => {
   it("says the plan is still live and when that ends", () => {
     const message = paymentFailed({
       appName: "Acme",
@@ -53,13 +51,13 @@ describe("paymentFailed", () => {
       planName: "Pro",
     });
 
-    assert.match(message.subject, /Acme/);
-    assert.match(message.html, /2026-10-14/);
-    assert.match(message.html, /stays active/);
+    expect(message.subject).toMatch(/Acme/);
+    expect(message.html).toMatch(/2026-10-14/);
+    expect(message.html).toMatch(/stays active/);
   });
 });
 
-describe("accountLocked", () => {
+describe(accountLocked, () => {
   it("names both the plan that stopped and the one now in force", () => {
     const message = accountLocked({
       appName: "Acme",
@@ -69,10 +67,10 @@ describe("accountLocked", () => {
       planName: "Pro",
     });
 
-    assert.match(message.html, /Pro/);
-    assert.match(message.html, /Free/);
+    expect(message.html).toMatch(/Pro/);
+    expect(message.html).toMatch(/Free/);
     // The reassurance is the load-bearing sentence: a locked account keeps its data.
-    assert.match(message.html, /Nothing has been deleted/);
+    expect(message.html).toMatch(/Nothing has been deleted/);
   });
 });
 
@@ -85,7 +83,7 @@ describe("every subscription template", () => {
       "javascript:alert(1)",
       "http://evil.test",
     ]) {
-      assert.throws(() =>
+      expect(() =>
         accountLocked({
           appName: "Acme",
           subscriptionUrl: url,
@@ -93,12 +91,12 @@ describe("every subscription template", () => {
           name: "Ada",
           planName: "Pro",
         })
-      );
+      ).toThrow("Unsafe link");
     }
   });
 
   it("accepts the localhost default a project starts with", () => {
-    assert.doesNotThrow(() =>
+    expect(() =>
       paymentFailed({
         appName: "Acme",
         subscriptionUrl: "http://localhost:3001/subscription",
@@ -106,6 +104,6 @@ describe("every subscription template", () => {
         name: "Ada",
         planName: "Pro",
       })
-    );
+    ).not.toThrow();
   });
 });

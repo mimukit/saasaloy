@@ -108,7 +108,9 @@ function withUtilityNames(names: Set<string>): Set<string> {
 
 function shellSourceFiles(): string[] {
   return readdirSync(SHELL_UI, { recursive: true, encoding: "utf-8" })
-    .filter((file) => /\.tsx?$/.test(file) && !file.endsWith(".test.ts"))
+    .filter(
+      (file) => /\.tsx?$/.test(file) && !/\.(?:test|vitest)\.ts$/.test(file)
+    )
     .map((file) => join(SHELL_UI, file));
 }
 

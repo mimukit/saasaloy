@@ -1,19 +1,15 @@
-// Tests for the Khudebarta provider. Repo-only: the descriptor ships `khudebarta.ts` and nothing
-// else, and this file runs on `node:test` via `pnpm test:modules`.
+// Tests for the Khudebarta provider.
 //
-// `fetch` is stubbed, so nothing touches the network. `../provider` resolves through the shim
-// beside this module to the real `packages/sms` contract, so `SmsError`'s retryable coercion is
-// the one a deployed Worker gets.
+// `fetch` is stubbed, so nothing touches the network.
 //
-// The status table below is transcribed from Khudebarta's API document. It is the only thing that
-// reads the error map back, because the live gateway cannot be reached until its certificate is
-// renewed.
+// The status table below is transcribed from Khudebarta's API document. It is the only
+// thing that reads the error map back, because the live gateway cannot be reached until
+// its certificate is renewed.
 
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
-import { khudebarta } from "./khudebarta.ts";
-import { SmsError } from "../provider.ts";
-import type { ResolvedSmsMessage, SmsEnv, SmsErrorCode } from "../provider.ts";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { khudebarta } from "./khudebarta";
+import { SmsError } from "../provider";
+import type { ResolvedSmsMessage, SmsEnv, SmsErrorCode } from "../provider";
 
 const ENV: SmsEnv = {
   SMS_PROVIDER: "khudebarta",
@@ -87,36 +83,43 @@ async function sendError(
   try {
     await khudebarta().send(env, msg);
   } catch (error) {
-    assert.ok(
+    expect.assert(
       error instanceof SmsError,
       `expected SmsError, got ${String(error)}`
     );
+
     return error;
   }
-  assert.fail("expected send() to throw");
+
+  expect.unreachable("expected send() to throw");
 }
 
 describe("khudebarta: success", () => {
   it("is selected by the name `khudebarta`", () => {
-    assert.equal(khudebarta().name, "khudebarta");
+    expect(khudebarta().name).toBe("khudebarta");
   });
 
   it("returns Message_ID as messageId", async () => {
     const result = await khudebarta().send(ENV, message());
-    assert.deepEqual(result, { messageId: "31771702" });
+
+    expect(result).toStrictEqual({ messageId: "31771702" });
   });
 
   it("posts JSON to <base>/sendtext with toUser stripped of its +", async () => {
     await khudebarta().send(ENV, message());
 
-    assert.equal(calls.length, 1);
+    expect(calls).toHaveLength(1);
+
     const [call] = calls;
-    assert.equal(call.url, "https://portal.khudebarta.com:3770/sendtext");
-    assert.equal(call.init.method, "POST");
+
+    expect.assert(call);
+
+    expect(call.url).toBe("https://portal.khudebarta.com:3770/sendtext");
+    expect(call.init.method).toBe("POST");
     // Workers reject `redirect: "error"`, so the provider must ask for `"manual"`.
-    assert.equal(call.init.redirect, "manual");
-    assert.ok(call.init.signal instanceof AbortSignal);
-    assert.deepEqual(call.body, {
+    expect(call.init.redirect).toBe("manual");
+    expect.assert(call.init.signal instanceof AbortSignal);
+    expect(call.body).toStrictEqual({
       apikey: "key",
       secretkey: "secret",
       callerID: "ACME",
@@ -130,7 +133,8 @@ describe("khudebarta: success", () => {
       { ...ENV, KHUDEBARTA_API_URL: "https://gw.example.com:4000/" },
       message()
     );
-    assert.equal(calls[0].url, "https://gw.example.com:4000/sendtext");
+
+    expect(calls[0]?.url).toBe("https://gw.example.com:4000/sendtext");
   });
 
   it("sends one request per recipient and returns the first id", async () => {
@@ -143,11 +147,11 @@ describe("khudebarta: success", () => {
       message({ to: ["+8801711111111", "+8801822222222"] })
     );
 
-    assert.deepEqual(
-      calls.map((call) => call.body.toUser),
-      ["8801711111111", "8801822222222"]
-    );
-    assert.deepEqual(result, { messageId: "111" });
+    expect(calls.map((call) => call.body.toUser)).toStrictEqual([
+      "8801711111111",
+      "8801822222222",
+    ]);
+    expect(result).toStrictEqual({ messageId: "111" });
   });
 });
 
@@ -157,8 +161,9 @@ describe("khudebarta: refused before any request", () => {
       { ...ENV, KHUDEBARTA_API_KEY: undefined },
       message()
     );
-    assert.equal(error.code, "provider_error");
-    assert.equal(calls.length, 0);
+
+    expect(error.code).toBe("provider_error");
+    expect(calls).toHaveLength(0);
   });
 
   it("throws provider_error when the secret key is missing", async () => {
@@ -166,14 +171,16 @@ describe("khudebarta: refused before any request", () => {
       { ...ENV, KHUDEBARTA_SECRET_KEY: "" },
       message()
     );
-    assert.equal(error.code, "provider_error");
-    assert.equal(calls.length, 0);
+
+    expect(error.code).toBe("provider_error");
+    expect(calls).toHaveLength(0);
   });
 
   it("throws invalid_message when there is no sender", async () => {
     const error = await sendError(ENV, message({ from: undefined }));
-    assert.equal(error.code, "invalid_message");
-    assert.equal(calls.length, 0);
+
+    expect(error.code).toBe("invalid_message");
+    expect(calls).toHaveLength(0);
   });
 
   it("throws invalid_number for a non-+880 recipient anywhere in to[]", async () => {
@@ -181,15 +188,17 @@ describe("khudebarta: refused before any request", () => {
       ENV,
       message({ to: ["+8801711111111", "+14155550123"] })
     );
-    assert.equal(error.code, "invalid_number");
-    assert.match(error.message, /\+14155550123/);
-    assert.equal(calls.length, 0);
+
+    expect(error.code).toBe("invalid_number");
+    expect(error.message).toMatch(/\+14155550123/);
+    expect(calls).toHaveLength(0);
   });
 
   it("throws invalid_number for a +880 number with the wrong length", async () => {
     const error = await sendError(ENV, message({ to: ["+880"] }));
-    assert.equal(error.code, "invalid_number");
-    assert.equal(calls.length, 0);
+
+    expect(error.code).toBe("invalid_number");
+    expect(calls).toHaveLength(0);
   });
 });
 
@@ -197,7 +206,8 @@ describe("khudebarta: rejections", () => {
   it("throws on an HTTP 200 that carries a failure Status", async () => {
     respondWith(rejected("-1", "Org Client Not Found"));
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "account_error");
+
+    expect(error.code).toBe("account_error");
   });
 
   // Every documented non-zero Status, in the order the vendor lists them.
@@ -238,11 +248,10 @@ describe("khudebarta: rejections", () => {
       respondWith(rejected(status, description));
       const error = await sendError(ENV, message());
 
-      assert.equal(error.code, code);
-      assert.equal(error.retryable, retryable);
-      assert.equal(error.providerCode, status);
-      assert.match(
-        error.message,
+      expect(error.code).toBe(code);
+      expect(error.retryable).toBe(retryable);
+      expect(error.providerCode).toBe(status);
+      expect(error.message).toMatch(
         new RegExp(description.replaceAll(".", "\\."))
       );
     });
@@ -251,32 +260,36 @@ describe("khudebarta: rejections", () => {
   it("accepts a numeric Status of 0", async () => {
     respondWith({ Status: 0, Message_ID: 4242 });
     const result = await khudebarta().send(ENV, message());
-    assert.deepEqual(result, { messageId: "4242" });
+
+    expect(result).toStrictEqual({ messageId: "4242" });
   });
 
   it("throws provider_error, not retryable, when the body has no Status", async () => {
     respondWith({ Text: "ACCEPTD" });
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.equal(error.providerCode, undefined);
-    assert.match(error.message, /no Status/);
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.providerCode).toBeUndefined();
+    expect(error.message).toMatch(/no Status/);
   });
 
   it("throws provider_error when Status is 0 but Message_ID is missing", async () => {
     respondWith({ Status: "0" });
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.match(error.message, /Message_ID/);
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.message).toMatch(/Message_ID/);
   });
 
   it("maps an undocumented status to provider_error, not retryable", async () => {
     respondWith(rejected("-99", "Something New"));
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.equal(error.providerCode, "-99");
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.providerCode).toBe("-99");
   });
 
   it("stops at the first rejection, leaving earlier recipients sent", async () => {
@@ -289,8 +302,9 @@ describe("khudebarta: rejections", () => {
       ENV,
       message({ to: ["+8801711111111", "+8801822222222", "+8801933333333"] })
     );
-    assert.equal(error.code, "invalid_number");
-    assert.equal(calls.length, 2);
+
+    expect(error.code).toBe("invalid_number");
+    expect(calls).toHaveLength(2);
   });
 });
 
@@ -302,10 +316,11 @@ describe("khudebarta: transport failures", () => {
       )) as typeof fetch;
 
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.match(error.message, /unreadable response \(HTTP 502\)/);
-    assert.match(error.message, /<html>Bad Gateway<\/html>/);
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.message).toMatch(/unreadable response \(HTTP 502\)/);
+    expect(error.message).toMatch(/<html>Bad Gateway<\/html>/);
   });
 
   it("keeps only the first 200 characters of a long body, whitespace collapsed", async () => {
@@ -315,8 +330,9 @@ describe("khudebarta: transport failures", () => {
 
     const error = await sendError(ENV, message());
     const extract = error.message.split("(HTTP 502): ")[1] ?? "";
-    assert.equal(extract.length, 200);
-    assert.ok(extract.startsWith("<html> <body>xxx"));
+
+    expect(extract).toHaveLength(200);
+    expect(extract.startsWith("<html> <body>xxx")).toBeTruthy();
   });
 
   it("says the body was empty", async () => {
@@ -324,7 +340,8 @@ describe("khudebarta: transport failures", () => {
       Promise.resolve(new Response("", { status: 502 }))) as typeof fetch;
 
     const error = await sendError(ENV, message());
-    assert.match(error.message, /\(HTTP 502\): \(empty body\)/);
+
+    expect(error.message).toMatch(/\(HTTP 502\): \(empty body\)/);
   });
 
   it("refuses a redirect instead of following it", async () => {
@@ -337,9 +354,10 @@ describe("khudebarta: transport failures", () => {
       )) as typeof fetch;
 
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.match(error.message, /redirect \(HTTP 302\)/);
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.message).toMatch(/redirect \(HTTP 302\)/);
   });
 
   it("maps a thrown fetch to provider_error, not retryable, with the cause", async () => {
@@ -347,9 +365,10 @@ describe("khudebarta: transport failures", () => {
     globalThis.fetch = (() => Promise.reject(failure)) as typeof fetch;
 
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.equal(error.cause, failure);
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.cause).toBe(failure);
   });
 
   it("maps an abort to provider_error, not retryable", async () => {
@@ -357,9 +376,10 @@ describe("khudebarta: transport failures", () => {
     globalThis.fetch = (() => Promise.reject(abort)) as typeof fetch;
 
     const error = await sendError(ENV, message());
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.match(error.message, /timed out/);
-    assert.equal(error.cause, abort);
+
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.message).toMatch(/timed out/);
+    expect(error.cause).toBe(abort);
   });
 });

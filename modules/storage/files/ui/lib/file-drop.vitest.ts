@@ -1,72 +1,68 @@
-// Tests for the FileDrop checks. This file is repo-only — it is not in the descriptor's
-// file list — and runs on `node:test` via `pnpm test:modules`.
+// Tests for the FileDrop checks.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { fileDropError, fileSize, uploadedSize } from "./file-drop.ts";
+import { describe, expect, it } from "vitest";
+import { fileDropError, fileSize, uploadedSize } from "./file-drop";
 
 const MB = 1024 * 1024;
 const png = (size: number) => ({ size, type: "image/png" });
 const accept = ["image/png", "application/pdf"];
 
-describe("fileDropError", () => {
+describe(fileDropError, () => {
   it("accepts a file of an allowed type within the cap", () => {
-    assert.equal(fileDropError(png(MB), accept, 5 * MB), null);
+    expect(fileDropError(png(MB), accept, 5 * MB)).toBeNull();
   });
 
   it("refuses a type outside the list", () => {
-    assert.equal(
-      fileDropError({ size: MB, type: "text/html" }, accept, 5 * MB),
+    expect(fileDropError({ size: MB, type: "text/html" }, accept, 5 * MB)).toBe(
       "badType"
     );
   });
 
   it("takes any type when the accept list is empty", () => {
-    assert.equal(
-      fileDropError({ size: MB, type: "text/csv" }, [], 5 * MB),
-      null
-    );
+    expect(
+      fileDropError({ size: MB, type: "text/csv" }, [], 5 * MB)
+    ).toBeNull();
   });
 
   it("refuses an empty file", () => {
-    assert.equal(fileDropError(png(0), accept, 5 * MB), "empty");
+    expect(fileDropError(png(0), accept, 5 * MB)).toBe("empty");
   });
 
   it("refuses a file over the cap, and takes one at the cap", () => {
-    assert.equal(fileDropError(png(5 * MB + 1), accept, 5 * MB), "tooLarge");
-    assert.equal(fileDropError(png(5 * MB), accept, 5 * MB), null);
+    expect(fileDropError(png(5 * MB + 1), accept, 5 * MB)).toBe("tooLarge");
+    expect(fileDropError(png(5 * MB), accept, 5 * MB)).toBeNull();
   });
 
   it("refuses any file once the list is full", () => {
-    assert.equal(fileDropError(png(MB), accept, 5 * MB, 2, 3), null);
-    assert.equal(fileDropError(png(MB), accept, 5 * MB, 3, 3), "tooMany");
+    expect(fileDropError(png(MB), accept, 5 * MB, 2, 3)).toBeNull();
+    expect(fileDropError(png(MB), accept, 5 * MB, 3, 3)).toBe("tooMany");
   });
 });
 
-describe("fileSize", () => {
+describe(fileSize, () => {
   it("rounds to whole kilobytes under a megabyte, never below 1", () => {
-    assert.deepEqual(fileSize(10), { unit: "kb", size: "1" });
-    assert.deepEqual(fileSize(300 * 1024), { unit: "kb", size: "300" });
+    expect(fileSize(10)).toStrictEqual({ unit: "kb", size: "1" });
+    expect(fileSize(300 * 1024)).toStrictEqual({ unit: "kb", size: "300" });
   });
 
   it("gives megabytes with one decimal from 1 MB up", () => {
-    assert.deepEqual(fileSize(2.4 * MB), { unit: "mb", size: "2.4" });
+    expect(fileSize(2.4 * MB)).toStrictEqual({ unit: "mb", size: "2.4" });
   });
 });
 
-describe("uploadedSize", () => {
+describe(uploadedSize, () => {
   it("splits a megabyte total by the progress, clamped to 0..100", () => {
-    assert.deepEqual(uploadedSize(2 * MB, 50), {
+    expect(uploadedSize(2 * MB, 50)).toStrictEqual({
       unit: "mb",
       done: "1.0",
       total: "2.0",
     });
-    assert.deepEqual(uploadedSize(2 * MB, 150), {
+    expect(uploadedSize(2 * MB, 150)).toStrictEqual({
       unit: "mb",
       done: "2.0",
       total: "2.0",
     });
-    assert.deepEqual(uploadedSize(2 * MB, -5), {
+    expect(uploadedSize(2 * MB, -5)).toStrictEqual({
       unit: "mb",
       done: "0.0",
       total: "2.0",
@@ -74,7 +70,7 @@ describe("uploadedSize", () => {
   });
 
   it("counts a file under 1 MB in kilobytes, so it never reads 0.0 of 0.0", () => {
-    assert.deepEqual(uploadedSize(12 * 1024, 50), {
+    expect(uploadedSize(12 * 1024, 50)).toStrictEqual({
       unit: "kb",
       done: "6",
       total: "12",

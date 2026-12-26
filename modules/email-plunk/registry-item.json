@@ -25,6 +25,13 @@
       "target": "@email/providers/plunk.ts"
     },
     {
+      "path": "files/plunk.vitest.ts",
+      "target": "@email/providers/plunk.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/env.ts",
       "target": "@email/env/plunk.ts"
     }

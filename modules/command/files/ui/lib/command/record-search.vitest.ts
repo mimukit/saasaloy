@@ -1,8 +1,6 @@
-// Tests for ./record-search.ts. This file is NOT in the descriptor's `files` list, so
-// `add command` never copies it into a user's project; it exists for this repo only.
+// Tests for ./record-search.ts.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import type { RecordSearchSource } from "@repo/ui/lib/shell/record-search";
 import {
   parseResults,
@@ -11,8 +9,8 @@ import {
   scheduleRecordSearch,
   searchRecords,
   sourceUrl,
-} from "./record-search.ts";
-import type { RecordSearchOutcome, Timer } from "./record-search.ts";
+} from "./record-search";
+import type { RecordSearchOutcome, Timer } from "./record-search";
 
 const USERS: RecordSearchSource = {
   id: "users",
@@ -81,54 +79,53 @@ function manualTimers() {
 
 const settle = () =>
   new Promise<void>((resolve) => {
-    setImmediate(resolve);
+    setTimeout(resolve, 0);
   });
 
-describe("recordQuery", () => {
+describe(recordQuery, () => {
   it("sends nothing under two characters, after trimming", () => {
-    assert.equal(recordQuery(""), null);
-    assert.equal(recordQuery("n"), null);
-    assert.equal(recordQuery("  n  "), null);
-    assert.equal(recordQuery(" na "), "na");
+    expect(recordQuery("")).toBeNull();
+    expect(recordQuery("n")).toBeNull();
+    expect(recordQuery("  n  ")).toBeNull();
+    expect(recordQuery(" na ")).toBe("na");
   });
 
   it("sends nothing over 100 characters, which every endpoint refuses", () => {
-    assert.equal(recordQuery("a".repeat(100)), "a".repeat(100));
-    assert.equal(recordQuery("a".repeat(101)), null);
+    expect(recordQuery("a".repeat(100))).toBe("a".repeat(100));
+    expect(recordQuery("a".repeat(101))).toBeNull();
   });
 });
 
-describe("sourceUrl", () => {
+describe(sourceUrl, () => {
   it("asks for the query and a limit of 5, encoded", () => {
-    assert.equal(
-      sourceUrl("/admin/users/search", "50% off & more"),
+    expect(sourceUrl("/admin/users/search", "50% off & more")).toBe(
       "/admin/users/search?q=50%25+off+%26+more&limit=5"
     );
   });
 
   it("joins with & when the path already holds a search string", () => {
-    assert.equal(sourceUrl("/s?kind=a", "ab", 3), "/s?kind=a&q=ab&limit=3");
+    expect(sourceUrl("/s?kind=a", "ab", 3)).toBe("/s?kind=a&q=ab&limit=3");
   });
 });
 
-describe("parseResults", () => {
+describe(parseResults, () => {
   it("reads id, title, subtitle and to, and caps the list at the limit", () => {
     const rows = Array.from({ length: 7 }, (_, index) => ({
       id: String(index),
       title: `Row ${String(index)}`,
       to: `/x/${String(index)}`,
     }));
-    assert.deepEqual(parseResults({ results: [NADIA] }), [NADIA]);
-    assert.equal(parseResults({ results: rows }).length, 5);
+
+    expect(parseResults({ results: [NADIA] })).toStrictEqual([NADIA]);
+    expect(parseResults({ results: rows })).toHaveLength(5);
   });
 
   it("drops an empty or null subtitle", () => {
-    assert.deepEqual(
+    expect(
       parseResults({
         results: [{ id: "a", title: "A", subtitle: null, to: "/a" }],
-      }),
-      [{ id: "a", title: "A", to: "/a" }]
-    );
+      })
+    ).toStrictEqual([{ id: "a", title: "A", to: "/a" }]);
   });
 
   it("throws on a body of the wrong shape or a `to` outside the app", () => {
@@ -140,13 +137,13 @@ describe("parseResults", () => {
       { results: [{ id: "a", title: "A", to: "//evil.test" }] },
       { results: [{ id: "a", title: "A", subtitle: 3, to: "/a" }] },
     ]) {
-      assert.throws(() => parseResults(body), TypeError);
+      expect(() => parseResults(body)).toThrow(TypeError);
     }
   });
 });
 
-describe("searchRecords", () => {
-  const signal = new AbortController().signal;
+describe(searchRecords, () => {
+  const { signal } = new AbortController();
 
   it("asks every source and keeps the sources' order", async () => {
     const order = { id: "o1", title: "Order #1042", to: "/shop/orders/o1" };
@@ -160,15 +157,16 @@ describe("searchRecords", () => {
       [ORDERS.path]: () => Promise.resolve(json({ results: [order] })),
     });
     const outcome = await searchRecords([USERS, ORDERS], "na", request, signal);
-    assert.deepEqual(asked, [
+
+    expect(asked).toStrictEqual([
       "/admin/users/search?q=na&limit=5",
       "/admin/shop/orders/search?q=na&limit=5",
     ]);
-    assert.deepEqual(
-      outcome.groups.map((group) => group.source.id),
-      ["users", "orders"]
-    );
-    assert.equal(outcome.noMatch, false);
+    expect(outcome.groups.map((group) => group.source.id)).toStrictEqual([
+      "users",
+      "orders",
+    ]);
+    expect(outcome.noMatch).toBeFalsy();
   });
 
   it("drops only the group of a source that answers 500, a network error or bad JSON", async () => {
@@ -187,8 +185,11 @@ describe("searchRecords", () => {
         request,
         signal
       );
-      assert.deepEqual(outcome.groups, [{ source: USERS, results: [NADIA] }]);
-      assert.equal(outcome.noMatch, false);
+
+      expect(outcome.groups).toStrictEqual([
+        { source: USERS, results: [NADIA] },
+      ]);
+      expect(outcome.noMatch).toBeFalsy();
     }
   });
 
@@ -211,12 +212,13 @@ describe("searchRecords", () => {
       oneFailed.request,
       signal
     );
-    assert.deepEqual(none, { query: "zz", groups: [], noMatch: true });
-    assert.equal(partial.noMatch, false);
+
+    expect(none).toStrictEqual({ query: "zz", groups: [], noMatch: true });
+    expect(partial.noMatch).toBeFalsy();
   });
 });
 
-describe("scheduleRecordSearch", () => {
+describe(scheduleRecordSearch, () => {
   it("asks once, 200 ms after the last key", async () => {
     const { timer, advance } = manualTimers();
     const { asked, request } = fakeRequest({
@@ -244,13 +246,15 @@ describe("scheduleRecordSearch", () => {
       timer,
     });
     advance(RECORD_SEARCH_DELAY_MS - 1);
-    assert.deepEqual(asked, []);
+
+    expect(asked).toStrictEqual([]);
+
     advance(1);
     await settle();
 
-    assert.deepEqual(asked, ["/admin/users/search?q=nad&limit=5"]);
-    assert.equal(outcomes.length, 1);
-    assert.equal(outcomes[0]?.query, "nad");
+    expect(asked).toStrictEqual(["/admin/users/search?q=nad&limit=5"]);
+    expect(outcomes).toHaveLength(1);
+    expect(outcomes[0]?.query).toBe("nad");
   });
 
   it("schedules nothing under two characters or with no source", () => {
@@ -270,7 +274,8 @@ describe("scheduleRecordSearch", () => {
       onOutcome: ignore,
       timer,
     });
-    assert.equal(pending.size, 0);
+
+    expect(pending.size).toBe(0);
   });
 
   it("drops the outcome of a search cancelled while its requests were in flight", async () => {
@@ -281,7 +286,8 @@ describe("scheduleRecordSearch", () => {
         release = () => {
           resolve(json({ results: [NADIA] }));
         };
-        assert.equal(signal.aborted, false);
+
+        expect(signal.aborted).toBeFalsy();
       });
     const outcomes: RecordSearchOutcome[] = [];
     const cancel = scheduleRecordSearch({
@@ -297,6 +303,7 @@ describe("scheduleRecordSearch", () => {
     cancel();
     release();
     await settle();
-    assert.deepEqual(outcomes, []);
+
+    expect(outcomes).toStrictEqual([]);
   });
 });

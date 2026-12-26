@@ -1,9 +1,7 @@
-// Tests for ./detail-dismiss.ts. This file is NOT in the descriptor's `files` list, so
-// `add shell` never copies it into a user's project. Run them with `pnpm test:modules`.
+// Tests for ./detail-dismiss.ts.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { dismissesDetail } from "./detail-dismiss.ts";
+import { describe, expect, it } from "vitest";
+import { dismissesDetail } from "./detail-dismiss";
 
 /** A stand-in element that sits inside one element matching `ancestor`, or in none. */
 const inside = (ancestor?: string) => ({
@@ -15,9 +13,9 @@ const inside = (ancestor?: string) => ({
 
 const column = { contains: (node: string | null) => node === "list text" };
 
-describe("dismissesDetail", () => {
+describe(dismissesDetail, () => {
   it("closes on empty space in the list column", () => {
-    assert.equal(dismissesDetail(inside(), column, null), true);
+    expect(dismissesDetail(inside(), column, null)).toBeTruthy();
   });
 
   for (const ancestor of [
@@ -30,34 +28,31 @@ describe("dismissesDetail", () => {
     "[data-detail-trigger]",
   ]) {
     it(`keeps the panel on a click inside ${ancestor}`, () => {
-      assert.equal(dismissesDetail(inside(ancestor), column, null), false);
+      expect(dismissesDetail(inside(ancestor), column, null)).toBeFalsy();
     });
   }
 
   it("keeps the panel when the click ended a text selection in the list", () => {
-    assert.equal(
+    expect(
       dismissesDetail(inside(), column, {
         isCollapsed: false,
         anchorNode: "list text",
-      }),
-      false
-    );
+      })
+    ).toBeFalsy();
   });
 
   it("closes when the selection is empty or sits outside the list", () => {
-    assert.equal(
+    expect(
       dismissesDetail(inside(), column, {
         isCollapsed: true,
         anchorNode: "list text",
-      }),
-      true
-    );
-    assert.equal(
+      })
+    ).toBeTruthy();
+    expect(
       dismissesDetail(inside(), column, {
         isCollapsed: false,
         anchorNode: "panel text",
-      }),
-      true
-    );
+      })
+    ).toBeTruthy();
   });
 });

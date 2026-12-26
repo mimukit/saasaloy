@@ -1,17 +1,15 @@
-// Tests for the migration count in ./context.ts that `db:setup` reads to skip `db:migrate`
-// on a project with no table yet. Repo-only, like ./state.test.ts: the descriptor does not
-// ship it. Run them with `pnpm test:modules`.
+// Tests for the migration count in ./context.ts that `db:setup` reads to skip
+// `db:migrate` on a project with no table yet.
 
-import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { after, describe, it } from "node:test";
-import { journalEntries } from "./context.ts";
+import { afterAll, describe, expect, it } from "vitest";
+import { journalEntries } from "./context";
 
 const roots: string[] = [];
 
-after(() => {
+afterAll(() => {
   for (const root of roots) {
     rmSync(root, { recursive: true, force: true });
   }
@@ -28,22 +26,21 @@ function makeRoot(journal?: string): string {
   return root;
 }
 
-describe("journalEntries", () => {
+describe(journalEntries, () => {
   it("counts zero when no migrations folder exists yet", () => {
-    assert.equal(journalEntries(makeRoot()), 0);
+    expect(journalEntries(makeRoot())).toBe(0);
   });
 
   it("counts zero for a journal with no entries", () => {
-    assert.equal(journalEntries(makeRoot('{"entries":[]}')), 0);
+    expect(journalEntries(makeRoot('{"entries":[]}'))).toBe(0);
   });
 
   it("counts zero for a journal it cannot parse", () => {
-    assert.equal(journalEntries(makeRoot("{")), 0);
+    expect(journalEntries(makeRoot("{"))).toBe(0);
   });
 
   it("counts each migration drizzle-kit recorded", () => {
-    assert.equal(
-      journalEntries(makeRoot('{"entries":[{"idx":0},{"idx":1}]}')),
+    expect(journalEntries(makeRoot('{"entries":[{"idx":0},{"idx":1}]}'))).toBe(
       2
     );
   });

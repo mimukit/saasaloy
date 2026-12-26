@@ -1,15 +1,13 @@
-// Repo-only: the descriptor ships `resend.ts` and `env.ts`, and this file runs on `node:test`
-// via `pnpm test:modules`. `fetch` is stubbed, so nothing touches the network.
+// `fetch` is stubbed, so nothing touches the network.
 
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
-import { resend } from "./resend.ts";
-import { EmailError } from "../provider.ts";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { resend } from "./resend";
+import { EmailError } from "../provider";
 import type {
   EmailEnv,
   EmailErrorCode,
   ResolvedEmailMessage,
-} from "../provider.ts";
+} from "../provider";
 
 const ENV: EmailEnv = { EMAIL_PROVIDER: "resend", RESEND_API_KEY: "re_test" };
 
@@ -47,10 +45,12 @@ async function sendError(
   try {
     await resend().send(ENV, message);
   } catch (error) {
-    assert.ok(error instanceof EmailError, "send threw a non-EmailError");
+    expect.assert(error instanceof EmailError, "send threw a non-EmailError");
+
     return error;
   }
-  assert.fail("send resolved, but a rejection was expected");
+
+  expect.unreachable("send resolved, but a rejection was expected");
 }
 
 function sentPayload(): Record<string, unknown> {
@@ -78,11 +78,11 @@ async function expectMapping({ status, name, expected, retryable }: Mapping) {
   });
   const error = await sendError();
 
-  assert.equal(error.code, expected);
-  assert.equal(error.retryable, retryable);
-  assert.equal(error.providerCode, name ?? String(status));
-  assert.match(error.message, /^resend: rejected$/);
-  assert.equal(calls.length, 1);
+  expect(error.code).toBe(expected);
+  expect(error.retryable).toBe(retryable);
+  expect(error.providerCode).toBe(name ?? String(status));
+  expect(error.message).toMatch(/^resend: rejected$/);
+  expect(calls).toHaveLength(1);
 }
 
 describe("resend: error table", () => {
@@ -174,9 +174,9 @@ describe("resend: error table", () => {
     respondWith(403, { statusCode: 403, name: "email_above_quota" });
     const error = await sendError();
 
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.equal(error.providerCode, "email_above_quota");
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.providerCode).toBe("email_above_quota");
   });
 
   it("surfaces a recipient list over the vendor cap as provider_error, not retryable", async () => {
@@ -188,9 +188,9 @@ describe("resend: error table", () => {
     const to = Array.from({ length: 51 }, (_, i) => `u${i}@example.com`);
     const error = await sendError({ ...MESSAGE, to });
 
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.equal((sentPayload().to as string[]).length, 51);
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(sentPayload().to as string[]).toHaveLength(51);
   });
 
   it("tolerates a non-JSON error body and names the status", async () => {
@@ -200,10 +200,10 @@ describe("resend: error table", () => {
       );
     const error = await sendError();
 
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, true);
-    assert.equal(error.providerCode, "502");
-    assert.match(error.message, /HTTP 502/);
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeTruthy();
+    expect(error.providerCode).toBe("502");
+    expect(error.message).toMatch(/HTTP 502/);
   });
 });
 
@@ -213,29 +213,32 @@ describe("resend: request failures", () => {
     next = () => Promise.reject(cause);
     const error = await sendError();
 
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, true);
-    assert.equal(error.cause, cause);
-    assert.match(error.message, /request failed/);
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeTruthy();
+    expect(error.cause).toBe(cause);
+    expect(error.message).toMatch(/request failed/);
   });
 
   it("names a timeout apart from other failures", async () => {
     next = () => Promise.reject(new DOMException("timed out", "TimeoutError"));
     const error = await sendError();
 
-    assert.equal(error.retryable, true);
-    assert.match(error.message, /timed out/);
+    expect(error.retryable).toBeTruthy();
+    expect(error.message).toMatch(/timed out/);
   });
 
   it("throws before the request when RESEND_API_KEY is unset", async () => {
-    await assert.rejects(
-      resend().send({ EMAIL_PROVIDER: "resend" }, MESSAGE),
-      (error: unknown) =>
-        error instanceof EmailError &&
-        error.code === "provider_error" &&
-        /RESEND_API_KEY/.test(error.message)
+    await expect(
+      resend().send({ EMAIL_PROVIDER: "resend" }, MESSAGE)
+    ).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof EmailError &&
+          error.code === "provider_error" &&
+          /RESEND_API_KEY/.test(error.message)
+      )
     );
-    assert.equal(calls.length, 0);
+    expect(calls).toHaveLength(0);
   });
 });
 
@@ -244,18 +247,19 @@ describe("resend: request and success", () => {
     respondWith(200, { id: "49a3999c-0ce1-4ea6-ab68-afcd6dc2e794" });
     const result = await resend().send(ENV, MESSAGE);
 
-    assert.equal(result.messageId, "49a3999c-0ce1-4ea6-ab68-afcd6dc2e794");
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0]?.url, "https://api.resend.com/emails");
-    const { init } = calls[0] ?? { init: {} };
-    assert.equal(init.method, "POST");
-    assert.equal(init.redirect, "manual");
-    assert.ok(init.signal instanceof AbortSignal);
-    assert.equal(
-      (init.headers as Record<string, string>).authorization,
+    expect(result.messageId).toBe("49a3999c-0ce1-4ea6-ab68-afcd6dc2e794");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe("https://api.resend.com/emails");
+
+    const init: RequestInit = calls[0]?.init ?? {};
+
+    expect(init.method).toBe("POST");
+    expect(init.redirect).toBe("manual");
+    expect.assert(init.signal instanceof AbortSignal);
+    expect((init.headers as Record<string, string>).authorization).toBe(
       "Bearer re_test"
     );
-    assert.deepEqual(sentPayload(), {
+    expect(sentPayload()).toStrictEqual({
       from: "app@example.com",
       to: ["user@example.com", "other@example.com"],
       subject: "Hi",
@@ -268,15 +272,15 @@ describe("resend: request and success", () => {
     respondWith(200, { id: "msg_1" });
     await resend().send(ENV, { ...MESSAGE, replyTo: "support@example.com" });
 
-    assert.equal(sentPayload().reply_to, "support@example.com");
+    expect(sentPayload().reply_to).toBe("support@example.com");
   });
 
   it("throws when a 2xx carries no message id", async () => {
     respondWith(200, {});
     const error = await sendError();
 
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
   });
 });
 
@@ -286,17 +290,20 @@ async function keyedError(key = KEY): Promise<EmailError> {
   try {
     await resend().send(ENV, { ...MESSAGE, idempotencyKey: key });
   } catch (error) {
-    assert.ok(error instanceof EmailError, "send threw a non-EmailError");
+    expect.assert(error instanceof EmailError, "send threw a non-EmailError");
+
     return error;
   }
-  assert.fail("send resolved, but a rejection was expected");
+
+  expect.unreachable("send resolved, but a rejection was expected");
 }
 
 async function expectKeyRefused(key: string): Promise<void> {
   const error = await keyedError(key);
-  assert.equal(error.code, "invalid_message");
-  assert.equal(error.retryable, false);
-  assert.equal(calls.length, 0);
+
+  expect(error.code).toBe("invalid_message");
+  expect(error.retryable).toBeFalsy();
+  expect(calls).toHaveLength(0);
 }
 
 function sentKey(call = 0): string | null {
@@ -310,7 +317,7 @@ function vendorThatDeduplicates() {
   return {
     deliveries,
     accept(): Response {
-      const { init } = calls.at(-1) ?? { init: {} };
+      const init: RequestInit = calls.at(-1)?.init ?? {};
       const key = new Headers(init.headers).get("idempotency-key");
       const body = String(init.body);
       const first = key === null ? undefined : seen.get(key);
@@ -339,14 +346,16 @@ describe("resend: idempotency key", () => {
   it("sends the caller's key in the Idempotency-Key header, and not in the body", async () => {
     respondWith(200, { id: "msg_1" });
     await resend().send(ENV, { ...MESSAGE, idempotencyKey: KEY });
-    assert.equal(sentKey(), KEY);
-    assert.equal(String(calls[0]?.init.body).includes(KEY), false);
+
+    expect(sentKey()).toBe(KEY);
+    expect(String(calls[0]?.init.body).includes(KEY)).toBeFalsy();
   });
 
   it("sends no header when the caller gives no key", async () => {
     respondWith(200, { id: "msg_1" });
     await resend().send(ENV, MESSAGE);
-    assert.equal(sentKey(), null);
+
+    expect(sentKey()).toBeNull();
   });
 
   it("delivers once when a send that timed out after acceptance is retried with its key", async () => {
@@ -356,15 +365,17 @@ describe("resend: idempotency key", () => {
       return Promise.reject(new DOMException("timed out", "TimeoutError"));
     };
     const error = await keyedError();
-    assert.equal(error.retryable, true);
+
+    expect(error.retryable).toBeTruthy();
 
     next = () => Promise.resolve(vendor.accept());
     const result = await resend().send(ENV, {
       ...MESSAGE,
       idempotencyKey: KEY,
     });
-    assert.equal(result.messageId, "msg_1");
-    assert.equal(vendor.deliveries.length, 1);
+
+    expect(result.messageId).toBe("msg_1");
+    expect(vendor.deliveries).toHaveLength(1);
   });
 
   it("reports a key reused for another message as invalid_message", async () => {
@@ -376,9 +387,10 @@ describe("resend: idempotency key", () => {
       subject: "First",
     });
     const error = await keyedError();
-    assert.equal(error.code, "invalid_message");
-    assert.equal(error.retryable, false);
-    assert.equal(vendor.deliveries.length, 1);
+
+    expect(error.code).toBe("invalid_message");
+    expect(error.retryable).toBeFalsy();
+    expect(vendor.deliveries).toHaveLength(1);
   });
 
   for (const { status, code, expected, retryable } of [
@@ -408,23 +420,26 @@ describe("resend: idempotency key", () => {
         message: "rejected",
       });
       const error = await keyedError();
-      assert.equal(error.code, expected);
-      assert.equal(error.retryable, retryable);
-      assert.equal(error.providerCode, code);
+
+      expect(error.code).toBe(expected);
+      expect(error.retryable).toBe(retryable);
+      expect(error.providerCode).toBe(code);
     });
   }
 
   it("makes an unreadable 2xx retryable only with a caller key", async () => {
     respondWith(200, {});
-    assert.equal((await keyedError()).retryable, true);
-    assert.equal((await sendError()).retryable, false);
+
+    await expect(keyedError()).resolves.toHaveProperty("retryable", true);
+    await expect(sendError()).resolves.toHaveProperty("retryable", false);
   });
 
   it("accepts a key at the vendor cap", async () => {
     respondWith(200, { id: "msg_1" });
     const key = "k".repeat(256);
     await resend().send(ENV, { ...MESSAGE, idempotencyKey: key });
-    assert.equal(sentKey(), key);
+
+    expect(sentKey()).toBe(key);
   });
 
   for (const [why, key] of [
@@ -447,13 +462,13 @@ async function expectRedirectRefused(status: number): Promise<void> {
     );
   const error = await sendError();
 
-  assert.equal(error.code, "provider_error");
-  assert.equal(error.retryable, false);
-  assert.equal(error.providerCode, String(status));
-  assert.equal(error.message, `resend: refused redirect (HTTP ${status})`);
-  assert.equal(calls.length, 1);
+  expect(error.code).toBe("provider_error");
+  expect(error.retryable).toBeFalsy();
+  expect(error.providerCode).toBe(String(status));
+  expect(error.message).toBe(`resend: refused redirect (HTTP ${status})`);
+  expect(calls).toHaveLength(1);
   // Workers throw on `redirect: "error"`, so the provider must ask for "manual".
-  assert.equal(calls[0]?.init.redirect, "manual");
+  expect(calls[0]?.init.redirect).toBe("manual");
 }
 
 describe("resend: redirects", () => {

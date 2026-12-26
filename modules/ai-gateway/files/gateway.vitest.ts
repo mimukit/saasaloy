@@ -2,14 +2,12 @@
 // reaches a gateway: `fetch` is replaced for each call with one that records the request
 // and answers a recorded body. The errors come from the real `@ai-sdk/openai-compatible`
 // model, so `normalizeError` reads the same `APICallError` a deployed Worker sees.
-// Repo-only: the descriptor ships `gateway.ts` and `env.ts` and nothing else.
 
-import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { afterEach, describe, expect, it } from "vitest";
 import type { LanguageModelV4CallOptions } from "@ai-sdk/provider";
-import { defineAi } from "../index.ts";
-import { AiError } from "../provider.ts";
-import { gateway, normalizeError, parseHeaders } from "./gateway.ts";
+import { defineAi } from "../index";
+import { AiError } from "../provider";
+import { gateway, normalizeError, parseHeaders } from "./gateway";
 
 const ENV = {
   AI_GATEWAY_API_KEY: "sk-test",
@@ -62,7 +60,7 @@ async function thrown(status: number, body: unknown): Promise<unknown> {
   answer(status, body);
   const model = gateway().languageModel(ENV, "openai/gpt-6-luna");
   return model.doGenerate(CALL).then(
-    () => assert.fail("the call should fail"),
+    () => expect.unreachable("the call should fail"),
     (error: unknown) => error
   );
 }
@@ -88,34 +86,37 @@ describe("ai-gateway model", () => {
     const model = defineAi({ providers: [gateway()] })
       .create({ ...ENV, AI_MODEL: "openai/gpt-6-luna" })
       .model("copilot");
-    assert.equal(model.specificationVersion, "v4");
+
+    expect(model.specificationVersion).toBe("v4");
+
     const result = await model.doGenerate(CALL);
-    assert.deepEqual(result.content, [{ text: "hello", type: "text" }]);
-    assert.equal(seen[0]?.url, "https://gateway.test/v1/chat/completions");
-    assert.equal(seen[0]?.headers.get("authorization"), "Bearer sk-test");
-    assert.equal(seen[0]?.headers.get("cf-aig-gateway-id"), "main");
-    assert.equal(seen[0]?.body.model, "openai/gpt-6-luna");
+
+    expect(result.content).toStrictEqual([{ text: "hello", type: "text" }]);
+    expect(seen[0]?.url).toBe("https://gateway.test/v1/chat/completions");
+    expect(seen[0]?.headers.get("authorization")).toBe("Bearer sk-test");
+    expect(seen[0]?.headers.get("cf-aig-gateway-id")).toBe("main");
+    expect(seen[0]?.body.model).toBe("openai/gpt-6-luna");
   });
 
   it("throws not_configured when the URL or the key is blank", () => {
     for (const blank of ["AI_GATEWAY_URL", "AI_GATEWAY_API_KEY"]) {
-      assert.throws(
-        () =>
-          gateway().languageModel(
-            { ...ENV, [blank]: " " },
-            "openai/gpt-6-luna"
-          ),
-        (error: unknown) =>
-          error instanceof AiError && error.code === "not_configured"
+      expect(() =>
+        gateway().languageModel({ ...ENV, [blank]: " " }, "openai/gpt-6-luna")
+      ).toThrow(
+        expect.toSatisfy(
+          (error: unknown) =>
+            error instanceof AiError && error.code === "not_configured"
+        )
       );
     }
   });
 
   it("parses AI_GATEWAY_HEADERS and refuses anything but an object of strings", () => {
-    assert.deepEqual(parseHeaders(""), {});
-    assert.deepEqual(parseHeaders('{"a":"b"}'), { a: "b" });
+    expect(parseHeaders("")).toStrictEqual({});
+    expect(parseHeaders('{"a":"b"}')).toStrictEqual({ a: "b" });
+
     for (const bad of ["[1]", '["main"]', '{"a":1}', "nope"]) {
-      assert.throws(() => parseHeaders(bad), /JSON object of strings/);
+      expect(() => parseHeaders(bad)).toThrow(/JSON object of strings/);
     }
   });
 });
@@ -256,22 +257,22 @@ describe("ai-gateway normalizeError on recorded bodies", () => {
   for (const [name, status, body, code, retryable, providerCode] of RECORDED) {
     it(`${name}: HTTP ${status} is ${code}`, async () => {
       const error = await thrown(status, body);
-      assert.ok(
+
+      expect(
         isApiCallError(error),
         "the real model throws an error carrying the APICallError markers"
-      );
+      ).toBeTruthy();
+
       const mapped = normalizeError(error);
-      assert.ok(mapped instanceof AiError);
-      assert.deepEqual(
-        {
-          code: mapped.code,
-          providerCode: mapped.providerCode,
-          retryable: mapped.retryable,
-          status: mapped.status,
-        },
-        { code, providerCode, retryable, status }
-      );
-      assert.equal(mapped.cause, error);
+
+      expect.assert(mapped instanceof AiError);
+      expect({
+        code: mapped.code,
+        providerCode: mapped.providerCode,
+        retryable: mapped.retryable,
+        status: mapped.status,
+      }).toStrictEqual({ code, providerCode, retryable, status });
+      expect(mapped.cause).toBe(error);
     });
   }
 
@@ -287,9 +288,10 @@ describe("ai-gateway normalizeError on recorded bodies", () => {
       reason: "maxRetriesExceeded",
     });
     const mapped = normalizeError(retry);
-    assert.equal(mapped.code, "rate_limited");
-    assert.equal(mapped.retryable, true);
-    assert.equal(mapped.cause, retry);
+
+    expect(mapped.code).toBe("rate_limited");
+    expect(mapped.retryable).toBeTruthy();
+    expect(mapped.cause).toBe(retry);
   });
 
   it("reads a StreamProviderError the AI SDK raises mid-stream", () => {
@@ -303,8 +305,9 @@ describe("ai-gateway normalizeError on recorded bodies", () => {
       type: "invalid_request_error",
     });
     const mapped = normalizeError(streamed);
-    assert.equal(mapped.code, "context_length");
-    assert.equal(mapped.providerCode, "context_length_exceeded");
+
+    expect(mapped.code).toBe("context_length");
+    expect(mapped.providerCode).toBe("context_length_exceeded");
   });
 
   it("reads a raw mid-stream error body, flat or under `error`", () => {
@@ -315,9 +318,10 @@ describe("ai-gateway normalizeError on recorded bodies", () => {
     };
     for (const body of [flat, { error: flat }]) {
       const mapped = normalizeError(body);
-      assert.equal(mapped.code, "rate_limited");
-      assert.equal(mapped.retryable, true);
-      assert.equal(mapped.providerCode, "rate_limit_exceeded");
+
+      expect(mapped.code).toBe("rate_limited");
+      expect(mapped.retryable).toBeTruthy();
+      expect(mapped.providerCode).toBe("rate_limit_exceeded");
     }
   });
 
@@ -333,23 +337,26 @@ describe("ai-gateway normalizeError on recorded bodies", () => {
       .languageModel(ENV, "openai/gpt-6-luna")
       .doGenerate(CALL)
       .then(
-        () => assert.fail("the call should fail"),
+        () => expect.unreachable("the call should fail"),
         (error: unknown) => error
       );
-    assert.ok(isApiCallError(refused));
-    assert.equal(
+
+    expect(isApiCallError(refused)).toBeTruthy();
+    expect(
       (refused as Record<string, unknown>).statusCode,
-      undefined,
       "a refused connection has no status"
-    );
+    ).toBeUndefined();
+
     const mapped = normalizeError(refused);
-    assert.equal(mapped.code, "unavailable");
-    assert.equal(mapped.retryable, true);
+
+    expect(mapped.code).toBe("unavailable");
+    expect(mapped.retryable).toBeTruthy();
   });
 
   it("gives unknown for a plain error", () => {
     const mapped = normalizeError(new TypeError("boom"));
-    assert.equal(mapped.code, "unknown");
-    assert.equal(mapped.retryable, false);
+
+    expect(mapped.code).toBe("unknown");
+    expect(mapped.retryable).toBeFalsy();
   });
 });

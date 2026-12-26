@@ -91,6 +91,13 @@
       "target": "@api/middleware/maintenance.ts"
     },
     {
+      "path": "files/api/middleware/maintenance.vitest.ts",
+      "target": "@api/middleware/maintenance.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/db/schema/feature-flags.ts",
       "target": "@db/schema/feature-flags.ts"
     },
@@ -151,6 +158,14 @@
           "target": "src/define.ts"
         },
         {
+          "path": "files/src/define.vitest.ts",
+          "target": "src/define.test.ts",
+          "when": {
+            "testing": true,
+            "installed": ["kv-memory"]
+          }
+        },
+        {
           "path": "files/src/document.ts",
           "target": "src/document.ts"
         },
@@ -161,6 +176,13 @@
         {
           "path": "files/src/hash.ts",
           "target": "src/hash.ts"
+        },
+        {
+          "path": "files/src/hash.vitest.ts",
+          "target": "src/hash.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/source.ts",

@@ -1,18 +1,15 @@
-// Tests for the Cloudflare Email Sending provider's error mapping. Repo-only: the descriptor ships
-// `cloudflare.ts` and nothing else, and this file runs on `node:test` via `pnpm test:modules`.
+// Tests for the Cloudflare Email Sending provider's error mapping.
 //
-// The `send_email` binding is a stub on `env`, so nothing touches Cloudflare. `../provider`
-// resolves through the shim beside this module to the real `packages/email` contract.
+// The `send_email` binding is a stub on `env`, so nothing touches Cloudflare.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { cloudflare } from "./cloudflare.ts";
-import { EmailError } from "../provider.ts";
+import { describe, expect, it } from "vitest";
+import { cloudflare } from "./cloudflare";
+import { EmailError } from "../provider";
 import type {
   EmailEnv,
   EmailErrorCode,
   ResolvedEmailMessage,
-} from "../provider.ts";
+} from "../provider";
 
 const MESSAGE: ResolvedEmailMessage = {
   to: ["user@example.com"],
@@ -39,10 +36,12 @@ async function sendError(env: EmailEnv): Promise<EmailError> {
   try {
     await cloudflare().send(env, MESSAGE);
   } catch (error) {
-    assert.ok(error instanceof EmailError, "send threw a non-EmailError");
+    expect.assert(error instanceof EmailError, "send threw a non-EmailError");
+
     return error;
   }
-  assert.fail("send resolved, but a rejection was expected");
+
+  expect.unreachable("send resolved, but a rejection was expected");
 }
 
 describe("cloudflare: error mapping", () => {
@@ -58,36 +57,36 @@ describe("cloudflare: error mapping", () => {
       const thrown = runtimeError(raw);
       const error = await sendError(failingEnv(thrown));
 
-      assert.equal(error.code, expected);
-      assert.equal(error.retryable, retryable);
-      assert.equal(error.providerCode, raw);
-      assert.equal(error.cause, thrown);
-      assert.equal(error.message, thrown.message);
+      expect(error.code).toBe(expected);
+      expect(error.retryable).toBe(retryable);
+      expect(error.providerCode).toBe(raw);
+      expect(error.cause).toBe(thrown);
+      expect(error.message).toBe(thrown.message);
     });
   }
 
   it("maps an unknown code to provider_error, not retryable, keeping the raw code", async () => {
     const error = await sendError(failingEnv(runtimeError("E_SOMETHING_NEW")));
 
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.equal(error.providerCode, "E_SOMETHING_NEW");
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.providerCode).toBe("E_SOMETHING_NEW");
   });
 
   it("maps a thrown value with no code to provider_error with no providerCode", async () => {
     const error = await sendError(failingEnv(new Error("socket hang up")));
 
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.retryable, false);
-    assert.equal(error.providerCode, undefined);
-    assert.equal(error.message, "socket hang up");
+    expect(error.code).toBe("provider_error");
+    expect(error.retryable).toBeFalsy();
+    expect(error.providerCode).toBeUndefined();
+    expect(error.message).toBe("socket hang up");
   });
 
   it("maps a thrown non-Error to provider_error with its string form", async () => {
     const error = await sendError(failingEnv("boom"));
 
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.message, "boom");
+    expect(error.code).toBe("provider_error");
+    expect(error.message).toBe("boom");
   });
 
   it("passes an EmailError from the binding through untouched", async () => {
@@ -96,7 +95,7 @@ describe("cloudflare: error mapping", () => {
     });
     const error = await sendError(failingEnv(original));
 
-    assert.equal(error, original);
+    expect(error).toBe(original);
   });
 });
 
@@ -104,8 +103,8 @@ describe("cloudflare: binding", () => {
   it("throws provider_error when the binding is missing", async () => {
     const error = await sendError({ EMAIL_PROVIDER: "cloudflare" });
 
-    assert.equal(error.code, "provider_error");
-    assert.match(error.message, /No `EMAIL` Email Sending binding/);
+    expect(error.code).toBe("provider_error");
+    expect(error.message).toMatch(/No `EMAIL` Email Sending binding/);
   });
 
   it("reads the binding name from the options, and returns the message id", async () => {
@@ -123,8 +122,8 @@ describe("cloudflare: binding", () => {
       MESSAGE
     );
 
-    assert.equal(result.messageId, "cf-1");
-    assert.equal(sent.length, 1);
+    expect(result.messageId).toBe("cf-1");
+    expect(sent).toHaveLength(1);
   });
 });
 
@@ -142,7 +141,7 @@ describe("cloudflare: idempotency key", () => {
     await cloudflare().send(env, MESSAGE);
     await cloudflare().send(env, { ...MESSAGE, idempotencyKey: "order-7" });
 
-    assert.equal(sent.length, 2);
-    assert.deepEqual(sent[1], sent[0]);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toStrictEqual(sent[0]);
   });
 });

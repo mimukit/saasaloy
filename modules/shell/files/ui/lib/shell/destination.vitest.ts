@@ -1,13 +1,11 @@
-// Tests for ./destination.ts. This file is NOT in the descriptor's `files` list, so
-// `add shell` never copies it into a project; it runs here under `pnpm test:modules`.
+// Tests for ./destination.ts.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import {
   DEFAULT_DESTINATION,
   resolveDestination,
   toInternalPath,
-} from "./destination.ts";
+} from "./destination";
 
 // Stands in for the router: every path under /users is a route, nothing else is.
 const knowsUsers = (pathname: string) =>
@@ -15,68 +13,68 @@ const knowsUsers = (pathname: string) =>
 
 const rules = { authPaths: ["/login"], isKnownRoute: knowsUsers };
 
-describe("toInternalPath", () => {
+describe(toInternalPath, () => {
   it("keeps a plain absolute path", () => {
-    assert.equal(toInternalPath("/users"), "/users");
+    expect(toInternalPath("/users")).toBe("/users");
   });
 
   it("keeps the search and the hash", () => {
-    assert.equal(toInternalPath("/users?page=2#row-3"), "/users?page=2#row-3");
+    expect(toInternalPath("/users?page=2#row-3")).toBe("/users?page=2#row-3");
   });
 
   it("drops a value that is not a string", () => {
     // A missing search param arrives as undefined, bound here so the lint rule against a
     // useless literal argument does not fire on it.
     const missing: unknown = undefined;
-    assert.equal(toInternalPath(missing), undefined);
-    assert.equal(toInternalPath(42), undefined);
-    assert.equal(toInternalPath(["/users"]), undefined);
+
+    expect(toInternalPath(missing)).toBeUndefined();
+    expect(toInternalPath(42)).toBeUndefined();
+    expect(toInternalPath(["/users"])).toBeUndefined();
   });
 
   it("drops a path that does not start with a slash", () => {
-    assert.equal(toInternalPath("users"), undefined);
-    assert.equal(toInternalPath(""), undefined);
+    expect(toInternalPath("users")).toBeUndefined();
+    expect(toInternalPath("")).toBeUndefined();
   });
 
   it("drops an absolute url", () => {
-    assert.equal(toInternalPath("https://evil.example/users"), undefined);
-    assert.equal(toInternalPath("javascript:alert(1)"), undefined);
+    expect(toInternalPath("https://evil.example/users")).toBeUndefined();
+    expect(toInternalPath("javascript:alert(1)")).toBeUndefined();
   });
 
   it("drops a protocol-relative path, which points off-origin", () => {
-    assert.equal(toInternalPath("//evil.example/users"), undefined);
+    expect(toInternalPath("//evil.example/users")).toBeUndefined();
   });
 
   it("drops a backslash path, which some browsers read as protocol-relative", () => {
-    assert.equal(toInternalPath("/\\evil.example"), undefined);
-    assert.equal(toInternalPath("\\\\evil.example"), undefined);
+    expect(toInternalPath("/\\evil.example")).toBeUndefined();
+    expect(toInternalPath("\\\\evil.example")).toBeUndefined();
   });
 
   it("drops a path carrying a control character or whitespace", () => {
-    assert.equal(toInternalPath("/\t/evil.example"), undefined);
-    assert.equal(toInternalPath("/users /x"), undefined);
-    assert.equal(toInternalPath("/users\n"), undefined);
+    expect(toInternalPath("/\t/evil.example")).toBeUndefined();
+    expect(toInternalPath("/users /x")).toBeUndefined();
+    expect(toInternalPath("/users\n")).toBeUndefined();
   });
 });
 
-describe("resolveDestination", () => {
+describe(resolveDestination, () => {
   it("returns a path the route tree matches", () => {
-    assert.equal(resolveDestination("/users", rules), "/users");
+    expect(resolveDestination("/users", rules)).toBe("/users");
   });
 
   it("matches on the pathname, keeping the search and the hash", () => {
-    assert.equal(
-      resolveDestination("/users?page=2#row-3", rules),
+    expect(resolveDestination("/users?page=2#row-3", rules)).toBe(
       "/users?page=2#row-3"
     );
   });
 
   it("falls back when the route tree matches nothing", () => {
-    assert.equal(resolveDestination("/nope", rules), DEFAULT_DESTINATION);
+    expect(resolveDestination("/nope", rules)).toBe(DEFAULT_DESTINATION);
   });
 
   it("falls back when there is no destination at all", () => {
-    assert.equal(resolveDestination(undefined, rules), DEFAULT_DESTINATION);
+    expect(resolveDestination(undefined, rules)).toBe(DEFAULT_DESTINATION);
   });
 
   it("falls back on an off-origin destination without asking the route tree", () => {
@@ -88,8 +86,9 @@ describe("resolveDestination", () => {
         return true;
       },
     });
-    assert.equal(destination, DEFAULT_DESTINATION);
-    assert.equal(asked, false);
+
+    expect(destination).toBe(DEFAULT_DESTINATION);
+    expect(asked).toBeFalsy();
   });
 
   it("never sends the visitor back to an auth screen, with or without a search", () => {
@@ -97,11 +96,11 @@ describe("resolveDestination", () => {
       authPaths: new Set(["/sign-in", "/sign-up"]),
       isKnownRoute: () => true,
     };
-    assert.equal(resolveDestination("/sign-in", anyRoute), DEFAULT_DESTINATION);
-    assert.equal(
-      resolveDestination("/sign-up?redirect=/", anyRoute),
+
+    expect(resolveDestination("/sign-in", anyRoute)).toBe(DEFAULT_DESTINATION);
+    expect(resolveDestination("/sign-up?redirect=/", anyRoute)).toBe(
       DEFAULT_DESTINATION
     );
-    assert.equal(resolveDestination("/settings", anyRoute), "/settings");
+    expect(resolveDestination("/settings", anyRoute)).toBe("/settings");
   });
 });

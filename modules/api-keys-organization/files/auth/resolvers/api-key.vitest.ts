@@ -1,67 +1,47 @@
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { test } from "node:test";
+// Tests for the bearer resolver's ban check. The instance, the database scope and the
+// tenant rules are stand-ins, so only the resolver's own decisions run.
 
-const modules = new Map([
-  ["@repo/db/tenant", "export const asTenantId = (value) => value;"],
-  [
-    "hono/http-exception",
-    "export class HTTPException extends Error { constructor(status, {message}) { super(message); this.status = status; } }",
-  ],
-  [
-    "../auth",
-    "export const auth = { api: {}, $context: { internalAdapter: {} } };",
-  ],
-  ["../db-provider", "export const withAuthScope = (_, run) => run();"],
-  [
-    "../tenant-rules",
-    "export const ORGANIZATION_HEADER = 'x-organization-id'; export const headerDenial = () => ({ status: 403, message: 'organization header forbidden' });",
-  ],
-]);
-const resolverUrl = new URL("api-key.ts", import.meta.url).href;
-const hooks = registerHooks({
-  resolve(specifier, context, nextResolve) {
-    const stub = modules.get(specifier);
-    if (
-      stub &&
-      (context.parentURL === resolverUrl ||
-        context.parentURL === import.meta.url)
-    ) {
-      return {
-        url: `data:text/javascript,${encodeURIComponent(stub)}`,
-        shortCircuit: true,
-      };
-    }
-    const shared = new Map([
-      [
-        "./api-key-owner",
-        new URL(
-          "../../../../api-keys/files/auth/api-key-owner.ts",
-          import.meta.url
-        ).href,
-      ],
-      [
-        "./plugins/api-key-options",
-        new URL(
-          "../../../../api-keys/files/auth/plugins/api-key-options.ts",
-          import.meta.url
-        ).href,
-      ],
-      [
-        "../plugins/api-key-options",
-        new URL(
-          "../../../../api-keys/files/auth/plugins/api-key-options.ts",
-          import.meta.url
-        ).href,
-      ],
-    ]);
-    return nextResolve(shared.get(specifier) ?? specifier, context);
-  },
-});
+import { expect, test, vi } from "vitest";
+import { auth } from "../auth";
+import { apiKeyTenant } from "./api-key";
 
-const { auth } = await import("../auth");
-const { apiKeyTenant } = await import("./api-key.ts");
-hooks.deregister();
+// `as never`: each factory answers the few names the resolver reads, not the whole module.
+vi.mock(
+  import("@repo/db/tenant"),
+  () => ({ asTenantId: (value: string) => value }) as never
+);
+vi.mock(
+  import("hono/http-exception"),
+  () =>
+    ({
+      HTTPException: class extends Error {
+        readonly status: number;
+        constructor(status: number, options: { message: string }) {
+          super(options.message);
+          this.status = status;
+        }
+      },
+    }) as never
+);
+vi.mock(
+  import("../auth"),
+  () => ({ auth: { $context: { internalAdapter: {} }, api: {} } }) as never
+);
+vi.mock(
+  import("../db-provider"),
+  () => ({ withAuthScope: (_c: unknown, run: () => unknown) => run() }) as never
+);
+vi.mock(
+  import("../tenant-rules"),
+  () =>
+    ({
+      ORGANIZATION_HEADER: "x-organization-id",
+      headerDenial: () => ({
+        message: "organization header forbidden",
+        status: 403,
+      }),
+    }) as never
+);
 
 test("the bearer resolver checks the creator's current ban on every request", async () => {
   const c = {
@@ -85,19 +65,33 @@ test("the bearer resolver checks the creator's current ban on every request", as
   };
   fake.api.verifyApiKey = async () => ({ valid: true, key });
   fake.$context.internalAdapter.findUserById = async (id) => {
-    assert.equal(id, "creator");
+    expect(id).toBe("creator");
+
     return creator;
   };
 
   const resolver = apiKeyTenant();
-  assert.equal((await resolver.resolve(c)).organizationId, "org");
+
+  await expect(resolver.resolve(c)).resolves.toHaveProperty(
+    "organizationId",
+    "org"
+  );
+
   creator.banned = true;
-  await assert.rejects(resolver.resolve(c), {
-    status: 401,
-    message: "invalid api key",
-  });
+
+  await expect(resolver.resolve(c)).rejects.toThrow(
+    expect.objectContaining({
+      status: 401,
+      message: "invalid api key",
+    })
+  );
+
   creator.banExpires = new Date(0);
-  assert.equal((await resolver.resolve(c)).organizationId, "org");
+
+  await expect(resolver.resolve(c)).resolves.toHaveProperty(
+    "organizationId",
+    "org"
+  );
 
   fake.api.verifyApiKey = async () => ({
     valid: true,
@@ -106,5 +100,9 @@ test("the bearer resolver checks the creator's current ban on every request", as
   fake.$context.internalAdapter.findUserById = async () => {
     throw new Error("A legacy key has no creator to look up");
   };
-  assert.equal((await resolver.resolve(c)).organizationId, "org");
+
+  await expect(resolver.resolve(c)).resolves.toHaveProperty(
+    "organizationId",
+    "org"
+  );
 });

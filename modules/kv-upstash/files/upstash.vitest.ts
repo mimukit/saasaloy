@@ -2,22 +2,30 @@
 // argument carries, the fixed-window counter behind `consume`, the error table, and the
 // three preconditions that throw before a request leaves.
 //
-// Nothing here reaches Upstash, and `@upstash/redis` is not installed in this repo. The
-// provider builds its client through a dynamic `await import()` and takes an already-built
-// one through `UpstashKvOptions.client`, so passing the fake below never triggers the
-// import. Everything else is real: `../index` and `../provider` resolve through the shims
-// beside this module to the actual `packages/kv` core, so these assertions go through the
-// same key building, JSON encoding, size cap and TTL floor a deployed Worker uses.
+// The provider builds its client through a dynamic `await import()` and takes an
+// already-built one through `UpstashKvOptions.client`, so passing the fake below never
+// triggers the import. Everything else is real:
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { upstash } from "./upstash.ts";
-import { fake } from "./upstash.fake.ts";
-import type { Call, Fake } from "./upstash.fake.ts";
-import type { UpstashRedisClient } from "./upstash.ts";
-import { defineKv, definePolicy } from "../index.ts";
-import { KvError } from "../provider.ts";
-import type { KvClient } from "../index.ts";
+import { describe, expect, it, vi } from "vitest";
+import { upstash } from "./upstash";
+import { fake } from "./upstash.fake";
+import type { Call, Fake } from "./upstash.fake";
+import type { UpstashRedisClient } from "./upstash";
+import { defineKv, definePolicy } from "../index";
+import { KvError } from "../provider";
+import type { KvClient } from "../index";
+
+// The provider builds its own client only when no test hands it one. This stands in for the
+// SDK, so that path opens no connection.
+vi.mock(
+  import("@upstash/redis/cloudflare"),
+  () =>
+    ({
+      Redis: function Redis() {
+        return { get: () => Promise.resolve(null) };
+      },
+    }) as never
+);
 
 const ENV = { KV_KEY_PREFIX: "app:", KV_PROVIDER: "upstash" };
 
@@ -37,7 +45,9 @@ function client(
 /** The arguments of the one call to `name`, which must be the only one. */
 function onlyCall(redis: Fake, name: string): unknown[] {
   const matching = redis.calls.filter((call) => call.name === name);
-  assert.equal(matching.length, 1, `expected one ${name} call`);
+
+  expect(matching).toHaveLength(1);
+
   return (matching[0] as Call).args;
 }
 
@@ -45,21 +55,29 @@ describe("upstash kv provider", () => {
   it("selects on KV_PROVIDER and round-trips a value through the core", async () => {
     const redis = fake();
     const store = client(redis);
-    assert.equal(store.provider, "upstash");
+
+    expect(store.provider).toBe("upstash");
 
     const key = store.key({ namespace: "widget", parts: ["w_1"] });
-    assert.equal(key, "app:widget:w_1");
 
-    assert.equal(await store.get(key), null);
+    expect(key).toBe("app:widget:w_1");
+
+    await expect(store.get(key)).resolves.toBeNull();
+
     await store.set(key, { count: 2, name: "hello" });
-    assert.deepEqual(await store.get(key), { count: 2, name: "hello" });
+
+    await expect(store.get(key)).resolves.toStrictEqual({
+      count: 2,
+      name: "hello",
+    });
 
     // The core owns the JSON, so what reaches Redis is the encoded string and nothing
     // else. This is what `automaticDeserialization: false` protects.
-    assert.equal(redis.entries.get(key), '{"count":2,"name":"hello"}');
+    expect(redis.entries.get(key)).toBe('{"count":2,"name":"hello"}');
 
     await store.delete(key);
-    assert.equal(await store.get(key), null);
+
+    await expect(store.get(key)).resolves.toBeNull();
   });
 
   it("passes `ex` only when the call carries a TTL", async () => {
@@ -67,7 +85,8 @@ describe("upstash kv provider", () => {
     const store = client(redis);
 
     await store.set("app:ttl:none", "kept");
-    assert.deepEqual(onlyCall(redis, "set"), [
+
+    expect(onlyCall(redis, "set")).toStrictEqual([
       "app:ttl:none",
       '"kept"',
       undefined,
@@ -75,7 +94,8 @@ describe("upstash kv provider", () => {
 
     redis.calls.length = 0;
     await store.set("app:ttl:hour", "kept", { ttlSeconds: 3600 });
-    assert.deepEqual(onlyCall(redis, "set"), [
+
+    expect(onlyCall(redis, "set")).toStrictEqual([
       "app:ttl:hour",
       '"kept"',
       { ex: 3600 },
@@ -95,13 +115,14 @@ describe("upstash kv provider", () => {
     await store.set("app:wanted:2", 2);
 
     const first = await store.list({ limit: 10, prefix: "app:wanted:" });
-    assert.deepEqual(first.keys, []);
+
+    expect(first.keys).toStrictEqual([]);
     // Empty, and not the end. A caller that stops here misses both keys.
-    assert.equal(first.complete, false);
-    assert.equal(typeof first.cursor, "string");
+    expect(first.complete).toBeFalsy();
+    expect(first.cursor).toBeTypeOf("string");
 
     const keys: string[] = [];
-    let cursor = first.cursor;
+    let { cursor } = first;
     while (cursor !== undefined) {
       const page = await store.list({
         cursor,
@@ -111,13 +132,15 @@ describe("upstash kv provider", () => {
       keys.push(...page.keys);
       cursor = page.cursor;
     }
-    assert.deepEqual(keys, ["app:wanted:1", "app:wanted:2"]);
+
+    expect(keys).toStrictEqual(["app:wanted:1", "app:wanted:2"]);
   });
 
   it("scopes the MATCH glob with KV_KEY_PREFIX", async () => {
     const redis = fake();
     await client(redis).list({});
-    assert.deepEqual(onlyCall(redis, "scan"), ["0", { match: "app:*" }]);
+
+    expect(onlyCall(redis, "scan")).toStrictEqual(["0", { match: "app:*" }]);
   });
 
   it("finds the keys under a prefix client.key() produced", async () => {
@@ -132,7 +155,8 @@ describe("upstash kv provider", () => {
     // The prefix a caller builds the way the contract says: from `client.key()`, so it
     // already carries KV_KEY_PREFIX. kv-memory and kv-cloudflare read it the same way.
     const prefix = store.key({ namespace: "cache", parts: ["x"] }).slice(0, -1);
-    assert.equal(prefix, "app:cache:");
+
+    expect(prefix).toBe("app:cache:");
 
     const keys: string[] = [];
     let cursor: string | undefined;
@@ -145,22 +169,26 @@ describe("upstash kv provider", () => {
       cursor = page.cursor;
     } while (cursor !== undefined);
 
-    assert.deepEqual(keys.toSorted(), [first, second]);
+    expect(keys.toSorted()).toStrictEqual([first, second]);
+
     const scan = redis.calls.find((call) => call.name === "scan");
-    assert.deepEqual(scan?.args[1], { match: "app:cache:*" });
+
+    expect(scan?.args[1]).toStrictEqual({ match: "app:cache:*" });
   });
 
   it("keeps a prefix shorter than KV_KEY_PREFIX inside this project", async () => {
     const redis = fake();
     await client(redis).list({ prefix: "ap" });
-    assert.deepEqual(onlyCall(redis, "scan"), ["0", { match: "app:*" }]);
+
+    expect(onlyCall(redis, "scan")).toStrictEqual(["0", { match: "app:*" }]);
   });
 
   it("answers a prefix outside KV_KEY_PREFIX with no keys and no request", async () => {
     const redis = fake();
     const page = await client(redis).list({ prefix: "other:" });
-    assert.deepEqual(page, { complete: true, keys: [] });
-    assert.deepEqual(redis.calls, []);
+
+    expect(page).toStrictEqual({ complete: true, keys: [] });
+    expect(redis.calls).toStrictEqual([]);
   });
 
   it("escapes glob characters in the prefix and in KV_KEY_PREFIX", async () => {
@@ -172,10 +200,11 @@ describe("upstash kv provider", () => {
     await store.set("a[1]:cacheX:other", "theirs");
 
     const page = await store.list({ prefix: "a[1]:cache:*" });
+
     // Without the escape, `[1]` is a character class and `*` matches anything, so both
     // keys would come back.
-    assert.deepEqual(page.keys, ["a[1]:cache:*raw"]);
-    assert.deepEqual(onlyCall(redis, "scan")[1], {
+    expect(page.keys).toStrictEqual(["a[1]:cache:*raw"]);
+    expect(onlyCall(redis, "scan")[1]).toStrictEqual({
       match: String.raw`a\[1\]:cache:\**`,
     });
   });
@@ -183,7 +212,8 @@ describe("upstash kv provider", () => {
   it("passes the caller's limit through as SCAN's COUNT", async () => {
     const redis = fake();
     await client(redis).list({ limit: 250, prefix: "app:x:" });
-    assert.deepEqual(onlyCall(redis, "scan"), [
+
+    expect(onlyCall(redis, "scan")).toStrictEqual([
       "0",
       { count: 250, match: "app:x:*" },
     ]);
@@ -195,23 +225,23 @@ describe("upstash kv provider", () => {
     const before = Date.now();
 
     const first = await store.consume({ key: "1.2.3.4", policy: "strict" });
-    assert.equal(first.success, true);
-    assert.equal(first.remaining, 2);
-    assert.ok((first.resetAt ?? 0) > before);
 
-    assert.equal(
-      (await store.consume({ key: "1.2.3.4", policy: "strict" })).remaining,
-      1
-    );
-    assert.equal(
-      (await store.consume({ key: "1.2.3.4", policy: "strict" })).remaining,
-      0
-    );
+    expect(first.success).toBeTruthy();
+    expect(first.remaining).toBe(2);
+    expect(first.resetAt ?? 0).toBeGreaterThan(before);
+
+    await expect(
+      store.consume({ key: "1.2.3.4", policy: "strict" })
+    ).resolves.toHaveProperty("remaining", 1);
+    await expect(
+      store.consume({ key: "1.2.3.4", policy: "strict" })
+    ).resolves.toHaveProperty("remaining", 0);
 
     const fourth = await store.consume({ key: "1.2.3.4", policy: "strict" });
+
     // A refusal is a value, never a throw.
-    assert.equal(fourth.success, false);
-    assert.equal(fourth.remaining, 0);
+    expect(fourth.success).toBeFalsy();
+    expect(fourth.remaining).toBe(0);
   });
 
   it("puts KV_KEY_PREFIX and the policy name in the bucket key", async () => {
@@ -220,13 +250,15 @@ describe("upstash kv provider", () => {
 
     await store.consume({ key: "1.2.3.4", policy: "strict" });
     const [, keys, args] = onlyCall(redis, "eval");
-    assert.deepEqual(keys, ["app:rl:strict:1.2.3.4"]);
-    assert.deepEqual(args, [60]);
+
+    expect(keys).toStrictEqual(["app:rl:strict:1.2.3.4"]);
+    expect(args).toStrictEqual([60]);
 
     // A second policy over the same IP counts in its own bucket.
     await store.consume({ key: "1.2.3.4", policy: "loose" });
-    assert.equal(redis.entries.get("app:rl:strict:1.2.3.4"), "1");
-    assert.equal(redis.entries.get("app:rl:loose:1.2.3.4"), "1");
+
+    expect(redis.entries.get("app:rl:strict:1.2.3.4")).toBe("1");
+    expect(redis.entries.get("app:rl:loose:1.2.3.4")).toBe("1");
   });
 
   describe("error mapping", () => {
@@ -239,14 +271,16 @@ describe("upstash kv provider", () => {
         })
       );
 
-      await assert.rejects(
-        () => store.consume({ key: "1.2.3.4", policy: "strict" }),
-        (error: unknown) => {
-          assert.ok(error instanceof KvError);
-          assert.equal(error.code, "provider_error");
-          assert.equal(error.retryable, false);
+      await expect(() =>
+        store.consume({ key: "1.2.3.4", policy: "strict" })
+      ).rejects.toThrow(
+        expect.toSatisfy((error: unknown) => {
+          expect.assert(error instanceof KvError);
+          expect(error.code).toBe("provider_error");
+          expect(error.retryable).toBeFalsy();
+
           return true;
-        }
+        })
       );
     });
   });
@@ -259,28 +293,29 @@ describe("upstash kv provider", () => {
         KV_PROVIDER: "upstash",
       });
 
-      await assert.rejects(
-        () => store.get("k"),
-        (error: unknown) => {
-          assert.ok(error instanceof KvError);
-          assert.equal(error.code, "provider_error");
-          assert.match(error.message, /KV_KEY_PREFIX/);
+      await expect(() => store.get("k")).rejects.toThrow(
+        expect.toSatisfy((error: unknown) => {
+          expect.assert(error instanceof KvError);
+          expect(error.code).toBe("provider_error");
+          expect(error.message).toMatch(/KV_KEY_PREFIX/);
+
           return true;
-        }
+        })
       );
       // Nothing left for Upstash.
-      assert.deepEqual(redis.calls, []);
+      expect(redis.calls).toStrictEqual([]);
     });
 
     it("throws provider_error naming KV_KEY_PREFIX when it is unset", async () => {
       const store = client(fake(), { KV_PROVIDER: "upstash" });
-      await assert.rejects(
-        () => store.list({}),
-        (error: unknown) => {
-          assert.ok(error instanceof KvError);
-          assert.match(error.message, /KV_KEY_PREFIX/);
+
+      await expect(() => store.list({})).rejects.toThrow(
+        expect.toSatisfy((error: unknown) => {
+          expect.assert(error instanceof KvError);
+          expect(error.message).toMatch(/KV_KEY_PREFIX/);
+
           return true;
-        }
+        })
       );
     });
 
@@ -294,18 +329,14 @@ describe("upstash kv provider", () => {
         env
       );
 
-      await assert.rejects(() => store.get("app:k"), /UPSTASH_REDIS_REST_URL/);
-      // The same env object, now complete. A cached rejection would name the URL again;
-      // a fresh build passes the secret check and fails later, on the absent package.
-      env.UPSTASH_REDIS_REST_URL = "https://example.upstash.io";
-      await assert.rejects(
-        () => store.get("app:k"),
-        (error: unknown) => {
-          assert.ok(error instanceof KvError);
-          assert.doesNotMatch(error.message, /No `UPSTASH_REDIS_REST_URL`/);
-          return true;
-        }
+      await expect(() => store.get("app:k")).rejects.toThrow(
+        /UPSTASH_REDIS_REST_URL/
       );
+
+      // The same env object, now complete. A cached rejection would name the URL again.
+      env.UPSTASH_REDIS_REST_URL = "https://example.upstash.io";
+
+      await expect(store.get("app:k")).resolves.toBeNull();
     });
 
     for (const name of ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"]) {
@@ -326,14 +357,14 @@ describe("upstash kv provider", () => {
           providers: [upstash()],
         }).create(env);
 
-        await assert.rejects(
-          () => store.get("app:k"),
-          (error: unknown) => {
-            assert.ok(error instanceof KvError);
-            assert.equal(error.code, "provider_error");
-            assert.match(error.message, new RegExp(name));
+        await expect(() => store.get("app:k")).rejects.toThrow(
+          expect.toSatisfy((error: unknown) => {
+            expect.assert(error instanceof KvError);
+            expect(error.code).toBe("provider_error");
+            expect(error.message).toMatch(new RegExp(name));
+
             return true;
-          }
+          })
         );
       });
     }

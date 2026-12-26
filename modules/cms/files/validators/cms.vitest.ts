@@ -1,7 +1,6 @@
-// Tests for the cms request bodies and queries. Repo-only.
+// Tests for the cms request bodies and queries.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import {
   cmsCollectionParam,
   cmsDraftInput,
@@ -9,17 +8,16 @@ import {
   cmsListQuery,
   cmsPublicListQuery,
   cmsVersionInput,
-} from "./cms.ts";
+} from "./cms";
 
 const DOC = { body: { type: "doc" } };
 
-describe("cmsEntryInput", () => {
+describe("the cmsEntryInput schema", () => {
   it("accepts a title, a slug and a data object", () => {
-    assert.equal(
+    expect(
       cmsEntryInput.safeParse({ title: "Hello", slug: "hello", data: DOC })
-        .success,
-      true
-    );
+        .success
+    ).toBeTruthy();
   });
 
   it("refuses a blank title, a bad slug and a non-object data", () => {
@@ -29,11 +27,10 @@ describe("cmsEntryInput", () => {
       { title: "Hello", slug: "hello", data: [] },
       { title: "Hello", slug: "hello", data: "x" },
     ]) {
-      assert.equal(
+      expect(
         cmsEntryInput.safeParse(body).success,
-        false,
         JSON.stringify(body)
-      );
+      ).toBeFalsy();
     }
   });
 });
@@ -43,64 +40,67 @@ describe("the first issue, which the api reports", () => {
     const empty = { data: DOC, slug: "", title: "", version: 1 };
     for (const schema of [cmsEntryInput, cmsDraftInput]) {
       const [issue] = schema.safeParse(empty).error?.issues ?? [];
-      assert.deepEqual(issue?.path, ["title"]);
-      assert.equal(issue?.message, "Enter a title.");
+
+      expect(issue?.path).toStrictEqual(["title"]);
+      expect(issue?.message).toBe("Enter a title.");
     }
   });
 });
 
-describe("cmsDraftInput", () => {
+describe("the cmsDraftInput schema", () => {
   it("needs the version the edit started from", () => {
     const body = { title: "Hello", slug: "hello", data: DOC };
-    assert.equal(cmsDraftInput.safeParse(body).success, false);
-    assert.equal(
-      cmsDraftInput.safeParse({ ...body, version: 3 }).success,
-      true
-    );
-    assert.equal(
-      cmsDraftInput.safeParse({ ...body, version: 0 }).success,
-      false
-    );
+
+    expect(cmsDraftInput.safeParse(body).success).toBeFalsy();
+    expect(
+      cmsDraftInput.safeParse({ ...body, version: 3 }).success
+    ).toBeTruthy();
+    expect(
+      cmsDraftInput.safeParse({ ...body, version: 0 }).success
+    ).toBeFalsy();
   });
 });
 
-describe("cmsVersionInput", () => {
+describe("the cmsVersionInput schema", () => {
   it("accepts a positive whole version", () => {
-    assert.equal(cmsVersionInput.safeParse({ version: 1 }).success, true);
-    assert.equal(cmsVersionInput.safeParse({ version: 1.5 }).success, false);
+    expect(cmsVersionInput.safeParse({ version: 1 }).success).toBeTruthy();
+    expect(cmsVersionInput.safeParse({ version: 1.5 }).success).toBeFalsy();
   });
 });
 
-describe("cmsListQuery", () => {
+describe("the cmsListQuery schema", () => {
   it("defaults to page 1 and the current filter", () => {
-    assert.deepEqual(cmsListQuery.parse({}), { page: 1, status: "current" });
+    expect(cmsListQuery.parse({})).toStrictEqual({
+      page: 1,
+      status: "current",
+    });
   });
 
   it("reads the page from a query string and checks the filter", () => {
-    assert.deepEqual(cmsListQuery.parse({ page: "2", status: "archived" }), {
-      page: 2,
-      status: "archived",
-    });
-    assert.equal(cmsListQuery.safeParse({ status: "deleted" }).success, false);
-    assert.equal(cmsListQuery.safeParse({ page: "0" }).success, false);
+    expect(cmsListQuery.parse({ page: "2", status: "archived" })).toStrictEqual(
+      {
+        page: 2,
+        status: "archived",
+      }
+    );
+    expect(cmsListQuery.safeParse({ status: "deleted" }).success).toBeFalsy();
+    expect(cmsListQuery.safeParse({ page: "0" }).success).toBeFalsy();
   });
 });
 
-describe("cmsPublicListQuery", () => {
+describe("the cmsPublicListQuery schema", () => {
   it("defaults to page 1", () => {
-    assert.deepEqual(cmsPublicListQuery.parse({}), { page: 1 });
+    expect(cmsPublicListQuery.parse({})).toStrictEqual({ page: 1 });
   });
 });
 
-describe("cmsCollectionParam", () => {
+describe("the cmsCollectionParam schema", () => {
   it("accepts a lower-case kebab name", () => {
-    assert.equal(
-      cmsCollectionParam.safeParse({ collection: "blog" }).success,
-      true
-    );
-    assert.equal(
-      cmsCollectionParam.safeParse({ collection: "Blog" }).success,
-      false
-    );
+    expect(
+      cmsCollectionParam.safeParse({ collection: "blog" }).success
+    ).toBeTruthy();
+    expect(
+      cmsCollectionParam.safeParse({ collection: "Blog" }).success
+    ).toBeFalsy();
   });
 });

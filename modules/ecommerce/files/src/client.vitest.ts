@@ -1,8 +1,6 @@
-// Tests for the storefront client and its page helpers. Repo-only: the descriptor ships
-// `client.ts`, never this file.
+// Tests for the storefront client and its page helpers.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import {
   addressLines,
   cartLineNotice,
@@ -18,8 +16,8 @@ import {
   shopDate,
   valueState,
   variantFor,
-} from "./client.ts";
-import type { ShopProduct } from "./client.ts";
+} from "./client";
+import type { ShopProduct } from "./client";
 
 const PRODUCT: ShopProduct = {
   categoryId: null,
@@ -65,24 +63,19 @@ function variant(id: string, values: string[], available: number) {
   };
 }
 
-describe("variantFor", () => {
+describe(variantFor, () => {
   it("finds the variant whose values match the selection, in any order", () => {
-    assert.equal(
-      variantFor(PRODUCT, { colour: "maroon", size: "xl" })?.id,
+    expect(variantFor(PRODUCT, { colour: "maroon", size: "xl" })?.id).toBe(
       "v2"
     );
-    assert.equal(
-      variantFor(PRODUCT, { size: "m", colour: "indigo" })?.id,
-      "v3"
-    );
+    expect(variantFor(PRODUCT, { size: "m", colour: "indigo" })?.id).toBe("v3");
   });
 
   it("answers undefined for a combination no variant sells or a half selection", () => {
-    assert.equal(
-      variantFor(PRODUCT, { colour: "indigo", size: "xl" }),
-      undefined
-    );
-    assert.equal(variantFor(PRODUCT, { colour: "maroon" }), undefined);
+    expect(
+      variantFor(PRODUCT, { colour: "indigo", size: "xl" })
+    ).toBeUndefined();
+    expect(variantFor(PRODUCT, { colour: "maroon" })).toBeUndefined();
   });
 
   it("takes the one variant of a product with no options", () => {
@@ -91,25 +84,26 @@ describe("variantFor", () => {
       options: [],
       variants: [variant("only", [], 4)],
     };
-    assert.equal(variantFor(plain, {})?.id, "only");
+
+    expect(variantFor(plain, {})?.id).toBe("only");
   });
 });
 
-describe("valueState", () => {
+describe(valueState, () => {
   it("tells a value in stock from one sold out and one no variant sells", () => {
     const picked = { colour: "maroon", size: "xl" };
-    assert.equal(valueState(PRODUCT, picked, "size", "xl"), "available");
-    assert.equal(valueState(PRODUCT, picked, "size", "m"), "sold_out");
-    assert.equal(
-      valueState(PRODUCT, { colour: "indigo", size: "m" }, "size", "xl"),
-      "missing"
-    );
+
+    expect(valueState(PRODUCT, picked, "size", "xl")).toBe("available");
+    expect(valueState(PRODUCT, picked, "size", "m")).toBe("sold_out");
+    expect(
+      valueState(PRODUCT, { colour: "indigo", size: "m" }, "size", "xl")
+    ).toBe("missing");
   });
 });
 
-describe("initialSelection", () => {
+describe(initialSelection, () => {
   it("starts on the first variant with stock", () => {
-    assert.deepEqual(initialSelection(PRODUCT), {
+    expect(initialSelection(PRODUCT)).toStrictEqual({
       colour: "maroon",
       size: "xl",
     });
@@ -120,91 +114,87 @@ describe("initialSelection", () => {
       ...PRODUCT,
       variants: PRODUCT.variants.map((row) => ({ ...row, available: 0 })),
     };
-    assert.deepEqual(initialSelection(empty), { colour: "maroon", size: "m" });
+
+    expect(initialSelection(empty)).toStrictEqual({
+      colour: "maroon",
+      size: "m",
+    });
   });
 });
 
-describe("priceFrom", () => {
+describe(priceFrom, () => {
   it("says From only when the variants differ in price", () => {
-    assert.deepEqual(priceFrom({ maxPrice: 200, minPrice: 100 }), {
+    expect(priceFrom({ maxPrice: 200, minPrice: 100 })).toStrictEqual({
       amount: 100,
       from: true,
     });
-    assert.deepEqual(priceFrom({ maxPrice: 100, minPrice: 100 }), {
+    expect(priceFrom({ maxPrice: 100, minPrice: 100 })).toStrictEqual({
       amount: 100,
       from: false,
     });
-    assert.equal(priceFrom({ maxPrice: null, minPrice: null }), null);
+    expect(priceFrom({ maxPrice: null, minPrice: null })).toBeNull();
   });
 });
 
-describe("addressLines", () => {
+describe(addressLines, () => {
   it("keeps every part apart with a comma or a line, never run together", () => {
-    assert.deepEqual(
+    expect(
       addressLines({
         area: "Dhanmondi",
         city: "Dhaka",
         line1: "House 12, Road 5",
         line2: null,
         postalCode: "1209",
-      }),
-      ["House 12, Road 5", "Dhanmondi, Dhaka 1209"]
-    );
-    assert.deepEqual(
-      addressLines({ city: "Sylhet", line1: "Zindabazar", line2: "Flat 3B" }),
-      ["Zindabazar", "Flat 3B", "Sylhet"]
-    );
+      })
+    ).toStrictEqual(["House 12, Road 5", "Dhanmondi, Dhaka 1209"]);
+    expect(
+      addressLines({ city: "Sylhet", line1: "Zindabazar", line2: "Flat 3B" })
+    ).toStrictEqual(["Zindabazar", "Flat 3B", "Sylhet"]);
   });
 
   it("skips blank parts", () => {
-    assert.deepEqual(
-      addressLines({ area: "  ", city: "Khulna", line1: "Road 1" }),
-      ["Road 1", "Khulna"]
-    );
+    expect(
+      addressLines({ area: "  ", city: "Khulna", line1: "Road 1" })
+    ).toStrictEqual(["Road 1", "Khulna"]);
   });
 });
 
-describe("cartLineNotice", () => {
+describe(cartLineNotice, () => {
   it("names a line above the stock, one no longer sold, and a sold out one", () => {
-    assert.equal(
-      cartLineNotice({ available: 2, forSale: true, quantity: 3 }),
+    expect(cartLineNotice({ available: 2, forSale: true, quantity: 3 })).toBe(
       "Only 2 left. Lower the quantity to 2 to check out."
     );
-    assert.equal(
-      cartLineNotice({ available: 0, forSale: true, quantity: 1 }),
+    expect(cartLineNotice({ available: 0, forSale: true, quantity: 1 })).toBe(
       "Sold out. Remove it to check out."
     );
-    assert.equal(
-      cartLineNotice({ available: 5, forSale: false, quantity: 1 }),
+    expect(cartLineNotice({ available: 5, forSale: false, quantity: 1 })).toBe(
       "No longer for sale. Remove it to check out."
     );
-    assert.equal(
-      cartLineNotice({ available: 5, forSale: true, quantity: 1 }),
-      null
-    );
+    expect(
+      cartLineNotice({ available: 5, forSale: true, quantity: 1 })
+    ).toBeNull();
   });
 });
 
-describe("orderTrack", () => {
+describe(orderTrack, () => {
   it("marks the steps up to the status done and the status current", () => {
-    assert.deepEqual(
-      orderTrack("shipped").map((step) => [step.status, step.state]),
-      [
-        ["placed", "done"],
-        ["confirmed", "done"],
-        ["shipped", "current"],
-        ["delivered", "todo"],
-      ]
-    );
+    expect(
+      orderTrack("shipped").map((step) => [step.status, step.state])
+    ).toStrictEqual([
+      ["placed", "done"],
+      ["confirmed", "done"],
+      ["shipped", "current"],
+      ["delivered", "todo"],
+    ]);
   });
 
   it("shows no track for a cancelled or returned order", () => {
-    assert.deepEqual(orderTrack("cancelled"), []);
-    assert.deepEqual(orderTrack("returned"), []);
+    expect(orderTrack("cancelled")).toStrictEqual([]);
+    expect(orderTrack("returned")).toStrictEqual([]);
   });
 });
 
-describe("methodPreview", () => {
+describe(methodPreview, () => {
   function wallet(kind: string) {
     return {
       account: { kind, label: `bKash ${kind}`, number: "01712000000" },
@@ -214,28 +204,25 @@ describe("methodPreview", () => {
   }
 
   it("tells a personal wallet's payer to use Send Money", () => {
-    assert.equal(
-      methodPreview(wallet("personal"), "৳3,610"),
+    expect(methodPreview(wallet("personal"), "৳3,610")).toBe(
       "Send ৳3,610 to the bKash personal number 01712000000 with Send Money, then enter the transaction ID on the next page."
     );
   });
 
   it("tells a merchant wallet's payer to use Make Payment", () => {
-    assert.equal(
-      methodPreview(wallet("merchant"), "৳3,610"),
+    expect(methodPreview(wallet("merchant"), "৳3,610")).toBe(
       "Send ৳3,610 to the bKash merchant number 01712000000 with Make Payment, then enter the transaction ID on the next page."
     );
   });
 
   it("sends an agent wallet's payer to the agent's counter", () => {
-    assert.equal(
-      methodPreview(wallet("agent"), "৳3,610"),
+    expect(methodPreview(wallet("agent"), "৳3,610")).toBe(
       "Pay ৳3,610 at the counter of the bKash agent number 01712000000, then enter the transaction ID on the next page."
     );
   });
 
   it("names the bank account for a transfer", () => {
-    assert.equal(
+    expect(
       methodPreview(
         {
           account: { kind: "bank", label: "City Bank", number: "1501 2345" },
@@ -243,39 +230,38 @@ describe("methodPreview", () => {
           label: "Bank transfer",
         },
         "৳500"
-      ),
+      )
+    ).toBe(
       "Transfer ৳500 to City Bank account 1501 2345, then enter the transfer reference on the next page."
     );
   });
 
   it("answers null for a method with no account", () => {
-    assert.equal(
+    expect(
       methodPreview(
         { account: null, id: "cod", label: "Cash on delivery" },
         "৳1"
-      ),
-      null
-    );
+      )
+    ).toBeNull();
   });
 });
 
 describe("paths and words", () => {
   it("builds paths under the base path", () => {
-    assert.equal(
-      productPath("/shop", "jamdani saree"),
-      "/shop/jamdani%20saree"
-    );
-    assert.equal(orderPath("/shop/", 1042), "/shop/orders/1042");
+    expect(productPath("/shop", "jamdani saree")).toBe("/shop/jamdani%20saree");
+    expect(orderPath("/shop/", 1042)).toBe("/shop/orders/1042");
   });
 
   it("counts items", () => {
-    assert.equal(itemsText(1), "1 item");
-    assert.equal(itemsText(3), "3 items");
+    expect(itemsText(1)).toBe("1 item");
+    expect(itemsText(3)).toBe("3 items");
   });
 
   it("formats a date with the day, the short month and the year apart", () => {
     const text = shopDate("2026-11-16T09:20:00.000Z", "en-GB", "Asia/Dhaka");
-    assert.equal(text, "16 Nov 2026");
+
+    expect(text).toBe("16 Nov 2026");
+
     const withTime = shopDate(
       "2026-11-16T09:20:00.000Z",
       "en-GB",
@@ -284,11 +270,12 @@ describe("paths and words", () => {
         time: true,
       }
     );
-    assert.equal(withTime, "16 Nov 2026, 15:20");
+
+    expect(withTime).toBe("16 Nov 2026, 15:20");
   });
 });
 
-describe("createShopClient", () => {
+describe(createShopClient, () => {
   function fakeFetch(reply: (url: string, init: RequestInit) => Response): {
     calls: { url: string; init: RequestInit }[];
     fetch: typeof fetch;
@@ -305,7 +292,7 @@ describe("createShopClient", () => {
   }
 
   it("refuses to start with no api origin", () => {
-    assert.throws(() => createShopClient({ apiUrl: "" }), /PUBLIC_API_URL/);
+    expect(() => createShopClient({ apiUrl: "" })).toThrow(/PUBLIC_API_URL/);
   });
 
   it("sends the session cookie and json, under /shop on the api origin", async () => {
@@ -320,11 +307,11 @@ describe("createShopClient", () => {
     await client.addToCart("v1", 2);
 
     const [call] = fake.calls;
-    assert.equal(call?.url, "http://localhost:4000/shop/cart/items");
-    assert.equal(call?.init.method, "POST");
-    assert.equal(call?.init.credentials, "include");
-    assert.equal(
-      call?.init.body,
+
+    expect(call?.url).toBe("http://localhost:4000/shop/cart/items");
+    expect(call?.init.method).toBe("POST");
+    expect(call?.init.credentials).toBe("include");
+    expect(call?.init.body).toBe(
       JSON.stringify({ quantity: 2, variantId: "v1" })
     );
   });
@@ -341,17 +328,15 @@ describe("createShopClient", () => {
     await client.products({ sort: "price_asc" });
     await client.products({ sort: "newest" });
 
-    assert.equal(
-      fake.calls[0]?.url,
+    expect(fake.calls[0]?.url).toBe(
       "http://api.test/shop/products?page=2&category=home"
     );
-    assert.equal(
-      fake.calls[2]?.url,
+    expect(fake.calls[2]?.url).toBe(
       "http://api.test/shop/products?page=1&sort=price_asc"
     );
     // The default order travels as no parameter, so the address stays short.
-    assert.equal(fake.calls[3]?.url, "http://api.test/shop/products?page=1");
-    assert.equal(fake.calls[1]?.url, "http://api.test/shop/products/a%20b");
+    expect(fake.calls[3]?.url).toBe("http://api.test/shop/products?page=1");
+    expect(fake.calls[1]?.url).toBe("http://api.test/shop/products/a%20b");
   });
 
   it("answers null for a product the api does not sell", async () => {
@@ -366,7 +351,7 @@ describe("createShopClient", () => {
       fetch: fake.fetch,
     });
 
-    assert.equal(await client.product("gone"), null);
+    await expect(client.product("gone")).resolves.toBeNull();
   });
 
   it("throws the api's code and message on a refusal", async () => {
@@ -381,13 +366,16 @@ describe("createShopClient", () => {
       fetch: fake.fetch,
     });
 
-    await assert.rejects(client.addToCart("v1", 3), (error: unknown) => {
-      assert.ok(error instanceof ShopClientError);
-      assert.equal(error.status, 409);
-      assert.equal(error.code, "out_of_stock");
-      assert.equal(error.message, "Only 1 left.");
-      return true;
-    });
+    await expect(client.addToCart("v1", 3)).rejects.toThrow(
+      expect.toSatisfy((error: unknown) => {
+        expect.assert(error instanceof ShopClientError);
+        expect(error.status).toBe(409);
+        expect(error.code).toBe("out_of_stock");
+        expect(error.message).toBe("Only 1 left.");
+
+        return true;
+      })
+    );
   });
 
   it("reads a refusal with no envelope as a failure with a plain message", async () => {
@@ -397,12 +385,15 @@ describe("createShopClient", () => {
       fetch: fake.fetch,
     });
 
-    await assert.rejects(client.cart(), (error: unknown) => {
-      assert.ok(error instanceof ShopClientError);
-      assert.equal(error.code, "failed");
-      assert.equal(error.status, 502);
-      return true;
-    });
+    await expect(client.cart()).rejects.toThrow(
+      expect.toSatisfy((error: unknown) => {
+        expect.assert(error instanceof ShopClientError);
+        expect(error.code).toBe("failed");
+        expect(error.status).toBe(502);
+
+        return true;
+      })
+    );
   });
 
   it("calls a stopped api unreachable", async () => {
@@ -411,10 +402,13 @@ describe("createShopClient", () => {
       fetch: () => Promise.reject(new TypeError("Failed to fetch")),
     });
 
-    await assert.rejects(client.zones(), (error: unknown) => {
-      assert.ok(error instanceof ShopClientError);
-      assert.equal(error.code, "unreachable");
-      return true;
-    });
+    await expect(client.zones()).rejects.toThrow(
+      expect.toSatisfy((error: unknown) => {
+        expect.assert(error instanceof ShopClientError);
+        expect(error.code).toBe("unreachable");
+
+        return true;
+      })
+    );
   });
 });

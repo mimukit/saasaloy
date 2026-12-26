@@ -1,8 +1,7 @@
-// Tests for the catalog, stock and cart rules the repositories apply. Repo-only.
+// Tests for the catalog, stock and cart rules the repositories apply.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { EcommerceError } from "./errors.ts";
+import { describe, expect, it } from "vitest";
+import { EcommerceError } from "./errors";
 import {
   assertProductActivatable,
   assertVariantActivatable,
@@ -11,13 +10,14 @@ import {
   isLiveReservation,
   mergedQuantity,
   shortLineMessage,
-} from "./rules.ts";
+} from "./rules";
 
 function code(fn: () => unknown): string | undefined {
   try {
     fn();
   } catch (error) {
-    assert.ok(error instanceof EcommerceError, String(error));
+    expect.assert(error instanceof EcommerceError, String(error));
+
     return error.code;
   }
   return undefined;
@@ -26,104 +26,96 @@ function code(fn: () => unknown): string | undefined {
 const NOW = new Date("2026-11-17T10:00:00.000Z");
 const HOUR = 3_600_000;
 
-describe("assertVariantActivatable", () => {
+describe(assertVariantActivatable, () => {
   it("passes a variant with a price in the store currency", () => {
-    assert.doesNotThrow(() =>
+    expect(() =>
       assertVariantActivatable([{ currency: "BDT", amount: 1000 }], "BDT")
-    );
+    ).not.toThrow();
   });
 
   it("refuses a variant with no price, or only another currency", () => {
-    assert.equal(
-      code(() => assertVariantActivatable([], "BDT")),
+    expect(code(() => assertVariantActivatable([], "BDT"))).toBe(
       "no_store_price"
     );
-    assert.equal(
+    expect(
       code(() =>
         assertVariantActivatable([{ currency: "USD", amount: 1000 }], "BDT")
-      ),
-      "no_store_price"
-    );
+      )
+    ).toBe("no_store_price");
   });
 });
 
-describe("assertProductActivatable", () => {
+describe(assertProductActivatable, () => {
   it("passes a product with one active variant", () => {
-    assert.doesNotThrow(() =>
+    expect(() =>
       assertProductActivatable([{ active: false }, { active: true }])
-    );
+    ).not.toThrow();
   });
 
   it("refuses a product whose variants are all inactive, or has none", () => {
-    assert.equal(
-      code(() => assertProductActivatable([{ active: false }])),
+    expect(code(() => assertProductActivatable([{ active: false }]))).toBe(
       "no_active_variant"
     );
-    assert.equal(
-      code(() => assertProductActivatable([])),
-      "no_active_variant"
-    );
+    expect(code(() => assertProductActivatable([]))).toBe("no_active_variant");
   });
 });
 
-describe("isLiveReservation", () => {
+describe(isLiveReservation, () => {
   it("counts a hold with no expiry and a hold that ends later", () => {
-    assert.equal(isLiveReservation({ expiresAt: null }, NOW), true);
-    assert.equal(
-      isLiveReservation({ expiresAt: new Date(NOW.getTime() + 1) }, NOW),
-      true
-    );
+    expect(isLiveReservation({ expiresAt: null }, NOW)).toBeTruthy();
+    expect(
+      isLiveReservation({ expiresAt: new Date(NOW.getTime() + 1) }, NOW)
+    ).toBeTruthy();
   });
 
   it("drops a hold that ended, at the instant it ends too", () => {
-    assert.equal(isLiveReservation({ expiresAt: NOW }, NOW), false);
-    assert.equal(
-      isLiveReservation({ expiresAt: new Date(NOW.getTime() - HOUR) }, NOW),
-      false
-    );
+    expect(isLiveReservation({ expiresAt: NOW }, NOW)).toBeFalsy();
+    expect(
+      isLiveReservation({ expiresAt: new Date(NOW.getTime() - HOUR) }, NOW)
+    ).toBeFalsy();
   });
 });
 
-describe("availableStock", () => {
+describe(availableStock, () => {
   it("subtracts live holds from on hand and ignores expired ones", () => {
     const holds = [
       { quantity: 2, expiresAt: null },
       { quantity: 1, expiresAt: new Date(NOW.getTime() + HOUR) },
       { quantity: 5, expiresAt: new Date(NOW.getTime() - HOUR) },
     ];
-    assert.equal(availableStock(10, holds, NOW), 7);
+
+    expect(availableStock(10, holds, NOW)).toBe(7);
   });
 
   it("never goes below zero", () => {
-    assert.equal(availableStock(1, [{ quantity: 3, expiresAt: null }], NOW), 0);
+    expect(availableStock(1, [{ quantity: 3, expiresAt: null }], NOW)).toBe(0);
   });
 });
 
-describe("holdExpiry", () => {
+describe(holdExpiry, () => {
   it("gives a timed hold now plus the lifetime", () => {
-    assert.deepEqual(
-      holdExpiry("timed", NOW, 24),
+    expect(holdExpiry("timed", NOW, 24)).toStrictEqual(
       new Date(NOW.getTime() + 24 * HOUR)
     );
   });
 
   it("gives a held-until-shipped hold no expiry", () => {
-    assert.equal(holdExpiry("untimed", NOW, 24), null);
+    expect(holdExpiry("untimed", NOW, 24)).toBeNull();
   });
 });
 
-describe("mergedQuantity", () => {
+describe(mergedQuantity, () => {
   it("adds the guest quantity to the user's", () => {
-    assert.equal(mergedQuantity(1, 2, 10), 3);
+    expect(mergedQuantity(1, 2, 10)).toBe(3);
   });
 
   it("caps the sum at the available stock", () => {
-    assert.equal(mergedQuantity(2, 3, 4), 4);
-    assert.equal(mergedQuantity(0, 3, 0), 0);
+    expect(mergedQuantity(2, 3, 4)).toBe(4);
+    expect(mergedQuantity(0, 3, 0)).toBe(0);
   });
 });
 
-describe("shortLineMessage", () => {
+describe(shortLineMessage, () => {
   const line = {
     available: 3,
     productTitle: "Cotton tee",
@@ -132,23 +124,23 @@ describe("shortLineMessage", () => {
   };
 
   it("answers null when every line fits", () => {
-    assert.equal(shortLineMessage([line]), null);
-    assert.equal(shortLineMessage([]), null);
+    expect(shortLineMessage([line])).toBeNull();
+    expect(shortLineMessage([])).toBeNull();
   });
 
   it("names a sold-out line by product and variant", () => {
-    assert.equal(
+    expect(
       shortLineMessage([
         line,
         { ...line, available: 0, variantTitle: "Red / M" },
-      ]),
+      ])
+    ).toBe(
       "Cotton tee (Red / M) sold out while you checked out. Remove it from the cart to place the order."
     );
   });
 
   it("says how many are left when some are", () => {
-    assert.equal(
-      shortLineMessage([{ ...line, available: 1 }]),
+    expect(shortLineMessage([{ ...line, available: 1 }])).toBe(
       "Only 1 of Cotton tee left. Lower the quantity in the cart to place the order."
     );
   });

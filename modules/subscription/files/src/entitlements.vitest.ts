@@ -1,26 +1,25 @@
 // Tests for the entitlement rules, driven end to end over `queue-memory` and
-// `subscription-console` — the two local modules that exist so this can be proved with no vendor
-// account and no network. Repo-only, and it runs on `node:test` via `pnpm test:modules`.
+// `subscription-console` — the two local modules that exist so this can be proved with no
+// vendor account and no network.
 //
-// The path under test is the real one: `consoleSubscription().createCheckout` mints a normalized
-// event, the route would enqueue it, the memory provider runs `subscriptionEventJob()` inline,
-// `applyEvent` writes the projection, and only then does `currentPlan` read it back. Nothing
-// here writes a row by hand, so a change that broke the event path would fail these tests
-// rather than passing against a fixture.
+// The path under test is the real one: `consoleSubscription().createCheckout` mints a
+// normalized event, the route would enqueue it, the memory provider runs
+// `subscriptionEventJob()` inline, `applyEvent` writes the projection, and only then does
+// `currentPlan` read it back. Nothing here writes a row by hand, so a change that broke
+// the event path would fail these tests rather than passing against a fixture.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { consoleSubscription } from "../../../subscription-console/files/console.ts";
-import { memory } from "../../../queue-memory/files/memory.ts";
-import { defineQueue } from "../../../queue/files/src/define.ts";
+import { describe, expect, it, vi } from "vitest";
+import { consoleSubscription } from "./providers/console";
+import { memory } from "../../queue/src/providers/memory";
+import { defineQueue } from "../../queue/src/define";
 import {
   createEntitlementCache,
   currentPlan,
   hasFeature,
   limit,
   withinLimit,
-} from "./entitlements.ts";
-import { subscriptionEventJob, plans } from "./index.ts";
+} from "./entitlements";
+import { subscriptionEventJob, plans } from "./index";
 import type {
   BillableSubject,
   SubscriptionEnv,
@@ -28,14 +27,25 @@ import type {
   HostContext,
   Subscription,
   SubscriptionInput,
-} from "./provider.ts";
+} from "./provider";
 import {
   requireSubscriptionStore,
   setSubscriptionStoreResolver,
   setSubscriptionStoreRunner,
-} from "./store.ts";
-import { applyEvent } from "./subscription.ts";
-import type { SubscriptionStore, SubscriptionPatch } from "./subscription.ts";
+} from "./store";
+import { applyEvent } from "./subscription";
+import type { SubscriptionStore, SubscriptionPatch } from "./subscription";
+
+// Each barrel reads what the project registered, and those files can import what only a
+// Worker has. These tests register their own.
+vi.mock(import("./providers.generated"), () => ({ subscriptionProviders: [] }));
+vi.mock(import("../../queue/src/jobs.generated"), () => ({ queueJobs: [] }));
+vi.mock(import("../../queue/src/providers.generated"), () => ({
+  queueProviders: [],
+}));
+vi.mock(import("../../queue/src/schedules.generated"), () => ({
+  queueSchedules: [],
+}));
 
 const SUBJECT: BillableSubject = {
   customerType: "user",
@@ -164,7 +174,9 @@ async function checkout(store: SubscriptionStore, planId: string) {
     subject: SUBJECT,
     successUrl: "https://app.example.com/subscription?ok=1",
   });
-  assert.ok(result.event, "the console provider mints its own event");
+
+  expect.assert(result.event, "the console provider mints its own event");
+
   await enqueue(result.event);
 }
 
@@ -174,15 +186,15 @@ describe("entitlements with no subscription", () => {
 
     const plan = await currentPlan(store, SUBJECT);
 
-    assert.equal(plan.id, "free");
-    assert.equal(plan.isDefault, true);
+    expect(plan.id).toBe("free");
+    expect(plan.isDefault).toBeTruthy();
   });
 
   it("answers the default plan's own features and limits", async () => {
     const { store } = fakeStore();
 
-    assert.equal(await hasFeature(store, SUBJECT, "export"), false);
-    assert.equal(await limit(store, SUBJECT, "projects"), 1);
+    await expect(hasFeature(store, SUBJECT, "export")).resolves.toBeFalsy();
+    await expect(limit(store, SUBJECT, "projects")).resolves.toBe(1);
   });
 
   it("needs no payment provider installed to answer", async () => {
@@ -191,14 +203,17 @@ describe("entitlements with no subscription", () => {
     // provider registered and takes no money yet.
     const { store } = fakeStore();
 
-    assert.equal((await currentPlan(store, SUBJECT)).id, "free");
+    await expect(currentPlan(store, SUBJECT)).resolves.toHaveProperty(
+      "id",
+      "free"
+    );
   });
 
   it("denies an unknown feature and allows nothing of an unknown limit", async () => {
     const { store } = fakeStore();
 
-    assert.equal(await hasFeature(store, SUBJECT, "teleport"), false);
-    assert.equal(await limit(store, SUBJECT, "teleport"), 0);
+    await expect(hasFeature(store, SUBJECT, "teleport")).resolves.toBeFalsy();
+    await expect(limit(store, SUBJECT, "teleport")).resolves.toBe(0);
   });
 });
 
@@ -209,18 +224,19 @@ describe("the event path outside a request", () => {
     // The state a queue consumer, the cron tick and a vendor webhook are all in: no subscription
     // route has run, so nothing has put a store in scope. Asserted before the checkout so a
     // regression here reads as "the scope was already open", not as a missing row.
-    assert.throws(
-      () => requireSubscriptionStore(),
+    expect(() => requireSubscriptionStore()).toThrow(
       /No SubscriptionStore is in scope/u
     );
 
     await checkout(store, "pro");
 
-    assert.equal(rows.length, 1);
-    assert.equal((await currentPlan(store, SUBJECT)).id, "pro");
+    expect(rows).toHaveLength(1);
+    await expect(currentPlan(store, SUBJECT)).resolves.toHaveProperty(
+      "id",
+      "pro"
+    );
     // And the scope closed again with the job, rather than leaking into whatever runs next.
-    assert.throws(
-      () => requireSubscriptionStore(),
+    expect(() => requireSubscriptionStore()).toThrow(
       /No SubscriptionStore is in scope/u
     );
   });
@@ -232,10 +248,13 @@ describe("entitlements after a console checkout", () => {
 
     await checkout(store, "pro");
 
-    assert.equal(rows.length, 1);
-    assert.equal((await currentPlan(store, SUBJECT)).id, "pro");
-    assert.equal(await hasFeature(store, SUBJECT, "export"), true);
-    assert.equal(await limit(store, SUBJECT, "projects"), -1);
+    expect(rows).toHaveLength(1);
+    await expect(currentPlan(store, SUBJECT)).resolves.toHaveProperty(
+      "id",
+      "pro"
+    );
+    await expect(hasFeature(store, SUBJECT, "export")).resolves.toBeTruthy();
+    await expect(limit(store, SUBJECT, "projects")).resolves.toBe(-1);
   });
 
   it("treats -1 as unmetered in withinLimit", async () => {
@@ -243,9 +262,11 @@ describe("entitlements after a console checkout", () => {
 
     await checkout(store, "pro");
 
-    assert.equal(await withinLimit(store, SUBJECT, "projects", 9999), true);
-    assert.equal(await withinLimit(store, SUBJECT, "seats", 10), false);
-    assert.equal(await withinLimit(store, SUBJECT, "seats", 9), true);
+    await expect(
+      withinLimit(store, SUBJECT, "projects", 9999)
+    ).resolves.toBeTruthy();
+    await expect(withinLimit(store, SUBJECT, "seats", 10)).resolves.toBeFalsy();
+    await expect(withinLimit(store, SUBJECT, "seats", 9)).resolves.toBeTruthy();
   });
 
   it("falls back to the default plan once the subscription is deleted", async () => {
@@ -271,8 +292,11 @@ describe("entitlements after a console checkout", () => {
       NOW
     );
 
-    assert.equal((await currentPlan(store, SUBJECT)).id, "free");
-    assert.equal(await hasFeature(store, SUBJECT, "export"), false);
+    await expect(currentPlan(store, SUBJECT)).resolves.toHaveProperty(
+      "id",
+      "free"
+    );
+    await expect(hasFeature(store, SUBJECT, "export")).resolves.toBeFalsy();
   });
 
   it("falls back to the default plan for a locked subject", async () => {
@@ -286,8 +310,11 @@ describe("entitlements after a console checkout", () => {
       status: "past_due",
     };
 
-    assert.equal((await currentPlan(store, SUBJECT)).id, "free");
-    assert.equal(await hasFeature(store, SUBJECT, "export"), false);
+    await expect(currentPlan(store, SUBJECT)).resolves.toHaveProperty(
+      "id",
+      "free"
+    );
+    await expect(hasFeature(store, SUBJECT, "export")).resolves.toBeFalsy();
   });
 
   it("keeps the paid plan while a row is only past_due", async () => {
@@ -295,7 +322,10 @@ describe("entitlements after a console checkout", () => {
     await checkout(store, "pro");
     rows[0] = { ...(rows[0] as Subscription), status: "past_due" };
 
-    assert.equal((await currentPlan(store, SUBJECT)).id, "pro");
+    await expect(currentPlan(store, SUBJECT)).resolves.toHaveProperty(
+      "id",
+      "pro"
+    );
   });
 
   it("falls back to the default plan when the row names a dropped tier", async () => {
@@ -303,8 +333,11 @@ describe("entitlements after a console checkout", () => {
     await checkout(store, "pro");
     rows[0] = { ...(rows[0] as Subscription), plan: "enterprise" };
 
-    assert.ok(!plans.some((plan) => plan.id === "enterprise"));
-    assert.equal((await currentPlan(store, SUBJECT)).id, "free");
+    expect(plans.some((plan) => plan.id === "enterprise")).toBeFalsy();
+    await expect(currentPlan(store, SUBJECT)).resolves.toHaveProperty(
+      "id",
+      "free"
+    );
   });
 });
 
@@ -317,7 +350,7 @@ describe("the per-request memo", () => {
     await limit(store, SUBJECT, "projects", cache);
     await currentPlan(store, SUBJECT, cache);
 
-    assert.equal(calls.latest, 1);
+    expect(calls.latest).toBe(1);
   });
 
   it("shares one read between checks that start together", async () => {
@@ -331,7 +364,7 @@ describe("the per-request memo", () => {
 
     // The promise is memoized, not the resolved value, so the second call joins the first
     // read instead of racing a second one.
-    assert.equal(calls.latest, 1);
+    expect(calls.latest).toBe(1);
   });
 
   it("does not leak one subject's plan into another's, because the memo is per call site", async () => {
@@ -340,6 +373,6 @@ describe("the per-request memo", () => {
     await currentPlan(store, SUBJECT);
     await currentPlan(store, { customerType: "user", referenceId: "user_2" });
 
-    assert.equal(calls.latest, 2);
+    expect(calls.latest).toBe(2);
   });
 });

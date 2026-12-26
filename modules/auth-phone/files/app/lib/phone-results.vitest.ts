@@ -1,66 +1,58 @@
-// Repo-only: the descriptor ships `phone-results.ts`, never this file. Run it with
-// `pnpm test:modules`.
-
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import {
   phoneResultOf,
   phoneResultText,
   retryAfterSeconds,
-} from "./phone-results.ts";
+} from "./phone-results";
 
-describe("phoneResultOf", () => {
+describe(phoneResultOf, () => {
   it("reads the api envelope's code ahead of the status", () => {
-    assert.equal(
-      phoneResultOf({ error: { code: "no_account" }, status: 401 }),
+    expect(phoneResultOf({ error: { code: "no_account" }, status: 401 })).toBe(
       "no_account"
     );
-    assert.equal(
-      phoneResultOf({ error: { code: "no_password" }, status: 401 }),
+    expect(phoneResultOf({ error: { code: "no_password" }, status: 401 })).toBe(
       "no_password"
     );
   });
 
   it("reads Better Auth's own code at the top of the body", () => {
-    assert.equal(phoneResultOf({ code: "BANNED_USER", status: 403 }), "banned");
-    assert.equal(
-      phoneResultOf({ code: "TOO_MANY_ATTEMPTS", status: 403 }),
+    expect(phoneResultOf({ code: "BANNED_USER", status: 403 })).toBe("banned");
+    expect(phoneResultOf({ code: "TOO_MANY_ATTEMPTS", status: 403 })).toBe(
       "too_many_tries"
     );
-    assert.equal(
-      phoneResultOf({ code: "OTP_NOT_FOUND", status: 400 }),
+    expect(phoneResultOf({ code: "OTP_NOT_FOUND", status: 400 })).toBe(
       "code_expired"
     );
   });
 
   it("reads a 429 with no known code as rate limited", () => {
-    assert.equal(phoneResultOf({ status: 429 }), "rate_limited");
+    expect(phoneResultOf({ status: 429 })).toBe("rate_limited");
   });
 
   it("reads an unknown answer as failed", () => {
-    assert.equal(phoneResultOf({ code: "SOMETHING", status: 500 }), "failed");
-    assert.equal(phoneResultOf(null), "failed");
+    expect(phoneResultOf({ code: "SOMETHING", status: 500 })).toBe("failed");
+    expect(phoneResultOf(null)).toBe("failed");
   });
 });
 
-describe("retryAfterSeconds", () => {
+describe(retryAfterSeconds, () => {
   it("reads whole seconds and nothing else", () => {
-    assert.equal(retryAfterSeconds("42"), 42);
-    assert.equal(retryAfterSeconds(null), null);
-    assert.equal(retryAfterSeconds("0"), null);
-    assert.equal(retryAfterSeconds("Wed, 21 Oct 2026 07:28:00 GMT"), null);
+    expect(retryAfterSeconds("42")).toBe(42);
+    expect(retryAfterSeconds(null)).toBeNull();
+    expect(retryAfterSeconds("0")).toBeNull();
+    expect(retryAfterSeconds("Wed, 21 Oct 2026 07:28:00 GMT")).toBeNull();
   });
 });
 
-describe("phoneResultText", () => {
+describe(phoneResultText, () => {
   it("names the wait a 429 gave, in seconds or minutes", () => {
-    assert.match(phoneResultText("rate_limited", 7), /in 7 seconds\./);
-    assert.match(phoneResultText("rate_limited", 3600), /in 60 minutes\./);
-    assert.match(phoneResultText("rate_limited", 61), /in 2 minutes\./);
+    expect(phoneResultText("rate_limited", 7)).toMatch(/in 7 seconds\./);
+    expect(phoneResultText("rate_limited", 3600)).toMatch(/in 60 minutes\./);
+    expect(phoneResultText("rate_limited", 61)).toMatch(/in 2 minutes\./);
   });
 
   it("asks for a minute when the wait could not be read", () => {
-    assert.match(phoneResultText("rate_limited"), /Wait a minute/);
+    expect(phoneResultText("rate_limited")).toMatch(/Wait a minute/);
   });
 });

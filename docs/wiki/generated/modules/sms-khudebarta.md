@@ -45,6 +45,7 @@ pnpm install
 
 Files:
 - `@sms/providers/khudebarta.ts`
+- `@sms/providers/khudebarta.test.ts`
 - `@sms/env/khudebarta.ts`
 
 ## Patches it applies

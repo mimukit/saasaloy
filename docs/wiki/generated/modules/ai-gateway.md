@@ -45,7 +45,9 @@ pnpm install
 
 Files:
 - `@ai/providers/gateway.ts`
+- `@ai/providers/gateway.test.ts`
 - `@ai/env/gateway.ts`
+- `@ai/env/gateway.test.ts`
 
 ## Patches it applies
 

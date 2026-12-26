@@ -1,16 +1,15 @@
 // Tests for the vendor-blind half of packages/payment: provider selection from a comma
 // list, the status machine and its conditional writes, the refund bound, error
-// normalization, the listeners, and the returnUrl origin check. Repo-only: the descriptor
-// does not ship this file. It runs on `node:test` via `pnpm test:modules`.
+// normalization, the listeners, and the returnUrl origin check.
 //
-// The database is the one fake. `memoryStore` keeps the rules `apps/api/src/payment-store.ts`
-// gets from SQL: a conditional update on status, the partial unique index on
-// `(provider, transaction_id_normalized)`, and the refund bound as one conditional write.
+// The database is the one fake. `memoryStore` keeps the rules
+// `apps/api/src/payment-store.ts` gets from SQL: a conditional update on status, the
+// partial unique index on `(provider, transaction_id_normalized)`, and the refund bound
+// as one conditional write.
 
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it, mock } from "node:test";
-import { checkReturnUrl, definePayment, isReviewable } from "./define.ts";
-import { PaymentError } from "./provider.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { checkReturnUrl, definePayment, isReviewable } from "./define";
+import { PaymentError } from "./provider";
 import type {
   Payment,
   PaymentChange,
@@ -18,13 +17,9 @@ import type {
   PaymentListener,
   PaymentProvider,
   PaymentStatus,
-} from "./provider.ts";
-import { setPaymentStoreResolver } from "./store.ts";
-import type {
-  PaymentEventRecord,
-  PaymentRefund,
-  PaymentStore,
-} from "./store.ts";
+} from "./provider";
+import { setPaymentStoreResolver } from "./store";
+import type { PaymentEventRecord, PaymentRefund, PaymentStore } from "./store";
 
 interface MemoryStore extends PaymentStore {
   rows: Map<string, Payment>;
@@ -104,7 +99,7 @@ function memoryStore(): MemoryStore {
         row.status !== "successful" ||
         row.refundedAmount + amount > row.amount
       ) {
-        return Promise.resolve();
+        return Promise.resolve(undefined);
       }
       row.refundedAmount += amount;
       return Promise.resolve({ ...row });
@@ -113,7 +108,7 @@ function memoryStore(): MemoryStore {
     transition(id, from, to, patch) {
       const row = rows.get(id);
       if (!row || !from.includes(row.status)) {
-        return Promise.resolve();
+        return Promise.resolve(undefined);
       }
       const next = { ...row, ...patch, status: to };
       if (
@@ -132,7 +127,7 @@ function memoryStore(): MemoryStore {
     updatePayment(id, patch) {
       const row = rows.get(id);
       if (!row) {
-        return Promise.resolve();
+        return Promise.resolve(undefined);
       }
       Object.assign(row, patch);
       return Promise.resolve({ ...row });
@@ -194,7 +189,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  mock.restoreAll();
+  vi.restoreAllMocks();
 });
 
 describe("provider selection", () => {
@@ -206,45 +201,50 @@ describe("provider selection", () => {
   });
 
   it("throws at construction when PAYMENT_PROVIDER is unset or empty", () => {
-    assert.throws(() => registry.create({}), /PAYMENT_PROVIDER is not set/);
-    assert.throws(
-      () => registry.create({ PAYMENT_PROVIDER: " , " }),
+    expect(() => registry.create({})).toThrow(/PAYMENT_PROVIDER is not set/);
+    expect(() => registry.create({ PAYMENT_PROVIDER: " , " })).toThrow(
       /PAYMENT_PROVIDER is not set/
     );
   });
 
   it("throws at construction when a listed name is not registered", () => {
-    assert.throws(
-      () => registry.create({ PAYMENT_PROVIDER: "manual,stripe" }),
-      /names "stripe", which is not registered/
-    );
+    expect(() =>
+      registry.create({ PAYMENT_PROVIDER: "manual,stripe" })
+    ).toThrow(/names "stripe", which is not registered/);
   });
 
   it("picks the first listed provider that has the method available, and stores it", async () => {
     const client = registry.create({ PAYMENT_PROVIDER: "manual, gateway" });
-    assert.deepEqual(client.providers, ["manual", "gateway"]);
+
+    expect(client.providers).toStrictEqual(["manual", "gateway"]);
 
     const bkash = await client.create(order("bkash"));
-    assert.equal(bkash.payment.provider, "manual");
+
+    expect(bkash.payment.provider).toBe("manual");
 
     // `manual` knows `card` but has it switched off, so `gateway` takes it.
     const card = await client.create(order("card"));
-    assert.equal(card.payment.provider, "gateway");
-    assert.equal(store.rows.get(card.payment.id)?.provider, "gateway");
+
+    expect(card.payment.provider).toBe("gateway");
+    expect(store.rows.get(card.payment.id)?.provider).toBe("gateway");
   });
 
   it("follows the list order, not the registration order", async () => {
     const client = registry.create({ PAYMENT_PROVIDER: "gateway,manual" });
     const { payment } = await client.create(order("bkash"));
-    assert.equal(payment.provider, "gateway");
+
+    expect(payment.provider).toBe("gateway");
   });
 
   it("answers method_unavailable when no listed provider takes the method", async () => {
     const client = registry.create({ PAYMENT_PROVIDER: "manual" });
-    await assert.rejects(client.create(order("card")), {
-      code: "method_unavailable",
-    });
-    assert.equal(store.rows.size, 0);
+
+    await expect(client.create(order("card"))).rejects.toThrow(
+      expect.objectContaining({
+        code: "method_unavailable",
+      })
+    );
+    expect(store.rows.size).toBe(0);
   });
 
   it("sends every later call to the stored provider", async () => {
@@ -284,18 +284,19 @@ describe("provider selection", () => {
     await reg
       .create({ PAYMENT_PROVIDER: "second,first" })
       .submit(payment.id, { transactionId: "x1" });
-    assert.equal(submittedTo, "first");
+
+    expect(submittedTo).toBe("first");
   });
 
   it("keeps a manual provider's instructions on the row for the staff queue", async () => {
     const client = registry.create({ PAYMENT_PROVIDER: "manual" });
     const { next, payment } = await client.create(order());
-    assert.equal(next.kind, "instructions");
-    assert.deepEqual(
+
+    expect(next.kind).toBe("instructions");
+    expect(
       (payment.providerData?.instructions as { account: unknown } | undefined)
-        ?.account,
-      { label: "bKash personal", number: "01700000000" }
-    );
+        ?.account
+    ).toStrictEqual({ label: "bKash personal", number: "01700000000" });
   });
 });
 
@@ -317,18 +318,20 @@ describe("the status machine", () => {
   it("records an event for the creation and for every status change", async () => {
     const payment = await submitted();
     await client().confirm(payment.id, { actorUserId: "staff_1" });
-    assert.deepEqual(
-      store.events.map((e) => [e.fromStatus, e.toStatus, e.actorUserId]),
-      [
-        [null, "pending", null],
-        ["pending", "submitted", null],
-        ["submitted", "successful", "staff_1"],
-      ]
-    );
+
+    expect(
+      store.events.map((e) => [e.fromStatus, e.toStatus, e.actorUserId])
+    ).toStrictEqual([
+      [null, "pending", null],
+      ["pending", "submitted", null],
+      ["submitted", "successful", "staff_1"],
+    ]);
+
     const row = store.rows.get(payment.id);
-    assert.equal(row?.status, "successful");
-    assert.equal(row?.settledAmount, 125_000);
-    assert.equal(row?.claimedAmount, 125_000);
+
+    expect(row?.status).toBe("successful");
+    expect(row?.settledAmount).toBe(125_000);
+    expect(row?.claimedAmount).toBe(125_000);
   });
 
   it("gives two racing confirms one success and one conflict", async () => {
@@ -341,21 +344,26 @@ describe("the status machine", () => {
     const lost = results.filter(
       (r): r is PromiseRejectedResult => r.status === "rejected"
     );
-    assert.equal(won.length, 1);
-    assert.equal(lost.length, 1);
+
+    expect(won).toHaveLength(1);
+    expect(lost).toHaveLength(1);
+
     const reason: unknown = lost[0]?.reason;
-    assert.ok(reason instanceof PaymentError);
-    assert.equal(reason.code, "conflict");
+
+    expect.assert(reason instanceof PaymentError);
+    expect(reason.code).toBe("conflict");
     // One history row for the one write that landed.
-    assert.equal(
-      store.events.filter((e) => e.toStatus === "successful").length,
-      1
-    );
+    expect(
+      store.events.filter((e) => e.toStatus === "successful")
+    ).toHaveLength(1);
   });
 
   it("refuses to confirm a payment that is not submitted", async () => {
     const { payment } = await client().create(order());
-    await assert.rejects(client().confirm(payment.id), { code: "conflict" });
+
+    await expect(client().confirm(payment.id)).rejects.toThrow(
+      expect.objectContaining({ code: "conflict" })
+    );
   });
 
   it("answers duplicate_transaction while the transaction id is live, and frees it on reject", async () => {
@@ -363,11 +371,12 @@ describe("the status machine", () => {
     const { payment: second } = await client().create(order());
 
     // Normalization makes the lower-case copy the same claim.
-    await assert.rejects(
-      client().submit(second.id, { transactionId: "8n7a6d5e4f " }),
-      { code: "duplicate_transaction" }
+    await expect(
+      client().submit(second.id, { transactionId: "8n7a6d5e4f " })
+    ).rejects.toThrow(
+      expect.objectContaining({ code: "duplicate_transaction" })
     );
-    assert.equal(store.rows.get(second.id)?.status, "pending");
+    expect(store.rows.get(second.id)?.status).toBe("pending");
 
     await client().reject(first.id, {
       actorUserId: "staff_1",
@@ -375,21 +384,23 @@ describe("the status machine", () => {
       reason: "not_found",
     });
     const event = store.events.at(-1);
-    assert.equal(event?.reason, "not_found");
-    assert.equal(event?.note, "Not on our statement.");
+
+    expect(event?.reason).toBe("not_found");
+    expect(event?.note).toBe("Not on our statement.");
 
     const resubmitted = await client().submit(second.id, {
       transactionId: "8n7a6d5e4f",
     });
-    assert.equal(resubmitted.status, "submitted");
+
+    expect(resubmitted.status).toBe("submitted");
   });
 
   it("requires a known reject reason", async () => {
     const payment = await submitted();
-    await assert.rejects(
-      client().reject(payment.id, { reason: "because" as "other" }),
-      { code: "invalid_request" }
-    );
+
+    await expect(
+      client().reject(payment.id, { reason: "because" as "other" })
+    ).rejects.toThrow(expect.objectContaining({ code: "invalid_request" }));
   });
 
   it("answers invalid_request for submit on a provider without submit", async () => {
@@ -403,13 +414,18 @@ describe("the status machine", () => {
       PAYMENT_PROVIDER: "gateway",
     });
     const { payment } = await c.create(order("card"));
-    await assert.rejects(c.submit(payment.id, { transactionId: "x" }), {
-      code: "invalid_request",
-    });
+
+    await expect(c.submit(payment.id, { transactionId: "x" })).rejects.toThrow(
+      expect.objectContaining({
+        code: "invalid_request",
+      })
+    );
   });
 
   it("answers not_found for an unknown payment id", async () => {
-    await assert.rejects(client().confirm("nope"), { code: "not_found" });
+    await expect(client().confirm("nope")).rejects.toThrow(
+      expect.objectContaining({ code: "not_found" })
+    );
   });
 });
 
@@ -445,22 +461,24 @@ describe("a method with no submit fields (cash on delivery)", () => {
       note: "Courier remitted.",
     });
 
-    assert.equal(confirmed.status, "successful");
-    assert.equal(confirmed.settledAmount, 125_000);
-    assert.ok(confirmed.settledAt instanceof Date);
-    assert.deepEqual(
-      store.events.map((e) => [e.fromStatus, e.toStatus, e.actorUserId]),
-      [
-        [null, "pending", null],
-        ["pending", "successful", "staff_1"],
-      ]
-    );
+    expect(confirmed.status).toBe("successful");
+    expect(confirmed.settledAmount).toBe(125_000);
+    expect.assert(confirmed.settledAt instanceof Date);
+    expect(
+      store.events.map((e) => [e.fromStatus, e.toStatus, e.actorUserId])
+    ).toStrictEqual([
+      [null, "pending", null],
+      ["pending", "successful", "staff_1"],
+    ]);
   });
 
   it("still refuses to confirm a pending bkash payment", async () => {
     const { payment } = await client().create(order("bkash"));
-    await assert.rejects(client().confirm(payment.id), { code: "conflict" });
-    assert.equal(store.rows.get(payment.id)?.status, "pending");
+
+    await expect(client().confirm(payment.id)).rejects.toThrow(
+      expect.objectContaining({ code: "conflict" })
+    );
+    expect(store.rows.get(payment.id)?.status).toBe("pending");
   });
 
   it("refuses to confirm a pending payment whose provider gave no instructions", async () => {
@@ -476,7 +494,10 @@ describe("a method with no submit fields (cash on delivery)", () => {
       PAYMENT_PROVIDER: "gateway",
     });
     const { payment } = await c.create(order("card"));
-    await assert.rejects(c.confirm(payment.id), { code: "conflict" });
+
+    await expect(c.confirm(payment.id)).rejects.toThrow(
+      expect.objectContaining({ code: "conflict" })
+    );
   });
 
   it("rejects a pending cod payment with delivery_refused as failed", async () => {
@@ -487,9 +508,9 @@ describe("a method with no submit fields (cash on delivery)", () => {
       reason: "delivery_refused",
     });
 
-    assert.equal(rejected.status, "failed");
-    assert.equal(store.events.at(-1)?.reason, "delivery_refused");
-    assert.equal(store.events.at(-1)?.fromStatus, "pending");
+    expect(rejected.status).toBe("failed");
+    expect(store.events.at(-1)?.reason).toBe("delivery_refused");
+    expect(store.events.at(-1)?.fromStatus).toBe("pending");
   });
 
   it("rejects a pending cod payment with delivery_failed as failed", async () => {
@@ -499,15 +520,15 @@ describe("a method with no submit fields (cash on delivery)", () => {
       reason: "delivery_failed",
     });
 
-    assert.equal(rejected.status, "failed");
+    expect(rejected.status).toBe("failed");
   });
 
   it("still refuses to reject a pending bkash payment", async () => {
     const { payment } = await client().create(order("bkash"));
-    await assert.rejects(
-      client().reject(payment.id, { reason: "delivery_refused" }),
-      { code: "conflict" }
-    );
+
+    await expect(
+      client().reject(payment.id, { reason: "delivery_refused" })
+    ).rejects.toThrow(expect.objectContaining({ code: "conflict" }));
   });
 
   it("gives two racing confirms on a cod payment one success and one conflict", async () => {
@@ -516,8 +537,9 @@ describe("a method with no submit fields (cash on delivery)", () => {
       client().confirm(payment.id),
       client().confirm(payment.id),
     ]);
-    assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
-    assert.equal(results.filter((r) => r.status === "rejected").length, 1);
+
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
   });
 });
 
@@ -536,33 +558,46 @@ describe("refunds", () => {
 
   it("refuses a refund on a payment that is not successful", async () => {
     const { payment } = await client().create(order());
-    await assert.rejects(client().refund(payment.id, { amount: 100 }), {
-      code: "invalid_request",
-    });
+
+    await expect(client().refund(payment.id, { amount: 100 })).rejects.toThrow(
+      expect.objectContaining({
+        code: "invalid_request",
+      })
+    );
   });
 
   it("keeps the sum of refunds at or below the amount", async () => {
     const payment = await successful();
     await client().refund(payment.id, { amount: 100_000 });
-    await assert.rejects(client().refund(payment.id, { amount: 25_001 }), {
-      code: "invalid_request",
-    });
+
+    await expect(
+      client().refund(payment.id, { amount: 25_001 })
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "invalid_request",
+      })
+    );
+
     const { payment: after } = await client().refund(payment.id, {
       amount: 25_000,
     });
-    assert.equal(after.refundedAmount, 125_000);
-    assert.equal(after.status, "successful");
-    assert.equal(store.refunds.length, 2);
+
+    expect(after.refundedAmount).toBe(125_000);
+    expect(after.status).toBe("successful");
+    expect(store.refunds).toHaveLength(2);
   });
 
   it("stamps settledAt on success, and a refund leaves it alone", async () => {
     const payment = await successful();
     const settledAt = store.rows.get(payment.id)?.settledAt;
-    assert.ok(settledAt instanceof Date);
+
+    expect.assert(settledAt instanceof Date);
+
     const { payment: after } = await client().refund(payment.id, {
       amount: 100,
     });
-    assert.equal(after.settledAt, settledAt);
+
+    expect(after.settledAt).toBe(settledAt);
   });
 
   it("releases the reservation when the provider refuses the refund", async () => {
@@ -577,18 +612,24 @@ describe("refunds", () => {
     const c = definePayment({ listeners: [], providers: [refusing] }).create({
       PAYMENT_PROVIDER: "manual",
     });
-    await assert.rejects(c.refund(payment.id, { amount: 1000 }), {
-      code: "provider_error",
-    });
-    assert.equal(store.rows.get(payment.id)?.refundedAmount, 0);
-    assert.equal(store.refunds.length, 0);
+
+    await expect(c.refund(payment.id, { amount: 1000 })).rejects.toThrow(
+      expect.objectContaining({
+        code: "provider_error",
+      })
+    );
+    expect(store.rows.get(payment.id)?.refundedAmount).toBe(0);
+    expect(store.refunds).toHaveLength(0);
   });
 
   it("refuses an amount that is not a positive whole number", async () => {
     const payment = await successful();
-    await assert.rejects(client().refund(payment.id, { amount: 1.5 }), {
-      code: "invalid_request",
-    });
+
+    await expect(client().refund(payment.id, { amount: 1.5 })).rejects.toThrow(
+      expect.objectContaining({
+        code: "invalid_request",
+      })
+    );
   });
 });
 
@@ -608,10 +649,11 @@ describe("error normalization", () => {
     const thrown = await c
       .create(order("card"))
       .catch((error: unknown) => error);
-    assert.ok(thrown instanceof PaymentError);
-    assert.equal(thrown.code, "provider_error");
-    assert.equal(thrown.retryable, false);
-    assert.equal(thrown.cause, cause);
+
+    expect.assert(thrown instanceof PaymentError);
+    expect(thrown.code).toBe("provider_error");
+    expect(thrown.retryable).toBeFalsy();
+    expect(thrown.cause).toBe(cause);
   });
 
   it("re-throws a provider's own PaymentError untouched", async () => {
@@ -628,7 +670,10 @@ describe("error normalization", () => {
     const c = definePayment({ listeners: [], providers: [declining] }).create({
       PAYMENT_PROVIDER: "declining",
     });
-    await assert.rejects(c.create(order("card")), (error) => error === own);
+
+    await expect(c.create(order("card"))).rejects.toThrow(
+      expect.toSatisfy((error) => error === own)
+    );
   });
 
   it("closes the row as failed when the provider's create throws", async () => {
@@ -642,9 +687,12 @@ describe("error normalization", () => {
     const c = definePayment({ listeners: [], providers: [broken] }).create({
       PAYMENT_PROVIDER: "broken",
     });
-    await assert.rejects(c.create(order("card")));
+
+    await expect(c.create(order("card"))).rejects.toThrow(PaymentError);
+
     const [row] = [...store.rows.values()];
-    assert.equal(row?.status, "failed");
+
+    expect(row?.status).toBe("failed");
   });
 });
 
@@ -664,7 +712,8 @@ describe("listeners", () => {
     }).create({ PAYMENT_PROVIDER: "manual" });
     const { payment } = await c.create(order());
     await c.submit(payment.id, { transactionId: "abc" });
-    assert.deepEqual(seen, [
+
+    expect(seen).toStrictEqual([
       "first:none->pending",
       "second:none->pending",
       "first:pending->submitted",
@@ -673,7 +722,7 @@ describe("listeners", () => {
   });
 
   it("logs a throwing listener with the payment id, and the call still succeeds", async () => {
-    const errors = mock.method(console, "error", () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {
       // Silenced: the assertion below reads the call.
     });
     const changes: PaymentChange[] = [];
@@ -692,22 +741,19 @@ describe("listeners", () => {
     const { payment } = await c.create(order());
     const submitted = await c.submit(payment.id, { transactionId: "abc" });
 
-    assert.equal(submitted.status, "submitted");
-    assert.equal(store.rows.get(payment.id)?.status, "submitted");
-    assert.equal(errors.mock.callCount(), 2);
-    assert.match(
-      String(errors.mock.calls[0]?.arguments[0]),
-      new RegExp(payment.id)
-    );
+    expect(submitted.status).toBe("submitted");
+    expect(store.rows.get(payment.id)?.status).toBe("submitted");
+    expect(errors).toHaveBeenCalledTimes(2);
+    expect(String(errors.mock.calls[0]?.[0])).toMatch(new RegExp(payment.id));
     // The listener after the broken one still ran.
-    assert.deepEqual(
-      changes.map((change) => change.to),
-      ["pending", "submitted"]
-    );
+    expect(changes.map((change) => change.to)).toStrictEqual([
+      "pending",
+      "submitted",
+    ]);
   });
 });
 
-describe("isReviewable", () => {
+describe(isReviewable, () => {
   const withFields = {
     instructions: {
       fields: [{ id: "transactionId", label: "Transaction ID" }],
@@ -716,72 +762,69 @@ describe("isReviewable", () => {
   const noFields = { instructions: { fields: [] } };
 
   it("is true for a submitted payment", () => {
-    assert.equal(
-      isReviewable({ providerData: withFields, status: "submitted" }),
-      true
-    );
-    assert.equal(
-      isReviewable({ providerData: null, status: "submitted" }),
-      true
-    );
+    expect(
+      isReviewable({ providerData: withFields, status: "submitted" })
+    ).toBeTruthy();
+    expect(
+      isReviewable({ providerData: null, status: "submitted" })
+    ).toBeTruthy();
   });
 
   it("is true for a pending payment with no submit fields", () => {
-    assert.equal(
-      isReviewable({ providerData: noFields, status: "pending" }),
-      true
-    );
+    expect(
+      isReviewable({ providerData: noFields, status: "pending" })
+    ).toBeTruthy();
   });
 
   it("is false for a pending payment with submit fields", () => {
-    assert.equal(
-      isReviewable({ providerData: withFields, status: "pending" }),
-      false
-    );
-    assert.equal(
-      isReviewable({ providerData: null, status: "pending" }),
-      false
-    );
+    expect(
+      isReviewable({ providerData: withFields, status: "pending" })
+    ).toBeFalsy();
+    expect(isReviewable({ providerData: null, status: "pending" })).toBeFalsy();
   });
 
   it("is false for a settled payment", () => {
-    assert.equal(
-      isReviewable({ providerData: noFields, status: "successful" }),
-      false
-    );
-    assert.equal(isReviewable({ providerData: null, status: "failed" }), false);
+    expect(
+      isReviewable({ providerData: noFields, status: "successful" })
+    ).toBeFalsy();
+    expect(isReviewable({ providerData: null, status: "failed" })).toBeFalsy();
   });
 });
 
 describe("returnUrl origin check", () => {
   it("accepts only http://localhost while PAYMENT_APP_URL is unset", () => {
-    assert.equal(
-      checkReturnUrl({}, "http://localhost:3000/orders/1"),
+    expect(checkReturnUrl({}, "http://localhost:3000/orders/1")).toBe(
       "http://localhost:3000/orders/1"
     );
+
     for (const url of [
       "https://localhost/orders/1",
       "http://evil.test/orders/1",
       "http://localhost.evil.test/",
     ]) {
-      assert.throws(() => checkReturnUrl({}, url), { code: "invalid_request" });
+      expect(() => checkReturnUrl({}, url)).toThrow(
+        expect.objectContaining({ code: "invalid_request" })
+      );
     }
   });
 
   it("accepts only PAYMENT_APP_URL's origin when it is set", () => {
     const env = { PAYMENT_APP_URL: "https://shop.example.com/account" };
-    assert.equal(
-      checkReturnUrl(env, "https://shop.example.com/orders/1"),
+
+    expect(checkReturnUrl(env, "https://shop.example.com/orders/1")).toBe(
       "https://shop.example.com/orders/1"
     );
-    assert.throws(() => checkReturnUrl(env, "http://localhost:3000/"), {
-      code: "invalid_request",
-    });
-    assert.throws(
-      () => checkReturnUrl(env, "https://shop.example.com.evil.test/"),
-      {
+    expect(() => checkReturnUrl(env, "http://localhost:3000/")).toThrow(
+      expect.objectContaining({
         code: "invalid_request",
-      }
+      })
+    );
+    expect(() =>
+      checkReturnUrl(env, "https://shop.example.com.evil.test/")
+    ).toThrow(
+      expect.objectContaining({
+        code: "invalid_request",
+      })
     );
   });
 
@@ -790,11 +833,11 @@ describe("returnUrl origin check", () => {
       listeners: [],
       providers: [provider("manual", { bkash: true })],
     }).create({ PAYMENT_PROVIDER: "manual" });
-    await assert.rejects(
-      c.create({ ...order(), returnUrl: "https://evil.test/" }),
-      { code: "invalid_request" }
-    );
-    assert.equal(store.rows.size, 0);
+
+    await expect(
+      c.create({ ...order(), returnUrl: "https://evil.test/" })
+    ).rejects.toThrow(expect.objectContaining({ code: "invalid_request" }));
+    expect(store.rows.size).toBe(0);
   });
 });
 
@@ -834,7 +877,8 @@ describe("callbacks", () => {
       providers: [redirecting()],
     }).create(env);
     const { next, payment } = await c.create(order("card"));
-    assert.deepEqual(next, {
+
+    expect(next).toStrictEqual({
       kind: "redirect",
       url: `http://localhost:4000/payment/callback/hosted/go/${payment.id}`,
     });
@@ -842,14 +886,19 @@ describe("callbacks", () => {
     const request = new Request(`http://localhost:4000/x?id=${payment.id}`, {
       method: "POST",
     });
-    assert.deepEqual(await c.handleCallback("hosted", request, "ipn"), {
+
+    await expect(
+      c.handleCallback("hosted", request, "ipn")
+    ).resolves.toStrictEqual({
       kind: "event",
     });
+
     // A replay changes nothing and appends no second event.
     await c.handleCallback("hosted", request, "ipn");
-    assert.equal(store.rows.get(payment.id)?.status, "successful");
-    assert.equal(store.rows.get(payment.id)?.settledAmount, 125_000);
-    assert.equal(store.events.length, 2);
+
+    expect(store.rows.get(payment.id)?.status).toBe("successful");
+    expect(store.rows.get(payment.id)?.settledAmount).toBe(125_000);
+    expect(store.events).toHaveLength(2);
   });
 
   it("answers not_found for a provider that is not listed", async () => {
@@ -857,10 +906,10 @@ describe("callbacks", () => {
       listeners: [],
       providers: [redirecting()],
     }).create(env);
-    await assert.rejects(
-      c.handleCallback("other", new Request("http://localhost/"), ""),
-      { code: "not_found" }
-    );
+
+    await expect(
+      c.handleCallback("other", new Request("http://localhost/"), "")
+    ).rejects.toThrow(expect.objectContaining({ code: "not_found" }));
   });
 
   it("answers callback_invalid when a provider reports on a payment it does not own", async () => {
@@ -870,13 +919,13 @@ describe("callbacks", () => {
     });
     const c = reg.create({ ...env, PAYMENT_PROVIDER: "hosted,manual" });
     const { payment } = await c.create(order("bkash"));
-    await assert.rejects(
+
+    await expect(
       c.handleCallback(
         "hosted",
         new Request(`http://localhost/x?id=${payment.id}`),
         ""
-      ),
-      { code: "callback_invalid" }
-    );
+      )
+    ).rejects.toThrow(expect.objectContaining({ code: "callback_invalid" }));
   });
 });

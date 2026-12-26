@@ -1,18 +1,16 @@
 // Tests for the mock provider: the echo in generate and stream, each script, and the
-// error mapping. Repo-only: the descriptor ships `mock.ts` and nothing else. `../index`
-// and `../provider` resolve through the shims beside this module to the real `ai` core.
+// error mapping.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import type {
   LanguageModelV4CallOptions,
   LanguageModelV4Prompt,
   LanguageModelV4StreamPart,
 } from "@ai-sdk/provider";
-import { defineAi } from "../index.ts";
-import { AiError } from "../provider.ts";
-import { mock, normalizeError, parseDirective } from "./mock.ts";
-import type { MockScript } from "./mock.ts";
+import { defineAi } from "../index";
+import { AiError } from "../provider";
+import { mock, normalizeError, parseDirective } from "./mock";
+import type { MockScript } from "./mock";
 
 function call(text: string, extra: Partial<LanguageModelV4CallOptions> = {}) {
   const prompt: LanguageModelV4Prompt = [
@@ -42,7 +40,7 @@ async function rejection(promise: PromiseLike<unknown>): Promise<unknown> {
   } catch (error) {
     return error;
   }
-  return assert.fail("the call should fail");
+  return expect.unreachable("the call should fail");
 }
 
 function deltas(out: LanguageModelV4StreamPart[], type: string): string {
@@ -56,17 +54,19 @@ function deltas(out: LanguageModelV4StreamPart[], type: string): string {
 describe("ai-mock echo", () => {
   it("generate returns the last user message as text", async () => {
     const result = await model().doGenerate(call("hello there friend"));
-    assert.deepEqual(result.content, [
+
+    expect(result.content).toStrictEqual([
       { text: "hello there friend", type: "text" },
     ]);
-    assert.equal(result.finishReason.unified, "stop");
-    assert.equal(result.usage.outputTokens.total, 3);
+    expect(result.finishReason.unified).toBe("stop");
+    expect(result.usage.outputTokens.total).toBe(3);
   });
 
   it("stream sends the echo as text-start, several text-delta parts, text-end, then finish", async () => {
     const out = await parts("hello there friend");
     const types = out.map((part) => part.type);
-    assert.deepEqual(types, [
+
+    expect(types).toStrictEqual([
       "stream-start",
       "response-metadata",
       "text-start",
@@ -76,16 +76,22 @@ describe("ai-mock echo", () => {
       "text-end",
       "finish",
     ]);
-    assert.equal(deltas(out, "text-delta"), "hello there friend");
+    expect(deltas(out, "text-delta")).toBe("hello there friend");
+
     const finish = out.at(-1);
-    assert.ok(finish?.type === "finish");
-    assert.equal(finish.usage.outputTokens.total, 3);
-    assert.equal(finish.usage.inputTokens.total, 7);
+
+    expect.assert(finish?.type === "finish");
+    expect(finish.usage.outputTokens.total).toBe(3);
+    expect(finish.usage.inputTokens.total).toBe(7);
   });
 
   it("takes the /mock line out of the echo", async () => {
     const result = await model().doGenerate(call("/mock source\nwhat is new"));
-    assert.deepEqual(result.content[0], { text: "what is new", type: "text" });
+
+    expect(result.content[0]).toStrictEqual({
+      text: "what is new",
+      type: "text",
+    });
   });
 });
 
@@ -93,11 +99,16 @@ describe("ai-mock scripts", () => {
   it("/mock reasoning sends reasoning parts before the text", async () => {
     const out = await parts("/mock reasoning\nthink about this");
     const types = out.map((part) => part.type);
-    assert.ok(types.indexOf("reasoning-start") < types.indexOf("text-start"));
-    assert.ok(types.includes("reasoning-end"));
-    assert.match(deltas(out, "reasoning-delta"), /3 words/);
+
+    expect(types.indexOf("reasoning-start")).toBeLessThan(
+      types.indexOf("text-start")
+    );
+    expect(types).toContain("reasoning-end");
+    expect(deltas(out, "reasoning-delta")).toMatch(/3 words/);
+
     const generated = await model().doGenerate(call("/mock reasoning\nhi"));
-    assert.equal(generated.content[0]?.type, "reasoning");
+
+    expect(generated.content[0]?.type).toBe("reasoning");
   });
 
   it("/mock tool calls the first offered tool with the JSON body as input", async () => {
@@ -107,8 +118,9 @@ describe("ai-mock scripts", () => {
       ],
     });
     const result = await model().doGenerate(options);
-    assert.equal(result.finishReason.unified, "tool-calls");
-    assert.deepEqual(result.content, [
+
+    expect(result.finishReason.unified).toBe("tool-calls");
+    expect(result.content).toStrictEqual([
       {
         input: '{"city":"Dhaka"}',
         toolCallId: "mock-call-2",
@@ -116,12 +128,14 @@ describe("ai-mock scripts", () => {
         type: "tool-call",
       },
     ]);
+
     const { stream } = await model().doStream(options);
     const out: LanguageModelV4StreamPart[] = [];
     for await (const part of stream as unknown as AsyncIterable<LanguageModelV4StreamPart>) {
       out.push(part);
     }
-    assert.deepEqual(out.map((part) => part.type).slice(2), [
+
+    expect(out.map((part) => part.type).slice(2)).toStrictEqual([
       "tool-input-start",
       "tool-input-delta",
       "tool-input-end",
@@ -157,8 +171,9 @@ describe("ai-mock scripts", () => {
       },
     ];
     const result = await model().doGenerate({ prompt });
-    assert.equal(result.finishReason.unified, "stop");
-    assert.deepEqual(result.content, [
+
+    expect(result.finishReason.unified).toBe("stop");
+    expect(result.content).toStrictEqual([
       { text: 'Tool result: weather returned {"temp":31}.', type: "text" },
     ]);
   });
@@ -166,35 +181,43 @@ describe("ai-mock scripts", () => {
   it("/mock source sends one URL source after the text", async () => {
     const out = await parts("/mock source\nread this");
     const types = out.map((part) => part.type);
-    assert.ok(types.indexOf("source") > types.indexOf("text-end"));
+
+    expect(types.indexOf("source")).toBeGreaterThan(types.indexOf("text-end"));
+
     const source = out.find((part) => part.type === "source");
-    assert.ok(source?.type === "source" && source.sourceType === "url");
-    assert.equal(source.url, "https://example.com/mock-source");
+
+    expect.assert(source?.type === "source" && source.sourceType === "url");
+    expect(source.url).toBe("https://example.com/mock-source");
   });
 
   it("/mock error 429 throws an AI SDK APICallError that is retryable", async () => {
     for (const run of ["doGenerate", "doStream"] as const) {
       const error = await rejection(model()[run](call("/mock error 429")));
-      assert.ok(error instanceof Error);
+
+      expect.assert(error instanceof Error);
+
       const fields = error as unknown as Record<string | symbol, unknown>;
-      assert.equal(fields[Symbol.for("vercel.ai.error")], true);
-      assert.equal(fields[Symbol.for("vercel.ai.error.AI_APICallError")], true);
-      assert.equal(fields.statusCode, 429);
-      assert.equal(fields.isRetryable, true);
+
+      expect(fields[Symbol.for("vercel.ai.error")]).toBeTruthy();
+      expect(
+        fields[Symbol.for("vercel.ai.error.AI_APICallError")]
+      ).toBeTruthy();
+      expect(fields.statusCode).toBe(429);
+      expect(fields.isRetryable).toBeTruthy();
     }
   });
 
   it("a failure takes the status rule unless the line sets retryable or final", () => {
-    assert.deepEqual(parseDirective("error 400"), { error: 400 });
-    assert.deepEqual(parseDirective("error 500 final"), {
+    expect(parseDirective("error 400")).toStrictEqual({ error: 400 });
+    expect(parseDirective("error 500 final")).toStrictEqual({
       error: 500,
       retryable: false,
     });
-    assert.deepEqual(parseDirective("error 400 retryable"), {
+    expect(parseDirective("error 400 retryable")).toStrictEqual({
       error: 400,
       retryable: true,
     });
-    assert.deepEqual(parseDirective("tool lookup slow"), {
+    expect(parseDirective("tool lookup slow")).toStrictEqual({
       delayMs: 150,
       tool: "lookup",
     });
@@ -205,8 +228,9 @@ describe("ai-mock scripts", () => {
       model({ error: 503, retryable: false }).doGenerate(call("hi"))
     );
     const fields = error as Record<string, unknown>;
-    assert.equal(fields.statusCode, 503);
-    assert.equal(fields.isRetryable, false);
+
+    expect(fields.statusCode).toBe(503);
+    expect(fields.isRetryable).toBeFalsy();
   });
 });
 
@@ -217,11 +241,12 @@ function failure(text: string): Promise<unknown> {
 describe("ai-mock normalizeError", () => {
   it("maps a 429 onto rate_limited, retryable, with the vendor code", async () => {
     const mapped = normalizeError(await failure("/mock error 429"));
-    assert.ok(mapped instanceof AiError);
-    assert.equal(mapped.code, "rate_limited");
-    assert.equal(mapped.retryable, true);
-    assert.equal(mapped.status, 429);
-    assert.equal(mapped.providerCode, "rate_limit_exceeded");
+
+    expect.assert(mapped instanceof AiError);
+    expect(mapped.code).toBe("rate_limited");
+    expect(mapped.retryable).toBeTruthy();
+    expect(mapped.status).toBe(429);
+    expect(mapped.providerCode).toBe("rate_limit_exceeded");
   });
 
   it("reads the last error of the AI SDK's RetryError", async () => {
@@ -234,9 +259,10 @@ describe("ai-mock normalizeError", () => {
       reason: "maxRetriesExceeded",
     });
     const mapped = normalizeError(retry);
-    assert.equal(mapped.code, "unavailable");
-    assert.equal(mapped.retryable, true);
-    assert.equal(mapped.cause, retry);
+
+    expect(mapped.code).toBe("unavailable");
+    expect(mapped.retryable).toBeTruthy();
+    expect(mapped.cause).toBe(retry);
   });
 
   it("maps each status onto its code", async () => {
@@ -252,17 +278,20 @@ describe("ai-mock normalizeError", () => {
     ];
     for (const [status, code, retryable] of expected) {
       const mapped = normalizeError(await failure(`/mock error ${status}`));
-      assert.deepEqual(
-        [status, mapped.code, mapped.retryable],
-        [status, code, retryable]
-      );
+
+      expect([status, mapped.code, mapped.retryable]).toStrictEqual([
+        status,
+        code,
+        retryable,
+      ]);
     }
   });
 
   it("gives unknown for anything else", () => {
     const mapped = normalizeError(new TypeError("boom"));
-    assert.equal(mapped.code, "unknown");
-    assert.equal(mapped.retryable, false);
+
+    expect(mapped.code).toBe("unknown");
+    expect(mapped.retryable).toBeFalsy();
   });
 });
 
@@ -272,8 +301,9 @@ describe("ai-mock through the core", () => {
       AI_PROVIDER: "mock",
     });
     const built = ai.model("default");
-    assert.equal(built.specificationVersion, "v4");
-    assert.equal(built.provider, "mock");
-    assert.equal(built.modelId, ai.modelId("default"));
+
+    expect(built.specificationVersion).toBe("v4");
+    expect(built.provider).toBe("mock");
+    expect(built.modelId).toBe(ai.modelId("default"));
   });
 });

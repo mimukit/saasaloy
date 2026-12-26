@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { UIMessage } from "ai";
 
@@ -8,21 +7,23 @@ import {
   CHAT_ERRORS,
   toBlockError,
   toBlockMessages,
-} from "./ai-chat-messages.ts";
+} from "./ai-chat-messages";
 
-const tool = (extra: Record<string, unknown>): UIMessage["parts"][number] =>
-  ({
+const tool = (extra: Record<string, unknown>) => {
+  const part: unknown = {
     input: { id: 1042 },
     toolCallId: "call-1",
     type: "tool-refundOrder",
     ...extra,
-  }) as UIMessage["parts"][number];
+  };
+  return part as UIMessage["parts"][number];
+};
 
 function assistant(parts: UIMessage["parts"]): UIMessage {
   return { id: "a1", parts, role: "assistant" };
 }
 
-describe("toBlockMessages", () => {
+describe(toBlockMessages, () => {
   it("maps text, reasoning and both source kinds, and drops other parts", () => {
     const messages: UIMessage[] = [
       { id: "s", parts: [{ text: "be brief", type: "text" }], role: "system" },
@@ -45,7 +46,8 @@ describe("toBlockMessages", () => {
         },
       ]),
     ];
-    assert.deepEqual(toBlockMessages(messages), [
+
+    expect(toBlockMessages(messages)).toStrictEqual([
       { id: "u1", parts: [{ text: "hi", type: "text" }], role: "user" },
       {
         id: "a1",
@@ -90,12 +92,12 @@ describe("toBlockMessages", () => {
     ] as const;
     for (const [extra, expected] of states) {
       const [message] = toBlockMessages([assistant([tool(extra)])]);
-      assert.equal(message?.parts[0]?.type, "tool");
-      assert.equal(
+
+      expect(message?.parts[0]?.type).toBe("tool");
+      expect(
         message?.parts[0]?.type === "tool" ? message.parts[0].state : "",
-        expected,
         extra.state
-      );
+      ).toBe(expected);
     }
   });
 
@@ -103,7 +105,8 @@ describe("toBlockMessages", () => {
     const [done] = toBlockMessages([
       assistant([tool({ output: { ok: true }, state: "output-available" })]),
     ]);
-    assert.deepEqual(done?.parts[0], {
+
+    expect(done?.parts[0]).toStrictEqual({
       errorText: undefined,
       input: { id: 1042 },
       name: "refundOrder",
@@ -112,6 +115,7 @@ describe("toBlockMessages", () => {
       toolCallId: "call-1",
       type: "tool",
     });
+
     const [failed] = toBlockMessages([
       assistant([
         {
@@ -124,26 +128,26 @@ describe("toBlockMessages", () => {
         },
       ]),
     ]);
-    assert.equal(
-      failed?.parts[0]?.type === "tool" ? failed.parts[0].name : "",
+
+    expect(failed?.parts[0]?.type === "tool" ? failed.parts[0].name : "").toBe(
       "lookup"
     );
-    assert.equal(
-      failed?.parts[0]?.type === "tool" ? failed.parts[0].errorText : "",
-      "no such order"
-    );
+    expect(
+      failed?.parts[0]?.type === "tool" ? failed.parts[0].errorText : ""
+    ).toBe("no such order");
   });
 });
 
-describe("approvalIdFor", () => {
+describe(approvalIdFor, () => {
   it("finds the approval id of a call that waits for an answer", () => {
     const messages = [
       assistant([
         tool({ approval: { id: "ap-7" }, state: "approval-requested" }),
       ]),
     ];
-    assert.equal(approvalIdFor(messages, "call-1"), "ap-7");
-    assert.equal(approvalIdFor(messages, "call-9"), undefined);
+
+    expect(approvalIdFor(messages, "call-1")).toBe("ap-7");
+    expect(approvalIdFor(messages, "call-9")).toBeUndefined();
   });
 
   it("finds nothing for a call that was already answered", () => {
@@ -155,13 +159,14 @@ describe("approvalIdFor", () => {
         }),
       ]),
     ];
-    assert.equal(approvalIdFor(messages, "call-1"), undefined);
+
+    expect(approvalIdFor(messages, "call-1")).toBeUndefined();
   });
 });
 
-describe("toBlockError", () => {
+describe(toBlockError, () => {
   it("is null with no error", () => {
-    assert.equal(toBlockError(), null);
+    expect(toBlockError()).toBeNull();
   });
 
   it("reads the driver's ChatErrorBody", () => {
@@ -170,39 +175,40 @@ describe("toBlockError", () => {
       message: "The AI service is busy. Try again in a moment.",
       retryable: true,
     };
-    assert.deepEqual(toBlockError(new Error(JSON.stringify(body))), {
+
+    expect(toBlockError(new Error(JSON.stringify(body)))).toStrictEqual({
       message: body.message,
       retryable: true,
     });
-    assert.deepEqual(
+    expect(
       toBlockError(
         new Error(
           JSON.stringify({ code: "quota", message: "Out", retryable: false })
         )
-      ),
-      { message: "Out", retryable: false }
-    );
+      )
+    ).toStrictEqual({ message: "Out", retryable: false });
   });
 
   it("reads the api's error envelope", () => {
     const envelope = (code: string) =>
       new Error(JSON.stringify({ error: { code, message: code } }));
-    assert.deepEqual(toBlockError(envelope("unauthorized")), {
+
+    expect(toBlockError(envelope("unauthorized"))).toStrictEqual({
       message: CHAT_ERRORS.signedOut,
       retryable: false,
     });
-    assert.deepEqual(toBlockError(envelope("rate_limited")), {
+    expect(toBlockError(envelope("rate_limited"))).toStrictEqual({
       message: CHAT_ERRORS.rateLimited,
       retryable: true,
     });
-    assert.deepEqual(toBlockError(envelope("internal_error")), {
+    expect(toBlockError(envelope("internal_error"))).toStrictEqual({
       message: CHAT_ERRORS.failed,
       retryable: true,
     });
   });
 
   it("shows a fixed line for a network failure, never its text", () => {
-    assert.deepEqual(toBlockError(new TypeError("Failed to fetch")), {
+    expect(toBlockError(new TypeError("Failed to fetch"))).toStrictEqual({
       message: CHAT_ERRORS.failed,
       retryable: true,
     });

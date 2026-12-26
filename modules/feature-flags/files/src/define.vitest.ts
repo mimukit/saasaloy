@@ -1,35 +1,16 @@
 // Tests for the resolver: the order the three levels are consulted in, what a reader is
-// allowed to write, and the kill switch. Repo-only — the descriptor ships `define.ts`, never
-// this file.
+// allowed to write, and the kill switch.
 //
-// One thing is faked and nothing else. `@repo/kv` is a bare specifier that only exists inside
-// a scaffolded project, so the resolve hook below points it at the real `modules/kv` core —
-// the same code a generated project gets, with no stub in between. The store underneath is
-// the real `kv-memory` provider, wrapped in a counter so a test can assert how many reads and
-// writes a call actually cost. The database is a plain object, which is the whole point of
-// the `FlagSource` interface.
+// The store underneath is the real `kv-memory` provider, wrapped in a counter so a test
+// can assert how many reads and writes a call actually cost. The database is a plain
+// object, which is the whole point of the `FlagSource` interface.
 
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { beforeEach, describe, it } from "node:test";
-
-const KV_CORE = new URL("../../../kv/files/src/index.ts", import.meta.url).href;
-
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    return specifier === "@repo/kv"
-      ? nextResolve(KV_CORE, context)
-      : nextResolve(specifier, context);
-  },
-});
-
-// Dynamic, and after the hook: a static import is hoisted above `registerHooks`, so
-// `@repo/kv` would be resolved before the mapping exists.
-const { kv } = await import(KV_CORE);
-const { memory } = await import("../../../kv-memory/files/memory.ts");
-const { defineFlag, defineFlags, KillSwitchError } =
-  await import("./define.ts");
-const { forgetCache } = await import("./cache.ts");
+import { kv } from "@repo/kv";
+import { memory } from "@repo/kv/providers/memory";
+import { beforeEach, describe, expect, it } from "vitest";
+import { forgetCache } from "./cache";
+import { defineFlag, defineFlags, KillSwitchError } from "./define";
+import type { FlagValue } from "./document";
 
 // The real memory provider, wrapped so every read and write through the store is counted.
 // `kv.providers` is the array `saasaloy add kv-memory` appends to, so registering here is
@@ -72,8 +53,8 @@ const cachedRegistry = defineFlags({ flags: FLAGS });
 
 /** A stand-in for the database. `global` and `tenants` are what the tables would hold. */
 function source(
-  global = {},
-  tenants: Record<string, Record<string, unknown>> = {}
+  global: Record<string, FlagValue> = {},
+  tenants: Record<string, Record<string, FlagValue>> = {}
 ) {
   const loads = { global: 0, tenant: 0 };
   return {
@@ -83,7 +64,7 @@ function source(
         loads.global += 1;
         return Promise.resolve(global);
       },
-      loadTenant(tenantId) {
+      loadTenant(tenantId: string) {
         loads.tenant += 1;
         return Promise.resolve(tenants[tenantId] ?? {});
       },
@@ -103,8 +84,8 @@ describe("resolution order", () => {
     const { source: db } = source();
     const client = registry.create(ENV, db);
 
-    assert.equal(await client.flag("subscription.new-checkout"), false);
-    assert.equal(await client.flag("kill.payments"), true);
+    await expect(client.flag("subscription.new-checkout")).resolves.toBeFalsy();
+    await expect(client.flag("kill.payments")).resolves.toBeTruthy();
   });
 
   it("lets a global row beat the code default", async () => {
@@ -113,7 +94,9 @@ describe("resolution order", () => {
     });
     const client = registry.create(ENV, db);
 
-    assert.equal(await client.flag("subscription.new-checkout"), true);
+    await expect(
+      client.flag("subscription.new-checkout")
+    ).resolves.toBeTruthy();
   });
 
   it("lets a tenant override beat a global row", async () => {
@@ -123,12 +106,11 @@ describe("resolution order", () => {
     );
     const client = registry.create(ENV, db);
 
-    assert.equal(
-      await client.flag("subscription.new-checkout", { tenantId: "tenant-a" }),
-      true
-    );
+    await expect(
+      client.flag("subscription.new-checkout", { tenantId: "tenant-a" })
+    ).resolves.toBeTruthy();
     // The same flag, no tenant: the global row still says false.
-    assert.equal(await client.flag("subscription.new-checkout"), false);
+    await expect(client.flag("subscription.new-checkout")).resolves.toBeFalsy();
   });
 
   it("falls through to the global row for a tenant with no override", async () => {
@@ -138,20 +120,18 @@ describe("resolution order", () => {
     );
     const client = registry.create(ENV, db);
 
-    assert.equal(
-      await client.flag("subscription.new-checkout", { tenantId: "tenant-b" }),
-      true
-    );
+    await expect(
+      client.flag("subscription.new-checkout", { tenantId: "tenant-b" })
+    ).resolves.toBeTruthy();
   });
 
   it("refuses a key nobody registered", async () => {
     const { source: db } = source();
     const client = registry.create(ENV, db);
 
-    await assert.rejects(
-      () => client.flag("nope.not-a-flag"),
-      /not registered/
-    );
+    await expect(() =>
+      client.flag("nope.not-a-flag" as "ui.redesign")
+    ).rejects.toThrow(/not registered/);
   });
 });
 
@@ -161,12 +141,9 @@ describe("percentage flags", () => {
       "ui.redesign": { enabled: true, percentage: 100 },
     });
 
-    assert.equal(
-      await registry
-        .create(ENV, db)
-        .flag("ui.redesign", { subjectId: "user-1" }),
-      true
-    );
+    await expect(
+      registry.create(ENV, db).flag("ui.redesign", { subjectId: "user-1" })
+    ).resolves.toBeTruthy();
   });
 
   it("is off for every subject at 0", async () => {
@@ -174,12 +151,9 @@ describe("percentage flags", () => {
       "ui.redesign": { enabled: true, percentage: 0 },
     });
 
-    assert.equal(
-      await registry
-        .create(ENV, db)
-        .flag("ui.redesign", { subjectId: "user-1" }),
-      false
-    );
+    await expect(
+      registry.create(ENV, db).flag("ui.redesign", { subjectId: "user-1" })
+    ).resolves.toBeFalsy();
   });
 
   it("is off with no subject to bucket", async () => {
@@ -187,7 +161,9 @@ describe("percentage flags", () => {
       "ui.redesign": { enabled: true, percentage: 50 },
     });
 
-    assert.equal(await registry.create(ENV, db).flag("ui.redesign"), false);
+    await expect(
+      registry.create(ENV, db).flag("ui.redesign")
+    ).resolves.toBeFalsy();
   });
 
   it("stays off while the flag is disabled, whatever the share says", async () => {
@@ -195,12 +171,9 @@ describe("percentage flags", () => {
       "ui.redesign": { enabled: false, percentage: 100 },
     });
 
-    assert.equal(
-      await registry
-        .create(ENV, db)
-        .flag("ui.redesign", { subjectId: "user-1" }),
-      false
-    );
+    await expect(
+      registry.create(ENV, db).flag("ui.redesign", { subjectId: "user-1" })
+    ).resolves.toBeFalsy();
   });
 
   it("gives one subject the same answer on every request", async () => {
@@ -211,10 +184,9 @@ describe("percentage flags", () => {
     const first = await client.flag("ui.redesign", { subjectId: "user-7" });
 
     for (let index = 0; index < 50; index += 1) {
-      assert.equal(
-        await client.flag("ui.redesign", { subjectId: "user-7" }),
-        first
-      );
+      await expect(
+        client.flag("ui.redesign", { subjectId: "user-7" })
+      ).resolves.toBe(first);
     }
   });
 });
@@ -227,22 +199,21 @@ describe("writes", () => {
     const client = registry.create(ENV, db);
 
     await client.flag("subscription.new-checkout");
-    assert.equal(counts.set, 1, "the first miss publishes the document");
-    assert.equal(loads.global, 1);
+
+    expect(counts.set, "the first miss publishes the document").toBe(1);
+    expect(loads.global).toBe(1);
 
     counts.get = 0;
     counts.set = 0;
     for (let index = 0; index < 20; index += 1) {
-      assert.equal(await client.flag("subscription.new-checkout"), true);
+      await expect(
+        client.flag("subscription.new-checkout")
+      ).resolves.toBeTruthy();
     }
 
-    assert.equal(counts.set, 0, "a reader never writes on a hit");
-    assert.equal(loads.global, 1, "and never reaches the database again");
-    assert.equal(
-      counts.get,
-      20,
-      "with the isolate cache off, one kv read each"
-    );
+    expect(counts.set, "a reader never writes on a hit").toBe(0);
+    expect(loads.global, "and never reaches the database again").toBe(1);
+    expect(counts.get, "with the isolate cache off, one kv read each").toBe(20);
   });
 
   it("serves the isolate cache without a kv read while it is warm", async () => {
@@ -258,8 +229,8 @@ describe("writes", () => {
       await client.flag("subscription.new-checkout");
     }
 
-    assert.equal(counts.get, readsAfterFirst, "no further kv reads");
-    assert.equal(counts.set, 1, "and no further writes");
+    expect(counts.get, "no further kv reads").toBe(readsAfterFirst);
+    expect(counts.set, "and no further writes").toBe(1);
   });
 
   it("republishes a scope on publish() and drops this isolate's copy", async () => {
@@ -270,14 +241,16 @@ describe("writes", () => {
     };
     const client = cachedRegistry.create(ENV, db);
 
-    assert.equal(await client.flag("subscription.new-checkout"), false);
+    await expect(client.flag("subscription.new-checkout")).resolves.toBeFalsy();
 
     // The admin route's move: write the database, then republish.
     values["subscription.new-checkout"] = { enabled: true };
     await client.publish();
 
     // No TTL wait. `publish` forgets the local copy, so the isolate that toggled sees it now.
-    assert.equal(await client.flag("subscription.new-checkout"), true);
+    await expect(
+      client.flag("subscription.new-checkout")
+    ).resolves.toBeTruthy();
   });
 });
 
@@ -285,51 +258,52 @@ describe("assertEnabled", () => {
   it("returns while the switch is on", async () => {
     const { source: db } = source({ "kill.payments": { enabled: true } });
 
-    await registry.create(ENV, db).assertEnabled("payments");
+    await expect(
+      registry.create(ENV, db).assertEnabled("payments")
+    ).resolves.toBeUndefined();
   });
 
   it("returns on the code default, so a fresh deploy still charges", async () => {
     const { source: db } = source();
 
-    await registry.create(ENV, db).assertEnabled("payments");
+    await expect(
+      registry.create(ENV, db).assertEnabled("payments")
+    ).resolves.toBeUndefined();
   });
 
   it("throws KillSwitchError once the switch is off", async () => {
     const { source: db } = source({ "kill.payments": { enabled: false } });
     const client = registry.create(ENV, db);
 
-    await assert.rejects(
-      () => client.assertEnabled("payments"),
-      (error) => {
-        assert.ok(error instanceof KillSwitchError);
-        assert.equal(error.code, "kill_switch");
-        assert.equal(error.integration, "payments");
-        assert.match(error.message, /kill\.payments/);
+    await expect(() => client.assertEnabled("payments")).rejects.toThrow(
+      expect.toSatisfy((error) => {
+        expect.assert(error instanceof KillSwitchError);
+        expect(error.code).toBe("kill_switch");
+        expect(error.integration).toBe("payments");
+        expect(error.message).toMatch(/kill\.payments/);
+
         return true;
-      }
+      })
     );
   });
 });
 
 describe("registration", () => {
   it("refuses a key that is not dotted and lower-case", () => {
-    assert.throws(
-      () => defineFlag({ default: false, key: "NewCheckout", type: "boolean" }),
-      /must be lower-case and dotted/
-    );
+    expect(() =>
+      defineFlag({ default: false, key: "NewCheckout", type: "boolean" })
+    ).toThrow(/must be lower-case and dotted/);
   });
 
   it("refuses the same key twice", () => {
-    assert.throws(
-      () =>
-        defineFlags({
-          flags: [
-            defineFlag({ default: false, key: "a.b", type: "boolean" }),
-            defineFlag({ default: true, key: "a.b", type: "boolean" }),
-          ],
-        }),
-      /registered twice/
-    );
+    expect(() =>
+      defineFlags({
+        flags: [
+          defineFlag({ default: false, key: "a.b", type: "boolean" }),
+          defineFlag({ default: true, key: "a.b", type: "boolean" }),
+        ],
+      })
+    ).toThrow(/registered twice/);
   });
 });
 
@@ -340,7 +314,7 @@ describe("all", () => {
       "kill.payments": { enabled: false },
     });
 
-    assert.deepEqual(await registry.create(ENV, db).all(), {
+    await expect(registry.create(ENV, db).all()).resolves.toStrictEqual({
       "subscription.new-checkout": true,
       "kill.payments": false,
       "ui.redesign": false,

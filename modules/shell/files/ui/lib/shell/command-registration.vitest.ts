@@ -1,15 +1,10 @@
-// Tests for ./command-registration.ts. This file is NOT in the descriptor's `files` list,
-// so `add shell` never copies it into a user's project; it exists for this repo only, the
-// same way ./nav-counts.test.ts does. Run them with `pnpm test:modules`.
+// Tests for ./command-registration.ts.
 //
-// The import needs the explicit `.ts` extension because Node's type stripping resolves the
-// real file rather than a bundler's guess. The type import from ./commands.ts is erased,
-// so React is never loaded.
+// The type import from ./commands.ts is erased, so React is never loaded.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { commandsKey, delegateToLatest } from "./command-registration.ts";
-import type { Command } from "./commands.ts";
+import { describe, expect, it } from "vitest";
+import { commandsKey, delegateToLatest } from "./command-registration";
+import type { Command } from "./commands";
 
 function command(overrides: Partial<Command> = {}): Command {
   return {
@@ -22,11 +17,12 @@ function command(overrides: Partial<Command> = {}): Command {
   };
 }
 
-describe("commandsKey", () => {
+describe(commandsKey, () => {
   it("ignores new run and when closures", () => {
     const first = commandsKey([command({ when: () => true })]);
     const second = commandsKey([command({ run: () => {}, when: () => false })]);
-    assert.equal(first, second);
+
+    expect(first).toBe(second);
   });
 
   it("changes with each part of a command's shape", () => {
@@ -44,32 +40,34 @@ describe("commandsKey", () => {
       { quickAction: "Hide the sidebar" },
     ];
     for (const change of changes) {
-      assert.notEqual(
+      expect(
         commandsKey([command(change)]),
-        base,
         String(Object.keys(change))
-      );
+      ).not.toBe(base);
     }
   });
 
   it("changes with the order and the length of the list", () => {
     const a = command({ id: "shell.a" });
     const b = command({ id: "shell.b" });
-    assert.notEqual(commandsKey([a, b]), commandsKey([b, a]));
-    assert.notEqual(commandsKey([a]), commandsKey([a, b]));
+
+    expect(commandsKey([a, b])).not.toBe(commandsKey([b, a]));
+    expect(commandsKey([a])).not.toBe(commandsKey([a, b]));
   });
 });
 
-describe("delegateToLatest", () => {
+describe(delegateToLatest, () => {
   it("reads the latest active closure of the same id", () => {
     let current = false;
     let latest: readonly Command[] = [command({ active: () => false })];
     const [registered] = delegateToLatest(latest, () => latest);
     latest = [command({ active: () => current })];
 
-    assert.equal(registered?.active?.(), false);
+    expect(registered?.active?.()).toBeFalsy();
+
     current = true;
-    assert.equal(registered?.active?.(), true);
+
+    expect(registered?.active?.()).toBeTruthy();
   });
 
   it("runs the latest closure of the same id", () => {
@@ -81,7 +79,8 @@ describe("delegateToLatest", () => {
     latest = [command({ run: () => calls.push("new") })];
 
     registered?.run({ source: "shortcut" });
-    assert.deepEqual(calls, ["new"]);
+
+    expect(calls).toStrictEqual(["new"]);
   });
 
   it("passes the context through", () => {
@@ -90,7 +89,8 @@ describe("delegateToLatest", () => {
     const [registered] = delegateToLatest(latest, () => latest);
 
     registered?.run({ source: "palette" });
-    assert.deepEqual(sources, ["palette"]);
+
+    expect(sources).toStrictEqual(["palette"]);
   });
 
   it("reads the latest when, and keeps when absent when it was absent", () => {
@@ -98,10 +98,12 @@ describe("delegateToLatest", () => {
     const latest = [command({ when: () => open }), command({ id: "shell.b" })];
     const [gated, plain] = delegateToLatest(latest, () => latest);
 
-    assert.equal(gated?.when?.(), false);
+    expect(gated?.when?.()).toBeFalsy();
+
     open = true;
-    assert.equal(gated?.when?.(), true);
-    assert.equal(plain?.when, undefined);
+
+    expect(gated?.when?.()).toBeTruthy();
+    expect(plain?.when).toBeUndefined();
   });
 
   it("does nothing, and reports false, once the id has left the list", () => {
@@ -113,17 +115,19 @@ describe("delegateToLatest", () => {
     latest = [];
 
     registered?.run({ source: "shortcut" });
-    assert.deepEqual(calls, []);
-    assert.equal(registered?.when?.(), false);
+
+    expect(calls).toStrictEqual([]);
+    expect(registered?.when?.()).toBeFalsy();
   });
 
   it("keeps every other field", () => {
     const latest = [command({ keywords: ["nav"] })];
     const [registered] = delegateToLatest(latest, () => latest);
-    assert.equal(registered?.id, "shell.toggle-sidebar");
-    assert.equal(registered?.title, "Toggle sidebar");
-    assert.equal(registered?.group, "actions");
-    assert.equal(registered?.shortcut, "Mod+B");
-    assert.deepEqual(registered?.keywords, ["nav"]);
+
+    expect(registered?.id).toBe("shell.toggle-sidebar");
+    expect(registered?.title).toBe("Toggle sidebar");
+    expect(registered?.group).toBe("actions");
+    expect(registered?.shortcut).toBe("Mod+B");
+    expect(registered?.keywords).toStrictEqual(["nav"]);
   });
 });

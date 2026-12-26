@@ -1,8 +1,6 @@
-// Tests for ./query.ts. Repo-only, like ./state.test.ts: the descriptor does not ship it.
-// Run them with `pnpm test:modules`.
+// Tests for ./query.ts.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import {
   AUTH_TRACE,
   assertPrivateFile,
@@ -10,7 +8,7 @@ import {
   normalizeEmail,
   parseQueryArgs,
   readonlyEnvPath,
-} from "./query.ts";
+} from "./query";
 
 const PREFIX = "acme_shop_dev";
 const ROLE = "acme_shop_ro";
@@ -28,15 +26,15 @@ function check(url?: string): ReturnType<typeof assertReadonlyUrl> {
   });
 }
 
-describe("readonlyEnvPath", () => {
+describe(readonlyEnvPath, () => {
   it("puts the file under ~/.config/<project>", () => {
-    assert.equal(readonlyEnvPath("/home/ada", PREFIX), PATH);
+    expect(readonlyEnvPath("/home/ada", PREFIX)).toBe(PATH);
   });
 });
 
-describe("parseQueryArgs", () => {
+describe(parseQueryArgs, () => {
   it("reads the SQL and the default row cap", () => {
-    assert.deepEqual(parseQueryArgs(["select 1"]), {
+    expect(parseQueryArgs(["select 1"])).toStrictEqual({
       kind: "sql",
       sql: "select 1",
       maxRows: 200,
@@ -44,15 +42,17 @@ describe("parseQueryArgs", () => {
   });
 
   it("leaves the SQL to stdin when no argument came", () => {
-    assert.deepEqual(parseQueryArgs([]), { kind: "sql", maxRows: 200 });
-    assert.deepEqual(parseQueryArgs(["--max-rows", "5"]), {
+    expect(parseQueryArgs([])).toStrictEqual({ kind: "sql", maxRows: 200 });
+    expect(parseQueryArgs(["--max-rows", "5"])).toStrictEqual({
       kind: "sql",
       maxRows: 5,
     });
   });
 
   it("skips the leading -- pnpm forwards", () => {
-    assert.deepEqual(parseQueryArgs(["--", "select 1", "--max-rows", "10"]), {
+    expect(
+      parseQueryArgs(["--", "select 1", "--max-rows", "10"])
+    ).toStrictEqual({
       kind: "sql",
       sql: "select 1",
       maxRows: 10,
@@ -60,68 +60,71 @@ describe("parseQueryArgs", () => {
   });
 
   it("takes --max-rows from 1 to 5000 only", () => {
-    assert.equal(parseQueryArgs(["x", "--max-rows", "1"]).maxRows, 1);
-    assert.equal(parseQueryArgs(["x", "--max-rows", "5000"]).maxRows, 5000);
+    expect(parseQueryArgs(["x", "--max-rows", "1"]).maxRows).toBe(1);
+    expect(parseQueryArgs(["x", "--max-rows", "5000"]).maxRows).toBe(5000);
+
     for (const bad of ["0", "5001", "2.5", "ten", "-1"]) {
-      assert.throws(
-        () => parseQueryArgs(["x", "--max-rows", bad]),
-        /--max-rows/,
-        bad
+      expect(() => parseQueryArgs(["x", "--max-rows", bad]), bad).toThrow(
+        /--max-rows/
       );
     }
-    assert.throws(() => parseQueryArgs(["x", "--max-rows"]), /needs a value/);
+
+    expect(() => parseQueryArgs(["x", "--max-rows"])).toThrow(/needs a value/);
   });
 
   it("reads --auth-trace and lowers the email", () => {
-    assert.deepEqual(parseQueryArgs(["--auth-trace", " Ada@Example.COM "]), {
-      kind: "auth-trace",
-      email: "ada@example.com",
-      maxRows: 200,
-    });
+    expect(parseQueryArgs(["--auth-trace", " Ada@Example.COM "])).toStrictEqual(
+      {
+        kind: "auth-trace",
+        email: "ada@example.com",
+        maxRows: 200,
+      }
+    );
   });
 
   it("refuses SQL beside --auth-trace, two SQL arguments, and unknown flags", () => {
-    assert.throws(
-      () => parseQueryArgs(["select 1", "--auth-trace", "a@b.co"]),
-      /takes no SQL/
+    expect(() =>
+      parseQueryArgs(["select 1", "--auth-trace", "a@b.co"])
+    ).toThrow(/takes no SQL/);
+    expect(() => parseQueryArgs(["select 1", "select 2"])).toThrow(
+      /one quoted/
     );
-    assert.throws(() => parseQueryArgs(["select 1", "select 2"]), /one quoted/);
-    assert.throws(() => parseQueryArgs(["--unmask"]), /Unknown flag --unmask/);
+    expect(() => parseQueryArgs(["--unmask"])).toThrow(/Unknown flag --unmask/);
   });
 });
 
-describe("normalizeEmail", () => {
+describe(normalizeEmail, () => {
   it("refuses a value with no @", () => {
-    assert.throws(() => normalizeEmail("ada"), /not an email/);
+    expect(() => normalizeEmail("ada")).toThrow(/not an email/);
   });
 });
 
-describe("assertPrivateFile", () => {
+describe(assertPrivateFile, () => {
   it("passes mode 600 and 400", () => {
-    assert.doesNotThrow(() => {
+    expect(() => {
       assertPrivateFile(PATH, 0o600);
-    });
-    assert.doesNotThrow(() => {
+    }).not.toThrow();
+    expect(() => {
       assertPrivateFile(PATH, 0o400);
-    });
+    }).not.toThrow();
   });
 
   it("refuses a file the group or others can read", () => {
-    assert.throws(() => {
+    expect(() => {
       assertPrivateFile(PATH, 0o644);
-    }, /mode 644.*chmod 600/);
-    assert.throws(() => {
+    }).toThrow(/mode 644.*chmod 600/);
+    expect(() => {
       assertPrivateFile(PATH, 0o640);
-    }, /mode 640/);
-    assert.throws(() => {
+    }).toThrow(/mode 640/);
+    expect(() => {
       assertPrivateFile(PATH, 0o602);
-    }, /mode 602/);
+    }).toThrow(/mode 602/);
   });
 });
 
-describe("assertReadonlyUrl", () => {
+describe(assertReadonlyUrl, () => {
   it("passes the production database as the read-only role", () => {
-    assert.deepEqual(check(RO), {
+    expect(check(RO)).toStrictEqual({
       url: RO,
       database: "acme_shop_production",
       host: "10.0.0.9:5432",
@@ -129,46 +132,44 @@ describe("assertReadonlyUrl", () => {
   });
 
   it("refuses an empty or missing URL", () => {
-    assert.throws(() => check(""), /has no PROD_READONLY_DATABASE_URL/);
-    assert.throws(() => check(), /has no PROD_READONLY_DATABASE_URL/);
+    expect(() => check("")).toThrow(/has no PROD_READONLY_DATABASE_URL/);
+    expect(() => check()).toThrow(/has no PROD_READONLY_DATABASE_URL/);
   });
 
   it("refuses another database", () => {
-    assert.throws(
-      () => check("postgres://acme_shop_ro:pw@10.0.0.9:5432/acme_shop_staging"),
-      /names acme_shop_staging, not acme_shop_production/
-    );
+    expect(() =>
+      check("postgres://acme_shop_ro:pw@10.0.0.9:5432/acme_shop_staging")
+    ).toThrow(/names acme_shop_staging, not acme_shop_production/);
   });
 
   it("refuses the dev server", () => {
-    assert.throws(
-      () =>
-        check("postgres://acme_shop_ro:pw@10.0.0.1:5432/acme_shop_production"),
-      /development server/
-    );
+    expect(() =>
+      check("postgres://acme_shop_ro:pw@10.0.0.1:5432/acme_shop_production")
+    ).toThrow(/development server/);
   });
 
   it("refuses another user", () => {
-    assert.throws(
-      () => check("postgres://acme_shop:pw@10.0.0.9:5432/acme_shop_production"),
-      /connects as acme_shop, not acme_shop_ro/
-    );
+    expect(() =>
+      check("postgres://acme_shop:pw@10.0.0.9:5432/acme_shop_production")
+    ).toThrow(/connects as acme_shop, not acme_shop_ro/);
   });
 
   it("never prints the URL or its password", () => {
     const secret =
       "postgres://acme_shop:s3cret@10.0.0.9:5432/acme_shop_production";
-    assert.throws(
-      () => check(secret),
-      (error: unknown) =>
-        error instanceof Error &&
-        !error.message.includes("s3cret") &&
-        !error.message.includes(secret)
+
+    expect(() => check(secret)).toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof Error &&
+          !error.message.includes("s3cret") &&
+          !error.message.includes(secret)
+      )
     );
   });
 });
 
-describe("AUTH_TRACE", () => {
+describe("AUTH_TRACE queries", () => {
   const sql = AUTH_TRACE.map((query) => query.sql).join("\n");
 
   it("names no secret column and no verifications table", () => {
@@ -181,12 +182,14 @@ describe("AUTH_TRACE", () => {
       "verifications",
       "identifier",
     ]) {
-      assert.doesNotMatch(sql, new RegExp(`\\b${name}\\b`), name);
+      expect(sql, name).not.toMatch(new RegExp(`\\b${name}\\b`));
     }
   });
 
   it("keys each query on the email as $1, and caps sessions at 20", () => {
-    assert.ok(AUTH_TRACE.every((query) => query.sql.includes("email = $1")));
-    assert.match(AUTH_TRACE[2]?.sql ?? "", /limit 20$/);
+    expect(
+      AUTH_TRACE.every((query) => query.sql.includes("email = $1"))
+    ).toBeTruthy();
+    expect(AUTH_TRACE[2]?.sql ?? "").toMatch(/limit 20$/);
   });
 });

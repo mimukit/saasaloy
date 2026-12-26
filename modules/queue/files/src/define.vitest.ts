@@ -1,12 +1,9 @@
 // Tests for the vendor-blind half of packages/queue: provider selection, job lookup,
-// payload validation and the wrapping that keeps one error shape at the boundary. Like
-// ./cron.test.ts this file is repo-only — it is not in the descriptor's scaffold list —
-// and it runs on `node:test` via `pnpm test:modules`.
+// payload validation and the wrapping that keeps one error shape at the boundary.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { defineJob, defineQueue, defineSchedule } from "./define.ts";
-import { QueueError } from "./provider.ts";
+import { describe, expect, it } from "vitest";
+import { defineJob, defineQueue, defineSchedule } from "./define";
+import { QueueError } from "./provider";
 import type {
   EnqueueOptions,
   Job,
@@ -14,7 +11,7 @@ import type {
   QueueEnv,
   QueueProvider,
   StandardSchema,
-} from "./provider.ts";
+} from "./provider";
 
 /** A handler that does nothing; these tests are about the machinery around it. */
 function noop(): void {
@@ -92,8 +89,7 @@ describe("createQueue — provider selection", () => {
       schedules: [],
     });
 
-    assert.equal(
-      queue.create({ QUEUE_PROVIDER: "cloudflare" }).provider,
+    expect(queue.create({ QUEUE_PROVIDER: "cloudflare" }).provider).toBe(
       "cloudflare"
     );
   });
@@ -106,8 +102,7 @@ describe("createQueue — provider selection", () => {
       schedules: [],
     });
 
-    assert.throws(
-      () => queue.create({}),
+    expect(() => queue.create({})).toThrow(
       /QUEUE_PROVIDER is not set\..*Registered providers: memory\./s
     );
   });
@@ -120,8 +115,7 @@ describe("createQueue — provider selection", () => {
       schedules: [],
     });
 
-    assert.throws(
-      () => queue.create({ QUEUE_PROVIDER: "upstash" }),
+    expect(() => queue.create({ QUEUE_PROVIDER: "upstash" })).toThrow(
       /QUEUE_PROVIDER is "upstash", which is not registered\./
     );
   });
@@ -129,7 +123,7 @@ describe("createQueue — provider selection", () => {
   it("names the install command when nothing is registered at all", () => {
     const queue = defineQueue({ jobs: [], providers: [], schedules: [] });
 
-    assert.throws(() => queue.create({}), /saasaloy add queue-memory/);
+    expect(() => queue.create({})).toThrow(/saasaloy add queue-memory/);
   });
 });
 
@@ -152,7 +146,7 @@ describe("enqueue", () => {
       .create({ QUEUE_PROVIDER: "memory" })
       .enqueue("greet", { message: "hi" }, { delaySeconds: 30 });
 
-    assert.deepEqual(sent, [
+    expect(sent).toStrictEqual([
       {
         job: "greet",
         options: { delaySeconds: 30 },
@@ -169,14 +163,17 @@ describe("enqueue", () => {
       schedules: [],
     });
 
-    await assert.rejects(
-      () => queue.create({ QUEUE_PROVIDER: "memory" }).enqueue("nope"),
-      (error: unknown) =>
-        error instanceof QueueError &&
-        error.code === "unknown_job" &&
-        error.retryable === false
+    await expect(() =>
+      queue.create({ QUEUE_PROVIDER: "memory" }).enqueue("nope")
+    ).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof QueueError &&
+          error.code === "unknown_job" &&
+          error.retryable === false
+      )
     );
-    assert.equal(sent.length, 0);
+    expect(sent).toHaveLength(0);
   });
 
   it("raises invalid_job before the provider is reached", async () => {
@@ -193,17 +190,19 @@ describe("enqueue", () => {
       schedules: [],
     });
 
-    await assert.rejects(
-      () =>
-        queue
-          .create({ QUEUE_PROVIDER: "memory" })
-          .enqueue("greet", { message: 42 }),
-      (error: unknown) =>
-        error instanceof QueueError &&
-        error.code === "invalid_job" &&
-        /message: message must be a string/.test(error.message)
+    await expect(() =>
+      queue
+        .create({ QUEUE_PROVIDER: "memory" })
+        .enqueue("greet", { message: 42 })
+    ).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof QueueError &&
+          error.code === "invalid_job" &&
+          /message: message must be a string/.test(error.message)
+      )
     );
-    assert.equal(sent.length, 0);
+    expect(sent).toHaveLength(0);
   });
 
   it("raises invalid_job when the schema fails with no issues listed", async () => {
@@ -220,15 +219,17 @@ describe("enqueue", () => {
       schedules: [],
     });
 
-    await assert.rejects(
-      () =>
-        queue
-          .create({ QUEUE_PROVIDER: "memory" })
-          .enqueue("greet", { message: "hi" }),
-      (error: unknown) =>
-        error instanceof QueueError && error.code === "invalid_job"
+    await expect(() =>
+      queue
+        .create({ QUEUE_PROVIDER: "memory" })
+        .enqueue("greet", { message: "hi" })
+    ).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof QueueError && error.code === "invalid_job"
+      )
     );
-    assert.equal(sent.length, 0);
+    expect(sent).toHaveLength(0);
   });
 
   it("raises invalid_job when the schema itself throws, keeping the cause", async () => {
@@ -245,18 +246,20 @@ describe("enqueue", () => {
       schedules: [],
     });
 
-    await assert.rejects(
-      () =>
-        queue
-          .create({ QUEUE_PROVIDER: "memory" })
-          .enqueue("greet", { message: "hi" }),
-      (error: unknown) =>
-        error instanceof QueueError &&
-        error.code === "invalid_job" &&
-        error.retryable === false &&
-        (error.cause as Error).message === "schema exploded"
+    await expect(() =>
+      queue
+        .create({ QUEUE_PROVIDER: "memory" })
+        .enqueue("greet", { message: "hi" })
+    ).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof QueueError &&
+          error.code === "invalid_job" &&
+          error.retryable === false &&
+          (error.cause as Error).message === "schema exploded"
+      )
     );
-    assert.equal(sent.length, 0);
+    expect(sent).toHaveLength(0);
   });
 
   it("wraps a raw throw from a provider as provider_error, keeping the cause", async () => {
@@ -271,13 +274,16 @@ describe("enqueue", () => {
       schedules: [],
     });
 
-    await assert.rejects(
-      () => queue.create({ QUEUE_PROVIDER: "memory" }).enqueue("greet"),
-      (error: unknown) =>
-        error instanceof QueueError &&
-        error.code === "provider_error" &&
-        error.retryable === false &&
-        error.cause === raw
+    await expect(() =>
+      queue.create({ QUEUE_PROVIDER: "memory" }).enqueue("greet")
+    ).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof QueueError &&
+          error.code === "provider_error" &&
+          error.retryable === false &&
+          error.cause === raw
+      )
     );
   });
 
@@ -296,10 +302,9 @@ describe("enqueue", () => {
       schedules: [],
     });
 
-    await assert.rejects(
-      () => queue.create({ QUEUE_PROVIDER: "memory" }).enqueue("greet"),
-      (error: unknown) => error === mapped
-    );
+    await expect(() =>
+      queue.create({ QUEUE_PROVIDER: "memory" }).enqueue("greet")
+    ).rejects.toThrow(expect.toSatisfy((error: unknown) => error === mapped));
   });
 });
 
@@ -324,10 +329,11 @@ describe("enqueueBatch", () => {
     try {
       await batch;
     } catch (error) {
-      assert.ok(error instanceof QueueError);
+      expect.assert(error instanceof QueueError);
+
       return error;
     }
-    return assert.fail("the batch did not fail");
+    return expect.unreachable("the batch did not fail");
   }
 
   /** A provider with a batch call of its own, which `enqueue` must not replace. */
@@ -356,9 +362,9 @@ describe("enqueueBatch", () => {
       { job: "plain" },
     ]);
 
-    assert.equal(calls.length, 1);
-    assert.deepEqual(calls[0]?.env, { QUEUE_PROVIDER: "memory" });
-    assert.deepEqual(calls[0]?.items, [
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.env).toStrictEqual({ QUEUE_PROVIDER: "memory" });
+    expect(calls[0]?.items).toStrictEqual([
       {
         job: jobs[0],
         options: { delaySeconds: 30 },
@@ -370,14 +376,15 @@ describe("enqueueBatch", () => {
 
   it("loops enqueue in order for a provider with no enqueueBatch", async () => {
     const { provider, sent } = recorder();
-    assert.equal(provider.enqueueBatch, undefined);
+
+    expect(provider.enqueueBatch).toBeUndefined();
 
     await clientFor(provider).enqueueBatch([
       { job: "greet", options: { delaySeconds: 5 }, payload: { message: "a" } },
       { job: "plain", payload: 2 },
     ]);
 
-    assert.deepEqual(sent, [
+    expect(sent).toStrictEqual([
       { job: "greet", options: { delaySeconds: 5 }, payload: { message: "a" } },
       { job: "plain", options: {}, payload: 2 },
     ]);
@@ -386,7 +393,8 @@ describe("enqueueBatch", () => {
   it("does nothing for an empty list", async () => {
     const { calls, provider } = batchRecorder();
     await clientFor(provider).enqueueBatch([]);
-    assert.equal(calls.length, 0);
+
+    expect(calls).toHaveLength(0);
   });
 
   it("sends nothing when any item is invalid, and names the item", async () => {
@@ -400,19 +408,21 @@ describe("enqueueBatch", () => {
         { job: "greet", payload: { message: 42 } },
       ])
     );
-    assert.equal(invalid.code, "invalid_job");
-    assert.equal(invalid.retryable, false);
-    assert.match(invalid.message, /Batch item 2: .*message must be a string/);
-    assert.deepEqual(invalid.unsent, [0, 1, 2]);
+
+    expect(invalid.code).toBe("invalid_job");
+    expect(invalid.retryable).toBeFalsy();
+    expect(invalid.message).toMatch(/Batch item 2: .*message must be a string/);
+    expect(invalid.unsent).toStrictEqual([0, 1, 2]);
 
     const unknown = await failureOf(
       clientFor(provider).enqueueBatch([good, { job: "nope" }])
     );
-    assert.equal(unknown.code, "unknown_job");
-    assert.match(unknown.message, /Batch item 1: No job named "nope"/);
-    assert.deepEqual(unknown.unsent, [0, 1]);
 
-    assert.equal(sent.length, 0);
+    expect(unknown.code).toBe("unknown_job");
+    expect(unknown.message).toMatch(/Batch item 1: No job named "nope"/);
+    expect(unknown.unsent).toStrictEqual([0, 1]);
+
+    expect(sent).toHaveLength(0);
   });
 
   it("lists the unsent items when the loop fails part way", async () => {
@@ -439,32 +449,31 @@ describe("enqueueBatch", () => {
       )
     );
 
-    assert.deepEqual(accepted, [0, 1]);
-    assert.deepEqual(error.unsent, [2, 3]);
-    assert.equal(error.code, "rate_limited");
-    assert.equal(error.retryable, true);
-    assert.equal(error.providerCode, "E_TOO_FAST");
-    assert.match(error.message, /2 of 4 batch items were confirmed/);
+    expect(accepted).toStrictEqual([0, 1]);
+    expect(error.unsent).toStrictEqual([2, 3]);
+    expect(error.code).toBe("rate_limited");
+    expect(error.retryable).toBeTruthy();
+    expect(error.providerCode).toBe("E_TOO_FAST");
+    expect(error.message).toMatch(/2 of 4 batch items were confirmed/);
   });
 
   it("keeps the provider's own error, and never guesses what was sent", async () => {
     const own = new QueueError("rate_limited", "full", { unsent: [1] });
     const known = batchRecorder(() => Promise.reject(own));
-    assert.equal(
-      await failureOf(
-        clientFor(known.provider).enqueueBatch([{ job: "plain" }])
-      ),
-      own
-    );
+
+    await expect(
+      failureOf(clientFor(known.provider).enqueueBatch([{ job: "plain" }]))
+    ).resolves.toBe(own);
 
     const raw = new TypeError("fetch failed");
     const unknown = batchRecorder(() => Promise.reject(raw));
     const error = await failureOf(
       clientFor(unknown.provider).enqueueBatch([{ job: "plain" }])
     );
-    assert.equal(error.code, "provider_error");
-    assert.equal(error.cause, raw);
-    assert.equal(error.unsent, undefined);
+
+    expect(error.code).toBe("provider_error");
+    expect(error.cause).toBe(raw);
+    expect(error.unsent).toBeUndefined();
   });
 });
 
@@ -491,7 +500,7 @@ describe("dispatch", () => {
 
     await queue.dispatch("greet", { message: "hi" }, { attempt: 2 });
 
-    assert.deepEqual(seen, [
+    expect(seen).toStrictEqual([
       { attempt: 2, payload: { message: "hi" }, steps: ["one"] },
     ]);
   });
@@ -513,16 +522,17 @@ describe("dispatch", () => {
 
     await queue.dispatch("greet", {});
 
-    assert.equal(attempt, 0);
+    expect(attempt).toBe(0);
   });
 
   it("raises unknown_job for a message naming a job that is gone", async () => {
     const queue = defineQueue({ jobs: [], providers: [], schedules: [] });
 
-    await assert.rejects(
-      () => queue.dispatch("removed", {}),
-      (error: unknown) =>
-        error instanceof QueueError && error.code === "unknown_job"
+    await expect(() => queue.dispatch("removed", {})).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof QueueError && error.code === "unknown_job"
+      )
     );
   });
 
@@ -539,10 +549,13 @@ describe("dispatch", () => {
       schedules: [],
     });
 
-    await assert.rejects(
-      () => queue.dispatch("greet", { message: 42 }),
-      (error: unknown) =>
-        error instanceof QueueError && error.code === "invalid_job"
+    await expect(() =>
+      queue.dispatch("greet", { message: 42 })
+    ).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof QueueError && error.code === "invalid_job"
+      )
     );
   });
 
@@ -559,12 +572,15 @@ describe("dispatch", () => {
       schedules: [],
     });
 
-    await assert.rejects(
-      () => queue.dispatch("greet", { message: "hi" }),
-      (error: unknown) =>
-        error instanceof QueueError &&
-        error.code === "invalid_job" &&
-        error.retryable === false
+    await expect(() =>
+      queue.dispatch("greet", { message: "hi" })
+    ).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof QueueError &&
+          error.code === "invalid_job" &&
+          error.retryable === false
+      )
     );
   });
 
@@ -583,23 +599,27 @@ describe("dispatch", () => {
       schedules: [],
     });
 
-    await assert.rejects(
-      () => queue.dispatch("greet", {}),
-      (error: unknown) =>
-        error instanceof QueueError &&
-        error.code === "provider_error" &&
-        error.retryable === false &&
-        error.cause === raw
+    await expect(() => queue.dispatch("greet", {})).rejects.toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof QueueError &&
+          error.code === "provider_error" &&
+          error.retryable === false &&
+          error.cause === raw
+      )
     );
   });
 });
 
 describe("schedules", () => {
   it("rejects a malformed cron expression at definition", () => {
-    assert.throws(
-      () => defineSchedule({ cron: "nope", job: "greet", name: "daily" }),
-      (error: unknown) =>
-        error instanceof QueueError && error.code === "invalid_job"
+    expect(() =>
+      defineSchedule({ cron: "nope", job: "greet", name: "daily" })
+    ).toThrow(
+      expect.toSatisfy(
+        (error: unknown) =>
+          error instanceof QueueError && error.code === "invalid_job"
+      )
     );
   });
 
@@ -615,15 +635,14 @@ describe("schedules", () => {
 
     const due = queue.dueSchedules(new Date(Date.UTC(2026, 8, 8, 2, 0)));
 
-    assert.deepEqual(
-      due.map((schedule) => schedule.name),
-      ["nightly", "poll"]
-    );
-    assert.deepEqual(
+    expect(due.map((schedule) => schedule.name)).toStrictEqual([
+      "nightly",
+      "poll",
+    ]);
+    expect(
       queue
         .dueSchedules(new Date(Date.UTC(2026, 8, 8, 2, 1)))
-        .map((schedule) => schedule.name),
-      []
-    );
+        .map((schedule) => schedule.name)
+    ).toStrictEqual([]);
   });
 });

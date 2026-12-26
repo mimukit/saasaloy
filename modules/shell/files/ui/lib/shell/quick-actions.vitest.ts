@@ -1,22 +1,20 @@
-// Tests for ./quick-actions.ts. This file is NOT in the descriptor's `files` list, so
-// `add shell` never copies it into a project; it runs here under `pnpm test:modules`.
+// Tests for ./quick-actions.ts.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import {
   orderQuickActions,
   quickActionLabel,
   quickActionRows,
-} from "./quick-actions.ts";
+} from "./quick-actions";
 
-describe("quickActionLabel", () => {
+describe(quickActionLabel, () => {
   it("shows the row label for true and the given text for a string", () => {
-    assert.equal(quickActionLabel("Users", true), "Users");
-    assert.equal(quickActionLabel("Users", "Find a user"), "Find a user");
+    expect(quickActionLabel("Users", true)).toBe("Users");
+    expect(quickActionLabel("Users", "Find a user")).toBe("Find a user");
   });
 });
 
-describe("quickActionRows", () => {
+describe(quickActionRows, () => {
   it("keeps only the marked rows, in order, keyed by `to`", () => {
     const actions = quickActionRows([
       { to: "/", label: "Dashboard", shortcut: "G O" },
@@ -28,22 +26,17 @@ describe("quickActionRows", () => {
       },
       { to: "/shop/products/new", label: "Add a product", quickAction: true },
     ]);
-    assert.deepEqual(
-      actions.map(({ key, label, shortcut, to }) => [key, label, shortcut, to]),
-      [
-        ["/users", "Find a user", "G U", "/users"],
-        [
-          "/shop/products/new",
-          "Add a product",
-          undefined,
-          "/shop/products/new",
-        ],
-      ]
-    );
+
+    expect(
+      actions.map(({ key, label, shortcut, to }) => [key, label, shortcut, to])
+    ).toStrictEqual([
+      ["/users", "Find a user", "G U", "/users"],
+      ["/shop/products/new", "Add a product", undefined, "/shop/products/new"],
+    ]);
   });
 });
 
-describe("orderQuickActions", () => {
+describe(orderQuickActions, () => {
   const action = (key: string) => ({ key, label: key });
 
   it("puts the listed keys first in list order and keeps the rest in theirs", () => {
@@ -56,9 +49,12 @@ describe("orderQuickActions", () => {
       ],
       ["/users", "/payments", "/activity"]
     );
-    assert.deepEqual(
-      ordered.map((entry) => entry.key),
-      ["/users", "/activity", "/extra", "/more"]
-    );
+
+    expect(ordered.map((entry) => entry.key)).toStrictEqual([
+      "/users",
+      "/activity",
+      "/extra",
+      "/more",
+    ]);
   });
 });

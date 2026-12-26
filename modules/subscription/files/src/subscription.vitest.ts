@@ -1,6 +1,5 @@
 // Tests for the projection rules: what counts as a live subscription, and what one
-// normalized event does to the table. Repo-only, like ./define.test.ts, and it runs on
-// `node:test` via `pnpm test:modules`.
+// normalized event does to the table.
 //
 // The store is faked rather than mocked. `applyEvent` takes a small port instead of a
 // Drizzle client (see subscription.ts), so the fake below is the whole database: an array
@@ -8,26 +7,22 @@
 // duplicate event touched nothing. Its `transaction` runs the body on the same fake and
 // logs the commit, so a test can see whether an email went out before or after it.
 
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { setSubscriptionNotifier } from "./notify.ts";
-import type {
-  SubscriptionNotification,
-  SubscriptionRecipient,
-} from "./notify.ts";
+import { describe, expect, it } from "vitest";
+import { setSubscriptionNotifier } from "./notify";
+import type { SubscriptionNotification, SubscriptionRecipient } from "./notify";
 import type {
   BillableSubject,
   SubscriptionEvent,
   SubscriptionEventType,
   Subscription,
   SubscriptionInput,
-} from "./provider.ts";
-import { applyEvent, currentSubscription } from "./subscription.ts";
+} from "./provider";
+import { applyEvent, currentSubscription } from "./subscription";
 import type {
   SubscriptionEventRecord,
   SubscriptionStore,
   SubscriptionPatch,
-} from "./subscription.ts";
+} from "./subscription";
 
 const SUBJECT: BillableSubject = {
   customerType: "user",
@@ -196,18 +191,18 @@ function makeRow(overrides: Partial<Subscription> = {}): Subscription {
   };
 }
 
-describe("currentSubscription", () => {
+describe(currentSubscription, () => {
   it("returns nothing for a subject with no row at all", async () => {
     const { store } = fakeStore();
 
-    assert.equal(await currentSubscription(store, SUBJECT), undefined);
+    await expect(currentSubscription(store, SUBJECT)).resolves.toBeUndefined();
   });
 
   it("returns the row for every live status", async () => {
     for (const status of ["trialing", "active", "past_due"] as const) {
       const { store } = fakeStore([makeRow({ status })]);
 
-      assert.equal((await currentSubscription(store, SUBJECT))?.status, status);
+      expect((await currentSubscription(store, SUBJECT))?.status).toBe(status);
     }
   });
 
@@ -220,7 +215,9 @@ describe("currentSubscription", () => {
     ] as const) {
       const { store } = fakeStore([makeRow({ status })]);
 
-      assert.equal(await currentSubscription(store, SUBJECT), undefined);
+      await expect(
+        currentSubscription(store, SUBJECT)
+      ).resolves.toBeUndefined();
     }
   });
 
@@ -229,7 +226,7 @@ describe("currentSubscription", () => {
       makeRow({ lockedAt: NOW, status: "past_due" }),
     ]);
 
-    assert.equal(await currentSubscription(store, SUBJECT), undefined);
+    await expect(currentSubscription(store, SUBJECT)).resolves.toBeUndefined();
   });
 
   it("reads the latest row, so a resubscribe wins over the history", async () => {
@@ -242,23 +239,22 @@ describe("currentSubscription", () => {
       makeRow({ id: "new", plan: "pro", status: "active" }),
     ]);
 
-    assert.equal((await currentSubscription(store, SUBJECT))?.id, "new");
+    expect((await currentSubscription(store, SUBJECT))?.id).toBe("new");
   });
 
   it("does not answer for another subject's rows", async () => {
     const { store } = fakeStore([makeRow()]);
 
-    assert.equal(
-      await currentSubscription(store, {
+    await expect(
+      currentSubscription(store, {
         customerType: "user",
         referenceId: "user_2",
-      }),
-      undefined
-    );
+      })
+    ).resolves.toBeUndefined();
   });
 });
 
-describe("applyEvent", () => {
+describe(applyEvent, () => {
   it("writes the row and stamps the event for subscription.changed", async () => {
     const { calls, events, rows, store } = fakeStore();
 
@@ -268,15 +264,14 @@ describe("applyEvent", () => {
       NOW
     );
 
-    assert.equal(result.applied, true);
-    assert.equal(result.duplicate, false);
-    assert.equal(result.subscription?.plan, "pro");
-    assert.equal(rows.length, 1);
-    assert.equal(calls.upsert, 1);
-    assert.equal(
-      events.get("console:evt_subscription.changed")?.processedAt?.getTime(),
-      NOW.getTime()
-    );
+    expect(result.applied).toBeTruthy();
+    expect(result.duplicate).toBeFalsy();
+    expect(result.subscription?.plan).toBe("pro");
+    expect(rows).toHaveLength(1);
+    expect(calls.upsert).toBe(1);
+    expect(
+      events.get("console:evt_subscription.changed")?.processedAt?.getTime()
+    ).toBe(NOW.getTime());
   });
 
   it("forces canceled plus endedAt for subscription.deleted, whatever the vendor sent", async () => {
@@ -290,11 +285,11 @@ describe("applyEvent", () => {
       NOW
     );
 
-    assert.equal(result.subscription?.status, "canceled");
-    assert.equal(result.subscription?.endedAt?.getTime(), NOW.getTime());
-    assert.equal(result.subscription?.canceledAt?.getTime(), NOW.getTime());
-    assert.equal(await currentSubscription(store, SUBJECT), undefined);
-    assert.equal(rows.length, 1);
+    expect(result.subscription?.status).toBe("canceled");
+    expect(result.subscription?.endedAt?.getTime()).toBe(NOW.getTime());
+    expect(result.subscription?.canceledAt?.getTime()).toBe(NOW.getTime());
+    await expect(currentSubscription(store, SUBJECT)).resolves.toBeUndefined();
+    expect(rows).toHaveLength(1);
   });
 
   it("records trial.ending without changing the status", async () => {
@@ -308,11 +303,11 @@ describe("applyEvent", () => {
       NOW
     );
 
-    assert.equal(result.applied, true);
-    assert.equal(result.subscription?.status, "trialing");
+    expect(result.applied).toBeTruthy();
+    expect(result.subscription?.status).toBe("trialing");
     // The reminder is the event's whole point, so `reminderSentAt` is stamped here and the
     // status is left exactly as the vendor sent it. See "applyEvent side effects" below.
-    assert.deepEqual(result.subscription?.reminderSentAt, NOW);
+    expect(result.subscription?.reminderSentAt).toStrictEqual(NOW);
   });
 
   it("keeps the plan on payment.failed, so past_due still entitles it", async () => {
@@ -326,8 +321,8 @@ describe("applyEvent", () => {
       NOW
     );
 
-    assert.equal(result.subscription?.status, "past_due");
-    assert.equal((await currentSubscription(store, SUBJECT))?.plan, "pro");
+    expect(result.subscription?.status).toBe("past_due");
+    expect((await currentSubscription(store, SUBJECT))?.plan).toBe("pro");
   });
 
   it("clears lockedAt on payment.succeeded", async () => {
@@ -346,9 +341,9 @@ describe("applyEvent", () => {
       NOW
     );
 
-    assert.equal(result.subscription?.lockedAt, null);
-    assert.equal(calls.patch, 1);
-    assert.equal((await currentSubscription(store, SUBJECT))?.plan, "pro");
+    expect(result.subscription?.lockedAt).toBeNull();
+    expect(calls.patch).toBe(1);
+    expect((await currentSubscription(store, SUBJECT))?.plan).toBe("pro");
   });
 
   it("leaves lockedAt alone on payment.succeeded when nothing was locked", async () => {
@@ -362,7 +357,7 @@ describe("applyEvent", () => {
       NOW
     );
 
-    assert.equal(calls.patch, 0);
+    expect(calls.patch).toBe(0);
   });
 
   it("is a no-op on a replayed event, and touches nothing below the insert", async () => {
@@ -372,21 +367,19 @@ describe("applyEvent", () => {
     const first = await applyEvent(store, delivered, NOW);
     const second = await applyEvent(store, delivered, NOW);
 
-    assert.deepEqual(
+    expect(
       [first.applied, first.duplicate],
-      [true, false],
       "the first delivery applies"
-    );
-    assert.deepEqual(
+    ).toStrictEqual([true, false]);
+    expect(
       [second.applied, second.duplicate],
-      [false, true],
       "the second is recognised as a replay"
-    );
-    assert.equal(second.subscription, undefined);
-    assert.equal(rows.length, 1);
-    assert.equal(calls.record, 2, "both deliveries attempt the insert");
-    assert.equal(calls.upsert, 1, "only the first one writes the row");
-    assert.equal(calls.processed, 1, "only the first one stamps processedAt");
+    ).toStrictEqual([false, true]);
+    expect(second.subscription).toBeUndefined();
+    expect(rows).toHaveLength(1);
+    expect(calls.record, "both deliveries attempt the insert").toBe(2);
+    expect(calls.upsert, "only the first one writes the row").toBe(1);
+    expect(calls.processed, "only the first one stamps processedAt").toBe(1);
   });
 
   it("dedupes per provider, so two vendors may share an event id", async () => {
@@ -402,8 +395,8 @@ describe("applyEvent", () => {
       NOW
     );
 
-    assert.equal(other.applied, true);
-    assert.equal(calls.upsert, 2);
+    expect(other.applied).toBeTruthy();
+    expect(calls.upsert).toBe(2);
   });
 
   it("applies an event carrying no subscription state", async () => {
@@ -415,10 +408,10 @@ describe("applyEvent", () => {
       NOW
     );
 
-    assert.equal(result.applied, true);
-    assert.equal(result.subscription, undefined);
-    assert.equal(calls.upsert, 0);
-    assert.equal(calls.processed, 1);
+    expect(result.applied).toBeTruthy();
+    expect(result.subscription).toBeUndefined();
+    expect(calls.upsert).toBe(0);
+    expect(calls.processed).toBe(1);
   });
 
   it("converges on one row when the same subscription id arrives twice", async () => {
@@ -434,8 +427,8 @@ describe("applyEvent", () => {
       NOW
     );
 
-    assert.equal(rows.length, 1);
-    assert.equal(rows[0]?.status, "past_due");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.status).toBe("past_due");
   });
 });
 
@@ -457,12 +450,12 @@ describe("applyEvent side effects", () => {
       NOW
     );
 
-    assert.equal(result.applied, true);
-    assert.equal(result.subscription?.lockedAt, null);
-    assert.equal(rows[0]?.lockedAt, null);
+    expect(result.applied).toBeTruthy();
+    expect(result.subscription?.lockedAt).toBeNull();
+    expect(rows[0]?.lockedAt).toBeNull();
     // The row was read, not rewritten: no provider state came with the event.
-    assert.equal(calls.upsert, 0);
-    assert.equal(calls.patch, 1);
+    expect(calls.upsert).toBe(0);
+    expect(calls.patch).toBe(1);
   });
 
   it("sends one trial reminder per subscription and stamps reminderSentAt", async () => {
@@ -470,11 +463,11 @@ describe("applyEvent side effects", () => {
 
     const first = await applyEvent(store, makeEvent("trial.ending"), NOW);
 
-    assert.equal(first.notified, "trial.ending");
-    assert.equal(mail.length, 1);
-    assert.equal(mail[0]?.to.email, "ada@example.com");
-    assert.equal(mail[0]?.subscription.plan, "pro");
-    assert.deepEqual(rows[0]?.reminderSentAt, NOW);
+    expect(first.notified).toBe("trial.ending");
+    expect(mail).toHaveLength(1);
+    expect(mail[0]?.to.email).toBe("ada@example.com");
+    expect(mail[0]?.subscription.plan).toBe("pro");
+    expect(rows[0]?.reminderSentAt).toStrictEqual(NOW);
   });
 
   it("sends the email only after the event and the row commit", async () => {
@@ -482,7 +475,7 @@ describe("applyEvent side effects", () => {
 
     await applyEvent(store, makeEvent("trial.ending"), NOW);
 
-    assert.deepEqual(order, ["commit", "send trial.ending"]);
+    expect(order).toStrictEqual(["commit", "send trial.ending"]);
   });
 
   it("sends no second reminder when the vendor sends trial_will_end twice", async () => {
@@ -496,7 +489,7 @@ describe("applyEvent side effects", () => {
       NOW
     );
 
-    assert.equal(mail.length, 1);
+    expect(mail).toHaveLength(1);
   });
 
   it("sends the payment-failed email on every distinct failure", async () => {
@@ -518,8 +511,8 @@ describe("applyEvent side effects", () => {
       NOW
     );
 
-    assert.equal(mail.length, 2);
-    assert.equal(mail[0]?.kind, "payment.failed");
+    expect(mail).toHaveLength(2);
+    expect(mail[0]?.kind).toBe("payment.failed");
   });
 
   it("sends the payment-failed email for an invoice event carrying no row", async () => {
@@ -531,8 +524,8 @@ describe("applyEvent side effects", () => {
       NOW
     );
 
-    assert.equal(result.notified, "payment.failed");
-    assert.equal(mail.length, 1);
+    expect(result.notified).toBe("payment.failed");
+    expect(mail).toHaveLength(1);
   });
 
   it("sends nothing on a replayed event, because the guard is above the send", async () => {
@@ -541,7 +534,7 @@ describe("applyEvent side effects", () => {
     await applyEvent(store, makeEvent("payment.failed"), NOW);
     await applyEvent(store, makeEvent("payment.failed"), NOW);
 
-    assert.equal(mail.length, 1);
+    expect(mail).toHaveLength(1);
   });
 
   it("skips the send, and does not throw, when the subject has no address", async () => {
@@ -550,11 +543,11 @@ describe("applyEvent side effects", () => {
 
     const result = await applyEvent(store, makeEvent("trial.ending"), NOW);
 
-    assert.equal(result.applied, true);
-    assert.equal(result.notified, undefined);
-    assert.equal(mail.length, 0);
+    expect(result.applied).toBeTruthy();
+    expect(result.notified).toBeUndefined();
+    expect(mail).toHaveLength(0);
     // No email went, so nothing claims one did. A later delivery may still find an address.
-    assert.equal(rows[0]?.reminderSentAt, null);
+    expect(rows[0]?.reminderSentAt).toBeNull();
   });
 
   it("sends no email for a plain subscription.changed", async () => {
@@ -562,6 +555,6 @@ describe("applyEvent side effects", () => {
 
     await applyEvent(store, makeEvent("subscription.changed"), NOW);
 
-    assert.equal(mail.length, 0);
+    expect(mail).toHaveLength(0);
   });
 });

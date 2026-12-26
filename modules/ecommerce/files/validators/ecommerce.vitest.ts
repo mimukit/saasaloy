@@ -1,28 +1,8 @@
-// Tests for the ecommerce request bodies and queries. Repo-only.
+// Tests for the ecommerce request bodies and queries.
 
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { describe, it } from "node:test";
-import { ORDER_STATUSES } from "../src/status.ts";
-// `./phone` is a sibling only in a generated project, where both files land in
-// `packages/validators/src/`. Here it lives in `modules/validators`, so the hook below maps
-// the import onto the real file before `./ecommerce.ts` loads.
-const PHONE = new URL("../../../validators/files/src/phone.ts", import.meta.url)
-  .href;
-
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (
-      specifier === "./phone" &&
-      context.parentURL?.endsWith("/ecommerce.ts")
-    ) {
-      return { shortCircuit: true, url: PHONE };
-    }
-    return nextResolve(specifier, context);
-  },
-});
-
-const {
+import { describe, expect, it } from "vitest";
+import { ORDER_STATUSES } from "../../ecommerce/src/status";
+import {
   addressInput,
   cartItemInput,
   cartItemUpdateInput,
@@ -40,7 +20,7 @@ const {
   shopPhone,
   stockAdjustInput,
   variantInput,
-} = await import("./ecommerce.ts");
+} from "./ecommerce";
 
 const ADDRESS = {
   name: "Rahim",
@@ -51,38 +31,38 @@ const ADDRESS = {
 
 describe("the order status list", () => {
   it("matches @repo/ecommerce's ORDER_STATUSES", () => {
-    assert.deepEqual([...ECOMMERCE_ORDER_STATUSES], [...ORDER_STATUSES]);
+    expect([...ECOMMERCE_ORDER_STATUSES]).toStrictEqual([...ORDER_STATUSES]);
   });
 });
 
 describe("money", () => {
   it("takes a whole non-negative amount and refuses a fraction", () => {
-    assert.equal(minorAmount.safeParse(125_050).success, true);
-    assert.equal(minorAmount.safeParse(1.5).success, false);
-    assert.equal(minorAmount.safeParse(-1).success, false);
+    expect(minorAmount.safeParse(125_050).success).toBeTruthy();
+    expect(minorAmount.safeParse(1.5).success).toBeFalsy();
+    expect(minorAmount.safeParse(-1).success).toBeFalsy();
   });
 
   it("takes an ISO 4217 code only", () => {
-    assert.equal(currencyCode.safeParse("BDT").success, true);
-    assert.equal(currencyCode.safeParse("bdt").success, false);
+    expect(currencyCode.safeParse("BDT").success).toBeTruthy();
+    expect(currencyCode.safeParse("bdt").success).toBeFalsy();
   });
 });
 
-describe("shopPhone", () => {
+describe("the shopPhone schema", () => {
   it("normalizes a Bangladeshi mobile and keeps another E.164 number", () => {
-    assert.equal(shopPhone.parse("017-1234 5678"), "+8801712345678");
-    assert.equal(shopPhone.parse("+447911123456"), "+447911123456");
+    expect(shopPhone.parse("017-1234 5678")).toBe("+8801712345678");
+    expect(shopPhone.parse("+447911123456")).toBe("+447911123456");
   });
 
   it("refuses text and a short number", () => {
-    assert.equal(shopPhone.safeParse("call me").success, false);
-    assert.equal(shopPhone.safeParse("12345").success, false);
+    expect(shopPhone.safeParse("call me").success).toBeFalsy();
+    expect(shopPhone.safeParse("12345").success).toBeFalsy();
   });
 });
 
-describe("productInput", () => {
+describe("the productInput schema", () => {
   it("takes a title and slug, and defaults the rest", () => {
-    assert.deepEqual(productInput.parse({ title: "Tee", slug: "tee" }), {
+    expect(productInput.parse({ title: "Tee", slug: "tee" })).toStrictEqual({
       categoryId: null,
       description: null,
       slug: "tee",
@@ -91,18 +71,16 @@ describe("productInput", () => {
   });
 
   it("refuses a blank title and a bad slug", () => {
-    assert.equal(
-      productInput.safeParse({ title: " ", slug: "tee" }).success,
-      false
-    );
-    assert.equal(
-      productInput.safeParse({ title: "Tee", slug: "Cotton Tee" }).success,
-      false
-    );
+    expect(
+      productInput.safeParse({ title: " ", slug: "tee" }).success
+    ).toBeFalsy();
+    expect(
+      productInput.safeParse({ title: "Tee", slug: "Cotton Tee" }).success
+    ).toBeFalsy();
   });
 });
 
-describe("productOptionsInput", () => {
+describe("the productOptionsInput schema", () => {
   it("takes up to three options with distinct values", () => {
     const body = {
       options: [
@@ -110,7 +88,8 @@ describe("productOptionsInput", () => {
         { name: "Colour", values: ["Red"] },
       ],
     };
-    assert.equal(productOptionsInput.safeParse(body).success, true);
+
+    expect(productOptionsInput.safeParse(body).success).toBeTruthy();
   });
 
   it("refuses a repeated value, a repeated name and a fourth option", () => {
@@ -122,38 +101,35 @@ describe("productOptionsInput", () => {
       ],
       ["A", "B", "C", "D"].map((name) => ({ name, values: ["x"] })),
     ]) {
-      assert.equal(productOptionsInput.safeParse({ options }).success, false);
+      expect(productOptionsInput.safeParse({ options }).success).toBeFalsy();
     }
   });
 });
 
 describe("variantInput and stockAdjustInput", () => {
   it("lets a variant be unpriced", () => {
-    assert.equal(
-      variantInput.safeParse({ price: null, active: false }).success,
-      true
-    );
+    expect(
+      variantInput.safeParse({ price: null, active: false }).success
+    ).toBeTruthy();
   });
 
   it("takes a delta or an on-hand count, never a zero delta", () => {
-    assert.equal(stockAdjustInput.safeParse({ delta: -2 }).success, true);
-    assert.equal(stockAdjustInput.safeParse({ onHand: 10 }).success, true);
-    assert.equal(stockAdjustInput.safeParse({ delta: 0 }).success, false);
-    assert.equal(stockAdjustInput.safeParse({ onHand: -1 }).success, false);
+    expect(stockAdjustInput.safeParse({ delta: -2 }).success).toBeTruthy();
+    expect(stockAdjustInput.safeParse({ onHand: 10 }).success).toBeTruthy();
+    expect(stockAdjustInput.safeParse({ delta: 0 }).success).toBeFalsy();
+    expect(stockAdjustInput.safeParse({ onHand: -1 }).success).toBeFalsy();
   });
 });
 
 describe("cart bodies", () => {
   it("takes a quantity of one or more to add, zero to remove", () => {
-    assert.equal(
-      cartItemInput.safeParse({ variantId: "v1", quantity: 1 }).success,
-      true
-    );
-    assert.equal(
-      cartItemInput.safeParse({ variantId: "v1", quantity: 0 }).success,
-      false
-    );
-    assert.equal(cartItemUpdateInput.safeParse({ quantity: 0 }).success, true);
+    expect(
+      cartItemInput.safeParse({ variantId: "v1", quantity: 1 }).success
+    ).toBeTruthy();
+    expect(
+      cartItemInput.safeParse({ variantId: "v1", quantity: 0 }).success
+    ).toBeFalsy();
+    expect(cartItemUpdateInput.safeParse({ quantity: 0 }).success).toBeTruthy();
   });
 
   it("drops a price the browser sends", () => {
@@ -162,27 +138,26 @@ describe("cart bodies", () => {
       quantity: 1,
       price: 1,
     });
-    assert.equal("price" in body, false);
+
+    expect("price" in body).toBeFalsy();
   });
 });
 
-describe("checkoutInput", () => {
+describe("the checkoutInput schema", () => {
   it("takes a new address or a saved one, not both and not neither", () => {
     const base = { zoneId: "z1", paymentMethod: "cod" };
-    assert.equal(
-      checkoutInput.safeParse({ ...base, address: ADDRESS }).success,
-      true
-    );
-    assert.equal(
-      checkoutInput.safeParse({ ...base, addressId: "a1" }).success,
-      true
-    );
-    assert.equal(checkoutInput.safeParse(base).success, false);
-    assert.equal(
+
+    expect(
+      checkoutInput.safeParse({ ...base, address: ADDRESS }).success
+    ).toBeTruthy();
+    expect(
+      checkoutInput.safeParse({ ...base, addressId: "a1" }).success
+    ).toBeTruthy();
+    expect(checkoutInput.safeParse(base).success).toBeFalsy();
+    expect(
       checkoutInput.safeParse({ ...base, addressId: "a1", address: ADDRESS })
-        .success,
-      false
-    );
+        .success
+    ).toBeFalsy();
   });
 
   it("strips any total, price or line the browser sends", () => {
@@ -193,20 +168,22 @@ describe("checkoutInput", () => {
       total: 1,
       lines: [{ variantId: "v1", unitPrice: 1 }],
     });
-    assert.equal("total" in body, false);
-    assert.equal("lines" in body, false);
+
+    expect("total" in body).toBeFalsy();
+    expect("lines" in body).toBeFalsy();
   });
 });
 
-describe("addressInput", () => {
+describe("the addressInput schema", () => {
   it("normalizes the phone and defaults the country to BD", () => {
     const address = addressInput.parse(ADDRESS);
-    assert.equal(address.phone, "+8801712345678");
-    assert.equal(address.country, "BD");
+
+    expect(address.phone).toBe("+8801712345678");
+    expect(address.country).toBe("BD");
   });
 });
 
-describe("manualOrderInput", () => {
+describe("the manualOrderInput schema", () => {
   it("takes lines with no price and drops a sent price", () => {
     const body = manualOrderInput.parse({
       phone: "01712345678",
@@ -216,11 +193,12 @@ describe("manualOrderInput", () => {
       zoneId: "z1",
       paymentMethod: "cod",
     });
-    assert.deepEqual(body.lines, [{ variantId: "v1", quantity: 2 }]);
+
+    expect(body.lines).toStrictEqual([{ variantId: "v1", quantity: 2 }]);
   });
 
   it("refuses an order with no lines", () => {
-    assert.equal(
+    expect(
       manualOrderInput.safeParse({
         phone: "01712345678",
         name: "Rahim",
@@ -228,58 +206,54 @@ describe("manualOrderInput", () => {
         address: ADDRESS,
         zoneId: "z1",
         paymentMethod: "cod",
-      }).success,
-      false
-    );
+      }).success
+    ).toBeFalsy();
   });
 });
 
 describe("orderStatusInput and orderListQuery", () => {
   it("refuses placed as a target and defaults restock to true", () => {
-    assert.equal(
-      orderStatusInput.safeParse({ status: "placed" }).success,
-      false
-    );
-    assert.equal(orderStatusInput.parse({ status: "returned" }).restock, true);
+    expect(
+      orderStatusInput.safeParse({ status: "placed" }).success
+    ).toBeFalsy();
+    expect(orderStatusInput.parse({ status: "returned" }).restock).toBeTruthy();
   });
 
   it("reads the status filter and the COD flag from a query", () => {
-    assert.deepEqual(orderListQuery.parse({ status: "placed", cod: "true" }), {
+    expect(
+      orderListQuery.parse({ status: "placed", cod: "true" })
+    ).toStrictEqual({
       cod: true,
       page: 1,
       status: "placed",
     });
-    assert.equal(orderListQuery.safeParse({ status: "paid" }).success, false);
+    expect(orderListQuery.safeParse({ status: "paid" }).success).toBeFalsy();
   });
 });
 
-describe("productListQuery", () => {
+describe("the productListQuery schema", () => {
   it("sorts newest first unless asked, and takes the two price orders", () => {
-    assert.equal(productListQuery.parse({}).sort, "newest");
-    assert.equal(
-      productListQuery.parse({ sort: "price_asc" }).sort,
+    expect(productListQuery.parse({}).sort).toBe("newest");
+    expect(productListQuery.parse({ sort: "price_asc" }).sort).toBe(
       "price_asc"
     );
-    assert.equal(
-      productListQuery.parse({ sort: "price_desc" }).sort,
+    expect(productListQuery.parse({ sort: "price_desc" }).sort).toBe(
       "price_desc"
     );
   });
 
   it("refuses any other order", () => {
-    assert.equal(productListQuery.safeParse({ sort: "title" }).success, false);
+    expect(productListQuery.safeParse({ sort: "title" }).success).toBeFalsy();
   });
 });
 
-describe("shippingZoneInput", () => {
+describe("the shippingZoneInput schema", () => {
   it("takes a name and a whole rate", () => {
-    assert.equal(
-      shippingZoneInput.safeParse({ name: "Inside Dhaka", rate: 6000 }).success,
-      true
-    );
-    assert.equal(
-      shippingZoneInput.safeParse({ name: "Inside Dhaka", rate: 60.5 }).success,
-      false
-    );
+    expect(
+      shippingZoneInput.safeParse({ name: "Inside Dhaka", rate: 6000 }).success
+    ).toBeTruthy();
+    expect(
+      shippingZoneInput.safeParse({ name: "Inside Dhaka", rate: 60.5 }).success
+    ).toBeFalsy();
   });
 });
