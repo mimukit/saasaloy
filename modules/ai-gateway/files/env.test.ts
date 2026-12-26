@@ -1,6 +1,5 @@
-// Gate tests for the gateway keys: the ai core's preset and this provider's preset,
-// composed through the real `createEnv`. Repo-only: the descriptor ships `gateway.ts` and
-// `env.ts` and nothing else.
+// Repo-only: the descriptor does not ship this file. `scripts/provider-env-keys.test.ts` checks
+// when each key is required; a descriptor states no value format, so that check stays here.
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -30,29 +29,7 @@ function failures(source: Record<string, string>): string[] {
   return [];
 }
 
-describe("ai-gateway preset", () => {
-  it("passes with the URL and the key set under gateway", () => {
-    assert.deepEqual(failures(FILLED), []);
-  });
-
-  it("refuses a blank AI_GATEWAY_API_KEY while AI_PROVIDER=gateway", () => {
-    assert.deepEqual(failures({ ...FILLED, AI_GATEWAY_API_KEY: "" }), [
-      "AI_GATEWAY_API_KEY (ai-gateway)",
-    ]);
-  });
-
-  it("accepts a blank URL and key while AI_PROVIDER=mock", () => {
-    assert.deepEqual(
-      failures({
-        ...FILLED,
-        AI_GATEWAY_API_KEY: "",
-        AI_GATEWAY_URL: "",
-        AI_PROVIDER: "mock",
-      }),
-      []
-    );
-  });
-
+describe("AI_GATEWAY_HEADERS format", () => {
   it("accepts AI_GATEWAY_HEADERS as a JSON object of strings", () => {
     assert.deepEqual(
       failures({
