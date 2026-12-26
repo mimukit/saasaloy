@@ -7,6 +7,7 @@ import {
   databaseServer,
   placeWaitlistForm,
   withDatabaseUrl,
+  withPaymentProvider,
 } from "./verify-e2e.ts";
 
 describe("argumentError", () => {
@@ -83,6 +84,15 @@ describe("databaseServer", () => {
     assert.equal(
       databaseServer("postgres://ci/postgres"),
       "postgres://ci/postgres"
+    );
+  });
+});
+
+describe("withPaymentProvider", () => {
+  it("fills the blank key and leaves the other lines alone", () => {
+    assert.equal(
+      withPaymentProvider("A=1\nPAYMENT_PROVIDER=\nB=2\n"),
+      "A=1\nPAYMENT_PROVIDER=console\nB=2\n"
     );
   });
 });
