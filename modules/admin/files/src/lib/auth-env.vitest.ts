@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // CI has no `.env`, so a unit test that reaches the api client must be able to import it
-// with `PUBLIC_API_URL` unset. The key is stubbed both ways here, so the result is the same
-// on a machine that has a `.env`.
+// with `PUBLIC_API_URL` unset. The tests set the key themselves, so the result is the
+// same on a machine that has a `.env`.
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -15,6 +15,7 @@ describe("the clients in src/lib", () => {
   });
 
   afterEach(() => {
+    vi.doUnmock("@admin/env");
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
@@ -43,7 +44,10 @@ describe("the clients in src/lib", () => {
 
   describe("with PUBLIC_API_URL set", () => {
     it("exports the origin as a string, and both clients call it", async () => {
-      vi.stubEnv("PUBLIC_API_URL", "https://api.example.test");
+      // A mock, not a stub: `src/env.ts` may require keys of your own that CI does not set.
+      vi.doMock(import("@admin/env"), () => ({
+        adminEnv: () => ({ PUBLIC_API_URL: "https://api.example.test" }),
+      }));
       const { apiBaseUrl, loadSession } = await import("@admin/lib/auth");
       const { api } = await import("@admin/lib/api");
 

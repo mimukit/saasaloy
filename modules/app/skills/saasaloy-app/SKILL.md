@@ -316,7 +316,7 @@ An organization role from the `teams` module is a different question with its ow
 
 `src/lib/api.ts` exports `api`, an `hc<AppType>` client: `api.<route>.$get()` returns the route's own response type, with no hand-written fetch. It sends the session cookie (`credentials: "include"`) to `PUBLIC_API_URL`. Wrap each call in `queryOptions` for a read and `useMutation` for a write, as the recipes above do.
 
-A unit test may import `@app/lib/api` and `@app/lib/auth` with no `.env`. With `PUBLIC_API_URL` unset, the import passes and the first use of `api`, `auth` or `apiBaseUrl` throws an error that names the key. In the running app, `src/main.tsx` calls `appEnv()` before it renders, so an unset key stops the app at start. Keep that call. A test that sends a request stubs the key first with `vi.stubEnv("PUBLIC_API_URL", ...)`, then imports the file.
+A unit test may import `@app/lib/api` and `@app/lib/auth` with no `.env`. With `PUBLIC_API_URL` unset, the import passes and the first use of `api`, `auth` or `apiBaseUrl` throws an error that names the key. In the running app, `src/main.tsx` calls `appEnv()` before it renders, so an unset key stops the app at start. Keep that call. A test that sends a request stubs every key `src/env.ts` requires first, with `vi.stubEnv("PUBLIC_API_URL", ...)`, then imports the file.
 
 An api route a screen calls is the `api` module's business: add it under `apps/api/src/routes/` and gate it there. `saasaloy-api` has the route recipe, and `saasaloy-feature` builds a table, a route and a screen together.
 
