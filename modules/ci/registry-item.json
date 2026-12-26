@@ -37,13 +37,13 @@
     },
     {
       "path": "files/tooling/ci-prepare.ts",
-      "target": "@root/packages/tooling/src/ci-prepare.ts"
+      "target": "@tooling/ci-prepare.ts"
     }
   ],
   "scaffolds": [
     {
       "workspace": ".",
-      "aliases": { "@root": "." },
+      "aliases": { "@root": ".", "@tooling": "packages/tooling/src" },
       "files": []
     }
   ],

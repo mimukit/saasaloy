@@ -41,9 +41,10 @@ This module declares no environment variables.
 
 - Workspace `.`, 0 files.
   - Alias `@root` points at `.`.
+  - Alias `@tooling` points at `packages/tooling/src`.
 Files:
 - `@root/.github/workflows/ci.yml`
-- `@root/packages/tooling/src/ci-prepare.ts`
+- `@tooling/ci-prepare.ts`
 
 ## Patches it applies
 

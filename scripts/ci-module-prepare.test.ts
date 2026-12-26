@@ -25,6 +25,7 @@ const PREFIX = "ci:prepare:";
 interface Descriptor {
   patches?: { kind: string; name?: string; value?: string }[];
   files?: { path: string; target: string }[];
+  scaffolds?: { aliases?: Record<string, string> }[];
 }
 
 function readJson(file: string): unknown {
@@ -65,8 +66,15 @@ function project(steps: Record<string, string>): string {
       scripts: { ...steps, "ci:prepare": command.value },
     })
   );
+  const aliases = Object.assign(
+    {},
+    ...(ci.scaffolds ?? []).map((scaffold) => scaffold.aliases)
+  ) as Record<string, string>;
   for (const file of ci.files ?? []) {
-    const target = path.join(dir, file.target.replace("@root/", ""));
+    const [alias = "", ...rest] = file.target.split("/");
+    const folder = aliases[alias];
+    assert.ok(folder, `modules/ci registers no ${alias} alias`);
+    const target = path.join(dir, folder, ...rest);
     mkdirSync(path.dirname(target), { recursive: true });
     cpSync(path.join(ROOT, "modules/ci", file.path), target);
   }
