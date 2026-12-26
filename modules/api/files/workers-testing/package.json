@@ -1,0 +1,22 @@
+{
+  "name": "@repo/workers-testing",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "clean": "rimraf -g dist \"*.tsbuildinfo\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "wrangler": "4.177.0"
+  },
+  "devDependencies": {
+    "@repo/tsconfig": "workspace:*",
+    "@types/node": "26.6.12",
+    "rimraf": "6.1.6",
+    "typescript": "7.1.2"
+  }
+}

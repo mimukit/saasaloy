@@ -1,0 +1,8 @@
+{
+  "extends": "@repo/tsconfig/base.json",
+  "compilerOptions": {
+    // The helper runs in Node, inside a Vitest file, and starts the Workers runtime from there.
+    "types": ["node"]
+  },
+  "include": ["src"]
+}
