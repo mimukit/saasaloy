@@ -67,7 +67,7 @@ describe("queue-cloudflare descriptor", () => {
   });
 
   // Cloudflare Queues is on the Workers Free plan since 2026-02-04. The build skills drop
-  // a module with a non-empty `needs`, so a wrong value here costs a project its queue.
+  // a module with a non-empty `needs`, so a wrong value here swaps in `queue-memory`.
   it("needs nothing outside the Workers Free plan", async () => {
     const descriptor = await readDescriptor();
 
