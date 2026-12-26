@@ -51,6 +51,8 @@ Files:
 - `@api/lib/notification-href.ts`
 - `@api/lib/notify.ts`
 - `@api/lib/notify.test.ts`
+- `@api/lib/push-channel.ts`
+- `@api/lib/push-channel.test.ts`
 - `@api/routes/notifications.ts`
 - `@api/routes/notifications.test.ts`
 - `@api/lib/notification-prune.ts`
@@ -64,6 +66,9 @@ Files:
 - `@app/routes/notifications.tsx`
 - `@app/components/notification-preferences-panel.tsx`
 - `@app/routes/notification-settings.tsx`
+- `@mobile/app/(tabs)/notifications.tsx`
+- `@mobile/lib/notification-list.ts`
+- `@mobile/lib/notification-list.test.ts`
 
 ## Patches it applies
 
@@ -71,7 +76,11 @@ This module patches no file.
 
 ## Tables it owns
 
-This module owns no registration table.
+The CLI writes each table in full on every run, from the rows of the installed modules.
+
+| Table | Generated file | Shape |
+|---|---|---|
+| `notification.channels` | `@api/lib/notification-channels.generated.ts` | `calls` |
 
 ## Rows it adds to tables
 
@@ -86,6 +95,8 @@ This module owns no registration table.
 | `app.nav` | 1 |
 | `app.settings` | 1 |
 | `app.navCounts` | 1 |
+| `notification.channels` | 1 |
+| `mobile.nav` | 1 |
 
 ## See the rest
 
@@ -99,7 +110,7 @@ Skill source: `modules/notification/skills/saasaloy-notification/SKILL.md`
 
 `notification` is a **feature module** (`saasaloy:feature`). It depends on `api`, `database`, `auth`, `app`, `validators` and `shell`, which `add` resolves and installs first.
 
-A signed-in user gets a bell in the `apps/app` header with an unread badge and a menu of the newest rows, a Notifications row in the sidebar with the same count, and a `/notifications` page with two tabs. Inbox lists every row with "Load more" and "Mark all read". Preferences shows one switch per category. Your api routes write a row with one call, `notify(db, { ... })`. Nothing is sent by email, SMS or push, and nothing is real time: the count refetches on a timer and on focus.
+A signed-in user gets a bell in the `apps/app` header with an unread badge and a menu of the newest rows, a Notifications row in the sidebar with the same count, and a `/notifications` page with two tabs. Inbox lists every row with "Load more" and "Mark all read". Preferences shows one switch per category. Your api routes write a row with one call, `notify(db, { ... })`. Nothing is sent by email or SMS, and nothing is real time: the count refetches on a timer and on focus. With `push` installed, each notification also goes to the user's phones (see [Push](#push)). With `mobile` installed, the phone app gets a Notifications tab (see [The mobile tab](#the-mobile-tab)).
 
 #### What it installs
 
@@ -116,6 +127,8 @@ A signed-in user gets a bell in the `apps/app` header with an unread badge and a
 | `apps/api/src/lib/notify.test.ts`, `apps/api/src/routes/notifications.test.ts` | tests, only while the testing mode is on |
 | `apps/api/src/lib/notification-prune.ts` | the prune runner, only with `queue` installed |
 | `packages/queue/src/jobs/notifications.ts` | the prune job and its daily schedule, only with `queue` installed |
+| `apps/api/src/lib/push-channel.ts` | `pushChannel()`, the push of each notification, only with `push` installed |
+| `apps/mobile/src/app/(tabs)/notifications.tsx`, `apps/mobile/src/lib/notification-list.ts` | the Notifications tab, only with `mobile` installed |
 | `packages/ui/src/lib/notification/format.ts` | `badgeText()` (`99+` above 99) and `relativeTime()` |
 | `packages/ui/src/blocks/notification/notification-menu.tsx` | `NotificationMenu`: the bell, the badge and the menu |
 | `packages/ui/src/blocks/notification/notification-list.tsx` | `NotificationList`: the Inbox tab |
@@ -170,6 +183,20 @@ The input:
 Every throw is a bug in the caller, so a test catches it. Do not wrap `notify` in a `try` that hides the error.
 
 A row written for the user who made the request shows on the next count fetch, at most 60 s later. To show it at once, invalidate the count in the app after the mutation that caused it (see [The count](#the-count)).
+
+#### Push
+
+With the `push` module installed, `notify` also queues a push to the user's phones. It does so only for a notification it wrote, so a user who turned the category off gets neither. The push carries the title, the body and a link to `/notifications?open=<id>`. A tap opens the Notifications tab and marks that notification read. The row's `href` is not in the push, because it is a path of `apps/app`.
+
+A queue that refuses the push is logged. `notify` still answers `{ written: true, id }`.
+
+A push cannot be rolled back. When you call `notify` inside a transaction, the push job can run before the commit, and it still goes out when the transaction fails. Call `notify` after the commit when that matters.
+
+`notify` runs each entry of the `notification.channels` table after it writes the row. `push` is one entry. Add a channel of your own to `CHANNELS` in `apps/api/src/lib/notify.ts`, after the spread. A channel that throws makes `notify` throw, so catch what may fail.
+
+#### The mobile tab
+
+With the `mobile` module installed, `apps/mobile` gets a Notifications tab through a `mobile.nav` row. It reads the same routes as the web page. It loads the first page on each visit, and "Load more" adds the next one. A tap on an unread row marks it read. Preferences stay on the web page.
 
 #### Add or change a category
 
@@ -256,6 +283,8 @@ The table rows did the wiring. The CLI writes each row into the `.generated.ts` 
 | `app.settings` | `apps/app/src/components/settings.generated.ts` | adds the Notifications settings page at `/notification-settings`, which shows the same preferences panel as the inbox's Preferences tab |
 | `app.navCounts` | `apps/app/src/components/nav-counts.generated.ts` | adds `{ to: "/notifications", path: "/notifications/unread-count", chip: { one: "unread notification", other: "unread notifications" } }` to `NAV_COUNTS`, so the row shows the live count and the dashboard shows a chip |
 | `api.routes` | `apps/api/src/routes.generated.ts` | mounts `notifications` at `/notifications` |
+| `notification.channels` | `apps/api/src/lib/notification-channels.generated.ts` | adds `pushChannel()`, only with `push` |
+| `mobile.nav` | `apps/mobile/src/navigation/nav.generated.ts` | adds the Notifications tab, only with `mobile` |
 | `config.sections` | `packages/config/src/sections.generated.ts` | adds `notificationConfig()` to `sections` |
 | `queue.jobs`, `queue.schedules` | `packages/queue/src/jobs.generated.ts`, `schedules.generated.ts` | adds `pruneNotificationsJob()` to `jobs` and `pruneNotificationsSchedule()` to `schedules`, only with `queue` |
 | `worker.handlers` | `apps/api/src/worker.generated.ts` | adds `notificationPruneHandlers()` to `handlers`, only with `queue` |
