@@ -91,6 +91,14 @@ describe("cloudflare kv provider", () => {
     );
   });
 
+  it("caps a limit the binding would refuse", async () => {
+    const namespace = namespaceStub();
+    await cloudflare().list({ KV: namespace } as unknown as KvEnv, {
+      limit: 5000,
+    });
+    assert.deepEqual(namespace.lists[0], { limit: 1000 });
+  });
+
   it("names the KV binding when it is absent", async () => {
     await assert.rejects(
       () => cloudflare().get({}, "k"),

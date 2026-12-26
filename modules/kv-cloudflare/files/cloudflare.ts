@@ -37,6 +37,9 @@ import type {
 /** Workers KV rejects `expirationTtl` below this. */
 const MIN_TTL_SECONDS = 60;
 
+/** The binding refuses a `list` with a larger `limit`, so it is capped before the call. */
+const MAX_PAGE_SIZE = 1000;
+
 /** The only two window lengths a `ratelimits` entry may declare. */
 const ALLOWED_PERIOD_SECONDS = new Set([10, 60]);
 
@@ -155,7 +158,7 @@ export function cloudflare(options: CloudflareKvOptions = {}): KvProvider {
             : { prefix: listOptions.prefix }),
           ...(listOptions.limit === undefined
             ? {}
-            : { limit: listOptions.limit }),
+            : { limit: Math.min(listOptions.limit, MAX_PAGE_SIZE) }),
           ...(listOptions.cursor === undefined
             ? {}
             : { cursor: listOptions.cursor }),
