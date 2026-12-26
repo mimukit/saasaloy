@@ -268,6 +268,37 @@ describe(planApply, () => {
       expect(manifest.pendingMerges).toStrictEqual([]);
     });
 
+    it("both sides with no base: a test the owner wrote is left, untracked", async () => {
+      const path = "packages/kv/src/keys.test.ts";
+      const mine = "// the owner's test\n";
+      const { result, manifest } = await planSides({
+        mine,
+        path,
+        recorded: null,
+        theirs: "// the module's test\n",
+      });
+
+      expect(result).toMatchObject({
+        action: "leave",
+        after: mine,
+        kind: "own-test",
+      });
+      expect(manifest.files[path]).toBeUndefined();
+      expect(manifest.pendingMerges).toStrictEqual([]);
+    });
+
+    it("no file on disk: a module's test is written and tracked", async () => {
+      const path = "packages/kv/src/keys.test.ts";
+      const { result, manifest } = await planSides({
+        path,
+        recorded: null,
+        theirs: "// the module's test\n",
+      });
+
+      expect(result).toMatchObject({ action: "write", kind: "new" });
+      expect(manifest.files[path]?.module).toBe("demo");
+    });
+
     it("upstream delete against an owner edit: keeps the file and drops its record", async () => {
       const mine = LINES.replace("one", "edited");
       const { result, manifest } = await planSides({ base: LINES, mine });
