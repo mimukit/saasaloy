@@ -68,6 +68,8 @@ Files:
 - `@db/repositories/record-search.ts`
 - `@db/seed/slices/audit-events.ts`
 - `@db/column-classes/audit-events.ts`
+- `@e2e/specs/admin-banned.spec.ts`
+- `@ui/content/admin-auth.ts` (seed, written once)
 - `@ui/styles/admin.css`
 
 ## Patches it applies
@@ -423,6 +425,8 @@ This app signs in on the **admin session**: `adminAuth` at `/admin/auth`, cookie
 
 The middle row is rare. `adminAuth` refuses to open a session for an account outside `ADMIN_APP_ROLES`, with "Invalid email or password" on the login screen, so a client account never gets this far. The row is for an account whose role a superadmin removed after it signed in. It still holds a valid admin session, so redirecting it to `/login` sends it straight back the moment the guard reads it, and the address bar ping-pongs. It gets a terminal panel with a sign-out button instead.
 
+A banned account of the admin group reads `adminAuth.errors.banned` on the login screen, from `packages/ui/src/content/admin-auth.ts`, a seed file you own. The api answers `BANNED_USER` only after a correct password, and a banned client account gets the wrong-password answer here, so the message never confirms an account to a stranger.
+
 `AccessDenied` (`src/components/access-denied.tsx`) renders on its own, centered on the login screen's card, with no sidebar, header or user menu. The shell names every screen this app has, which a refused account has no reason to learn. The panel is the page's `<main>`, because no shell gives it one. `NotAdminError` keeps the session only so the panel can name the signed-in email.
 
 **Every deny is a throw, and that is load-bearing.** `beforeLoad` runs before any loader, but only a
@@ -564,7 +568,7 @@ Some module files take a project's own code through a seed file under `src/exten
 | `src/extend/root.tsx` | `admin` | `src/components/app-shell.tsx` | `rootWrappers`, components that take `children`. AppShell renders `ShellLayout` inside each one, the first entry outermost, so the sidebar, the header and every page can read what a wrapper provides. They render only for a signed-in admin, never on `/login` or the access-denied screen. |
 | `src/extend/payments.ts` | `payment` | `src/routes/payments.tsx` | `paymentsSearchExtension`, a zod object shape. `payments.tsx` spreads it into its `validateSearch` schema, so a key added here is typed on `Route.useSearch()` and on every link to `/payments`. |
 
-A search key such as `payment: z.string().optional().catch(undefined)` keeps a malformed value in a pasted link from failing the screen. A key does nothing by itself: read it with `Route.useSearch()` in the screen, and that edit is the one change left in the managed file.
+A search key such as `method: z.string().optional().catch(undefined)` keeps a malformed value in a pasted link from failing the screen. A key does nothing by itself: read it with `Route.useSearch()` in the screen, and that edit is the one change left in the managed file.
 
 `__root.tsx` takes no edit for a wrapper; `app-shell.tsx` applies them. The dashboard, `index.tsx`, has no seam yet.
 

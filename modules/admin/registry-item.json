@@ -123,6 +123,16 @@
       "target": "@db/column-classes/audit-events.ts"
     },
     {
+      "path": "files/e2e/specs/admin-banned.spec.ts",
+      "target": "@e2e/specs/admin-banned.spec.ts",
+      "when": { "installed": ["e2e"] }
+    },
+    {
+      "path": "files/ui/content/admin-auth.ts",
+      "target": "@ui/content/admin-auth.ts",
+      "seed": true
+    },
+    {
       "path": "files/ui/styles/admin.css",
       "target": "@ui/styles/admin.css"
     }
