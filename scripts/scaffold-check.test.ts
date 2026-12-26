@@ -26,6 +26,7 @@ import {
   DEFAULT_MODULES,
   MVP_MODULES,
   StepError,
+  databaseBranch,
   dbSetupArgs,
   hasTables,
   parseArgs,
@@ -84,6 +85,13 @@ describe("dbSetupArgs", () => {
       dbSetupArgs("postgres://postgres:postgres@127.0.0.1:5432/postgres"),
       ["--server"]
     );
+  });
+});
+
+describe("databaseBranch", () => {
+  it("names another branch, and so another database, on each run", () => {
+    assert.match(databaseBranch(), /^scaffold-[0-9a-f]{8}$/);
+    assert.notEqual(databaseBranch(), databaseBranch());
   });
 });
 

@@ -27,9 +27,10 @@
 //
 // The database is Postgres. With `SCAFFOLD_DATABASE_SERVER` set to a connection string
 // with CREATEDB rights, `db:setup --server` creates the project's database on that server;
-// CI sets it to its `postgres:18` service container. Unset or empty, `db:setup` starts the
-// project's own `compose.yaml` container, so a laptop needs a Docker daemon, and a green
-// run stops that container and deletes its volume.
+// CI sets it to its `postgres:18` service container. Each run there gets a database of its
+// own, and a green run drops it. Unset or empty, `db:setup` starts the project's own
+// `compose.yaml` container, so a laptop needs a Docker daemon, and a green run stops that
+// container and deletes its volume.
 //
 // The installs need the npm registry; the CLI steps run offline. The scaffold lands in
 // `.dev/scaffold-check/`, and a green run deletes it unless `--keep` is passed. A red run
@@ -40,6 +41,7 @@
 // types, so there is no build step; `pnpm typecheck` checks it via tsconfig.scripts.json.
 
 import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
@@ -93,6 +95,21 @@ export const DEFAULT_MODULES = [...MVP_MODULES, "ci"] as const;
 /** The testing mode the build sets, so the module route tests ship and run. */
 const TESTING_FLAG = "--testing=tests-after";
 
+const IDENTITY = [
+  "-c",
+  "user.name=scaffold-check",
+  "-c",
+  "user.email=scaffold-check@example.test",
+] as const;
+
+const EMPTY_COMMIT = [
+  "commit",
+  "--quiet",
+  "--no-verify",
+  "--allow-empty",
+  "--message=chore(repo): start the scaffold-check branch",
+] as const;
+
 /** `add` changes the lockfile, and a runner's `CI=true` makes a plain install frozen. */
 const INSTALL = ["install", "--no-frozen-lockfile"] as const;
 
@@ -135,6 +152,15 @@ export async function pointAtServer(
   const file = join(dir, "apps/api/.env");
   const source = existsSync(file) ? await readFile(file, "utf-8") : "";
   await writeFile(file, withDatabaseUrl(source, server));
+}
+
+/**
+ * The git branch a project on a shared server is checked on. `db:setup` names the database
+ * after the branch, so two runs on one server at the same time never share one. Exported
+ * for its own test.
+ */
+export function databaseBranch(): string {
+  return `scaffold-${randomBytes(4).toString("hex")}`;
 }
 
 /** Split this script's argv. Exported for its own test. */
@@ -405,6 +431,10 @@ async function checkProject(
         "pointing DATABASE_URL in apps/api/.env at SCAFFOLD_DATABASE_SERVER"
       );
       await pointAtServer(dir, server);
+      run("git", ["switch", "--quiet", "--create", databaseBranch()], dir);
+      // `init` makes no commit when git has no identity, as on a CI runner, and `db:setup`
+      // cannot read the name of a branch that has no commit.
+      run("git", [...IDENTITY, ...EMPTY_COMMIT], dir);
     }
     run("pnpm", ["db:setup", ...setupArgs], dir);
   }
@@ -414,12 +444,18 @@ async function checkProject(
   if (!keep) {
     if (usesContainer) {
       run("docker", ["compose", "down", "-v"], dir);
+    } else if (hasDatabase) {
+      run("pnpm", ["db:drop"], dir);
     }
     await rm(dir, { force: true, recursive: true });
   } else if (usesContainer) {
     run("docker", ["compose", "stop"], dir);
     step(
       `the Postgres container of ${project.name} is stopped; \`docker compose down -v\` in ${relative(root, dir)} deletes it.`
+    );
+  } else if (hasDatabase) {
+    step(
+      `the database of ${project.name} is kept; \`pnpm db:drop\` in ${relative(root, dir)} drops it.`
     );
   }
   const seconds = Math.round((Date.now() - started) / 1000);
