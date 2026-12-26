@@ -378,7 +378,7 @@ paymentContract("mine", () => mine(), {
 });
 ```
 
-`accepted` is the reply your vendor gives to a request it takes, copied from its docs. The suite answers every request with it, so nothing reaches the vendor. Add the failures you know to `failures`, each with the status and body and the code it maps to. `callbackPaths` lists the paths `handleCallback` serves, and the suite checks that a forged request to each one moves no payment. `submissions` holds what a payer types for each manual method. A provider on a binding leaves `http` out and passes the binding in `env`.
+`accepted` is the reply your vendor gives to a request it takes, copied from its docs. The suite answers every request with it, so nothing reaches the vendor. Add the failures you know to `failures`, each with the status and body and the code it maps to. `callbackPaths` lists the paths `handleCallback` serves, and the suite checks that a forged request to each one moves no payment. `submissions` holds what a payer types for each manual method. A `settled` answer passes only with an `outcome`, and any `settledAmount` must be a whole number of minor units, at least 1 on `successful`. A provider on a binding leaves `http` out and passes the binding in `env`.
 
 The cases under "in the Workers runtime" run your file in `workerd` through `@repo/workers-testing`. They catch what Node hides: Workers throw on `redirect: "error"`, and they follow a 3xx to another host with your credentials unless you set `redirect: "manual"` and refuse the 3xx. `make` is copied into the Worker, so it may use its argument and nothing else from your file.
 
