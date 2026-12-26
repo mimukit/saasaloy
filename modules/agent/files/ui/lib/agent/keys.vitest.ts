@@ -96,17 +96,16 @@ describe(setupText, () => {
   });
 
   it("gives Cursor a parseable mcp.json entry", () => {
-    const parsed = JSON.parse(setupText("cursor", "acme", address)) as {
-      mcpServers: Record<
-        string,
-        { url: string; headers: Record<string, string> }
-      >;
-    };
+    const parsed: unknown = JSON.parse(setupText("cursor", "acme", address));
 
-    expect(parsed.mcpServers.acme?.url).toBe(address);
-    expect(parsed.mcpServers.acme?.headers.Authorization).toBe(
-      "Bearer <your key>"
-    );
+    expect(parsed).toMatchObject({
+      mcpServers: {
+        acme: {
+          headers: { Authorization: "Bearer <your key>" },
+          url: address,
+        },
+      },
+    });
   });
 
   it("gives Codex a TOML table that reads the key from a variable", () => {

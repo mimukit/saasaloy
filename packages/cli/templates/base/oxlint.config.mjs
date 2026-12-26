@@ -80,6 +80,9 @@ export const testRules = {
   "promise/avoid-new": "off",
   "promise/prefer-catch": "off",
   "unicorn/no-await-expression-member": "off",
+  // A fake returns `Promise.resolve(x)`, and a one-line callback returns what `push` does.
+  "typescript/promise-function-async": "off",
+  "typescript/strict-void-return": "off",
 };
 
 // Rules turned off for the whole project, each with its reason. Ultracite enables

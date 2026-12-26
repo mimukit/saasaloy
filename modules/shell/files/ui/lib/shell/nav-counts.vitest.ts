@@ -113,7 +113,9 @@ describe(navCountFromBody, () => {
       { count: Number.NaN },
       { count: Number.POSITIVE_INFINITY },
     ]) {
-      expect(() => navCountFromBody(body), String(body)).toThrow(TypeError);
+      expect(() => navCountFromBody(body), JSON.stringify(body)).toThrow(
+        TypeError
+      );
     }
   });
 });
