@@ -75,7 +75,7 @@ function RootContent() {
   // The auth screens render bare, centred on the shell canvas.
   if (!session) {
     return (
-      <main className="bg-sidebar flex min-h-dvh items-center justify-center p-4">
+      <main className="bg-sidebar auth-pattern flex min-h-dvh items-center justify-center p-4">
         <Outlet />
       </main>
     );

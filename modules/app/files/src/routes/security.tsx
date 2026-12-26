@@ -142,6 +142,7 @@ function PasswordCard() {
               showLabel="Show password"
               hideLabel="Hide password"
               value={current}
+              placeholder="Enter your current password"
               autoComplete="current-password"
               required
               onChange={(event) => {
@@ -155,6 +156,7 @@ function PasswordCard() {
               showLabel="Show password"
               hideLabel="Hide password"
               value={next}
+              placeholder="Choose a new password"
               autoComplete="new-password"
               required
               onChange={(event) => {
@@ -168,6 +170,7 @@ function PasswordCard() {
               showLabel="Show password"
               hideLabel="Hide password"
               value={confirm}
+              placeholder="Type the new password again"
               autoComplete="new-password"
               required
               onChange={(event) => {

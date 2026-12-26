@@ -75,6 +75,7 @@ export default function SignUp() {
         {error ? <ErrorBanner message={error} /> : null}
         <TextField
           label="Name"
+          placeholder="Jane Doe"
           value={name}
           onChangeText={setName}
           autoComplete="name"
@@ -82,6 +83,7 @@ export default function SignUp() {
         />
         <TextField
           label="Email"
+          placeholder="you@example.com"
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
@@ -91,6 +93,7 @@ export default function SignUp() {
         />
         <TextField
           label="Password"
+          placeholder="Choose a password"
           value={password}
           onChangeText={setPassword}
           autoComplete="new-password"

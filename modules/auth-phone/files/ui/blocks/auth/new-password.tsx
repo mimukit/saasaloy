@@ -68,6 +68,7 @@ export function NewPasswordCard({
             name="password"
             autoComplete="new-password"
             minLength={MIN_PASSWORD_LENGTH}
+            placeholder="Choose a new password"
             autoFocus
             required
           />

@@ -246,6 +246,7 @@ function RejectForm({
         <Field>
           <FieldLabel>Note (optional)</FieldLabel>
           <Textarea
+            placeholder="Visible to the shopper"
             value={note}
             maxLength={1000}
             onChange={(event) => {
@@ -352,6 +353,7 @@ function RefundForm({
         <Field>
           <FieldLabel>Amount ({payment.currency})</FieldLabel>
           <Input
+            placeholder="0.00"
             inputMode="decimal"
             required
             value={amount}
@@ -364,6 +366,7 @@ function RefundForm({
         <Field>
           <FieldLabel>Note (optional)</FieldLabel>
           <Textarea
+            placeholder="Such as sent back by bKash"
             value={note}
             maxLength={1000}
             onChange={(event) => {

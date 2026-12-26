@@ -64,7 +64,13 @@ export function SignInCard({
       <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
         <Field>
           <FieldLabel>Email</FieldLabel>
-          <Input type="email" name="email" autoComplete="username" required />
+          <Input
+            type="email"
+            name="email"
+            autoComplete="username"
+            placeholder="you@example.com"
+            required
+          />
         </Field>
         <Field>
           <FieldLabel>Password</FieldLabel>
@@ -72,6 +78,7 @@ export function SignInCard({
             type="password"
             name="password"
             autoComplete="current-password"
+            placeholder="Enter your password"
             required
           />
         </Field>

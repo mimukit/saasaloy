@@ -126,6 +126,7 @@ export function OrganizationCreateForm({
             <Field>
               <FieldLabel>Name</FieldLabel>
               <Input
+                placeholder="Acme Inc."
                 value={name}
                 required
                 autoComplete="organization"
@@ -143,6 +144,7 @@ export function OrganizationCreateForm({
             <Field invalid={slugInvalid}>
               <FieldLabel>Slug</FieldLabel>
               <Input
+                placeholder="acme"
                 value={slug}
                 required
                 pattern="[a-z0-9]+(?:-[a-z0-9]+)*"

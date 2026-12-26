@@ -68,11 +68,23 @@ export function SignUpCard({
       <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
         <Field>
           <FieldLabel>Name</FieldLabel>
-          <Input type="text" name="name" autoComplete="name" required />
+          <Input
+            type="text"
+            name="name"
+            autoComplete="name"
+            placeholder="Jane Doe"
+            required
+          />
         </Field>
         <Field>
           <FieldLabel>Email</FieldLabel>
-          <Input type="email" name="email" autoComplete="email" required />
+          <Input
+            type="email"
+            name="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            required
+          />
         </Field>
         <Field>
           <FieldLabel>Password</FieldLabel>
@@ -81,6 +93,7 @@ export function SignUpCard({
             name="password"
             autoComplete="new-password"
             minLength={MIN_PASSWORD_LENGTH}
+            placeholder="Choose a password"
             required
           />
           <FieldDescription>

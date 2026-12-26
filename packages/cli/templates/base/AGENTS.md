@@ -135,6 +135,7 @@ The merge goes **one level below the section**: `app: { name: "..." }` replaces 
 - **Words live in `packages/ui/src/content/`**, never in a block, so a copy pass and a later translation find them.
 - **Compare before you copy a kit component.** Before you copy a component from a kit (coss ui, Tailark, a licensed dashboard kit), compare it with the source this project already owns in `src/components/` and `src/blocks/`, and recommend one to the owner. When the kit's version wins, copy it as source this project owns. Do not install the kit's package.
 - **A field with more than 7 options uses a combobox, not a select.** A person types to find one of many; a select makes them scroll.
+- **Every text field has placeholder text.** Give each `Input`, `Textarea`, `PasswordInput` and `InputGroupInput` a `placeholder` that shows an example value in the format the field expects: `you@example.com`, `Acme Inc.`, `0.00`. Never repeat the label in it, and keep the `FieldLabel`, because a placeholder disappears as the person types. A read-only, hidden, checkbox, radio or file field takes none. A helper that renders a field for several callers takes a required `placeholder` prop, so no caller can leave it out.
 - **Mockup and QA images stay out of the repo.** Save them in the gitignored `.artifacts/mockups/` and `.artifacts/qa/` at the project root, and link the published copies from the PR.
 
 ### Public Files for Agents
