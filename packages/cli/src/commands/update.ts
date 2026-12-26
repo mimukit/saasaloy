@@ -563,7 +563,10 @@ async function updateProject(
   };
   try {
     const nextSet = closure(next.side.payload, state.requested);
-    const previousSet = closure(previous.side.payload, state.requested);
+    // The previous side is partial: a module the lock's release predates is not in it, so
+    // the set closes over what that side kept, never the whole requested list (#421).
+    const previousSet = closure(previous.side.payload, previous.side.requested);
+    const installed = new Set(state.installed);
     const theirsDirs = await writeNoteDirs(
       next.side.payload,
       nextSet,
@@ -582,7 +585,11 @@ async function updateProject(
       return {
         name,
         theirsDir: theirsDirs.get(name) ?? "",
-        ...(baseDir === undefined ? { fresh: true } : { baseDir }),
+        // An installed module with no old folder came from a revision newer than the
+        // lock's release, so its notes may already be done: it is not a fresh one.
+        ...(baseDir === undefined
+          ? { fresh: !installed.has(name) }
+          : { baseDir }),
       };
     });
     const selection = await selectUpdateNotes({
