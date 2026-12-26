@@ -91,7 +91,9 @@ export function TableRow({
   return (
     <tr
       className={cn(
-        "not-in-data-[variant=card]:hover:bg-accent/50 not-in-data-[variant=card]:data-[state=selected]:bg-accent relative border-b",
+        // A plain `hover:` fill, so tailwind-merge drops it when a caller passes its own
+        // `hover:bg-*`. Behind `not-in-data-*` both classes stay and this one wins.
+        "hover:bg-accent/50 not-in-data-[variant=card]:data-[state=selected]:bg-accent relative border-b in-data-[variant=card]:hover:bg-transparent",
         className
       )}
       data-slot="table-row"
