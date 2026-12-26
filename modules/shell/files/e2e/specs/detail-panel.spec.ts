@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { SEED_ADMIN, SEED_MEMBER, URLS } from "../lib/project.ts";
 
-// The docked detail panel of the shell's PageLayout, on admin's users screen (issue #424):
+// The docked detail panel of the shell's PageLayout, on admin's users and members screens:
 // how it enters and leaves, and which clicks in the page close it. Only a real browser runs
 // CSS transitions and hit-tests a click, so no unit test can cover this.
 
@@ -86,6 +86,18 @@ test.describe("docked detail panel", { tag: ["@admin", "@auth"] }, () => {
 
     await openRow(page, SEED_MEMBER.email);
     await pageHeading(page).click();
+    await expect(dock(page)).toHaveCount(0);
+  });
+
+  test("a click on the empty state closes the panel", async ({ page }) => {
+    // The members screen, because its search can empty the list under an open panel.
+    await page.goto(`${URLS.admin}/members`);
+    await openRow(page, SEED_ADMIN.email);
+    await page
+      .getByRole("searchbox", { name: "Search name or email" })
+      .fill("no member has this name");
+    await expect(dock(page)).toContainText(SEED_ADMIN.email);
+    await page.getByText("No members match").click();
     await expect(dock(page)).toHaveCount(0);
   });
 

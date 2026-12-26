@@ -73,7 +73,9 @@ export function PageLayout({
       // Empty when nothing transitions, such as below `md`, where no dock is mounted.
       const animations = dockRef.current?.getAnimations() ?? [];
       await Promise.allSettled(
-        animations.map((animation) => animation.finished)
+        animations.map(async (animation) => {
+          await animation.finished;
+        })
       );
       if (!cancelled) {
         setLastDetail(null);
