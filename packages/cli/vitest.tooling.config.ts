@@ -1,5 +1,7 @@
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+import type { Plugin } from "vitest/config";
 
 // Runs, from the saasaloy repo, the Vitest tests that ship as project files but cannot run
 // on `node --test`:
@@ -37,12 +39,46 @@ import { defineConfig } from "vitest/config";
 //   It also runs `kvContract` over each `kv` provider. Those files stay in this repo, and
 //   the shims beside each provider module resolve `../provider` and `../testing/contract`.
 //
+// - `module-ui`: tests over a module's React components, in `test/module-ui/`. A module
+//   payload has no installed React in this repo, so `moduleUi` below resolves `@repo/ui` to
+//   the module and the template sources, and an npm package to the copy `apps/web` installs.
+//
 // The root `test:base` script runs the template's `node:test` files and skips
 // `packages/tooling`, `packages/config` and `packages/ui`, so each file runs on the one
 // runner it imports.
 const base = fileURLToPath(new URL("templates/base/", import.meta.url));
 const modules = fileURLToPath(new URL("../../modules/", import.meta.url));
 const baseUi = fileURLToPath(new URL("test/base-ui", import.meta.url));
+
+const moduleUiTests = fileURLToPath(new URL("test/module-ui", import.meta.url));
+const web = fileURLToPath(new URL("../../apps/web/", import.meta.url));
+
+/** Resolves a module component's imports the way a generated project links them. */
+const moduleUi: Plugin = {
+  enforce: "pre",
+  name: "module-ui",
+  resolveId(id, importer) {
+    const [, layer, folder, rest] =
+      /^@repo\/ui\/([^/]+)\/(?:([^/]+)\/)?(.+)$/.exec(id) ?? [];
+    if (layer !== undefined && rest !== undefined) {
+      const path = [layer, folder, rest].filter(Boolean).join("/");
+      const file = [
+        `${modules}${folder ?? "shell"}/files/ui/${path}`,
+        `${base}packages/ui/src/${path}`,
+      ]
+        .flatMap((stem) => [`${stem}.tsx`, `${stem}.ts`])
+        .find((candidate) => existsSync(candidate));
+      return file ?? null;
+    }
+    const fromSource =
+      importer !== undefined &&
+      [modules, base, moduleUiTests].some((root) => importer.startsWith(root));
+    if (fromSource && /^(?:@base-ui|[a-z])/.test(id) && id !== "vitest") {
+      return this.resolve(id, `${web}package.json`, { skipSelf: true });
+    }
+    return null;
+  },
+};
 
 export default defineConfig({
   test: {
@@ -153,6 +189,16 @@ export default defineConfig({
           name: "base-ui",
           environment: "node",
           include: ["**/*.test.ts"],
+        },
+      },
+      {
+        root: moduleUiTests,
+        oxc: { jsx: { runtime: "automatic" }, tsconfig: false },
+        plugins: [moduleUi],
+        test: {
+          name: "module-ui",
+          environment: "node",
+          include: ["**/*.test.tsx"],
         },
       },
     ],
