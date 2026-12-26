@@ -41,8 +41,10 @@ This module declares no environment variables.
 
 - Workspace `.`, 0 files.
   - Alias `@root` points at `.`.
+  - Alias `@tooling` points at `packages/tooling/src`.
 Files:
 - `@root/.github/workflows/ci.yml`
+- `@tooling/ci-prepare.ts`
 
 ## Patches it applies
 
@@ -70,12 +72,13 @@ Skill source: `modules/ci/skills/saasaloy-ci/SKILL.md`
 
 ### ci — the GitHub Actions gate
 
-`ci` gives the project one workflow, `.github/workflows/ci.yml`, that runs on every push to `main` and on every pull request. It installs four things:
+`ci` gives the project one workflow, `.github/workflows/ci.yml`, that runs on every push to `main` and on every pull request. It installs five things:
 
 | What | Where it lands |
 | --- | --- |
 | the workflow | `.github/workflows/ci.yml` |
 | `ci:prepare` | root `package.json` script (patch) |
+| the script `ci:prepare` runs | `packages/tooling/src/ci-prepare.ts` |
 | `ci:prepare:env` | root `package.json` script (patch) |
 | `ciWorkflow: "ci.yml"` | `packages/tooling/src/deploy.config.ts` (patch) |
 
@@ -83,7 +86,7 @@ The workflow runs these steps, in this order:
 
 1. Check out the commit, set up pnpm and Node 24, and restore the Turborepo cache in `.turbo/cache`. The cache key holds the branch and the commit SHA, and a run falls back to its branch's newest cache, then to `main`'s.
 2. `pnpm install --frozen-lockfile`. A `package.json` edited without its lockfile fails here.
-3. `pnpm ci:prepare`. It runs `ci:prepare:env` first, then every other root script whose name starts with `ci:prepare:`, one at a time. `ci:prepare:env` runs `node packages/env/scripts/env-setup.ts --example`, which writes each service's `.env` from the defaults in `packages/env/.env.example`. It refuses nothing, and a key with no default is written blank.
+3. `pnpm ci:prepare`. It runs `ci:prepare:env` first, then every other root script whose name starts with `ci:prepare:`, one at a time, in the order `package.json` lists them. It prints the list of steps, and the first step that fails stops the run with its exit code. `ci:prepare:env` runs `node packages/env/scripts/env-setup.ts --example`, which writes each service's `.env` from the defaults in `packages/env/.env.example`. It refuses nothing, and a key with no default is written blank.
 4. `pnpm lint`, `pnpm typecheck` and `pnpm test`. `test` passes with no test files, so a project with testing off stays green.
 5. `pnpm build`. A broken build fails here, not at deploy time.
 6. `pnpm run --if-present ci:e2e`. It runs only when the root `package.json` has a `ci:e2e` script. No module adds one yet, so the step does nothing until you write it.
@@ -102,7 +105,7 @@ The CLI writes `ci.yml` once. No module patches it, and the steps above are the 
 | --- | --- | --- |
 | `database-postgres` | `ci:prepare:database` | `docker compose up -d --wait`, the Postgres from `compose.yaml` |
 
-`saasaloy add ci` after that module writes its script too. `saasaloy remove ci` deletes the workflow and resets `ciWorkflow`, but it leaves the `ci:*` scripts in `package.json` and warns about each one, so delete them by hand. The job sets `DATABASE_URL` to the compose database's literal development credentials. Only the Postgres driver reads it, and the test setup creates `<database>_test` on that server.
+`saasaloy add ci` after that module writes its script too. `saasaloy remove ci` deletes the workflow and `ci-prepare.ts` and resets `ciWorkflow`, but it leaves the `ci:*` scripts in `package.json` and warns about each one, so delete them by hand. The job sets `DATABASE_URL` to the compose database's literal development credentials. Only the Postgres driver reads it, and the test setup creates `<database>_test` on that server.
 
 To add a CI step of your own, add a `ci:prepare:<name>` script to the root `package.json`. Edit `ci.yml` only for a step that cannot be a script, such as a service container or a secret. `saasaloy update` then merges the file three ways, keeps your step, and leaves conflict markers where upstream changed the same lines.
 
@@ -121,6 +124,7 @@ On CI, `pnpm e2e` serves built apps rather than dev servers, because `CI` is set
 - Run the failing step locally first: `pnpm lint && pnpm typecheck && pnpm test && pnpm build`. The workflow runs nothing that a local shell cannot. Do not run `pnpm ci:prepare` on your own checkout: `ci:prepare:env` overwrites each service's `.env` with the example's defaults. Run `pnpm env:setup` afterwards if you did.
 - `test` or `build` fails naming an unset key (an `EnvValidationError` in a test): CI writes that key blank, because `packages/env/.env.example` gives it no default. Give it a local default there, under its `# @services` line. A secret never gets a default; a step that needs a secret needs a CI secret and a `ci:prepare:<name>` script that writes it.
 - A new project with `email` meets this on its first CI run: `EMAIL_PROVIDER` and `EMAIL_FROM` have no default, and the api route tests read them. Set the local values in `packages/env/.env.example`, for example `EMAIL_PROVIDER=console` with `email-console` installed and `EMAIL_FROM=hello@example.test`. The module ships no default on purpose, because the provider key must name a provider the project chose.
+- `test` cannot reach Postgres on `localhost:5432`, and the `pnpm ci:prepare` step shows no `ci:prepare:database`: the root `ci:prepare` script still holds the pnpm pattern `(?!env$)`, which pnpm 12 does not match. Run `saasaloy update`, or set the script to `node packages/tooling/src/ci-prepare.ts` if that file exists.
 - `ci:prepare:env` fails with `Unknown option --example`: the project's `packages/env/scripts/env-setup.ts` is older than saasaloy 0.9.0. Run `saasaloy update` to take the current file.
 - `install` fails with a lockfile error: run `pnpm install` and commit `pnpm-lock.yaml`.
 - `ci:prepare:database` times out: the container's health check failed. Read the step log for the `postgres` service output.

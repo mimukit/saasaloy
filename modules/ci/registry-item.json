@@ -14,7 +14,7 @@
       "file": "package.json",
       "kind": "package-json-script",
       "name": "ci:prepare",
-      "value": "pnpm run ci:prepare:env && pnpm run --if-present --workspace-concurrency=1 \"/^ci:prepare:(?!env$)/\""
+      "value": "node packages/tooling/src/ci-prepare.ts"
     },
     {
       "file": "package.json",
@@ -34,12 +34,16 @@
     {
       "path": "files/workflows/ci.yml",
       "target": "@root/.github/workflows/ci.yml"
+    },
+    {
+      "path": "files/tooling/ci-prepare.ts",
+      "target": "@tooling/ci-prepare.ts"
     }
   ],
   "scaffolds": [
     {
       "workspace": ".",
-      "aliases": { "@root": "." },
+      "aliases": { "@root": ".", "@tooling": "packages/tooling/src" },
       "files": []
     }
   ],
