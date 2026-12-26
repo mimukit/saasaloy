@@ -47,3 +47,16 @@ describe("consoleEmail: default sender", () => {
     assert.match(logged.join("\n"), /^from: +app@example\.com$/m);
   });
 });
+
+describe("consoleEmail: idempotency key", () => {
+  it("logs every send, a repeated key included", async () => {
+    const mail = defineEmail({ providers: [consoleEmail()] }).create({
+      EMAIL_PROVIDER: "console",
+    });
+    const first = await mail.send({ ...MESSAGE, idempotencyKey: "order-7" });
+    const second = await mail.send({ ...MESSAGE, idempotencyKey: "order-7" });
+
+    assert.equal(logged.length, 2);
+    assert.notEqual(first.messageId, second.messageId);
+  });
+});

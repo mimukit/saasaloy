@@ -16,9 +16,11 @@ import type {
 // up to ten times by default, and a retry after SES accepted the message delivers it twice. The
 // package never retries; a caller decides from `EmailError.retryable`.
 //
-// A retry can still double-send. SES `SendEmail` takes no idempotency key, so a request that fails
-// after SES accepted it (a timeout, a dropped connection) is reported as retryable, and a caller
-// that retries may deliver the message twice. Email idempotency is tracked separately.
+// A retry can still double-send, with or without an `idempotencyKey`. SES `SendEmail` takes no
+// idempotency key, so this provider ignores the field. A request that fails after SES accepted it
+// (a timeout, a dropped connection) is reported as retryable, and a caller that retries may
+// deliver the message twice.
+// https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendEmail.html
 
 const REGION_PATTERN = /^[a-z]{2}(-[a-z]+)+-\d$/;
 

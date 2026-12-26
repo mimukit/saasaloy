@@ -133,6 +133,18 @@ function resolve(
     );
   }
 
+  // Rejected, never trimmed: a blank key is a caller bug, and a vendor would see no key at
+  // all. No length cap here, because the cap is each vendor's (ADR 0083).
+  if (
+    message.idempotencyKey !== undefined &&
+    message.idempotencyKey.trim() === ""
+  ) {
+    throw new EmailError(
+      "invalid_message",
+      "Empty idempotencyKey: leave it out, or name the event this message reports."
+    );
+  }
+
   return {
     ...message,
     from,

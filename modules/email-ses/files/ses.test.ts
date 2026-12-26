@@ -345,3 +345,16 @@ describe("ses: request failures", () => {
     assert.match(error.message, /timed out/);
   });
 });
+
+describe("ses: idempotency key", () => {
+  it("sends the same request with a key as without one, because SES takes no key", async () => {
+    respondWith(200, { MessageId: "0102-abc" });
+    await ses().send(ENV, MESSAGE);
+    await ses().send(ENV, { ...MESSAGE, idempotencyKey: "order-7-shipped" });
+
+    const [plain, keyed] = requests;
+    assert.ok(plain && keyed);
+    assert.equal(await keyed.text(), await plain.text());
+    assert.deepEqual([...keyed.headers.keys()], [...plain.headers.keys()]);
+  });
+});

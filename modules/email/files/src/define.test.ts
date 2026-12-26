@@ -145,3 +145,43 @@ describe("defineEmail: sender resolution", () => {
     assert.equal(sent.length, 0);
   });
 });
+
+describe("defineEmail: idempotency key", () => {
+  const MESSAGE = { to: "user@example.com", subject: "Hi", html: "<p>Hi</p>" };
+
+  function setup() {
+    const { provider, sent } = recorder("resend");
+    const client = defineEmail({ providers: [provider] }).create({
+      EMAIL_PROVIDER: "resend",
+      EMAIL_FROM: "app@example.com",
+    });
+    return { client, sent };
+  }
+
+  it("passes the caller's key to the provider unchanged", async () => {
+    const { client, sent } = setup();
+    await client.send({ ...MESSAGE, idempotencyKey: " order-7-shipped " });
+    assert.equal(sent[0]?.idempotencyKey, " order-7-shipped ");
+  });
+
+  it("adds no key when the caller gives none", async () => {
+    const { client, sent } = setup();
+    await client.send(MESSAGE);
+    assert.equal("idempotencyKey" in (sent[0] ?? {}), false);
+  });
+
+  for (const key of ["", "  \t"]) {
+    it(`rejects the blank key ${JSON.stringify(key)} before the provider runs`, async () => {
+      const { client, sent } = setup();
+      await assert.rejects(
+        client.send({ ...MESSAGE, idempotencyKey: key }),
+        (error: unknown) =>
+          error instanceof EmailError &&
+          error.code === "invalid_message" &&
+          error.retryable === false &&
+          /Empty idempotencyKey/.test(error.message)
+      );
+      assert.equal(sent.length, 0);
+    });
+  }
+});

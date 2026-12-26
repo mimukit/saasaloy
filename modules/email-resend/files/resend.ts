@@ -8,10 +8,18 @@ import type {
 } from "../provider";
 
 // Resend over plain `fetch` rather than its SDK, so packages/email keeps zero runtime
-// dependencies (ADR 0020). A retry can double-send: no `Idempotency-Key` goes out, because the
-// contract carries none (issue #110), and a request can fail after Resend accepted it.
+// dependencies (ADR 0020).
+//
+// A request can fail after Resend accepted it. With the caller's `idempotencyKey` a retry is safe:
+// Resend answers a repeated key and payload with the first response for 24 hours, and sends
+// nothing. Without a key, a retry can double-send.
+// https://resend.com/docs/dashboard/emails/idempotency-keys
 
 const API_URL = "https://api.resend.com/emails";
+
+/** Resend's documented cap. */
+const MAX_KEY_LENGTH = 256;
+const PRINTABLE_ASCII = /^[\u0020-\u007E]+$/;
 
 /**
  * Resend's codes, from its errors page. A code listed here wins over the status; anything
@@ -30,6 +38,11 @@ const ERROR_CODES: Record<
   suspended_api_key: { code: "provider_error", retryable: false },
   validation_error: { code: "provider_error", retryable: false },
   missing_required_field: { code: "provider_error", retryable: false },
+  invalid_idempotency_key: { code: "invalid_message", retryable: false },
+  // The key names an earlier message with another payload, so the caller has to change one.
+  invalid_idempotent_request: { code: "invalid_message", retryable: false },
+  // The first request still runs, and a later retry gets its response.
+  concurrent_idempotent_requests: { code: "provider_error", retryable: true },
   application_error: { code: "provider_error", retryable: true },
   service_unavailable: { code: "provider_error", retryable: true },
 };
@@ -61,6 +74,11 @@ export function resend(): EmailProvider {
         );
       }
 
+      const { idempotencyKey } = message;
+      if (idempotencyKey !== undefined) {
+        checkKey(idempotencyKey);
+      }
+
       const payload: ResendPayload = {
         from: message.from,
         to: message.to,
@@ -77,6 +95,9 @@ export function resend(): EmailProvider {
           headers: {
             authorization: `Bearer ${apiKey}`,
             "content-type": "application/json",
+            ...(idempotencyKey === undefined
+              ? {}
+              : { "idempotency-key": idempotencyKey }),
           },
           body: JSON.stringify(payload),
           // Following a redirect would replay the `authorization` header at another host.
@@ -106,13 +127,28 @@ export function resend(): EmailProvider {
         // The mail may have gone out, so report the unreadable 2xx rather than invent an id.
         throw new EmailError(
           "provider_error",
-          "resend: send succeeded but the response carried no message id"
+          "resend: send succeeded but the response carried no message id",
+          // Only a caller's key makes the retry safe: Resend then replays the first response.
+          { retryable: idempotencyKey !== undefined }
         );
       }
 
       return { messageId };
     },
   };
+}
+
+/**
+ * Refused here because `fetch` throws on a header value it cannot encode, and that throw would
+ * read as a retryable network failure.
+ */
+function checkKey(key: string): void {
+  if (key.length > MAX_KEY_LENGTH || !PRINTABLE_ASCII.test(key)) {
+    throw new EmailError(
+      "invalid_message",
+      `resend: the idempotency key must hold 1 to ${MAX_KEY_LENGTH} printable ASCII characters.`
+    );
+  }
 }
 
 /** Tolerates a non-JSON body, such as an HTML error page from a proxy. */

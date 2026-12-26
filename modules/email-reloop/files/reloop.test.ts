@@ -327,3 +327,164 @@ describe("reloop: request and success", () => {
     assert.equal(error.retryable, false);
   });
 });
+
+const KEY = "order-7-shipped";
+
+async function keyedError(key = KEY): Promise<EmailError> {
+  try {
+    await reloop().send(ENV, { ...MESSAGE, idempotencyKey: key });
+  } catch (error) {
+    assert.ok(error instanceof EmailError, "send threw a non-EmailError");
+    return error;
+  }
+  assert.fail("send resolved, but a rejection was expected");
+}
+
+async function expectKeyRefused(key: string): Promise<void> {
+  const error = await keyedError(key);
+  assert.equal(error.code, "invalid_message");
+  assert.equal(error.retryable, false);
+  assert.equal(calls.length, 0);
+}
+
+function sentKey(call = 0): string | null {
+  return new Headers(calls[call]?.init.headers).get("idempotency-key");
+}
+
+/** The vendor's documented contract: one delivery per key, and the first response replayed. */
+function vendorThatDeduplicates() {
+  const deliveries: string[] = [];
+  const seen = new Map<string, string>();
+  return {
+    deliveries,
+    accept(): Response {
+      const { init } = calls.at(-1) ?? { init: {} };
+      const key = new Headers(init.headers).get("idempotency-key");
+      const body = String(init.body);
+      const first = key === null ? undefined : seen.get(key);
+      if (first !== undefined && first !== body) {
+        return Response.json(
+          { code: "idempotency_key_reused", message: "changed" },
+          { status: 422 }
+        );
+      }
+      if (first === undefined) {
+        deliveries.push(body);
+      }
+      if (key !== null) {
+        seen.set(key, body);
+      }
+      return Response.json({ id: "log_1", messageId: "<smtp>" });
+    },
+  };
+}
+
+describe("reloop: idempotency key", () => {
+  it("sends the caller's key in the Idempotency-Key header, and not in the body", async () => {
+    respondWith(200, { id: "log_1", messageId: "<smtp>" });
+    await reloop().send(ENV, { ...MESSAGE, idempotencyKey: KEY });
+    assert.equal(sentKey(), KEY);
+    assert.equal(String(calls[0]?.init.body).includes(KEY), false);
+  });
+
+  it("sends no header when the caller gives no key", async () => {
+    respondWith(200, { id: "log_1", messageId: "<smtp>" });
+    await reloop().send(ENV, MESSAGE);
+    assert.equal(sentKey(), null);
+  });
+
+  it("delivers once when a send that timed out after acceptance is retried with its key", async () => {
+    const vendor = vendorThatDeduplicates();
+    next = () => {
+      vendor.accept();
+      return Promise.reject(new DOMException("timed out", "TimeoutError"));
+    };
+    const error = await keyedError();
+    assert.equal(error.retryable, true);
+
+    next = () => Promise.resolve(vendor.accept());
+    const result = await reloop().send(ENV, {
+      ...MESSAGE,
+      idempotencyKey: KEY,
+    });
+    assert.equal(result.messageId, "log_1");
+    assert.equal(vendor.deliveries.length, 1);
+  });
+
+  it("reports a key reused for another message as invalid_message", async () => {
+    const vendor = vendorThatDeduplicates();
+    next = () => Promise.resolve(vendor.accept());
+    await reloop().send(ENV, {
+      ...MESSAGE,
+      idempotencyKey: KEY,
+      subject: "First",
+    });
+    const error = await keyedError();
+    assert.equal(error.code, "invalid_message");
+    assert.equal(error.retryable, false);
+    assert.equal(vendor.deliveries.length, 1);
+  });
+
+  for (const { status, code, expected, retryable } of [
+    {
+      status: 400,
+      code: "invalid_idempotency_key",
+      expected: "invalid_message",
+      retryable: false,
+    },
+    {
+      status: 422,
+      code: "idempotency_key_reused",
+      expected: "invalid_message",
+      retryable: false,
+    },
+    {
+      status: 409,
+      code: "idempotency_in_progress",
+      expected: "provider_error",
+      retryable: true,
+    },
+    {
+      status: 409,
+      code: "conflict",
+      expected: "provider_error",
+      retryable: false,
+    },
+    {
+      status: 422,
+      code: "validation_error",
+      expected: "provider_error",
+      retryable: false,
+    },
+  ] as const) {
+    it(`maps ${status} ${code} to ${expected}, retryable ${retryable}`, async () => {
+      respondWith(status, { code, message: "rejected" });
+      const error = await keyedError();
+      assert.equal(error.code, expected);
+      assert.equal(error.retryable, retryable);
+      assert.equal(error.providerCode, code);
+    });
+  }
+
+  it("makes an unreadable 2xx retryable only with a caller key", async () => {
+    respondWith(200, {});
+    assert.equal((await keyedError()).retryable, true);
+    assert.equal((await sendError()).retryable, false);
+  });
+
+  it("accepts a key at the vendor cap", async () => {
+    respondWith(200, { id: "log_1", messageId: "<smtp>" });
+    const key = "k".repeat(500);
+    await reloop().send(ENV, { ...MESSAGE, idempotencyKey: key });
+    assert.equal(sentKey(), key);
+  });
+
+  for (const [why, key] of [
+    ["longer than the vendor cap", "k".repeat(501)],
+    ["not printable ASCII", "order-৭"],
+    ["a line break", "order\n7"],
+  ] as const) {
+    it(`refuses a key that is ${why} before the request`, () =>
+      expectKeyRefused(key));
+  }
+});

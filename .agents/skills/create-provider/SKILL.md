@@ -155,6 +155,10 @@ Contract points that are easy to get wrong:
   and the vendor's raw code in `providerCode`. Map only codes you have actually seen; let the rest
   fall through to `provider_error` / `retryable: false`. A wrong `retryable: true` means duplicate
   mail.
+- **`idempotencyKey` is the caller's.** When the vendor deduplicates on a key, send the caller's key,
+  refuse one outside the vendor's format as `invalid_message`, and send no key when there is none.
+  When the vendor takes no key, ignore the field and say in the provider comment that a retry can
+  deliver twice ([ADR 0083](../../../docs/adr/0083-adr-an-email-send-carries-an-optional-idempotency-key-2026-12-26.md)).
 - **Never retry, sleep, or queue inside `send()`.** The caller decides — a retry loop holds the
   Worker's response open.
 - **Read secrets off the `env` argument**, never `process.env` (it doesn't exist on Workers), and
