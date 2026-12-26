@@ -1,6 +1,6 @@
 # QA Plan: A provider settles a payment at create
 
-_Generated 2026-12-26 · against `06ce9b54cc000a61c18d798ce8c3e759d9cd0466` (clean) · covers issue #332_
+_Generated 2026-12-26 · against `babf4806d21250097fa939c9bec4eb7a46a36b41` (clean) · covers issue #332_
 
 ## Summary
 
@@ -15,10 +15,11 @@ There is no manual case. No shipped provider returns an outcome, so no screen ch
 ## Automated verification (by AI agent)
 
 ```sh
-node --import ./scripts/ts-resolve-hook.ts --test modules/payment/files/src/define.test.ts
-node scripts/scaffold-check.ts --modules=admin,app,agent,api-keys-user,auth-phone,sms-console,kv-memory,storage-memory,payment,payment-console,payment-manual,payment-bkash,payment-sslcommerz,multitenant,email-console,ecommerce
+pnpm --filter saasaloy exec vitest run --config vitest.modules.config.ts payment/files
+node scripts/scaffold-check.ts --modules=admin,app,agent,api-keys-user,auth-phone,sms-console,kv-memory,storage-memory,payment,payment-console,payment-manual,payment-bkash,payment-sslcommerz,multitenant,email-console,ecommerce,e2e
 ```
 
+- ✅ The 15 cases moved to `define.vitest.ts`, which ships as `define.test.ts`. Against the `define.ts` on `main`, 14 fail. The 15th is the no-outcome baseline.
 - ✅ C1 · a `successful` outcome → `next` is `settled`, the row is `successful` with `settledAt`, two events and two listener calls. The case failed before the change.
 - ✅ C2 · no `settledAmount` → settles on `amount`. An outcome's own amount, transaction ID and provider data are written.
 - ✅ C2 · a `settledAmount` of -1, 0, 10.5, NaN, null or a string → `provider_error`, and the row closes as `failed` with no settled amount.
@@ -30,9 +31,13 @@ node scripts/scaffold-check.ts --modules=admin,app,agent,api-keys-user,auth-phon
 - ✅ `settled` with no `outcome` → `provider_error`, and the row closes as `failed`.
 - ✅ C7 · checkout over real Postgres with a temporary provider that settles → the answer carries `settled`, a `confirmed` order and a `successful` payment. With a `failed` outcome the order stays `placed`, the order page offers "Pay again", and a settled second payment confirms it. This test was temporary and ran before the rebase onto `49d9cab6`; the rebase brought in no payment core or ecommerce change.
 - ✅ C8 · the new `define.ts` and `provider.ts` merged into a copy of the primeshopr files → `provider.ts` has no conflict, `define.ts` has two, both in `create()`. With the template's side taken in both, its 246 payment tests and its typecheck pass.
-- ✅ A scaffold with 34 modules → `pnpm check` passes, 761 api tests included.
-- ✅ Each step of `pnpm gate` → passes.
+- ✅ `/payments?payment=<id>` in headless Chromium, with a temporary provider that settles → a success shows "Successful", "Paid through console" above "Created, pending", and offers the refund. A failure shows "Failed" and offers no action. A repeat of a transaction ID is listed under Failed.
+- ✅ 60 settles over Postgres → the two events are at least 8 ms apart, so the history order holds.
+- ✅ The four specs of `payment-link.spec.ts` → pass.
+- ✅ A scaffold with `payment`, its four providers, `ecommerce` and `e2e` → typecheck, lint, test and build pass. Three tests outside `payment` passed the 5 second limit on a box at load 33. They passed on a second run of their files.
+- ✅ Each step of `pnpm gate` → passes. `apply-run.test.ts` ran with a 30 second test limit, because its cases passed the 5 second limit at load 26 to 33.
 
 ## Not covered / needs human judgment
 
 - No real provider that settles at create ships in this repo, so none ran against a real vendor.
+- The panel shows the amount asked, not a `settledAmount` that differs from it. A callback that settles another amount has the same limit today.
