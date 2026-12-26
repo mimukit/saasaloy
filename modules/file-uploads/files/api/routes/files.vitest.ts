@@ -1,5 +1,6 @@
 import { sessions } from "@repo/db/schema/auth";
 import { storageObjects } from "@repo/db/schema/file-uploads";
+import { seedId } from "@repo/db/seed/id";
 import { testDatabase } from "@repo/db/testing";
 import { env as workerEnv } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
@@ -292,6 +293,87 @@ describe("POST /files/uploads/:id/complete", () => {
     const body = (await res.json()) as { error: { code: string } };
 
     expect(body.error.code).toBe("conflict");
+  });
+});
+
+/** 25 finished private rows for the seeded member, all with one `createdAt`. */
+function tiedRows(createdAt?: Date) {
+  return Array.from({ length: 25 }, (_, index) => {
+    const id = crypto.randomUUID();
+    return {
+      ...(createdAt === undefined ? {} : { createdAt }),
+      contentType: "text/plain",
+      id,
+      key: `t/default/uploads/${id}/${String(index)}.txt`,
+      ownerId: seedId("users", "member"),
+      provider: "memory",
+      size: 1,
+      status: "ready",
+      tenantId: "default",
+    };
+  });
+}
+
+async function listPage(
+  cookie: string,
+  cursor?: string
+): Promise<{ objects: { id: string }[]; cursor?: string }> {
+  const query =
+    cursor === undefined ? "" : `?cursor=${encodeURIComponent(cursor)}`;
+  const res = await call(`/files${query}`, cookie);
+
+  expect(res.status).toBe(200);
+
+  return (await res.json()) as { objects: { id: string }[]; cursor?: string };
+}
+
+describe("GET /files paging", () => {
+  it.each([
+    // The column default stamps one statement's rows with one time, in microseconds. The
+    // cursor holds whole milliseconds, so the page boundary falls inside that tie.
+    ["the database's own `created_at`", undefined],
+    ["a `created_at` in whole milliseconds", new Date("2026-02-01T09:00:00Z")],
+  ])("walks every row once with %s", async (_label, createdAt) => {
+    const member = await signIn("member@example.test");
+    const rows = tiedRows(createdAt);
+    await database.db.insert(storageObjects).values(rows);
+
+    const first = await listPage(member);
+
+    expect(first.objects).toHaveLength(20);
+
+    const second = await listPage(member, first.cursor ?? "");
+    const ids = [...first.objects, ...second.objects].map((row) => row.id);
+
+    expect(second.cursor).toBeUndefined();
+    expect(ids.toSorted()).toStrictEqual(rows.map((row) => row.id).toSorted());
+  });
+
+  it("orders rows newest first across a page boundary", async () => {
+    const member = await signIn("member@example.test");
+    const rows = tiedRows().map((row, index) => ({
+      ...row,
+      createdAt: new Date(Date.UTC(2026, 1, 1, 9, 0, index)),
+    }));
+    await database.db.insert(storageObjects).values(rows);
+
+    const first = await listPage(member);
+    const second = await listPage(member, first.cursor ?? "");
+
+    expect(
+      [...first.objects, ...second.objects].map((row) => row.id)
+    ).toStrictEqual(rows.map((row) => row.id).toReversed());
+  });
+
+  it("answers the first page for a cursor it cannot read", async () => {
+    const member = await signIn("member@example.test");
+    const mine = await upload(member, "private");
+    // `9e20` is a finite number and no date: past the range a JS `Date` holds.
+    for (const cursor of ["not-a-cursor", "abc.def", "9e20.x", "1e400.x"]) {
+      const page = await listPage(member, cursor);
+
+      expect(page.objects.map((row) => row.id)).toStrictEqual([mine.id]);
+    }
   });
 });
 
