@@ -29,6 +29,16 @@
       "range": "workspace:*"
     },
     {
+      "file": "packages/push/package.json",
+      "kind": "package-json-dependency",
+      "section": "devDependencies",
+      "name": "@repo/workers-testing",
+      "range": "workspace:*",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "file": "apps/mobile/package.json",
       "kind": "package-json-dependency",
       "section": "dependencies",
@@ -296,6 +306,13 @@
         {
           "path": "files/src/env-preset.ts",
           "target": "src/env-preset.ts"
+        },
+        {
+          "path": "files/src/testing/contract.ts",
+          "target": "src/testing/contract.ts",
+          "when": {
+            "testing": true
+          }
         }
       ]
     }

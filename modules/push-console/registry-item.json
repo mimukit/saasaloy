@@ -17,6 +17,13 @@
       "target": "@push/providers/console.ts"
     },
     {
+      "path": "files/console.contract.vitest.ts",
+      "target": "@push/providers/console.contract.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/console.vitest.ts",
       "target": "@push/providers/console.test.ts",
       "when": {

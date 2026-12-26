@@ -1,9 +1,14 @@
-// Correct providers that speak something other than JSON, for `email.vitest.ts` and
-// `sms.vitest.ts`: Mailgun takes a form, and many sms gateways take a query string. A suite
+// Correct providers that speak something other than JSON, for `email.vitest.ts`,
+// `push.vitest.ts` and `sms.vitest.ts`: Mailgun takes a form, and many sms gateways take a query string. A suite
 // that rejects one of these asks for a vendor's format, not for a rule of the contract.
 
 import { EmailError } from "../../../../modules/email/files/src/provider.ts";
 import type { EmailProvider } from "../../../../modules/email/files/src/provider.ts";
+import { PushError } from "../../../../modules/push/files/src/provider.ts";
+import type {
+  PushProvider,
+  PushTicket,
+} from "../../../../modules/push/files/src/provider.ts";
 import { SmsError } from "../../../../modules/sms/files/src/provider.ts";
 import type { SmsProvider } from "../../../../modules/sms/files/src/provider.ts";
 
@@ -84,6 +89,30 @@ export function querySms(): SmsProvider {
         );
       }
       return { messageId: ids[0] ?? "" };
+    },
+  };
+}
+
+/** One form for each phone, with no id, so a lost request is not retryable. */
+export function formPush(): PushProvider {
+  const failure: Failure = (message, cause) =>
+    new PushError("provider_error", message, { cause });
+  return {
+    name: "form",
+    async send(env, { body: text = "", data, title, to }) {
+      if (env.KEY === undefined) {
+        throw failure("KEY is not set");
+      }
+      const tickets: PushTicket[] = [];
+      for (const token of to) {
+        const body = new URLSearchParams({ ...data, text, title, token });
+        await idFrom(
+          () => fetch(VENDOR, { body, method: "POST", redirect: "manual" }),
+          failure
+        );
+        tickets.push({ accepted: true, token });
+      }
+      return tickets;
     },
   };
 }

@@ -24,6 +24,13 @@
       "target": "@push/providers/expo.ts"
     },
     {
+      "path": "files/expo.contract.vitest.ts",
+      "target": "@push/providers/expo.contract.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/expo.vitest.ts",
       "target": "@push/providers/expo.test.ts",
       "when": {

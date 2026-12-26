@@ -44,6 +44,7 @@ pnpm install
 
 Files:
 - `@push/providers/expo.ts`
+- `@push/providers/expo.contract.test.ts`
 - `@push/providers/expo.test.ts`
 - `@push/env/expo.ts`
 

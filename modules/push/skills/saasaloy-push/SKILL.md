@@ -42,6 +42,34 @@ Each row of `push_devices` stores the provider it was registered under, and a se
 
 To write another provider, use the `create-provider` rules: one file in `packages/push/src/providers/` and one entry after the spread in `packages/push/src/index.ts`.
 
+### Prove it with the contract suite
+
+A project with testing on has `packages/push/src/testing/contract.ts`, the cases every `push` provider passes. Call it from a test file beside your provider:
+
+```ts
+// packages/push/src/providers/mine.contract.test.ts
+import { pushContract } from "../testing/contract";
+import { mine } from "./mine";
+
+pushContract("mine", () => mine(), {
+  env: () => ({ MINE_API_KEY: "test" }),
+  needsEnv: true,
+  http: {
+    accepted: { body: { ids: ["1", "2"] } },
+    worker: {
+      make: (exports: { mine: typeof mine }) => exports.mine(),
+      module: new URL("mine.ts", import.meta.url),
+    },
+  },
+});
+```
+
+`accepted` is the reply your vendor gives to a push it takes for two phones, copied from its docs. The suite answers every request with it, so nothing reaches the vendor. Add these as you know them: `failures` for a refused request, `refused` for a reply that takes the first phone and refuses the second, and `http.receipts` when your provider has `receipts()`. Set `to` when the vendor checks the format of a token.
+
+The cases under "in the Workers runtime" run your file in `workerd` through `@repo/workers-testing`. Workers throw on `redirect: "error"`, and they follow a 3xx to another host with your key and the tokens unless you set `redirect: "manual"` and refuse the 3xx. `make` is copied into the Worker, so it may use its argument and nothing else from your file.
+
+`liveKeys` names the env keys that reach the real vendor. That one case shows a real push, and it runs only when each key and `CONTRACT_PUSH_TOKEN` are set in the shell. `push-expo` lists no key, because Expo needs none by default. With testing off, run `saasaloy testing tests-after` to get the file.
+
 ## Send a push from a route
 
 With `notification` installed, call `notify`. It saves the message, skips a category the user turned off, and queues the push itself. Call `sendPush` only for a push that belongs in no list:

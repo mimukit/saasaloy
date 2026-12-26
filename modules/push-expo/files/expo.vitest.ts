@@ -1,5 +1,6 @@
-// `fetch` is stubbed with the answers Expo documents, so nothing touches the network. A stub
-// accepts options that Workers refuse: run a change to the request in `workerd` once.
+// Facts about Expo alone: its request, its limits and its answers. `expo.contract.test.ts`
+// proves the rules every push provider keeps, in the Workers runtime too. `fetch` is stubbed,
+// so nothing touches the network.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { definePush } from "../define";
@@ -146,24 +147,6 @@ describe("expoPush: send", () => {
     expect(sentList(0)).toHaveLength(1);
   });
 
-  it("asks for the raw redirect and refuses it", async () => {
-    answers = [
-      () =>
-        new Response(null, {
-          headers: { location: "https://evil.example/" },
-          status: 307,
-        }),
-    ];
-
-    await expect(client().send(MESSAGE)).rejects.toMatchObject({
-      code: "provider_error",
-      providerCode: "307",
-      retryable: false,
-    });
-    expect(seen).toHaveLength(1);
-    expect(seen[0]?.init.redirect).toBe("manual");
-  });
-
   it.each<
     [
       name: string,
@@ -174,24 +157,6 @@ describe("expoPush: send", () => {
       retryable: boolean,
     ]
   >([
-    ["a 429", 429, "", "rate_limited", "429", true],
-    ["a 5xx", 502, "", "provider_error", "502", true],
-    [
-      "a refused access token",
-      401,
-      '{"errors":[{"code":"UNAUTHORIZED"}]}',
-      "account_error",
-      "UNAUTHORIZED",
-      false,
-    ],
-    [
-      "tokens of two projects",
-      400,
-      '{"errors":[{"code":"PUSH_TOO_MANY_EXPERIENCE_IDS"}]}',
-      "provider_error",
-      "PUSH_TOO_MANY_EXPERIENCE_IDS",
-      false,
-    ],
     [
       "an error under HTTP 200",
       200,
@@ -224,13 +189,6 @@ describe("expoPush: send", () => {
       message: expect.not.stringContaining("PushToken"),
       providerCode,
       retryable,
-    });
-  });
-
-  it("lets a lost connection go again", async () => {
-    await expect(client().send(MESSAGE)).rejects.toMatchObject({
-      code: "provider_error",
-      retryable: true,
     });
   });
 });

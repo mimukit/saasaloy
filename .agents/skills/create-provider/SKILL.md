@@ -737,7 +737,7 @@ That resolves `email` first, scaffolds `packages/email`, drops your file, applie
 
 ## Call the contract suite
 
-`email`, `kv`, `logger`, `payment`, `queue`, `sms` and `storage` ship the cases every provider passes, in `modules/<capability>/files/src/testing/contract.ts`. Every provider module of those capabilities calls its suite, and `scripts/provider-contracts.test.ts` fails on one that does not.
+`email`, `kv`, `logger`, `payment`, `push`, `queue`, `sms` and `storage` ship the cases every provider passes, in `modules/<capability>/files/src/testing/contract.ts`. Every provider module of those capabilities calls its suite, and `scripts/provider-contracts.test.ts` fails on one that does not. It also fails on a new capability with a `<capability>.providers` table and no suite, unless its `NO_SUITE` list gives a reason.
 
 1. Write `files/<provider>.contract.vitest.ts`. Copy the nearest one: `email-resend` for a vendor over HTTP, `storage-cloudflare` for a Workers binding, `queue-memory` for a local provider.
 2. Ship it: `{ "path": "files/<provider>.contract.vitest.ts", "target": "@<capability>/providers/<provider>.contract.test.ts", "when": { "testing": true } }`.

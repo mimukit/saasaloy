@@ -374,7 +374,7 @@ node scripts/scaffold-check.ts --all
 pnpm test:modules
 ```
 
-- ✅ The push core, both queue jobs, `push-console`, `push-expo` and the phone's rules → pass. After #494 these tests ship into a project with testing on. The shipped `push-expo` test stubs `fetch`; the `workerd` run below used the real one.
+- ✅ The push core, both queue jobs, `push-console`, `push-expo` and the phone's rules → pass. After #494 these tests ship into a project with testing on. The shipped `push-expo` test stubs `fetch`; the contract suite below runs it in `workerd`.
 
 **In a scaffolded project, on Postgres:**
 
@@ -389,10 +389,12 @@ pnpm test:modules
 - ✅ `expo config` lists the `expo-notifications` plugin, and names `google-services.json` when the file is there.
 - ✅ The trigger route above typechecks and answers `written: true`.
 
-**In `workerd`** 2026-12-17, at the compatibility dates 2026-07-21 and 2026-12-17, against a local server:
+**The provider contract suite**, after #495. `pushContract` ships into a project with testing on.
 
-- ✅ A send and a receipt check give the same results as in Node.
-- ✅ A 307 is refused, and the other host gets 0 calls. A 429 is `rate_limited` and retryable.
+- ✅ `push-console` and `push-expo` pass it. `push-expo` also runs in `workerd` against recorded replies: a send, a receipt check, and a 307 that is refused with no call to the other host.
+- ✅ 16 planted faults, one for each case, are each caught by `scripts/contract-faults.test.ts`.
+- ✅ `scripts/provider-contracts.test.ts` now fails on a capability that takes providers and ships no suite.
+- ✅ Before that suite, `push-expo` ran in `workerd` 2026-12-17 against a real local HTTP server, at the compatibility dates 2026-07-21 and 2026-12-17, with the same results.
 
 ### Browser checks
 _The Notifications screen ran with `react-native-web` and a stub api in headless Chromium, 393 px wide. It is a stand-in for a phone, not a proof of one._

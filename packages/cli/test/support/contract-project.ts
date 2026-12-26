@@ -28,7 +28,7 @@ const PROJECT_KEY = "SAASALOY_CONTRACT_PROJECT";
 const project = () => process.env[PROJECT_KEY] ?? "";
 
 /** The capabilities whose providers a suite can run in workerd. */
-const CAPABILITIES = ["email", "kv", "payment", "sms"];
+const CAPABILITIES = ["email", "kv", "payment", "push", "sms"];
 
 export const API_CONFIG = join(project(), "apps/api/wrangler.jsonc");
 
