@@ -57,15 +57,20 @@ function call(path: string, method: string, cookie = "", body?: object) {
   );
 }
 
-async function register(cookie: string, token: string): Promise<string> {
+async function register(
+  cookie: string,
+  token: string,
+  id: string = crypto.randomUUID()
+): Promise<string> {
   const res = await call("/push/devices", "POST", cookie, {
+    id,
     platform: "android",
     token,
   });
 
   expect(res.status).toBe(200);
 
-  return ((await res.json()) as { id: string }).id;
+  return id;
 }
 
 function rows() {
@@ -91,6 +96,7 @@ const admin = seedId("users", "admin");
 describe("POST /push/devices", () => {
   it("answers 401 with no session and writes nothing", async () => {
     const res = await call("/push/devices", "POST", "", {
+      id: crypto.randomUUID(),
       platform: "android",
       token: "t1",
     });
@@ -99,22 +105,30 @@ describe("POST /push/devices", () => {
     await expect(rows()).resolves.toStrictEqual([]);
   });
 
-  it("answers 400 for a platform it does not know", async () => {
+  it.each([
+    ["a platform it does not know", { platform: "web" }],
+    ["an id that is not a UUID", { id: "1" }],
+    ["a token with a control character", { token: "t\u00001" }],
+  ])("answers 400 for %s", async (_name, change) => {
     const res = await call("/push/devices", "POST", await signIn(MEMBER), {
-      platform: "web",
+      id: crypto.randomUUID(),
+      platform: "android",
       token: "t1",
+      ...change,
     });
 
     expect(res.status).toBe(400);
   });
 
-  it("keeps one row and one id across launches", async () => {
+  it("keeps one row across launches, and follows a new token", async () => {
     const cookie = await signIn(MEMBER);
-    const first = await register(cookie, "t1");
-    const second = await register(cookie, "t1");
+    const id = await register(cookie, "t1");
+    await register(cookie, "t1", id);
+    await register(cookie, "t2", id);
 
-    expect(second).toBe(first);
-    await expect(rows()).resolves.toHaveLength(1);
+    await expect(rows()).resolves.toStrictEqual([
+      { token: "t2", userId: member },
+    ]);
   });
 
   it("moves the phone to the user who signed in last", async () => {

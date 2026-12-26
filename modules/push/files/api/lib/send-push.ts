@@ -34,14 +34,14 @@ export interface SendPushInput {
 /** What `sendPush` did. */
 export type SendPushResult =
   | { readonly queued: true }
-  | { readonly queued: false; readonly reason: "no_device" | "queue_failed" };
+  | { readonly queued: false; readonly reason: "no_device" | "failed" };
 
 /**
  * Queue a push to every phone of one user.
  *
  * Throws on a blank title or a `url` that is not an app path, because both are bugs in the
- * caller. A queue that refuses the job is logged and answered, never thrown: the caller's
- * own work is done, and a missed push must not fail it.
+ * caller. A database or a queue that fails is logged and answered, never thrown: the
+ * caller's own work is done, and a missed push must not fail it.
  */
 export async function sendPush(
   db: Db,
@@ -57,11 +57,6 @@ export async function sendPush(
     );
   }
 
-  // Most users of a web app have no phone here, and a job for each would cost queue quota.
-  if (!(await hasPushDevice(db, input.userId))) {
-    return { queued: false, reason: "no_device" };
-  }
-
   const payload: PushSendPayload = {
     ...(input.body?.trim() ? { body: input.body } : {}),
     data: {
@@ -74,12 +69,16 @@ export async function sendPush(
   };
   const bindings: Record<string, unknown> = env as never;
   try {
+    // Most users of a web app have no phone here, and a job for each would cost queue quota.
+    if (!(await hasPushDevice(db, input.userId))) {
+      return { queued: false, reason: "no_device" };
+    }
     await createQueue(bindings).enqueue(PUSH_SEND_JOB, payload);
   } catch (error) {
     createLogger(bindings).error("push: the job was not queued", {
       err: error,
     });
-    return { queued: false, reason: "queue_failed" };
+    return { queued: false, reason: "failed" };
   }
   return { queued: true };
 }

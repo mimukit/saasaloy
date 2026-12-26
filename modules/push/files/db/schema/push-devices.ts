@@ -14,8 +14,8 @@ export const pushDevices = pgTable(
   {
     createdAt: timestamptz("created_at").notNull().defaultNow(),
     /**
-     * A random UUID that only the phone's own app is told. It is the proof
-     * `DELETE /push/devices/:id` asks for, so it changes with the session.
+     * A random UUID the phone's app makes for each sign-in. Only that app knows it, so it is
+     * the proof `DELETE /push/devices/:id` asks for.
      */
     id: text("id").primaryKey(),
     /** `android` or `ios`. */

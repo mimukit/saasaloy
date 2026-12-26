@@ -1,10 +1,10 @@
 import { withDb } from "@repo/db/client";
 import { createLogger } from "@repo/logger";
-import { createPush, PushError } from "@repo/push";
-import { createQueue, QueueError } from "@repo/queue";
+import { createPush } from "@repo/push";
+import { createQueue } from "@repo/queue";
 import { PUSH_RECEIPTS_JOB, setPushRunner } from "@repo/queue/jobs/push";
 import { env } from "cloudflare:workers";
-import { checkPushReceipts, deliverPush } from "./push-delivery";
+import { asQueueWork, checkPushReceipts, deliverPush } from "./push-delivery";
 import type { HandlerSet } from "../worker";
 import type { PushDeliveryDeps } from "./push-delivery";
 
@@ -39,26 +39,6 @@ function deps(): PushDeliveryDeps {
       createLogger(bindings).error(message, fields);
     },
   };
-}
-
-/** Keep `retryable` across the two error types: the consumer reads it off a `QueueError`. */
-async function asQueueWork(work: () => Promise<void>): Promise<void> {
-  try {
-    await work();
-  } catch (error) {
-    if (!(error instanceof PushError)) {
-      throw error;
-    }
-    const code =
-      error.code === "rate_limited" || error.code === "too_large"
-        ? error.code
-        : "provider_error";
-    throw new QueueError(code, error.message, {
-      cause: error,
-      providerCode: error.providerCode,
-      retryable: error.retryable,
-    });
-  }
 }
 
 function noop(): void {

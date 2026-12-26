@@ -3,45 +3,48 @@ import { createPushRegistrar } from "./push-registrar";
 import type { PushRegistration } from "./push-registrar";
 
 // The phone's half of the privacy rules, against a fake api that keeps the rows as the real
-// one does: one row for each token, and a new id for each new session.
+// one does: one row for each token, which takes the id and the session of the last register.
 
-interface Row {
-  id: string;
-  session: string;
+function never(): Promise<string> {
+  return Promise.withResolvers<string>().promise;
 }
 
 function phone() {
-  const rows = new Map<string, Row>();
+  const rows = new Map<string, { id: string; session: string }>();
   let stored: PushRegistration = { id: null, pending: [] };
+  let ids = 0;
   const world = {
     created: 0,
+    /** What the api's answer to a registration waits for, after it wrote the row. */
+    gate: undefined as Promise<string> | undefined,
     online: true,
     rows,
     session: "ana-1",
     stored: () => stored,
     token: "token-1" as string | null,
-    /** Set it to hold the next registration open until it resolves. */
-    gate: undefined as Promise<string> | undefined,
   };
   const start = () =>
     createPushRegistrar({
-      create: async (token) => {
+      create: async (id, token) => {
         const { gate, session } = world;
         if (!world.online) {
           throw new Error("offline");
         }
         world.created += 1;
-        const kept = rows.get(token);
-        const row =
-          kept?.session === session
-            ? kept
-            : { id: `row-${world.created}`, session };
-        rows.set(token, row);
+        for (const [other, row] of rows) {
+          if (row.id === id && other !== token) {
+            rows.delete(other);
+          }
+        }
+        rows.set(token, { id, session });
         await gate;
-        return row.id;
       },
       getToken: () => Promise.resolve(world.token),
       load: () => Promise.resolve(stored),
+      newId: () => {
+        ids += 1;
+        return `id-${ids}`;
+      },
       releaseTimeoutMs: 20,
       remove: (id) => {
         if (!world.online) {
@@ -54,6 +57,7 @@ function phone() {
         }
         return Promise.resolve();
       },
+      requestTimeoutMs: 30,
       save: (state) => {
         stored = state;
         return Promise.resolve();
@@ -70,7 +74,7 @@ describe(createPushRegistrar, () => {
 
     expect(world.created).toBe(2);
     expect(world.rows.size).toBe(1);
-    expect(world.stored()).toStrictEqual({ id: "row-1", pending: [] });
+    expect(world.stored()).toStrictEqual({ id: "id-1", pending: [] });
   });
 
   it("deletes the row at sign-out", async () => {
@@ -90,7 +94,7 @@ describe(createPushRegistrar, () => {
     world.online = false;
     await registrar.release();
 
-    expect(world.stored()).toStrictEqual({ id: null, pending: ["row-1"] });
+    expect(world.stored()).toStrictEqual({ id: null, pending: ["id-1"] });
 
     world.online = true;
     await start().flush();
@@ -164,17 +168,77 @@ describe(createPushRegistrar, () => {
   });
 
   it("answers a sign-out in time when the api hangs", async () => {
-    const hanging = createPushRegistrar({
-      create: () => Promise.resolve("row-1"),
+    const registrar = createPushRegistrar({
+      create: () => Promise.resolve(),
       getToken: () => Promise.resolve("token-1"),
-      load: () => Promise.resolve({ id: "row-1", pending: [] }),
+      load: () => Promise.resolve({ id: "id-1", pending: [] }),
+      newId: () => "id-2",
       releaseTimeoutMs: 20,
       remove: async () => {
-        await Promise.withResolvers<string>().promise;
+        await never();
       },
       save: () => Promise.resolve(),
     });
 
-    await expect(hanging.release()).resolves.toBeUndefined();
+    await expect(registrar.release()).resolves.toBeUndefined();
+  });
+
+  // Review finding R1: the api wrote the row, its answer never came, and the network dropped
+  // before the sign-out.
+  describe("when the answer to a registration is lost", () => {
+    async function lostAnswer() {
+      const { start, world } = phone();
+      const registrar = start();
+      world.gate = never();
+      void registrar.register();
+      await vi.waitUntil(() => world.rows.size === 1);
+      world.online = false;
+      await registrar.release();
+      world.online = true;
+      world.gate = undefined;
+      return { registrar, start, world };
+    }
+
+    it("gives the phone to the next user in the same run of the app", async () => {
+      const { registrar, world } = await lostAnswer();
+      world.session = "ben-1";
+      await registrar.register();
+      await registrar.flush();
+
+      expect([...world.rows.values()].map((row) => row.session)).toStrictEqual([
+        "ben-1",
+      ]);
+    });
+
+    it("deletes the row on the next launch when nobody signs in", async () => {
+      const { start, world } = await lostAnswer();
+      await start().flush();
+
+      expect(world.rows.size).toBe(0);
+    });
+  });
+
+  it("does not hold the next user while the permission question is open", async () => {
+    const { world } = phone();
+    const asked = ["open", "answered"];
+    const created: string[] = [];
+    const registrar = createPushRegistrar({
+      create: (id) => {
+        created.push(id);
+        return Promise.resolve();
+      },
+      getToken: () =>
+        asked.shift() === "open" ? never() : Promise.resolve("token-1"),
+      load: () => Promise.resolve(world.stored()),
+      newId: () => "id-1",
+      releaseTimeoutMs: 20,
+      remove: () => Promise.resolve(),
+      save: () => Promise.resolve(),
+    });
+    void registrar.register();
+    await registrar.release();
+    await registrar.register();
+
+    expect(created).toStrictEqual(["id-1"]);
   });
 });

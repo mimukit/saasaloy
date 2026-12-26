@@ -17,7 +17,7 @@ import type { AuthDbBindings } from "@repo/auth/server";
 const validateDevice = zValidator("json", pushDeviceInput, (result, c) => {
   if (!result.success) {
     return c.json(
-      errorBody("invalid_input", "Pass a device token and a platform."),
+      errorBody("invalid_input", "Pass an id, a device token and a platform."),
       400
     );
   }
@@ -47,10 +47,11 @@ export const push = new Hono<{ Bindings: AuthDbBindings }>()
     (c) =>
       withAuthScope(c, async () => {
         const { session, user } = await requireSession(c);
-        const { platform, token } = c.req.valid("json");
+        const { id, platform, token } = c.req.valid("json");
         const { provider } = createPush(c.env as Record<string, unknown>);
-        const id = await withDb(c, (db) =>
+        const registered = await withDb(c, (db) =>
           registerPushDevice(db, {
+            id,
             platform,
             provider,
             sessionId: session.id,
@@ -58,10 +59,13 @@ export const push = new Hono<{ Bindings: AuthDbBindings }>()
             userId: user.id,
           })
         );
-        return c.json({ id }, 200);
+        if (!registered) {
+          return c.json(errorBody("unauthorized", "The session ended."), 401);
+        }
+        return c.json({ ok: true }, 200);
       })
   )
-  // No session on purpose. The id is a random UUID that only the phone's app was told, and a
+  // No session on purpose. The id is a random UUID that only the phone's app knows, and a
   // phone that signed out while offline comes back with no session to prove itself with. All
   // it can do is stop pushes to that phone. The answer never says whether the id existed.
   .delete(

@@ -12,7 +12,7 @@ The CLI writes `apps/api/src/lib/notification-channels.generated.ts`.
 
 ## What update merges
 
-`apps/api/src/lib/notify.ts`, when you changed it. Keep the `CHANNELS` loop after `insertNotification`, or nothing is pushed.
+`apps/api/src/lib/notify.ts`, when you changed it. Keep the `CHANNELS` loop after `insertNotification`, or nothing is pushed. A project that keeps its own older `notify.ts` and adds `push` fails `pnpm typecheck`, because `push-channel.ts` imports the `NotificationChannel` type from it.
 
 ## What you do
 

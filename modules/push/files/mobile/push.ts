@@ -1,4 +1,5 @@
 import { config } from "@repo/config";
+import { randomUUID } from "expo-crypto";
 import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
@@ -78,15 +79,14 @@ async function load(): Promise<PushRegistration> {
 
 /** This phone's registration. The `push` session extension drives it. */
 export const pushRegistrar = createPushRegistrar({
-  create: async (token) => {
+  create: async (id, token) => {
+    const platform = Platform.OS === "ios" ? "ios" : "android";
     const response = await api.push.devices.$post({
-      json: { platform: Platform.OS === "ios" ? "ios" : "android", token },
+      json: { id, platform, token },
     });
     if (!response.ok) {
       throw new Error(`The api answered ${response.status}.`);
     }
-    const { id } = await response.json();
-    return id;
   },
   getToken: async () => {
     try {
@@ -100,6 +100,7 @@ export const pushRegistrar = createPushRegistrar({
     }
   },
   load,
+  newId: randomUUID,
   remove: async (id) => {
     const response = await api.push.devices[":id"].$delete({ param: { id } });
     if (!response.ok) {

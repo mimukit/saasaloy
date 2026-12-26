@@ -82,6 +82,7 @@ Files:
 |---|---|
 | `apps/api/package.json` | `package-json-dependency` |
 | `apps/mobile/package.json` | `package-json-dependency` |
+| `apps/mobile/package.json` | `package-json-dependency` |
 
 ## Tables it owns
 
@@ -177,7 +178,7 @@ await withDb(c, (db) =>
 | `data` | optional text values for the app. The keys `url` and `recipientId` are taken. |
 | `id` | names the push. Defaults to a random id. |
 
-It answers `{ queued: true }`, or `{ queued: false, reason }` with `no_device` when the user has no phone, or `queue_failed` when the queue refused the job. A refused job is logged and never thrown.
+It answers `{ queued: true }`, or `{ queued: false, reason }` with `no_device` when the user has no phone, or `failed` when the database or the queue refused. A failure is logged and never thrown. Inside a transaction, a failed query still ends your transaction.
 
 - **`sendPush` does not check an opt-out.** Check your own rule first, or use `notify`.
 - **Call it after the commit.** A push cannot be rolled back.
@@ -189,6 +190,7 @@ These rules keep one person's notifications off another person's phone. Tests in
 
 - **A phone belongs to the user who signed in last.** The token is unique, and registering it moves the row.
 - **The end of a session ends the pushes.** `session_id` cascades from `sessions`, so a sign-out, a revoked session and a ban delete the row.
+- **The phone makes the row's id, one for each sign-in, and saves it before it registers.** So a lost answer never leaves a row that the phone cannot delete.
 - **The queue message names the user, not the tokens.** The job reads the phones when it runs.
 - **The app checks `recipientId`.** It hides a push, and ignores a tap, when that is not the signed-in user.
 - **A dead phone is deleted.** When Expo answers `DeviceNotRegistered`, in the send or in the receipt, the row goes. A phone that registered again after that send keeps its row.
@@ -224,7 +226,7 @@ You need a person, a browser, and the accounts of the `saasaloy-mobile-eas` skil
 | `code` | Meaning | What happens |
 |---|---|---|
 | `unregistered` | the phone takes no more pushes | the row is deleted |
-| `rate_limited` | the vendor asked for a pause | the queue sends the job again later |
+| `rate_limited` | the vendor asked for a pause | a refused request goes again later. For one phone (`MessageRateExceeded`) it is logged, and that push is lost |
 | `account_error` | the vendor account or its keys are wrong: `UNAUTHORIZED`, `InvalidCredentials`, `MismatchSenderId` | logged. An operator must act |
 | `too_large` | the payload is over 4 KiB | logged. Send less `data` |
 | `invalid_message` | no phone, a blank title or a blank id | a bug in the caller |

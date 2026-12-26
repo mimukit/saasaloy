@@ -2,6 +2,8 @@ import {
   listPushDevices,
   removeDeadPushDevices,
 } from "@repo/db/repositories/push-devices";
+import { PushError } from "@repo/push";
+import { QueueError } from "@repo/queue";
 import type { Db } from "@repo/db/client";
 import type { PushClient, PushFailure } from "@repo/push";
 import type {
@@ -73,10 +75,14 @@ export async function deliverPush(
     }
   }
 
-  // The push is out. From here on a throw would make the queue send it again.
-  try {
-    if (receipts.length > 0) {
-      await deps.enqueueReceipts(
+  // The push is out. From here on a throw would make the queue send it again, and one of the
+  // two steps must not stop the other.
+  await afterSend(deps, () =>
+    deps.inDb((db) => removeDeadPushDevices(db, dead, sentAt))
+  );
+  if (receipts.length > 0) {
+    await afterSend(deps, () =>
+      deps.enqueueReceipts(
         {
           provider: push.provider,
           receipts,
@@ -84,11 +90,17 @@ export async function deliverPush(
           sentAt: sentAt.toISOString(),
         },
         RECEIPT_DELAY_SECONDS
-      );
-    }
-    if (dead.length > 0) {
-      await deps.inDb((db) => removeDeadPushDevices(db, dead, sentAt));
-    }
+      )
+    );
+  }
+}
+
+async function afterSend(
+  deps: PushDeliveryDeps,
+  step: () => Promise<unknown>
+): Promise<void> {
+  try {
+    await step();
   } catch (error) {
     deps.report("push: the work after a send failed", { err: error });
   }
@@ -147,4 +159,24 @@ function reportFailure(
     provider: deps.push.provider,
     providerCode: failure.providerCode,
   });
+}
+
+/** Keep `retryable` across the two error types: the consumer reads it off a `QueueError`. */
+export async function asQueueWork(work: () => Promise<void>): Promise<void> {
+  try {
+    await work();
+  } catch (error) {
+    if (!(error instanceof PushError)) {
+      throw error;
+    }
+    const code =
+      error.code === "rate_limited" || error.code === "too_large"
+        ? error.code
+        : "provider_error";
+    throw new QueueError(code, error.message, {
+      cause: error,
+      providerCode: error.providerCode,
+      retryable: error.retryable,
+    });
+  }
 }

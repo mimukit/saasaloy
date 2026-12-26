@@ -1,4 +1,5 @@
-import { and, eq, inArray, lte, sql } from "drizzle-orm";
+import { and, eq, inArray, lte, ne } from "drizzle-orm";
+import { transaction } from "../client";
 import { pushDevices } from "../schema/push-devices";
 import type { Db } from "../client";
 
@@ -6,6 +7,8 @@ import type { Db } from "../client";
 // capability: a token belongs to one user, and a send reads only the rows of its recipient.
 
 export interface NewPushDevice {
+  /** Made by the phone, for this sign-in. */
+  id: string;
   userId: string;
   sessionId: string;
   token: string;
@@ -20,36 +23,63 @@ export interface PushDevice {
 }
 
 /**
- * Register a phone for this user and answer with its row id. A token that is already there
- * moves to this user in the same statement, so there is no moment with two owners. The id
- * changes with the session: a sign-out that ended with no network deletes its old id later,
- * and that must not remove the row of the sign-in that came after it.
+ * Register a phone for this user. A token that is already there moves to this user in the
+ * same statement, so there is no moment with two owners.
+ *
+ * The phone picks a new `id` for each sign-in. A sign-out that ended with no network deletes
+ * its old id later, and that must not remove the row of the sign-in that came after it.
+ *
+ * Answers `false` when the session ended while the request was on its way.
  */
 export async function registerPushDevice(
   db: Db,
   input: NewPushDevice,
   at: Date = new Date()
-): Promise<string> {
-  const id = crypto.randomUUID();
-  const [row] = await db
-    .insert(pushDevices)
-    .values({ ...input, createdAt: at, id, updatedAt: at })
-    .onConflictDoUpdate({
-      set: {
-        id: sql`case when ${pushDevices.sessionId} = ${input.sessionId} then ${pushDevices.id} else ${id} end`,
-        platform: input.platform,
-        provider: input.provider,
-        sessionId: input.sessionId,
-        updatedAt: at,
-        userId: input.userId,
-      },
-      target: pushDevices.token,
-    })
-    .returning({ id: pushDevices.id });
-  if (!row) {
-    throw new Error("registerPushDevice: the database returned no row.");
+): Promise<boolean> {
+  const { id, platform, provider, sessionId, token, userId } = input;
+  try {
+    await transaction(db, async (tx) => {
+      // The same sign-in with a new token: the old one is dead.
+      await tx
+        .delete(pushDevices)
+        .where(and(eq(pushDevices.id, id), ne(pushDevices.token, token)));
+      await tx
+        .insert(pushDevices)
+        .values({ ...input, createdAt: at, updatedAt: at })
+        .onConflictDoUpdate({
+          set: { id, platform, provider, sessionId, updatedAt: at, userId },
+          target: pushDevices.token,
+        });
+    });
+    return true;
+  } catch (error) {
+    const code = databaseCode(error);
+    if (code === FOREIGN_KEY_VIOLATION) {
+      return false;
+    }
+    // Drizzle puts the query's parameters in its message, and the api logs that message. The
+    // token is one of them, so the error stops here, `cause` included.
+    // oxlint-disable-next-line preserve-caught-error -- the caught error quotes the token
+    throw new Error(
+      `registerPushDevice: the database refused the row (${code ?? "no code"}).`
+    );
   }
-  return row.id;
+}
+
+const FOREIGN_KEY_VIOLATION = "23503";
+
+/** The Postgres error code, which Drizzle keeps on `cause`. */
+function databaseCode(error: unknown): string | undefined {
+  for (const candidate of [
+    error,
+    (error as { cause?: unknown } | null)?.cause,
+  ]) {
+    const code = (candidate as { code?: unknown } | null | undefined)?.code;
+    if (typeof code === "string") {
+      return code;
+    }
+  }
+  return undefined;
 }
 
 /** Forget one phone. The id is the proof, so there is no user filter; a gone id is a no-op. */

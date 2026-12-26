@@ -8,8 +8,9 @@ import { seedId } from "@repo/db/seed/id";
 import { testDatabase } from "@repo/db/testing";
 import { PushError } from "@repo/push";
 import { eq } from "drizzle-orm";
+import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
-import { checkPushReceipts, deliverPush } from "./push-delivery";
+import { asQueueWork, checkPushReceipts, deliverPush } from "./push-delivery";
 import type { Db } from "@repo/db/client";
 import type { PushClient, PushMessage } from "@repo/push";
 import type { PushReceiptsPayload } from "@repo/queue/jobs/push";
@@ -55,11 +56,13 @@ async function register(
   token: string,
   options: { at?: Date; provider?: string; sessionId?: string } = {}
 ): Promise<string> {
+  const id = crypto.randomUUID();
   const sessionId = options.sessionId ?? (await signIn(userId));
-  return inDb((db) =>
+  await inDb((db) =>
     registerPushDevice(
       db,
       {
+        id,
         platform: "android",
         provider: options.provider ?? PROVIDER,
         sessionId,
@@ -69,6 +72,7 @@ async function register(
       options.at
     )
   );
+  return id;
 }
 
 async function tokensOf(userId: string): Promise<string[]> {
@@ -205,13 +209,21 @@ describe(deliverPush, () => {
     await expect(deliverPush(deps, hello(ana))).rejects.toBe(error);
   });
 
-  it("does not throw after the push went out", async () => {
-    await register(ana, "ana-phone");
-    const { deps, reports } = world();
+  it("does not throw after the push went out, and still deletes a dead phone", async () => {
+    await register(ana, "ana-phone", { at: EARLIER });
+    await register(ana, "dead", { at: EARLIER });
+    const { deps, reports } = world({
+      send: () =>
+        Promise.resolve([
+          { accepted: true, receiptId: "r1", token: "ana-phone" },
+          { accepted: false, failure: { code: "unregistered" }, token: "dead" },
+        ]),
+    });
     deps.enqueueReceipts = () => Promise.reject(new Error("queue down"));
 
     await expect(deliverPush(deps, hello(ana))).resolves.toBeUndefined();
     expect(reports).toHaveLength(1);
+    await expect(tokensOf(ana)).resolves.toStrictEqual(["ana-phone"]);
   });
 });
 
@@ -285,5 +297,54 @@ describe(checkPushReceipts, () => {
     await checkPushReceipts(deps, { ...check(deviceId), provider: "old" });
 
     await expect(tokensOf(ana)).resolves.toStrictEqual(["ana-phone"]);
+  });
+});
+
+describe(asQueueWork, () => {
+  it("keeps the code and retryable of a PushError, which the queue consumer reads", async () => {
+    const error = new PushError("rate_limited", "slow", {
+      providerCode: "429",
+      retryable: true,
+    });
+
+    await expect(
+      asQueueWork(() => Promise.reject(error))
+    ).rejects.toMatchObject({
+      code: "rate_limited",
+      name: "QueueError",
+      providerCode: "429",
+      retryable: true,
+    });
+  });
+});
+
+describe(registerPushDevice, () => {
+  const input = {
+    id: crypto.randomUUID(),
+    platform: "android",
+    provider: PROVIDER,
+    token: "secret-token",
+    userId: ana,
+  } as const;
+
+  it("answers false when the session ended during the request", async () => {
+    await expect(
+      inDb((db) => registerPushDevice(db, { ...input, sessionId: "gone" }))
+    ).resolves.toBeFalsy();
+  });
+
+  it("never quotes the token in a database error", async () => {
+    const sessionId = await signIn(ana);
+    // Postgres refuses a NUL in a text value, and Drizzle quotes every parameter.
+    const failure: unknown = await inDb((db) =>
+      registerPushDevice(db, {
+        ...input,
+        sessionId,
+        token: "secret-token\u0000",
+      })
+    ).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(Error);
+    expect(inspect(failure, { depth: null })).not.toContain("secret-token");
   });
 });

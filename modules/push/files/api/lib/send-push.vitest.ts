@@ -55,6 +55,7 @@ async function givePhone(userId: string): Promise<void> {
       userId,
     });
     await registerPushDevice(db, {
+      id: crypto.randomUUID(),
       platform: "android",
       provider: "stub",
       sessionId,
@@ -108,7 +109,19 @@ describe(sendPush, () => {
       sendPush(db, { title: "Hi", userId: member })
     );
 
-    expect(result).toStrictEqual({ queued: false, reason: "queue_failed" });
+    expect(result).toStrictEqual({ queued: false, reason: "failed" });
+  });
+
+  it("answers, and does not throw, when the database fails", async () => {
+    const broken = {
+      select: () => {
+        throw new Error("no such table");
+      },
+    } as never;
+
+    await expect(
+      sendPush(broken, { title: "Hi", userId: member })
+    ).resolves.toStrictEqual({ queued: false, reason: "failed" });
   });
 
   it("throws on a blank title", async () => {

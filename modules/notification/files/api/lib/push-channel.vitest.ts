@@ -59,6 +59,7 @@ async function givePhone(): Promise<void> {
       userId: member,
     });
     await registerPushDevice(db, {
+      id: crypto.randomUUID(),
       platform: "android",
       provider: "stub",
       sessionId,

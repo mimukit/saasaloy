@@ -37,6 +37,16 @@
       "when": {
         "installed": ["mobile"]
       }
+    },
+    {
+      "file": "apps/mobile/package.json",
+      "kind": "package-json-dependency",
+      "section": "dependencies",
+      "name": "expo-crypto",
+      "range": "58.0.9",
+      "when": {
+        "installed": ["mobile"]
+      }
     }
   ],
   "tables": [
