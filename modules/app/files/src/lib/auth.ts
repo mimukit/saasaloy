@@ -12,11 +12,41 @@ import { appEnv } from "@app/env";
 
 /**
  * Origin the SPA calls for both api and auth requests. `apps/api` runs on 4000 in dev.
- * `src/env.ts` validates `PUBLIC_API_URL` and inlines it at build time, with no fallback.
+ * `src/env.ts` validates `PUBLIC_API_URL`, which Vite inlines at build time. There is no
+ * fallback. With the key unset, `src/main.tsx` stops the app at start and names the key.
+ * This file only defers that error to the first use, because a unit test that reaches the
+ * api client imports it, and CI has no `.env`.
  */
-export const apiBaseUrl = appEnv().PUBLIC_API_URL;
+export const apiBaseUrl = readApiBaseUrl();
 
-export const auth = createClient(apiBaseUrl);
+// Better Auth checks the origin when it builds the client, so an unset key gets no client.
+export const auth =
+  typeof apiBaseUrl === "string"
+    ? createClient(apiBaseUrl)
+    : (apiBaseUrl as ReturnType<typeof createClient>);
+
+/**
+ * Stands in for a value the environment could not give: reading it throws `error`, and so
+ * does putting it in a template string or a `new URL`.
+ */
+function throwsOnUse(error: unknown) {
+  return new Proxy(
+    {},
+    {
+      get() {
+        throw error;
+      },
+    }
+  );
+}
+
+function readApiBaseUrl(): string {
+  try {
+    return appEnv().PUBLIC_API_URL;
+  } catch (error) {
+    return throwsOnUse(error) as string;
+  }
+}
 
 /** The signed-in session. */
 export type AppSession = typeof auth.$Infer.Session;

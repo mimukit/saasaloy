@@ -41,7 +41,7 @@ pnpm install
 
 ## Files and workspaces it writes
 
-- Workspace `apps/app`, 31 files.
+- Workspace `apps/app`, 32 files.
   - Alias `@app` points at `apps/app/src`.
 Files:
 - `@ui/styles/app.css`
@@ -393,6 +393,8 @@ An organization role from the `teams` module is a different question with its ow
 
 `src/lib/api.ts` exports `api`, an `hc<AppType>` client: `api.<route>.$get()` returns the route's own response type, with no hand-written fetch. It sends the session cookie (`credentials: "include"`) to `PUBLIC_API_URL`. Wrap each call in `queryOptions` for a read and `useMutation` for a write, as the recipes above do.
 
+A unit test may import `@app/lib/api` and `@app/lib/auth` with no `.env`. With `PUBLIC_API_URL` unset, the import passes and the first use of `api`, `auth` or `apiBaseUrl` throws an error that names the key. In the running app, `src/main.tsx` calls `appEnv()` before it renders, so an unset key stops the app at start. Keep that call. A test that sends a request stubs the key first with `vi.stubEnv("PUBLIC_API_URL", ...)`, then imports the file.
+
 An api route a screen calls is the `api` module's business: add it under `apps/api/src/routes/` and gate it there. `saasaloy-api` has the route recipe, and `saasaloy-feature` builds a table, a route and a screen together.
 
 #### Theme and stylesheet
@@ -428,7 +430,7 @@ These are the main checkout's ports, each the `devPort` on its row in `packages/
 - **The browser console says the request was blocked by CORS, or sign-in answers `403` with `INVALID_ORIGIN`.** The origin is not in the list. In dev, run `pnpm env:setup` (or `pnpm dev:ports`) so the app's origin joins `CORS_ORIGINS` in `apps/api/.env.local`, then restart `pnpm dev`. In production, add the app's origin to `CORS_ORIGINS` and redeploy the api; there is no localhost fallback, so the list has to name every frontend.
 - **Sign-in succeeds, then the guard sends the visitor straight back to `/sign-in`.** The browser did not keep the session cookie, or does not send it to the api. The app and the api must be same-site: sibling subdomains of one domain you own, such as `app.x.com` and `api.x.com`. Set `COOKIE_DOMAIN=.x.com` when the domain derived from `BETTER_AUTH_URL` is not the shared parent.
 - **The same loop on `*.workers.dev`.** `workers.dev` is on the public suffix list, so `app.<account>.workers.dev` and `api.<account>.workers.dev` are two different sites, and no `COOKIE_DOMAIN` can join them. Browsers treat the session cookie as third-party and drop it. Put both Workers on custom domains of one zone.
-- **The build fails naming `PUBLIC_API_URL`.** `apps/app/.env` lacks it. Run `saasaloy env` and `pnpm env:setup`; for a deploy, set it for the `app` service.
+- **The app is a blank page, and the console names `PUBLIC_API_URL`.** `apps/app/.env` lacked it at build time. Run `saasaloy env` and `pnpm env:setup`; for a deploy, set it for the `app` service.
 - **`pnpm dev` fails with "Port 3002 is already in use".** Another process holds it, often an older `email-react` preview from before it moved to 3003. Stop that process with `pnpm dev:stop` if it belongs to this checkout; do not change the port. To run a second checkout beside this one, use a linked worktree and `pnpm dev:ports`.
 - **The pages render with no styles.** `src/main.tsx` no longer imports `@repo/ui/styles/app.css`, or `app.css` lost its `shell.css` import. Restore both.
 - **The sign-in card renders unstyled.** The blocks are missing: `packages/ui/src/blocks/auth/` is empty because `shell` was installed before `auth`'s blocks existed. Run `saasaloy update`.

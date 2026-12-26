@@ -3,6 +3,7 @@ import { RouterProvider, createRouter } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { adminEnv } from "@admin/env";
 import { PageSkeleton } from "@repo/ui/blocks/shell/page-skeleton";
 import { RouteError } from "@repo/ui/components/shell/route-error";
 import {
@@ -19,6 +20,10 @@ import { routeTree } from "./routeTree.gen";
 // because this app, not @repo/ui, depends on it. No route imports a stylesheet again.
 import "@fontsource-variable/inter";
 import "@repo/ui/styles/admin.css";
+
+// An unset or invalid `PUBLIC_API_URL` stops the app here and names the key, before a
+// screen renders or a request leaves. `src/lib/auth.ts` relies on this check.
+adminEnv();
 
 // One QueryClient for the app, created at module scope so a React re-render never swaps
 // the cache out from under an in-flight query.

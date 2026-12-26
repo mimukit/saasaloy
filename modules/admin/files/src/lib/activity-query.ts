@@ -9,8 +9,7 @@ import type { ActivityFilters } from "@admin/lib/activity";
 import { api } from "@admin/lib/api";
 
 // The audit log's requests. They live apart from ./activity.ts, which holds the pure
-// rules, because the api client reads PUBLIC_API_URL when it loads, and a unit test runs
-// with no environment.
+// rules, so a test of the rules needs no api client.
 
 /**
  * The log under the filters, 50 rows a page, with "Load older" fetching the next. `now`

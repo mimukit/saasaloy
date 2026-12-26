@@ -148,6 +148,11 @@
           "target": "src/lib/auth.ts"
         },
         {
+          "path": "files/src/lib/auth-env.vitest.ts",
+          "target": "src/lib/auth-env.test.ts",
+          "when": { "testing": true }
+        },
+        {
           "path": "files/src/lib/api.ts",
           "target": "src/lib/api.ts"
         },
