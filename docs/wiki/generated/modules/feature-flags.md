@@ -58,6 +58,7 @@ Files:
 - `@db/seed/slices/feature-flag-overrides.ts`
 - `@db/column-classes/feature-flag-overrides.ts`
 - `@db/column-classes/feature-flags.ts`
+- `@e2e/specs/feature-flags-toggle.spec.ts`
 
 ## Patches it applies
 

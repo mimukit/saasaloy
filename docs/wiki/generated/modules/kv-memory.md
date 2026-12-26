@@ -41,6 +41,7 @@ This module declares no environment variables.
 
 Files:
 - `@kv/providers/memory.ts`
+- `@kv/providers/memory.contract.test.ts`
 - `@kv/providers/memory.test.ts`
 
 ## Patches it applies

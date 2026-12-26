@@ -44,6 +44,7 @@ pnpm install
 
 Files:
 - `@email/providers/reloop.ts`
+- `@email/providers/reloop.contract.test.ts`
 - `@email/providers/reloop.test.ts`
 - `@email/env/reloop.ts`
 - `@email/env/reloop.test.ts`

@@ -156,8 +156,8 @@ Contract points that are easy to get wrong:
   fall through to `provider_error` / `retryable: false`. A wrong `retryable: true` means duplicate
   mail.
 - **Refuse a redirect with `redirect: "manual"`** and a check for a 3xx status, so the credential never
-  reaches another host. Workers throw on `redirect: "error"` and Node does not, so run a new HTTP
-  provider in `workerd` once. `scripts/fetch-redirect.test.ts` fails on the refused value.
+  reaches another host. Workers throw on `redirect: "error"` and Node does not. The contract suite
+  runs your provider in `workerd` and fails on both mistakes, and `scripts/fetch-redirect.test.ts` fails on the refused value.
 - **`idempotencyKey` is the caller's.** When the vendor deduplicates on a key, send the caller's key,
   refuse one outside the vendor's format as `invalid_message`, and send no key when there is none.
   When the vendor takes no key, ignore the field and say in the provider comment that a retry can
@@ -523,12 +523,8 @@ Eight contract points that are easy to get wrong, and this capability's core doe
   naming the provider, on the first call rather than at construction. A stub returning
   `{ success: true }` is worse than no method: it silently disables every rate limit in the project.
 
-**Run the shared suite.** `kvContract(name, makeProvider, options)` in
-`modules/kv/files/src/testing/contract.ts` holds the cases every provider passes. Add
-`files/<provider>.contract.vitest.ts` that calls it with a fake binding or client and the recorded
-vendor failures, plus a one-line shim at `modules/kv-<provider>/testing/contract.ts`. `pnpm test:modules`
-runs it. Keep `files/<provider>.vitest.ts` for facts about your vendor alone, and ship it as `<provider>.test.ts` under `"when": { "testing": true }`. `scripts/module-tests.test.ts` fails on a provider with no shipped test and no `untested` reason.
-`modules/kv-upstash/files/upstash.contract.vitest.ts` is the example for an HTTP provider.
+**Run the shared suite.** See "Call the contract suite" below. `modules/kv-upstash/files/upstash.contract.vitest.ts`
+is the example for an HTTP provider.
 
 Failure codes are `invalid_key`, `invalid_ttl`, `too_large`, `rate_limited`, `not_supported` and
 `provider_error`; the first three are usually the core's. Map the vendor's own code onto one, keep
@@ -728,6 +724,18 @@ cd .dev/playground && ./saasaloy add email-<provider>   # or logger-, sms-, queu
 
 That resolves `email` first, scaffolds `packages/email`, drops your file, applies your patches and writes `packages/email/src/providers.generated.ts` in one run. A provider's file target and its table both resolve against a workspace that did not exist when the run started, because the render sees every module of the run at once. Then run it **a second time** and confirm it is a no-op: one call to your factory in the generated file, one binding in `wrangler.jsonc`, comments intact.
 
+## Call the contract suite
+
+`email`, `kv`, `logger`, `payment`, `queue`, `sms` and `storage` ship the cases every provider passes, in `modules/<capability>/files/src/testing/contract.ts`. Every provider module of those capabilities calls its suite, and `scripts/provider-contracts.test.ts` fails on one that does not.
+
+1. Write `files/<provider>.contract.vitest.ts`. Copy the nearest one: `email-resend` for a vendor over HTTP, `storage-cloudflare` for a Workers binding, `queue-memory` for a local provider.
+2. Ship it: `{ "path": "files/<provider>.contract.vitest.ts", "target": "@<capability>/providers/<provider>.contract.test.ts", "when": { "testing": true } }`.
+3. Copy each recorded reply from the vendor's docs or from a real response, as `{ status, body, headers }`, or as the `Error` a binding throws. Never put a real key in one.
+4. Run `pnpm --filter saasaloy exec vitest run --config vitest.modules.config.ts <capability>-<provider>`. No case reaches the network.
+5. Keep facts about your vendor alone in `files/<provider>.vitest.ts`.
+
+A new shared case needs a fault that proves it can fail. Add one to `packages/cli/test/contracts/<capability>.vitest.ts`: `scripts/contract-faults.test.ts` fails on a case with none.
+
 ## After you add or remove a descriptor
 
 A descriptor change moves derived files and two hand-kept lists, and CI fails on each one that is stale:
@@ -750,6 +758,7 @@ A descriptor change moves derived files and two hand-kept lists, and CI fails on
       cannot differ between two deployments of one project is a config section (ADR 0052).
 - [ ] Each vendor key is conditional on the provider's name: an `envRequiredWhen` row, the same
       `requiredWhen` in the preset, an `.optional()` schema, and `requires.saasaloy` `>=0.13.0`.
+- [ ] The capability's contract suite called from a shipped test.
 - [ ] Failures normalized into the capability's error type, `retryable` set honestly.
 - [ ] No skill folder — the capability's skill gains a row (and a runbook section if it needs one).
 - [ ] Installed twice on a clean playground: second run changes nothing.

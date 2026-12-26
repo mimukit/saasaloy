@@ -59,6 +59,7 @@ Files:
 - `@db/column-classes/members.ts`
 - `@db/column-classes/organization-roles.ts`
 - `@db/column-classes/organizations.ts`
+- `@e2e/specs/teams-invite.spec.ts`
 
 ## Patches it applies
 
