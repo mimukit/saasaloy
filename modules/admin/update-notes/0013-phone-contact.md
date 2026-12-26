@@ -30,4 +30,4 @@ pnpm typecheck
 pnpm test
 ```
 
-With `auth-phone` installed, open `/users` in the admin. A phone sign-up shows its phone in the Email column and its last two digits in the avatar. No admin page shows `@phone.invalid`.
+With `auth-phone` installed, open `/users` in the admin. A phone sign-up shows its phone in the Email column and its last two digits in the avatar. No list, panel or menu names the account by `@phone.invalid`. The "What changed" table on Activity still prints a stored value as it is.
