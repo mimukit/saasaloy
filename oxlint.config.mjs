@@ -290,7 +290,7 @@ export default defineConfig({
     // them above, and this block resets every rule, so Ultracite's test-file blocks
     // run again after it.
     {
-      files: ["modules/*/files/**/*.test.ts"],
+      files: ["modules/*/files/**/*.{test,vitest}.ts"],
       rules,
     },
     ...ultracite.overrides,
@@ -414,9 +414,10 @@ export default defineConfig({
     // files out of `modules/*/files/`, and a directive in one of them would land
     // in a user's project.
     {
-      files: ["modules/*/files/**/*.test.ts"],
+      files: ["modules/*/files/**/*.{test,vitest}.ts"],
       plugins: ["vitest"],
       rules: {
+        "no-console": "off",
         "vitest/no-import-node-test": "off",
         "vitest/prefer-importing-vitest-globals": "off",
         // Same reason: `it.each` is vitest's, and `node:test`'s `it` has no `.each`, so
@@ -459,7 +460,7 @@ export default defineConfig({
     // inside a scaffolded project). Every reason in that table is an `Error`; the
     // tuple type says so.
     {
-      files: ["modules/storage-*/files/**/*.test.ts"],
+      files: ["modules/storage-*/files/**/*.{test,vitest}.ts"],
       rules: { "prefer-promise-reject-errors": "off" },
     },
 
