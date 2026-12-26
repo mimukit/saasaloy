@@ -3,6 +3,11 @@
 // that draws the same facts. Nothing loads on a page with no block, and a block whose
 // props do not parse keeps its list.
 
+// Astro loads the React refresh preamble only for a `client:*` island, and a docs page has
+// none. Without it every component import below throws "can't detect preamble" under
+// `astro dev`. The plugin serves an empty module in a build.
+import "@vitejs/plugin-react/preamble";
+
 import type {
   CommandData,
   GraphData,
