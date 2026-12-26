@@ -145,7 +145,7 @@ describe("defineSms: idempotency key", () => {
     const { provider, sent } = recorder("console");
     await clientFor(provider).send({ to: "+14155550123", body: "Hi" });
 
-    expect("idempotencyKey" in (sent[0] ?? {})).toBeFalsy();
+    expect("idempotencyKey" in (sent[0] ?? {})).toBe(false);
   });
 
   it("sets no length cap of its own", async () => {

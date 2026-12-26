@@ -47,7 +47,7 @@ describe("can, for a member", () => {
     // though read passes, and the refusal names the pair that failed.
     const decision = can(viewer, { project: ["read", "delete"] });
 
-    expect(decision.allowed).toBeFalsy();
+    expect(decision.allowed).toBe(false);
     expect(decision.denial?.message).toBe(
       "permission required: project:delete"
     );
@@ -57,21 +57,21 @@ describe("can, for a member", () => {
     // An unknown resource holds no actions, so it refuses exactly like an empty one.
     // `requirePermission` cannot reach this arm — `Permissions` from `access.ts` types the
     // demand — but a stored role parsed at runtime can, and so can `apps/admin`.
-    expect(allows(viewer, { subscription: ["read"] })).toBeFalsy();
+    expect(allows(viewer, { subscription: ["read"] })).toBe(false);
   });
 
   it("refuses every action of a resource resolved from an empty stored role", () => {
     // A dangling role name resolves to `{}` in `resolveStatements`, and that member is
     // refused everything rather than falling back to `member`.
-    expect(allows(member({}), { project: ["read"] })).toBeFalsy();
+    expect(allows(member({}), { project: ["read"] })).toBe(false);
   });
 
   it("allows a custom role built from statements the base roles never gave it", () => {
     // A runtime-defined role is just a statement map. Nothing here knows it is custom.
     const auditor = member({ apiKey: ["read"], project: ["read", "update"] });
 
-    expect(allows(auditor, { project: ["update"] })).toBeTruthy();
-    expect(allows(auditor, { apiKey: ["create"] })).toBeFalsy();
+    expect(allows(auditor, { project: ["update"] })).toBe(true);
+    expect(allows(auditor, { apiKey: ["create"] })).toBe(false);
   });
 });
 
@@ -84,8 +84,8 @@ describe("can, for an api key", () => {
   it("runs the same rule as a member", () => {
     // The whole point of the resolver table: a bearer credential resolves the same
     // `Tenant`, so there is no second authorization path to keep in step.
-    expect(allows(key, { project: ["read"] })).toBeTruthy();
-    expect(allows(key, { project: ["delete"] })).toBeFalsy();
+    expect(allows(key, { project: ["read"] })).toBe(true);
+    expect(allows(key, { project: ["delete"] })).toBe(false);
   });
 });
 
@@ -95,13 +95,13 @@ describe("can, for a superadmin", () => {
   it("allows anything without reading statements", () => {
     // No `statements` field exists on this kind, so an implementation that reached for
     // one would throw here rather than quietly answering false.
-    expect(allows(superadmin, { project: ["delete"] })).toBeTruthy();
-    expect(allows(superadmin, { subscription: ["refund"] })).toBeTruthy();
+    expect(allows(superadmin, { project: ["delete"] })).toBe(true);
+    expect(allows(superadmin, { subscription: ["refund"] })).toBe(true);
   });
 
   it("allows an empty demand, unlike every other kind", () => {
     // The superadmin arm returns before the demand is inspected at all.
-    expect(allows(superadmin, {})).toBeTruthy();
+    expect(allows(superadmin, {})).toBe(true);
   });
 });
 
@@ -116,15 +116,15 @@ describe("an empty demand fails closed", () => {
   });
 
   it("refuses a resource listed with no actions", () => {
-    expect(allows(member({ project: ["read"] }), { project: [] })).toBeFalsy();
+    expect(allows(member({ project: ["read"] }), { project: [] })).toBe(false);
   });
 
   it("skips an undefined value rather than throwing on it", () => {
     // `Permissions` in `access.ts` is a `Partial`, so an explicitly undefined value is
     // a shape the compiler allows. It counts as nothing demanded, so it fails closed.
-    expect(
-      allows(member({ project: ["read"] }), { project: undefined })
-    ).toBeFalsy();
+    expect(allows(member({ project: ["read"] }), { project: undefined })).toBe(
+      false
+    );
   });
 });
 

@@ -131,7 +131,7 @@ describe("normalizeError", () => {
     );
 
     expect(error.code).toBe("rate_limited");
-    expect(error.retryable).toBeTruthy();
+    expect(error.retryable).toBe(true);
     expect(error.status).toBe(429);
   });
 
@@ -161,7 +161,7 @@ describe("normalizeError", () => {
 
     expect.assert(error instanceof AiError);
     expect(error.code).toBe("unknown");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.cause).toBe(original);
   });
 

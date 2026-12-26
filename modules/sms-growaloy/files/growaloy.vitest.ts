@@ -174,7 +174,7 @@ describe("growaloy: success", () => {
     expect.assert(call);
 
     expect(call.url).toBe("https://api.growaloy.com/v1/messages");
-    expect(call.url.includes("secret-key")).toBeFalsy();
+    expect(call.url).not.toContain("secret-key");
     expect(call.init.method).toBe("POST");
     expect(call.headers.get("authorization")).toBe("Bearer secret-key");
     expect(call.headers.get("idempotency-key")).toBe("order-7-shipped");
@@ -251,8 +251,8 @@ describe("growaloy: success", () => {
     );
     const raw = String(calls[0]?.init.body);
 
-    expect(raw.includes("ACME")).toBeFalsy();
-    expect(raw.includes("OTHER")).toBeFalsy();
+    expect(raw).not.toContain("ACME");
+    expect(raw).not.toContain("OTHER");
     expect(Object.keys(calls[0]?.body ?? {}).toSorted()).toStrictEqual([
       "body",
       "to",
@@ -318,7 +318,7 @@ describe("growaloy: refused before any request", () => {
       const error = await sendError(env, message(overrides));
 
       expect(error.code).toBe(expected);
-      expect(error.retryable).toBeFalsy();
+      expect(error.retryable).toBe(false);
       expect(requestCount()).toBe(0);
     });
   }
@@ -386,7 +386,7 @@ describe("growaloy: error map", () => {
     const error = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.providerCode).toBe("422");
   });
 
@@ -395,7 +395,7 @@ describe("growaloy: error map", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("rate_limited");
-    expect(error.retryable).toBeTruthy();
+    expect(error.retryable).toBe(true);
     expect(error.providerCode).toBe("429");
   });
 
@@ -404,7 +404,7 @@ describe("growaloy: error map", () => {
     const error = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.providerCode).toBe("201");
   });
 
@@ -413,7 +413,7 @@ describe("growaloy: error map", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
   });
 
   it("throws provider_error when the first message has no id", async () => {
@@ -424,7 +424,7 @@ describe("growaloy: error map", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.message).toMatch(/no id/);
   });
 
@@ -436,7 +436,7 @@ describe("growaloy: error map", () => {
     const error = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
 
     expect(error.code).toBe("opted_out");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.providerCode).toBe("skipped");
   });
 
@@ -480,7 +480,7 @@ describe("growaloy: ambiguous failures", () => {
       const error = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
 
       expect(error.code).toBe("provider_error");
-      expect(error.retryable).toBeTruthy();
+      expect(error.retryable).toBe(true);
     });
 
     it(`${label} is not retryable without a caller key`, async () => {
@@ -488,7 +488,7 @@ describe("growaloy: ambiguous failures", () => {
       const error = await sendError(ENV, message());
 
       expect(error.code).toBe("provider_error");
-      expect(error.retryable).toBeFalsy();
+      expect(error.retryable).toBe(false);
     });
   }
 
@@ -497,7 +497,7 @@ describe("growaloy: ambiguous failures", () => {
     const error = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.providerCode).toBe("404");
   });
 
@@ -506,7 +506,7 @@ describe("growaloy: ambiguous failures", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("rate_limited");
-    expect(error.retryable).toBeTruthy();
+    expect(error.retryable).toBe(true);
   });
 
   it("keeps a body read that fails mid-stream retryable only with a caller key", async () => {
@@ -528,12 +528,12 @@ describe("growaloy: ambiguous failures", () => {
     const keyed = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
 
     expect(keyed.code).toBe("provider_error");
-    expect(keyed.retryable).toBeTruthy();
+    expect(keyed.retryable).toBe(true);
 
     cut();
     const unkeyed = await sendError(ENV, message());
 
-    expect(unkeyed.retryable).toBeFalsy();
+    expect(unkeyed.retryable).toBe(false);
   });
 
   it("names the status and the first 200 characters of an unreadable body", async () => {
@@ -545,7 +545,7 @@ describe("growaloy: ambiguous failures", () => {
     const extract = error.message.split("(HTTP 502): ")[1] ?? "";
 
     expect(extract).toHaveLength(200);
-    expect(extract.startsWith("<html> <body>xxx")).toBeTruthy();
+    expect(extract.startsWith("<html> <body>xxx")).toBe(true);
   });
 
   it("names a timeout and keeps the cause", async () => {
@@ -569,7 +569,7 @@ describe("growaloy: ambiguous failures", () => {
     const error = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.message).toMatch(/redirect \(HTTP 302\)/);
   });
 });
@@ -589,7 +589,7 @@ describe("growaloy: replay check", () => {
     const error = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
 
     expect(error.code).toBe("invalid_message");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.message).toMatch(
       /idempotency key otp-1 was used for a different message/
     );
@@ -603,7 +603,7 @@ describe("growaloy: replay check", () => {
     const error = await sendError(ENV, message({ idempotencyKey: "otp-1" }));
 
     expect(error.code).toBe("invalid_message");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
   });
 
   it("throws invalid_message when a sent recipient is in neither messages nor skipped", async () => {

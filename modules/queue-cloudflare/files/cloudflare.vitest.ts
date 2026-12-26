@@ -2,7 +2,8 @@
 // consumer's ack / retry / dead-letter split, and the cron tick.
 //
 // The bindings are stubs, because the real ones exist only inside workerd. What is *not*
-// stubbed is the capability core:
+// stubbed is the capability core, so a message goes through the same job lookup,
+// validation and error normalization a deployed Worker uses.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cloudflare, cloudflareQueueHandlers } from "./cloudflare";
@@ -130,7 +131,7 @@ describe("cloudflare() — the producer", () => {
       expect.toSatisfy((error: unknown) => {
         expect.assert(error instanceof QueueError);
         expect(error.code).toBe("provider_error");
-        expect(error.retryable).toBeFalsy();
+        expect(error.retryable).toBe(false);
         expect(error.message).toMatch(/#131/);
 
         return true;
@@ -174,7 +175,7 @@ describe("cloudflare() — the producer", () => {
         expect.assert(error instanceof QueueError);
         expect(error.code).toBe("too_large");
         expect(error.providerCode).toBe("QUEUE_MESSAGE_TOO_LARGE");
-        expect(error.retryable).toBeFalsy();
+        expect(error.retryable).toBe(false);
 
         return true;
       })
@@ -193,7 +194,7 @@ describe("cloudflare() — the producer", () => {
       expect.toSatisfy((error: unknown) => {
         expect.assert(error instanceof QueueError);
         expect(error.code).toBe("rate_limited");
-        expect(error.retryable).toBeTruthy();
+        expect(error.retryable).toBe(true);
 
         return true;
       })
@@ -210,7 +211,7 @@ describe("cloudflare() — the producer", () => {
         expect.assert(error instanceof QueueError);
         expect(error.code).toBe("provider_error");
         expect(error.providerCode).toBe("E_SOMETHING_NEW");
-        expect(error.retryable).toBeFalsy();
+        expect(error.retryable).toBe(false);
 
         return true;
       })
@@ -330,7 +331,7 @@ describe("cloudflare() — the batch producer", () => {
     );
 
     expect(error.code).toBe("too_large");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.message).toMatch(/Batch item 150 .*128000 bytes a message/);
     expect(error.unsent?.length).toBe(151);
     expect(JOBS.batches).toStrictEqual([]);
@@ -343,7 +344,7 @@ describe("cloudflare() — the batch producer", () => {
 
     expect(JOBS.batches).toHaveLength(1);
     expect(error.code).toBe("rate_limited");
-    expect(error.retryable).toBeTruthy();
+    expect(error.retryable).toBe(true);
     expect(error.providerCode).toBe("QUEUE_FULL");
     expect(error.message).toMatch(/100 of 250 batch items were confirmed/);
     expect(error.unsent).toStrictEqual(

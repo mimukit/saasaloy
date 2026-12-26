@@ -25,19 +25,19 @@ describe(showUpdated, () => {
   it("hides the line when the live revision is the first publish", () => {
     expect(
       showUpdated("2026-10-12T09:00:00.000Z", "2026-10-12T09:00:00.120Z")
-    ).toBeFalsy();
+    ).toBe(false);
   });
 
   it("hides the line for a republish on the same day", () => {
     expect(
       showUpdated("2026-10-12T09:00:00.000Z", "2026-10-12T17:00:00.000Z")
-    ).toBeFalsy();
+    ).toBe(false);
   });
 
   it("shows the line when the live revision is from a later day", () => {
     expect(
       showUpdated("2026-10-12T09:00:00.000Z", "2026-11-05T08:00:00.000Z")
-    ).toBeTruthy();
+    ).toBe(true);
   });
 });
 

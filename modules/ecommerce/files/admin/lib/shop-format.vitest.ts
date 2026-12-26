@@ -380,10 +380,10 @@ describe("the New order lines", () => {
 
 describe(phoneReady, () => {
   it("waits for a full number", () => {
-    expect(phoneReady("0171")).toBeFalsy();
-    expect(phoneReady("01712345678")).toBeTruthy();
-    expect(phoneReady("+880 1712-345678")).toBeTruthy();
-    expect(phoneReady("call me")).toBeFalsy();
+    expect(phoneReady("0171")).toBe(false);
+    expect(phoneReady("01712345678")).toBe(true);
+    expect(phoneReady("+880 1712-345678")).toBe(true);
+    expect(phoneReady("call me")).toBe(false);
   });
 });
 

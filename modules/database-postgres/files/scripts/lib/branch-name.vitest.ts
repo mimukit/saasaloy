@@ -173,12 +173,12 @@ describe(workerDatabaseName, () => {
 
 describe(isWorkerDatabase, () => {
   it("tells a worker clone from a test database and from a branch database", () => {
-    expect(isWorkerDatabase("app_dev_test_w3")).toBeTruthy();
-    expect(isWorkerDatabase("app_dev_test")).toBeFalsy();
-    expect(isWorkerDatabase("app_dev_wallet")).toBeFalsy();
-    expect(
-      isWorkerDatabase(branchDatabaseName("app_dev", "wallet"))
-    ).toBeFalsy();
+    expect(isWorkerDatabase("app_dev_test_w3")).toBe(true);
+    expect(isWorkerDatabase("app_dev_test")).toBe(false);
+    expect(isWorkerDatabase("app_dev_wallet")).toBe(false);
+    expect(isWorkerDatabase(branchDatabaseName("app_dev", "wallet"))).toBe(
+      false
+    );
   });
 
   it("reads the worker number back", () => {

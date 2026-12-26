@@ -134,7 +134,7 @@ describe("plunk: status mapping", () => {
     const error = await sendError();
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeTruthy();
+    expect(error.retryable).toBe(true);
     expect(error.providerCode).toBe("502");
     expect(error.message).toMatch(/HTTP 502/);
   });
@@ -147,7 +147,7 @@ describe("plunk: request failures", () => {
     const error = await sendError();
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeTruthy();
+    expect(error.retryable).toBe(true);
     expect(error.cause).toBe(cause);
     expect(error.message).toMatch(/request failed/);
   });
@@ -156,7 +156,7 @@ describe("plunk: request failures", () => {
     next = () => Promise.reject(new DOMException("timed out", "TimeoutError"));
     const error = await sendError();
 
-    expect(error.retryable).toBeTruthy();
+    expect(error.retryable).toBe(true);
     expect(error.message).toMatch(/timed out/);
   });
 
@@ -204,7 +204,7 @@ describe("plunk: success", () => {
     const error = await sendError();
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
   });
 });
 
@@ -227,7 +227,7 @@ async function expectKeyRefused(key: string): Promise<void> {
   const error = await keyedError(key);
 
   expect(error.code).toBe("invalid_message");
-  expect(error.retryable).toBeFalsy();
+  expect(error.retryable).toBe(false);
   expect(calls).toHaveLength(0);
 }
 
@@ -258,7 +258,7 @@ describe("plunk: idempotency key", () => {
     await plunk().send(ENV, { ...MESSAGE, idempotencyKey: KEY });
 
     expect(sentKey()).toBe(KEY);
-    expect(String(inits[0]?.body).includes(KEY)).toBeFalsy();
+    expect(String(inits[0]?.body)).not.toContain(KEY);
   });
 
   it("sends no header when the caller gives no key", async () => {
@@ -293,7 +293,7 @@ describe("plunk: idempotency key", () => {
     const error = await keyedError();
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.providerCode).toBe("IDEMPOTENCY_KEY_REUSED");
     expect(error.message).toMatch(/the first request answered HTTP 200/);
     expect(deliveries).toBe(1);
@@ -350,7 +350,7 @@ async function expectRedirectRefused(status: number): Promise<void> {
   const error = await sendError();
 
   expect(error.code).toBe("provider_error");
-  expect(error.retryable).toBeFalsy();
+  expect(error.retryable).toBe(false);
   expect(error.providerCode).toBe(String(status));
   expect(error.message).toBe(`plunk: refused redirect (HTTP ${status})`);
   expect(calls).toHaveLength(1);

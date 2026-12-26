@@ -17,7 +17,7 @@ describe("BANGLADESH_DISTRICTS list", () => {
   it("lists them in alphabetical order with no blank name", () => {
     expect(
       BANGLADESH_DISTRICTS.every((name) => name.trim() === name && name !== "")
-    ).toBeTruthy();
+    ).toBe(true);
     expect(
       [...BANGLADESH_DISTRICTS].toSorted((a, b) => a.localeCompare(b, "en"))
     ).toStrictEqual([...BANGLADESH_DISTRICTS]);

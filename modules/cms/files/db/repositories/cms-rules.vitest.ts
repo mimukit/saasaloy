@@ -61,9 +61,9 @@ describe(hasUnpublishedEdits, () => {
   const live = { data: { body: { type: "doc" } }, slug: "a", title: "A" };
 
   it("is false for a published entry equal to its live revision", () => {
-    expect(
-      hasUnpublishedEdits({ status: "published", ...live }, live)
-    ).toBeFalsy();
+    expect(hasUnpublishedEdits({ status: "published", ...live }, live)).toBe(
+      false
+    );
   });
 
   it("is true when the title, the slug or the data differ", () => {
@@ -75,17 +75,17 @@ describe(hasUnpublishedEdits, () => {
       expect(
         hasUnpublishedEdits({ status: "published", ...live, ...change }, live),
         JSON.stringify(change)
-      ).toBeTruthy();
+      ).toBe(true);
     }
   });
 
   it("is false for a draft or an archived entry", () => {
     expect(
       hasUnpublishedEdits({ status: "draft", ...live, title: "B" }, null)
-    ).toBeFalsy();
+    ).toBe(false);
     expect(
       hasUnpublishedEdits({ status: "archived", ...live, title: "B" }, null)
-    ).toBeFalsy();
+    ).toBe(false);
   });
 });
 

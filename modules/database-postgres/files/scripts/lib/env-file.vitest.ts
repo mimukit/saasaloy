@@ -22,7 +22,7 @@ describe(readEnvFile, () => {
   it("reads a file that is not there as an empty one", () => {
     const file = readEnvFile(join(root, "absent"));
 
-    expect(file.exists).toBeFalsy();
+    expect(file.exists).toBe(false);
     expect(file.lines).toStrictEqual([]);
     expect(file.values.size).toBe(0);
   });

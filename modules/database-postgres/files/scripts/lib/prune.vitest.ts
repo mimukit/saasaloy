@@ -320,14 +320,12 @@ describe("planPrune: worker clones", () => {
 
 describe(looksForeign, () => {
   it("flags a dev segment after the prefix and nothing else", () => {
-    expect(looksForeign("app_dev", "app_dev_tools_dev")).toBeTruthy();
-    expect(
-      looksForeign("app_dev", "app_dev_tools_dev_feat_a_test")
-    ).toBeTruthy();
-    expect(looksForeign("app_dev", "app_dev_feat_a")).toBeFalsy();
-    expect(looksForeign("app_dev", "app_dev_devices")).toBeFalsy();
-    expect(looksForeign("app_dev", "app_dev_issue_7_abcdef_test")).toBeFalsy();
-    expect(looksForeign("app_dev", "app_dev")).toBeFalsy();
+    expect(looksForeign("app_dev", "app_dev_tools_dev")).toBe(true);
+    expect(looksForeign("app_dev", "app_dev_tools_dev_feat_a_test")).toBe(true);
+    expect(looksForeign("app_dev", "app_dev_feat_a")).toBe(false);
+    expect(looksForeign("app_dev", "app_dev_devices")).toBe(false);
+    expect(looksForeign("app_dev", "app_dev_issue_7_abcdef_test")).toBe(false);
+    expect(looksForeign("app_dev", "app_dev")).toBe(false);
   });
 });
 

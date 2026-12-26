@@ -88,7 +88,7 @@ describe(resolveDestination, () => {
     });
 
     expect(destination).toBe(DEFAULT_DESTINATION);
-    expect(asked).toBeFalsy();
+    expect(asked).toBe(false);
   });
 
   it("never sends the visitor back to an auth screen, with or without a search", () => {

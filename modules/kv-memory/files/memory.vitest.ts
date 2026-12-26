@@ -96,7 +96,7 @@ describe("memory kv provider", () => {
       });
       pages += 1;
       for (const key of result.keys) {
-        expect(seen.has(key), `duplicate key ${key}`).toBeFalsy();
+        expect(seen.has(key), `duplicate key ${key}`).toBe(false);
 
         seen.add(key);
       }
@@ -110,8 +110,8 @@ describe("memory kv provider", () => {
     expect(seen.size).toBe(total);
     // 1,000 per page, KV's own default: three pages for 2,500 keys.
     expect(pages).toBe(3);
-    expect(seen.has("page:0000")).toBeTruthy();
-    expect(seen.has("page:2499")).toBeTruthy();
+    expect(seen.has("page:0000")).toBe(true);
+    expect(seen.has("page:2499")).toBe(true);
   });
 
   it("honours prefix and limit, and skips expired keys", async () => {
@@ -124,7 +124,7 @@ describe("memory kv provider", () => {
     const first = await store.list({ limit: 2, prefix: "a:" });
 
     expect(first.keys).toStrictEqual(["a:1", "a:2"]);
-    expect(first.complete).toBeFalsy();
+    expect(first.complete).toBe(false);
 
     const second = await store.list({
       limit: 2,
@@ -134,7 +134,7 @@ describe("memory kv provider", () => {
     });
 
     expect(second.keys).toStrictEqual(["a:3"]);
-    expect(second.complete).toBeTruthy();
+    expect(second.complete).toBe(true);
 
     await sleep(1100);
     const third = await store.list({ prefix: "a:" });
@@ -164,7 +164,7 @@ describe("memory kv provider", () => {
 
     const first = await store.consume({ key: "1.2.3.4", policy: "strict" });
 
-    expect(first.success).toBeTruthy();
+    expect(first.success).toBe(true);
     expect(first.remaining).toBe(2);
     expect(first.resetAt ?? 0).toBeGreaterThan(before);
 
@@ -178,7 +178,7 @@ describe("memory kv provider", () => {
     const fourth = await store.consume({ key: "1.2.3.4", policy: "strict" });
 
     // A refusal is a value, never a throw.
-    expect(fourth.success).toBeFalsy();
+    expect(fourth.success).toBe(false);
     expect(fourth.remaining).toBe(0);
   });
 });

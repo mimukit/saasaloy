@@ -69,7 +69,7 @@ describe(defineAuditActions, () => {
   });
 
   it("freezes the merged map", () => {
-    expect(Object.isFrozen(actions)).toBeTruthy();
+    expect(Object.isFrozen(actions)).toBe(true);
   });
 });
 

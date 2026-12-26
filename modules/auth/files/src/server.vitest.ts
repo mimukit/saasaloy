@@ -30,21 +30,21 @@ describe("the site roles", () => {
 
 describe(hasRole, () => {
   it("accepts an exact match", () => {
-    expect(hasRole({ user: { role: "admin" } }, ADMIN_ROLE)).toBeTruthy();
+    expect(hasRole({ user: { role: "admin" } }, ADMIN_ROLE)).toBe(true);
   });
 
   it("refuses the plugin's default role", () => {
     // Every account starts as "user". That is the whole population the gate exists
     // to hold back, so it gets its own case.
-    expect(hasRole({ user: { role: "user" } }, ADMIN_ROLE)).toBeFalsy();
+    expect(hasRole({ user: { role: "user" } }, ADMIN_ROLE)).toBe(false);
   });
 
   it("refuses a session whose role is unset or null", () => {
     // A user row written before the admin plugin shipped has no role at all, and the
     // Drizzle adapter hands back `null` for the empty column. Neither is an admin.
-    expect(hasRole({ user: {} }, ADMIN_ROLE)).toBeFalsy();
-    expect(hasRole({ user: { role: undefined } }, ADMIN_ROLE)).toBeFalsy();
-    expect(hasRole({ user: { role: null } }, ADMIN_ROLE)).toBeFalsy();
+    expect(hasRole({ user: {} }, ADMIN_ROLE)).toBe(false);
+    expect(hasRole({ user: { role: undefined } }, ADMIN_ROLE)).toBe(false);
+    expect(hasRole({ user: { role: null } }, ADMIN_ROLE)).toBe(false);
   });
 
   it("refuses a comma-joined role, which is the documented contract", () => {
@@ -53,12 +53,12 @@ describe(hasRole, () => {
     // divergence is deliberate: it fails closed, and `apps/admin`'s browser guard
     // compares with `===` too, so accepting it here alone would split the two halves
     // of the gate. This case is the contract, not an oversight.
-    expect(
-      hasRole({ user: { role: "admin,support" } }, ADMIN_ROLE)
-    ).toBeFalsy();
-    expect(
-      hasRole({ user: { role: "support,admin" } }, ADMIN_ROLE)
-    ).toBeFalsy();
+    expect(hasRole({ user: { role: "admin,support" } }, ADMIN_ROLE)).toBe(
+      false
+    );
+    expect(hasRole({ user: { role: "support,admin" } }, ADMIN_ROLE)).toBe(
+      false
+    );
   });
 
   it("compares case-sensitively and does not match a substring", () => {
@@ -74,15 +74,15 @@ describe(hasRole, () => {
       expect(
         hasRole({ user: { role } }, ADMIN_ROLE),
         `${role} must not satisfy ${ADMIN_ROLE}`
-      ).toBeFalsy();
+      ).toBe(false);
     }
   });
 
   it("accepts any one role from an array, which is the requireAdmin form", () => {
     // `requireAdmin` passes `ADMIN_ROLES`, so both site roles pass one demand.
-    expect(hasRole({ user: { role: "admin" } }, ADMIN_ROLES)).toBeTruthy();
-    expect(hasRole({ user: { role: "superadmin" } }, ADMIN_ROLES)).toBeTruthy();
-    expect(hasRole({ user: { role: "user" } }, ADMIN_ROLES)).toBeFalsy();
+    expect(hasRole({ user: { role: "admin" } }, ADMIN_ROLES)).toBe(true);
+    expect(hasRole({ user: { role: "superadmin" } }, ADMIN_ROLES)).toBe(true);
+    expect(hasRole({ user: { role: "user" } }, ADMIN_ROLES)).toBe(false);
   });
 
   it("compares each entry of an array exactly, with no fold and no substring", () => {
@@ -95,24 +95,24 @@ describe(hasRole, () => {
       expect(
         hasRole({ user: { role } }, ADMIN_ROLES),
         `${role} must not satisfy the any-of form`
-      ).toBeFalsy();
+      ).toBe(false);
     }
 
-    expect(hasRole({ user: {} }, ADMIN_ROLES)).toBeFalsy();
-    expect(hasRole({ user: { role: null } }, ADMIN_ROLES)).toBeFalsy();
+    expect(hasRole({ user: {} }, ADMIN_ROLES)).toBe(false);
+    expect(hasRole({ user: { role: null } }, ADMIN_ROLES)).toBe(false);
   });
 
   it("refuses everything when the array is empty", () => {
     // An empty list is a demand nothing satisfies, never an absent demand. Getting
     // this backwards would open the gate to anyone signed in.
-    expect(hasRole({ user: { role: "admin" } }, [])).toBeFalsy();
+    expect(hasRole({ user: { role: "admin" } }, [])).toBe(false);
   });
 
   it("matches any role string, not only admin", () => {
     // `requireRole` is the primitive and `requireAdmin` is one caller of it, so a
     // second role later costs a call site rather than a rewrite.
-    expect(hasRole({ user: { role: "support" } }, "support")).toBeTruthy();
-    expect(hasRole({ user: { role: "support" } }, "admin")).toBeFalsy();
+    expect(hasRole({ user: { role: "support" } }, "support")).toBe(true);
+    expect(hasRole({ user: { role: "support" } }, "admin")).toBe(false);
   });
 });
 

@@ -39,16 +39,16 @@ describe("order statuses", () => {
   });
 
   it("recognises a status and refuses other text", () => {
-    expect(isOrderStatus("placed")).toBeTruthy();
-    expect(isOrderStatus("paid")).toBeFalsy();
-    expect(isOrderStatus(null)).toBeFalsy();
+    expect(isOrderStatus("placed")).toBe(true);
+    expect(isOrderStatus("paid")).toBe(false);
+    expect(isOrderStatus(null)).toBe(false);
   });
 });
 
 describe(canTransition, () => {
   it("allows every transition in the table", () => {
     for (const [from, to] of ALLOWED) {
-      expect(canTransition(from, to), `${from}->${to}`).toBeTruthy();
+      expect(canTransition(from, to), `${from}->${to}`).toBe(true);
     }
   });
 
@@ -60,7 +60,7 @@ describe(canTransition, () => {
           continue;
         }
 
-        expect(canTransition(from, to), `${from}->${to}`).toBeFalsy();
+        expect(canTransition(from, to), `${from}->${to}`).toBe(false);
 
         refused += 1;
       }
@@ -70,8 +70,8 @@ describe(canTransition, () => {
   });
 
   it("refuses an unknown status on either side", () => {
-    expect(canTransition("placed", "paid")).toBeFalsy();
-    expect(canTransition("paid", "confirmed")).toBeFalsy();
+    expect(canTransition("placed", "paid")).toBe(false);
+    expect(canTransition("paid", "confirmed")).toBe(false);
   });
 });
 

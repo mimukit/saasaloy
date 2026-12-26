@@ -187,13 +187,13 @@ describe("entitlements with no subscription", () => {
     const plan = await currentPlan(store, SUBJECT);
 
     expect(plan.id).toBe("free");
-    expect(plan.isDefault).toBeTruthy();
+    expect(plan.isDefault).toBe(true);
   });
 
   it("answers the default plan's own features and limits", async () => {
     const { store } = fakeStore();
 
-    await expect(hasFeature(store, SUBJECT, "export")).resolves.toBeFalsy();
+    await expect(hasFeature(store, SUBJECT, "export")).resolves.toBe(false);
     await expect(limit(store, SUBJECT, "projects")).resolves.toBe(1);
   });
 
@@ -212,7 +212,7 @@ describe("entitlements with no subscription", () => {
   it("denies an unknown feature and allows nothing of an unknown limit", async () => {
     const { store } = fakeStore();
 
-    await expect(hasFeature(store, SUBJECT, "teleport")).resolves.toBeFalsy();
+    await expect(hasFeature(store, SUBJECT, "teleport")).resolves.toBe(false);
     await expect(limit(store, SUBJECT, "teleport")).resolves.toBe(0);
   });
 });
@@ -253,7 +253,7 @@ describe("entitlements after a console checkout", () => {
       "id",
       "pro"
     );
-    await expect(hasFeature(store, SUBJECT, "export")).resolves.toBeTruthy();
+    await expect(hasFeature(store, SUBJECT, "export")).resolves.toBe(true);
     await expect(limit(store, SUBJECT, "projects")).resolves.toBe(-1);
   });
 
@@ -262,11 +262,11 @@ describe("entitlements after a console checkout", () => {
 
     await checkout(store, "pro");
 
-    await expect(
-      withinLimit(store, SUBJECT, "projects", 9999)
-    ).resolves.toBeTruthy();
-    await expect(withinLimit(store, SUBJECT, "seats", 10)).resolves.toBeFalsy();
-    await expect(withinLimit(store, SUBJECT, "seats", 9)).resolves.toBeTruthy();
+    await expect(withinLimit(store, SUBJECT, "projects", 9999)).resolves.toBe(
+      true
+    );
+    await expect(withinLimit(store, SUBJECT, "seats", 10)).resolves.toBe(false);
+    await expect(withinLimit(store, SUBJECT, "seats", 9)).resolves.toBe(true);
   });
 
   it("falls back to the default plan once the subscription is deleted", async () => {
@@ -296,7 +296,7 @@ describe("entitlements after a console checkout", () => {
       "id",
       "free"
     );
-    await expect(hasFeature(store, SUBJECT, "export")).resolves.toBeFalsy();
+    await expect(hasFeature(store, SUBJECT, "export")).resolves.toBe(false);
   });
 
   it("falls back to the default plan for a locked subject", async () => {
@@ -314,7 +314,7 @@ describe("entitlements after a console checkout", () => {
       "id",
       "free"
     );
-    await expect(hasFeature(store, SUBJECT, "export")).resolves.toBeFalsy();
+    await expect(hasFeature(store, SUBJECT, "export")).resolves.toBe(false);
   });
 
   it("keeps the paid plan while a row is only past_due", async () => {
@@ -333,7 +333,7 @@ describe("entitlements after a console checkout", () => {
     await checkout(store, "pro");
     rows[0] = { ...(rows[0] as Subscription), plan: "enterprise" };
 
-    expect(plans.some((plan) => plan.id === "enterprise")).toBeFalsy();
+    expect(plans.some((plan) => plan.id === "enterprise")).toBe(false);
     await expect(currentPlan(store, SUBJECT)).resolves.toHaveProperty(
       "id",
       "free"

@@ -4,7 +4,9 @@
 //
 // The provider builds its client through a dynamic `await import()` and takes an
 // already-built one through `UpstashKvOptions.client`, so passing the fake below never
-// triggers the import. Everything else is real:
+// triggers the import. Everything else is real, so these assertions go
+// through the same key building, JSON encoding, size cap and TTL floor a deployed Worker
+// uses.
 
 import { describe, expect, it, vi } from "vitest";
 import { upstash } from "./upstash";
@@ -118,7 +120,7 @@ describe("upstash kv provider", () => {
 
     expect(first.keys).toStrictEqual([]);
     // Empty, and not the end. A caller that stops here misses both keys.
-    expect(first.complete).toBeFalsy();
+    expect(first.complete).toBe(false);
     expect(first.cursor).toBeTypeOf("string");
 
     const keys: string[] = [];
@@ -226,7 +228,7 @@ describe("upstash kv provider", () => {
 
     const first = await store.consume({ key: "1.2.3.4", policy: "strict" });
 
-    expect(first.success).toBeTruthy();
+    expect(first.success).toBe(true);
     expect(first.remaining).toBe(2);
     expect(first.resetAt ?? 0).toBeGreaterThan(before);
 
@@ -240,7 +242,7 @@ describe("upstash kv provider", () => {
     const fourth = await store.consume({ key: "1.2.3.4", policy: "strict" });
 
     // A refusal is a value, never a throw.
-    expect(fourth.success).toBeFalsy();
+    expect(fourth.success).toBe(false);
     expect(fourth.remaining).toBe(0);
   });
 
@@ -277,7 +279,7 @@ describe("upstash kv provider", () => {
         expect.toSatisfy((error: unknown) => {
           expect.assert(error instanceof KvError);
           expect(error.code).toBe("provider_error");
-          expect(error.retryable).toBeFalsy();
+          expect(error.retryable).toBe(false);
 
           return true;
         })

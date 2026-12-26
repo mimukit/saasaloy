@@ -463,7 +463,7 @@ describe("payment-manual cash on delivery", () => {
       codClient()
         .methods()
         .some((m) => m.id === "cod" && m.label === "Cash on delivery")
-    ).toBeTruthy();
+    ).toBe(true);
   });
 
   it("answers instructions with no account, no fields and the default note", async () => {

@@ -44,7 +44,7 @@ describe("memory provider", () => {
     const listed = await files.list({ prefix: "t/t1/" });
 
     expect(listed.objects.map((entry) => entry.key)).toStrictEqual([KEY]);
-    expect(listed.truncated).toBeFalsy();
+    expect(listed.truncated).toBe(false);
 
     await files.delete(KEY);
 
@@ -88,7 +88,7 @@ describe("memory provider", () => {
     const first = await files.list({ limit: 2, prefix: "t/t1/" });
 
     expect(first.objects).toHaveLength(2);
-    expect(first.truncated).toBeTruthy();
+    expect(first.truncated).toBe(true);
 
     const second = await files.list({
       cursor: first.cursor,
@@ -97,7 +97,7 @@ describe("memory provider", () => {
     });
 
     expect(second.objects).toHaveLength(1);
-    expect(second.truncated).toBeFalsy();
+    expect(second.truncated).toBe(false);
     expect(second.objects[0]?.key).toBe("t/t1/uploads/i3/a.txt");
   });
 
@@ -127,7 +127,7 @@ describe("memory provider", () => {
       contentType: "text/plain",
     });
 
-    expect(target.direct).toBeFalsy();
+    expect(target.direct).toBe(false);
     expect(target.method).toBe("PUT");
     expect(target.url).toMatch(/^\/storage\/objects\?token=/);
   });

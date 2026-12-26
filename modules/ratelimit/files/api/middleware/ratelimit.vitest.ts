@@ -116,7 +116,7 @@ describe("rateLimit middleware", () => {
 
     expect(statuses).toStrictEqual(Array.from({ length: 10 }, () => 200));
     expect(last.response.status).toBe(429);
-    expect(last.reached, "the route must not run once refused").toBeFalsy();
+    expect(last.reached, "the route must not run once refused").toBe(false);
 
     const retryAfter = last.response.headers.get("Retry-After");
 
@@ -149,7 +149,7 @@ describe("rateLimit middleware", () => {
 
     expect(spent.response.status).toBe(429);
     expect(other.response.status, "a second route shares no bucket").toBe(200);
-    expect(other.reached).toBeTruthy();
+    expect(other.reached).toBe(true);
   });
 
   it("counts each address separately", async () => {
@@ -239,7 +239,7 @@ describe("rateLimit middleware", () => {
       honoContext({ KV_PROVIDER: "broken" }, "/search", "198.51.100.40")
     );
 
-    expect(reached).toBeTruthy();
+    expect(reached).toBe(true);
     expect(response.status).toBe(200);
   });
 
@@ -251,7 +251,7 @@ describe("rateLimit middleware", () => {
       honoContext({ KV_PROVIDER: "broken" }, "/search", "198.51.100.41")
     );
 
-    expect(reached).toBeFalsy();
+    expect(reached).toBe(false);
     expect(response.status).toBe(429);
     expect(response.headers.get("Retry-After")).toBe("10");
   });

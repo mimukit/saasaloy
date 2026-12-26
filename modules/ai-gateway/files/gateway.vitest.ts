@@ -261,7 +261,7 @@ describe("ai-gateway normalizeError on recorded bodies", () => {
       expect(
         isApiCallError(error),
         "the real model throws an error carrying the APICallError markers"
-      ).toBeTruthy();
+      ).toBe(true);
 
       const mapped = normalizeError(error);
 
@@ -290,7 +290,7 @@ describe("ai-gateway normalizeError on recorded bodies", () => {
     const mapped = normalizeError(retry);
 
     expect(mapped.code).toBe("rate_limited");
-    expect(mapped.retryable).toBeTruthy();
+    expect(mapped.retryable).toBe(true);
     expect(mapped.cause).toBe(retry);
   });
 
@@ -320,7 +320,7 @@ describe("ai-gateway normalizeError on recorded bodies", () => {
       const mapped = normalizeError(body);
 
       expect(mapped.code).toBe("rate_limited");
-      expect(mapped.retryable).toBeTruthy();
+      expect(mapped.retryable).toBe(true);
       expect(mapped.providerCode).toBe("rate_limit_exceeded");
     }
   });
@@ -341,7 +341,7 @@ describe("ai-gateway normalizeError on recorded bodies", () => {
         (error: unknown) => error
       );
 
-    expect(isApiCallError(refused)).toBeTruthy();
+    expect(isApiCallError(refused)).toBe(true);
     expect(
       (refused as Record<string, unknown>).statusCode,
       "a refused connection has no status"
@@ -350,13 +350,13 @@ describe("ai-gateway normalizeError on recorded bodies", () => {
     const mapped = normalizeError(refused);
 
     expect(mapped.code).toBe("unavailable");
-    expect(mapped.retryable).toBeTruthy();
+    expect(mapped.retryable).toBe(true);
   });
 
   it("gives unknown for a plain error", () => {
     const mapped = normalizeError(new TypeError("boom"));
 
     expect(mapped.code).toBe("unknown");
-    expect(mapped.retryable).toBeFalsy();
+    expect(mapped.retryable).toBe(false);
   });
 });

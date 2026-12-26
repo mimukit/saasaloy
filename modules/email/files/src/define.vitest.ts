@@ -178,7 +178,7 @@ describe("defineEmail: idempotency key", () => {
     const { client, sent } = setup();
     await client.send(MESSAGE);
 
-    expect("idempotencyKey" in (sent[0] ?? {})).toBeFalsy();
+    expect("idempotencyKey" in (sent[0] ?? {})).toBe(false);
   });
 
   for (const key of ["", "  \t"]) {

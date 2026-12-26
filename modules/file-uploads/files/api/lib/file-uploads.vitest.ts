@@ -68,17 +68,17 @@ describe(resolveScope, () => {
 
 describe(hasPublicUrl, () => {
   it("is false when STORAGE_PUBLIC_URL is unset", () => {
-    expect(hasPublicUrl({})).toBeFalsy();
+    expect(hasPublicUrl({})).toBe(false);
   });
 
   it("is false when it is empty", () => {
-    expect(hasPublicUrl({ STORAGE_PUBLIC_URL: "" })).toBeFalsy();
+    expect(hasPublicUrl({ STORAGE_PUBLIC_URL: "" })).toBe(false);
   });
 
   it("is true when it holds an origin", () => {
     expect(
       hasPublicUrl({ STORAGE_PUBLIC_URL: "https://files.example.com" })
-    ).toBeTruthy();
+    ).toBe(true);
   });
 });
 
@@ -104,19 +104,19 @@ describe(publicUrl, () => {
 
 describe(imageTransformsEnabled, () => {
   it("is off by default", () => {
-    expect(imageTransformsEnabled({})).toBeFalsy();
+    expect(imageTransformsEnabled({})).toBe(false);
   });
 
   it("reads the string a Worker env actually carries", () => {
-    expect(
-      imageTransformsEnabled({ STORAGE_IMAGE_TRANSFORMS: "true" })
-    ).toBeTruthy();
+    expect(imageTransformsEnabled({ STORAGE_IMAGE_TRANSFORMS: "true" })).toBe(
+      true
+    );
   });
 
   it("refuses anything else", () => {
-    expect(
-      imageTransformsEnabled({ STORAGE_IMAGE_TRANSFORMS: "yes" })
-    ).toBeFalsy();
+    expect(imageTransformsEnabled({ STORAGE_IMAGE_TRANSFORMS: "yes" })).toBe(
+      false
+    );
   });
 });
 

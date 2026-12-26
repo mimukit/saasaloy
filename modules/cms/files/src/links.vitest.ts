@@ -12,7 +12,7 @@ describe(isSafeHref, () => {
       "mailto:team@example.com",
       "tel:+8801700000000",
     ]) {
-      expect(isSafeHref(href), href).toBeTruthy();
+      expect(isSafeHref(href), href).toBe(true);
     }
   });
 
@@ -25,7 +25,7 @@ describe(isSafeHref, () => {
       "../b",
       "about",
     ]) {
-      expect(isSafeHref(href), href).toBeTruthy();
+      expect(isSafeHref(href), href).toBe(true);
     }
   });
 
@@ -41,7 +41,7 @@ describe(isSafeHref, () => {
       "vbscript:msgbox(1)",
       "file:///etc/passwd",
     ]) {
-      expect(isSafeHref(href), JSON.stringify(href)).toBeFalsy();
+      expect(isSafeHref(href), JSON.stringify(href)).toBe(false);
     }
   });
 
@@ -56,7 +56,7 @@ describe(isSafeHref, () => {
       undefined,
       null,
     ]) {
-      expect(isSafeHref(href), JSON.stringify(href)).toBeFalsy();
+      expect(isSafeHref(href), JSON.stringify(href)).toBe(false);
     }
   });
 });

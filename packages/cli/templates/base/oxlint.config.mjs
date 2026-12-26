@@ -73,6 +73,9 @@ export const testRules = {
   ],
   // Vitest's second argument to `expect` is the message that names a failing loop case.
   "vitest/valid-expect": ["error", { maxArgs: 2 }],
+  // `toBe(false)` fails on `undefined`, and `toBeFalsy()` does not.
+  "vitest/prefer-to-be-falsy": "off",
+  "vitest/prefer-to-be-truthy": "off",
   // A test that proves a `javascript:` link is refused has to write one.
   "no-script-url": "off",
   // Assertions read a field off an awaited call, and a delay needs a bare promise.

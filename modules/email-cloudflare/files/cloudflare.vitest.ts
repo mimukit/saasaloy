@@ -69,7 +69,7 @@ describe("cloudflare: error mapping", () => {
     const error = await sendError(failingEnv(runtimeError("E_SOMETHING_NEW")));
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.providerCode).toBe("E_SOMETHING_NEW");
   });
 
@@ -77,7 +77,7 @@ describe("cloudflare: error mapping", () => {
     const error = await sendError(failingEnv(new Error("socket hang up")));
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.providerCode).toBeUndefined();
     expect(error.message).toBe("socket hang up");
   });

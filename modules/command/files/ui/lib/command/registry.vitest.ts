@@ -227,7 +227,7 @@ describe(paletteGroups, () => {
       group.items.map((entry) => entry.command.id)
     );
 
-    expect(ids.includes("shell.table-next-row")).toBeFalsy();
+    expect(ids).not.toContain("shell.table-next-row");
 
     const sections = shortcutSections(resolved);
 

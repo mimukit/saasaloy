@@ -118,7 +118,7 @@ describe("ses: request", () => {
 
     const payload = (await requests[0]?.json()) as Record<string, unknown>;
 
-    expect("ReplyToAddresses" in payload).toBeFalsy();
+    expect("ReplyToAddresses" in payload).toBe(false);
   });
 
   it("throws when a 2xx carries no MessageId", async () => {
@@ -126,7 +126,7 @@ describe("ses: request", () => {
     const error = await sendError();
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
   });
 });
 
@@ -305,7 +305,7 @@ describe("ses: error mapping", () => {
     const error = await sendError();
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.providerCode).toBe("SomethingNewException");
   });
 
@@ -313,7 +313,7 @@ describe("ses: error mapping", () => {
     respondWith(503, { message: "unavailable" });
     const error = await sendError();
 
-    expect(error.retryable).toBeTruthy();
+    expect(error.retryable).toBe(true);
     expect(requests).toHaveLength(1);
   });
 
@@ -325,7 +325,7 @@ describe("ses: error mapping", () => {
     const error = await sendError();
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeTruthy();
+    expect(error.retryable).toBe(true);
     expect(error.providerCode).toBe("502");
     expect(error.message).toMatch(/HTTP 502/);
   });
@@ -338,7 +338,7 @@ describe("ses: request failures", () => {
     const error = await sendError();
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeTruthy();
+    expect(error.retryable).toBe(true);
     expect(error.cause).toBe(cause);
     expect(error.message).toMatch(/request failed/);
   });
@@ -347,7 +347,7 @@ describe("ses: request failures", () => {
     next = () => Promise.reject(new DOMException("timed out", "TimeoutError"));
     const error = await sendError();
 
-    expect(error.retryable).toBeTruthy();
+    expect(error.retryable).toBe(true);
     expect(error.message).toMatch(/timed out/);
   });
 });
@@ -377,7 +377,7 @@ async function expectRedirectRefused(status: number): Promise<void> {
   const error = await sendError();
 
   expect(error.code).toBe("provider_error");
-  expect(error.retryable).toBeFalsy();
+  expect(error.retryable).toBe(false);
   expect(error.providerCode).toBe(String(status));
   expect(error.message).toBe(`ses: refused redirect (HTTP ${status})`);
   expect(requests).toHaveLength(1);

@@ -169,7 +169,7 @@ describe("get, set and delete", () => {
     const page = await kv.list({ prefix: "p:" });
 
     expect(page.keys.toSorted()).toStrictEqual(["p:1", "p:2"]);
-    expect(page.complete).toBeTruthy();
+    expect(page.complete).toBe(true);
   });
 
   it("validates the key before the provider is reached", async () => {
@@ -327,7 +327,7 @@ describe("the policy table", () => {
     const { kv } = client();
     const first = await kv.consume({ key: "ip", policy: "strict" });
 
-    expect(first.success).toBeTruthy();
+    expect(first.success).toBe(true);
     expect(first.remaining).toBe(2);
   });
 
@@ -338,7 +338,7 @@ describe("the policy table", () => {
     }
     const fourth = await kv.consume({ key: "ip", policy: "strict" });
 
-    expect(fourth.success).toBeFalsy();
+    expect(fourth.success).toBe(false);
     expect(fourth.remaining).toBe(0);
   });
 

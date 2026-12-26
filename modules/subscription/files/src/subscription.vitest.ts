@@ -264,8 +264,8 @@ describe(applyEvent, () => {
       NOW
     );
 
-    expect(result.applied).toBeTruthy();
-    expect(result.duplicate).toBeFalsy();
+    expect(result.applied).toBe(true);
+    expect(result.duplicate).toBe(false);
     expect(result.subscription?.plan).toBe("pro");
     expect(rows).toHaveLength(1);
     expect(calls.upsert).toBe(1);
@@ -303,7 +303,7 @@ describe(applyEvent, () => {
       NOW
     );
 
-    expect(result.applied).toBeTruthy();
+    expect(result.applied).toBe(true);
     expect(result.subscription?.status).toBe("trialing");
     // The reminder is the event's whole point, so `reminderSentAt` is stamped here and the
     // status is left exactly as the vendor sent it. See "applyEvent side effects" below.
@@ -395,7 +395,7 @@ describe(applyEvent, () => {
       NOW
     );
 
-    expect(other.applied).toBeTruthy();
+    expect(other.applied).toBe(true);
     expect(calls.upsert).toBe(2);
   });
 
@@ -408,7 +408,7 @@ describe(applyEvent, () => {
       NOW
     );
 
-    expect(result.applied).toBeTruthy();
+    expect(result.applied).toBe(true);
     expect(result.subscription).toBeUndefined();
     expect(calls.upsert).toBe(0);
     expect(calls.processed).toBe(1);
@@ -450,7 +450,7 @@ describe("applyEvent side effects", () => {
       NOW
     );
 
-    expect(result.applied).toBeTruthy();
+    expect(result.applied).toBe(true);
     expect(result.subscription?.lockedAt).toBeNull();
     expect(rows[0]?.lockedAt).toBeNull();
     // The row was read, not rewritten: no provider state came with the event.
@@ -543,7 +543,7 @@ describe("applyEvent side effects", () => {
 
     const result = await applyEvent(store, makeEvent("trial.ending"), NOW);
 
-    expect(result.applied).toBeTruthy();
+    expect(result.applied).toBe(true);
     expect(result.notified).toBeUndefined();
     expect(mail).toHaveLength(0);
     // No email went, so nothing claims one did. A later delivery may still find an address.

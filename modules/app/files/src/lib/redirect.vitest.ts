@@ -10,8 +10,8 @@ import {
 
 describe("the auth paths", () => {
   it("holds the sign-in and sign-up screens", () => {
-    expect(AUTH_PATHS.has("/sign-in")).toBeTruthy();
-    expect(AUTH_PATHS.has("/sign-up")).toBeTruthy();
+    expect(AUTH_PATHS.has("/sign-in")).toBe(true);
+    expect(AUTH_PATHS.has("/sign-up")).toBe(true);
   });
 });
 

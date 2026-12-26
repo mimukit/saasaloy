@@ -127,6 +127,6 @@ describe(schemaDrift, () => {
     rmSync(join(dir, "migrations"), { recursive: true });
 
     expect(schemaDrift(dir)).toStrictEqual({ kind: "none" });
-    expect(existsSync(join(dir, "migrations"))).toBeFalsy();
+    expect(existsSync(join(dir, "migrations"))).toBe(false);
   });
 });

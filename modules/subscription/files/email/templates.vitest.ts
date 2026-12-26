@@ -37,7 +37,7 @@ describe(trialEnding, () => {
       planName: "Pro",
     });
 
-    expect(message.html.includes("<script>")).toBeFalsy();
+    expect(message.html).not.toContain("<script>");
   });
 });
 

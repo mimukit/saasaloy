@@ -39,17 +39,17 @@ describe(toE164, () => {
 
 describe(isAllowedPhone, () => {
   it("allows every E.164 number when the list is empty", () => {
-    expect(isAllowedPhone("+447700900123", [])).toBeTruthy();
+    expect(isAllowedPhone("+447700900123", [])).toBe(true);
   });
 
   it("refuses a number that is not E.164", () => {
-    expect(isAllowedPhone("12025550101", [])).toBeFalsy();
-    expect(isAllowedPhone("+02025550101", [])).toBeFalsy();
-    expect(isAllowedPhone("+1202555010112345", [])).toBeFalsy();
+    expect(isAllowedPhone("12025550101", [])).toBe(false);
+    expect(isAllowedPhone("+02025550101", [])).toBe(false);
+    expect(isAllowedPhone("+1202555010112345", [])).toBe(false);
   });
 
   it("allows only the listed prefixes when the list is set", () => {
-    expect(isAllowedPhone("+8801712345678", ["+880"])).toBeTruthy();
-    expect(isAllowedPhone("+447700900123", ["+880", "+1"])).toBeFalsy();
+    expect(isAllowedPhone("+8801712345678", ["+880"])).toBe(true);
+    expect(isAllowedPhone("+447700900123", ["+880", "+1"])).toBe(false);
   });
 });

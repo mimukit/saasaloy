@@ -134,8 +134,8 @@ describe("whiteinfobd: success", () => {
     expect.assert(call);
 
     expect(call.url).toBe("https://sms.whiteinfobd.com/api/v1/messages");
-    expect(call.url.includes("secret-key")).toBeFalsy();
-    expect(call.url.includes("?")).toBeFalsy();
+    expect(call.url).not.toContain("secret-key");
+    expect(call.url).not.toContain("?");
     expect(call.init.method).toBe("POST");
     expect(call.headers.get("authorization")).toBe("Bearer secret-key");
     expect(call.headers.get("content-type")).toBe("application/json");
@@ -148,7 +148,7 @@ describe("whiteinfobd: success", () => {
       numbers: "8801712345678",
       body: "Your code is 123456",
     });
-    expect(JSON.stringify(call.body).includes("secret-key")).toBeFalsy();
+    expect(JSON.stringify(call.body)).not.toContain("secret-key");
   });
 
   it("honors WHITEINFOBD_API_URL, trailing slash and all", async () => {
@@ -186,7 +186,7 @@ describe("whiteinfobd: refused before any request", () => {
     );
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(calls).toHaveLength(0);
   });
 
@@ -204,7 +204,7 @@ describe("whiteinfobd: refused before any request", () => {
     const error = await sendError(ENV, message({ from: undefined }));
 
     expect(error.code).toBe("invalid_message");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(calls).toHaveLength(0);
   });
 
@@ -215,7 +215,7 @@ describe("whiteinfobd: refused before any request", () => {
     );
 
     expect(error.code).toBe("invalid_number");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.message).toMatch(/\+14155550123/);
     expect(calls).toHaveLength(0);
   });
@@ -248,7 +248,7 @@ describe("whiteinfobd: rejections", () => {
       const error = await sendError(ENV, message());
 
       expect(error.code).toBe(expected);
-      expect(error.retryable).toBeFalsy();
+      expect(error.retryable).toBe(false);
       expect(error.providerCode).toBe(String(code));
       expect(error.message).toMatch(new RegExp(text));
     });
@@ -274,7 +274,7 @@ describe("whiteinfobd: rejections", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.providerCode).toBeUndefined();
     expect(error.message).toMatch(/no code/);
   });
@@ -284,7 +284,7 @@ describe("whiteinfobd: rejections", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
   });
 
   it("throws provider_error when code is 1000 but message_id is missing", async () => {
@@ -292,7 +292,7 @@ describe("whiteinfobd: rejections", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.message).toMatch(/message_id/);
   });
 
@@ -322,7 +322,7 @@ describe("whiteinfobd: transport failures", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.message).toMatch(/unreadable response \(HTTP 502\)/);
     expect(error.message).toMatch(/<html>Bad Gateway<\/html>/);
   });
@@ -336,8 +336,8 @@ describe("whiteinfobd: transport failures", () => {
     const extract = error.message.split("(HTTP 500): ")[1] ?? "";
 
     expect(extract).toHaveLength(200);
-    expect(extract.startsWith("<html> <body>xxx")).toBeTruthy();
-    expect(error.retryable).toBeFalsy();
+    expect(extract.startsWith("<html> <body>xxx")).toBe(true);
+    expect(error.retryable).toBe(false);
   });
 
   it("says the body was empty", async () => {
@@ -347,7 +347,7 @@ describe("whiteinfobd: transport failures", () => {
     const error = await sendError(ENV, message());
 
     expect(error.message).toMatch(/\(HTTP 503\): \(empty body\)/);
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
   });
 
   it("refuses a redirect instead of following it", async () => {
@@ -362,7 +362,7 @@ describe("whiteinfobd: transport failures", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.message).toMatch(/redirect \(HTTP 302\)/);
   });
 
@@ -373,7 +373,7 @@ describe("whiteinfobd: transport failures", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.cause).toBe(failure);
   });
 
@@ -384,7 +384,7 @@ describe("whiteinfobd: transport failures", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.message).toMatch(/timed out/);
     expect(error.cause).toBe(abort);
   });

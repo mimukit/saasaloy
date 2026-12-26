@@ -17,7 +17,7 @@ describe("the cmsEntryInput schema", () => {
     expect(
       cmsEntryInput.safeParse({ title: "Hello", slug: "hello", data: DOC })
         .success
-    ).toBeTruthy();
+    ).toBe(true);
   });
 
   it("refuses a blank title, a bad slug and a non-object data", () => {
@@ -27,10 +27,9 @@ describe("the cmsEntryInput schema", () => {
       { title: "Hello", slug: "hello", data: [] },
       { title: "Hello", slug: "hello", data: "x" },
     ]) {
-      expect(
-        cmsEntryInput.safeParse(body).success,
-        JSON.stringify(body)
-      ).toBeFalsy();
+      expect(cmsEntryInput.safeParse(body).success, JSON.stringify(body)).toBe(
+        false
+      );
     }
   });
 });
@@ -51,20 +50,18 @@ describe("the cmsDraftInput schema", () => {
   it("needs the version the edit started from", () => {
     const body = { title: "Hello", slug: "hello", data: DOC };
 
-    expect(cmsDraftInput.safeParse(body).success).toBeFalsy();
-    expect(
-      cmsDraftInput.safeParse({ ...body, version: 3 }).success
-    ).toBeTruthy();
-    expect(
-      cmsDraftInput.safeParse({ ...body, version: 0 }).success
-    ).toBeFalsy();
+    expect(cmsDraftInput.safeParse(body).success).toBe(false);
+    expect(cmsDraftInput.safeParse({ ...body, version: 3 }).success).toBe(true);
+    expect(cmsDraftInput.safeParse({ ...body, version: 0 }).success).toBe(
+      false
+    );
   });
 });
 
 describe("the cmsVersionInput schema", () => {
   it("accepts a positive whole version", () => {
-    expect(cmsVersionInput.safeParse({ version: 1 }).success).toBeTruthy();
-    expect(cmsVersionInput.safeParse({ version: 1.5 }).success).toBeFalsy();
+    expect(cmsVersionInput.safeParse({ version: 1 }).success).toBe(true);
+    expect(cmsVersionInput.safeParse({ version: 1.5 }).success).toBe(false);
   });
 });
 
@@ -83,8 +80,8 @@ describe("the cmsListQuery schema", () => {
         status: "archived",
       }
     );
-    expect(cmsListQuery.safeParse({ status: "deleted" }).success).toBeFalsy();
-    expect(cmsListQuery.safeParse({ page: "0" }).success).toBeFalsy();
+    expect(cmsListQuery.safeParse({ status: "deleted" }).success).toBe(false);
+    expect(cmsListQuery.safeParse({ page: "0" }).success).toBe(false);
   });
 });
 
@@ -96,11 +93,11 @@ describe("the cmsPublicListQuery schema", () => {
 
 describe("the cmsCollectionParam schema", () => {
   it("accepts a lower-case kebab name", () => {
-    expect(
-      cmsCollectionParam.safeParse({ collection: "blog" }).success
-    ).toBeTruthy();
-    expect(
-      cmsCollectionParam.safeParse({ collection: "Blog" }).success
-    ).toBeFalsy();
+    expect(cmsCollectionParam.safeParse({ collection: "blog" }).success).toBe(
+      true
+    );
+    expect(cmsCollectionParam.safeParse({ collection: "Blog" }).success).toBe(
+      false
+    );
   });
 });

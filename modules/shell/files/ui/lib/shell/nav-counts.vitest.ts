@@ -147,12 +147,12 @@ describe(chipText, () => {
 
   it("asks the locale's plural rules, not `count === 1`", () => {
     // French puts 0 and 1 in "one"; a chip never shows 0, but 1.5 shows the rule is read.
-    expect(
-      chipText(1.5, orders, "fr").endsWith("order awaiting a call")
-    ).toBeTruthy();
-    expect(
-      chipText(1.5, orders, "en").endsWith("orders awaiting a call")
-    ).toBeTruthy();
+    expect(chipText(1.5, orders, "fr").endsWith("order awaiting a call")).toBe(
+      true
+    );
+    expect(chipText(1.5, orders, "en").endsWith("orders awaiting a call")).toBe(
+      true
+    );
   });
 });
 

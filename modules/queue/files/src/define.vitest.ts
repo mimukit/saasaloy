@@ -410,7 +410,7 @@ describe("enqueueBatch", () => {
     );
 
     expect(invalid.code).toBe("invalid_job");
-    expect(invalid.retryable).toBeFalsy();
+    expect(invalid.retryable).toBe(false);
     expect(invalid.message).toMatch(/Batch item 2: .*message must be a string/);
     expect(invalid.unsent).toStrictEqual([0, 1, 2]);
 
@@ -452,7 +452,7 @@ describe("enqueueBatch", () => {
     expect(accepted).toStrictEqual([0, 1]);
     expect(error.unsent).toStrictEqual([2, 3]);
     expect(error.code).toBe("rate_limited");
-    expect(error.retryable).toBeTruthy();
+    expect(error.retryable).toBe(true);
     expect(error.providerCode).toBe("E_TOO_FAST");
     expect(error.message).toMatch(/2 of 4 batch items were confirmed/);
   });

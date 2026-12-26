@@ -85,7 +85,7 @@ describe(emptyValues, () => {
     const values = emptyValues(blog);
     const payload = toPayload(blog, { ...values, slug: "hi", title: "Hi" });
 
-    expect(blog.dataSchema.safeParse(payload.data).success).toBeTruthy();
+    expect(blog.dataSchema.safeParse(payload.data).success).toBe(true);
   });
 });
 
@@ -110,7 +110,7 @@ describe(valuesFromEntry, () => {
       title: "A",
     });
 
-    expect("gone" in values.data).toBeFalsy();
+    expect("gone" in values.data).toBe(false);
   });
 });
 
@@ -125,7 +125,7 @@ describe(toPayload, () => {
     });
 
     expect(payload.title).toBe("Hi");
-    expect("excerpt" in payload.data).toBeFalsy();
+    expect("excerpt" in payload.data).toBe(false);
   });
 
   it("leaves out empty SEO strings but keeps the ones set", () => {
@@ -163,7 +163,7 @@ describe(isDirty, () => {
       title: "A ",
     };
 
-    expect(isDirty(blog, values, same)).toBeFalsy();
+    expect(isDirty(blog, values, same)).toBe(false);
   });
 
   it("sees a changed field", () => {
@@ -174,7 +174,7 @@ describe(isDirty, () => {
         ...values,
         data: { ...values.data, excerpt: "New" },
       })
-    ).toBeTruthy();
+    ).toBe(true);
   });
 });
 

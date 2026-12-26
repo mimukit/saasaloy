@@ -47,7 +47,7 @@ describe(orderPaymentListener, () => {
     });
     await orderPaymentListener()({}, change("subscription"));
 
-    expect(called).toBeFalsy();
+    expect(called).toBe(false);
   });
 
   it("throws for an order payment while no handler is registered", async () => {

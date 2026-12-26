@@ -65,7 +65,7 @@ describe(siteRoleMap, () => {
       owner: "admin statements",
     });
     // The plugin's built-in key does not linger: a stale "admin" row gets nothing.
-    expect(Object.hasOwn(roles, "admin")).toBeFalsy();
+    expect(Object.hasOwn(roles, "admin")).toBe(false);
   });
 });
 
@@ -218,25 +218,25 @@ describe(grantedRoles, () => {
 
 describe(takesSuperadmin, () => {
   it("is true for removing or banning an account", () => {
-    expect(takesSuperadmin("/admin/remove-user", {})).toBeTruthy();
-    expect(takesSuperadmin("/admin/ban-user", {})).toBeTruthy();
+    expect(takesSuperadmin("/admin/remove-user", {})).toBe(true);
+    expect(takesSuperadmin("/admin/ban-user", {})).toBe(true);
   });
 
   it("is true for a role write that leaves superadmin out", () => {
-    expect(takesSuperadmin("/admin/set-role", { role: "admin" })).toBeTruthy();
+    expect(takesSuperadmin("/admin/set-role", { role: "admin" })).toBe(true);
     expect(
       takesSuperadmin("/admin/update-user", { data: { role: "user" } })
-    ).toBeTruthy();
+    ).toBe(true);
   });
 
   it("is false for a role write that keeps superadmin, or writes no role", () => {
-    expect(
-      takesSuperadmin("/admin/set-role", { role: "superadmin" })
-    ).toBeFalsy();
+    expect(takesSuperadmin("/admin/set-role", { role: "superadmin" })).toBe(
+      false
+    );
     expect(
       takesSuperadmin("/admin/update-user", { data: { name: "Ada" } })
-    ).toBeFalsy();
-    expect(takesSuperadmin("/admin/unban-user", {})).toBeFalsy();
+    ).toBe(false);
+    expect(takesSuperadmin("/admin/unban-user", {})).toBe(false);
   });
 });
 

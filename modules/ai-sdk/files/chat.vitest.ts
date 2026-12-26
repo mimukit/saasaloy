@@ -190,11 +190,10 @@ describe(streamChat, () => {
       chunksOf(await events(response)).map((chunk) => chunk.type)
     );
 
-    expect(
-      types.has("reasoning-delta"),
-      "the stream sent no reasoning"
-    ).toBeTruthy();
-    expect(types.has("source-url"), "the stream sent no source").toBeTruthy();
+    expect(types.has("reasoning-delta"), "the stream sent no reasoning").toBe(
+      true
+    );
+    expect(types.has("source-url"), "the stream sent no source").toBe(true);
   });
 
   it("logs one usage line per turn with every usage field", async () => {
@@ -212,7 +211,7 @@ describe(streamChat, () => {
 
     const fields = usage[0]?.fields ?? {};
     for (const name of USAGE_FIELDS) {
-      expect(name in fields, `the usage line has no ${name}`).toBeTruthy();
+      expect(name in fields, `the usage line has no ${name}`).toBe(true);
     }
 
     expect(fields.steps).toBe(1);
@@ -242,14 +241,14 @@ describe(streamChat, () => {
     const body = JSON.parse(error.errorText) as ChatErrorBody;
 
     expect(body.code).toBe("rate_limited");
-    expect(body.retryable).toBeTruthy();
+    expect(body.retryable).toBe(true);
 
     const errors = lines.filter((line) => line.level === "error");
 
     expect(errors).toHaveLength(1);
     expect(errors[0]?.fields.code).toBe("rate_limited");
-    expect(errors[0]?.fields.retryable).toBeTruthy();
-    expect(printedStack(), "a stack reached console.error").toBeFalsy();
+    expect(errors[0]?.fields.retryable).toBe(true);
+    expect(printedStack(), "a stack reached console.error").toBe(false);
   });
 
   it("runs an approved tool on the next request", async () => {
@@ -314,7 +313,7 @@ async function approvalRoundTrip(approved: boolean) {
   expect(
     first.some((chunk) => chunk.type === "tool-approval-request"),
     "the first request sent no approval request"
-  ).toBeTruthy();
+  ).toBe(true);
   expect(runs).toHaveLength(0);
 
   const asked = await assistantOf(first);
@@ -364,7 +363,7 @@ describe(generate, () => {
     expect(usage).toHaveLength(1);
 
     for (const name of USAGE_FIELDS) {
-      expect(name in (usage[0]?.fields ?? {}), `no ${name}`).toBeTruthy();
+      expect(name in (usage[0]?.fields ?? {}), `no ${name}`).toBe(true);
     }
   });
 
@@ -383,14 +382,14 @@ describe(generate, () => {
 
     expect.assert(failure instanceof AiError);
     expect(failure.code).toBe("rate_limited");
-    expect(failure.retryable).toBeTruthy();
+    expect(failure.retryable).toBe(true);
     expect(calls.doGenerate).toBe(3);
 
     const errors = lines.filter((line) => line.level === "error");
 
     expect(errors).toHaveLength(1);
     expect(errors[0]?.fields.code).toBe("rate_limited");
-    expect(printedStack(), "a stack reached console.error").toBeFalsy();
+    expect(printedStack(), "a stack reached console.error").toBe(false);
   });
 
   it("throws a missing model id as AiError not_configured and logs it", async () => {
@@ -429,6 +428,6 @@ describe("the ai-mock failure", () => {
         (error: unknown) => error
       );
 
-    expect(APICallError.isInstance(failure)).toBeTruthy();
+    expect(APICallError.isInstance(failure)).toBe(true);
   });
 });

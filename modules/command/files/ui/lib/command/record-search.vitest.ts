@@ -166,7 +166,7 @@ describe(searchRecords, () => {
       "users",
       "orders",
     ]);
-    expect(outcome.noMatch).toBeFalsy();
+    expect(outcome.noMatch).toBe(false);
   });
 
   it("drops only the group of a source that answers 500, a network error or bad JSON", async () => {
@@ -189,7 +189,7 @@ describe(searchRecords, () => {
       expect(outcome.groups).toStrictEqual([
         { source: USERS, results: [NADIA] },
       ]);
-      expect(outcome.noMatch).toBeFalsy();
+      expect(outcome.noMatch).toBe(false);
     }
   });
 
@@ -214,7 +214,7 @@ describe(searchRecords, () => {
     );
 
     expect(none).toStrictEqual({ query: "zz", groups: [], noMatch: true });
-    expect(partial.noMatch).toBeFalsy();
+    expect(partial.noMatch).toBe(false);
   });
 });
 
@@ -287,7 +287,7 @@ describe(scheduleRecordSearch, () => {
           resolve(json({ results: [NADIA] }));
         };
 
-        expect(signal.aborted).toBeFalsy();
+        expect(signal.aborted).toBe(false);
       });
     const outcomes: RecordSearchOutcome[] = [];
     const cancel = scheduleRecordSearch({

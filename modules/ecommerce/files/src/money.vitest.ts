@@ -28,13 +28,13 @@ function code(fn: () => unknown): string | undefined {
 
 describe("currency codes", () => {
   it("accepts three upper-case letters", () => {
-    expect(isCurrencyCode("BDT")).toBeTruthy();
-    expect(isCurrencyCode("USD")).toBeTruthy();
+    expect(isCurrencyCode("BDT")).toBe(true);
+    expect(isCurrencyCode("USD")).toBe(true);
   });
 
   it("refuses lower case, the wrong length and other text", () => {
     for (const value of ["bdt", "BD", "BDTT", "", "৳", 12]) {
-      expect(isCurrencyCode(value), String(value)).toBeFalsy();
+      expect(isCurrencyCode(value), String(value)).toBe(false);
     }
 
     expect(code(() => assertCurrency("taka"))).toBe("invalid_currency");

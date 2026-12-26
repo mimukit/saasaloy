@@ -134,9 +134,9 @@ describe("createUploadUrl", () => {
       contentType: "text/plain",
     });
 
-    expect(target.direct).toBeFalsy();
+    expect(target.direct).toBe(false);
     expect(target.method).toBe("PUT");
-    expect(target.url.startsWith("/storage/objects?token=")).toBeTruthy();
+    expect(target.url.startsWith("/storage/objects?token=")).toBe(true);
 
     const token = new URL(target.url, "https://x.test").searchParams.get(
       "token"
@@ -161,7 +161,7 @@ describe("createUploadUrl", () => {
 
     expect(
       target.url.startsWith("https://api.x.test/storage/objects?token=")
-    ).toBeTruthy();
+    ).toBe(true);
   });
 
   it("returns the signed target when the provider can sign", async () => {
@@ -171,7 +171,7 @@ describe("createUploadUrl", () => {
     });
     const target = await client.createUploadUrl(KEY);
 
-    expect(target.direct).toBeTruthy();
+    expect(target.direct).toBe(true);
     expect(target.url).toContain("X-Amz-Signature");
   });
 
@@ -202,7 +202,7 @@ describe("createDownloadUrl", () => {
     const client = defineStorage({ providers: [fake()] }).create(env);
     const target = await client.createDownloadUrl(KEY);
 
-    expect(target.direct).toBeFalsy();
+    expect(target.direct).toBe(false);
 
     const token = new URL(target.url, "https://x.test").searchParams.get(
       "token"

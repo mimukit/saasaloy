@@ -61,7 +61,7 @@ describe(buildGrantPlan, () => {
 
     expect(statements[0] ?? "").toMatch(/CREATE ROLE "acme_shop_ro" LOGIN;/);
     expect(statements[0] ?? "").toMatch(/rolname = 'acme_shop_ro'/);
-    expect(statements.every((sql) => !/PASSWORD/i.test(sql))).toBeTruthy();
+    expect(statements.every((sql) => !/PASSWORD/i.test(sql))).toBe(true);
     expect(statements).toContain(
       'ALTER ROLE "acme_shop_ro" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 2'
     );
@@ -85,14 +85,14 @@ describe(buildGrantPlan, () => {
   it("sets log_statement only for a superuser", () => {
     const plain = plan();
 
-    expect(plain.auditLog).toBeFalsy();
+    expect(plain.auditLog).toBe(false);
     expect(
       plain.statements.every((sql) => !sql.includes("log_statement"))
-    ).toBeTruthy();
+    ).toBe(true);
 
     const superuser = plan({ superuser: true });
 
-    expect(superuser.auditLog).toBeTruthy();
+    expect(superuser.auditLog).toBe(true);
     expect(superuser.statements).toContain(
       "ALTER ROLE \"acme_shop_ro\" SET log_statement = 'all'"
     );
@@ -120,10 +120,10 @@ describe(buildGrantPlan, () => {
 
     expect(
       statements.every((sql) => !/GRANT SELECT ON|GRANT ALL/.test(sql))
-    ).toBeTruthy();
-    expect(
-      statements.every((sql) => !sql.includes("DEFAULT PRIVILEGES"))
-    ).toBeTruthy();
+    ).toBe(true);
+    expect(statements.every((sql) => !sql.includes("DEFAULT PRIVILEGES"))).toBe(
+      true
+    );
   });
 
   it("gives an unclassified live column nothing", () => {
@@ -145,9 +145,9 @@ describe(buildGrantPlan, () => {
     expect(statements).toContain(
       'REVOKE ALL ON TABLE public."new_things" FROM "acme_shop_ro"'
     );
-    expect(
-      statements.every((sql) => !sql.includes('"new_things" TO'))
-    ).toBeTruthy();
+    expect(statements.every((sql) => !sql.includes('"new_things" TO'))).toBe(
+      true
+    );
     expect(tables[0]?.unclassified).toStrictEqual(["id", "secret_sauce"]);
   });
 

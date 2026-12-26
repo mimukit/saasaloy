@@ -8,7 +8,7 @@ describe(fnv1a32, () => {
   it("stays a 32-bit unsigned integer for a long input", () => {
     const hash = fnv1a32("a".repeat(10_000));
 
-    expect(Number.isInteger(hash)).toBeTruthy();
+    expect(Number.isInteger(hash)).toBe(true);
     expect.assert(hash >= 0 && hash <= 0xff_ff_ff_ff);
   });
 

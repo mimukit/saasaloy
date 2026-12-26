@@ -10,14 +10,14 @@ describe("html — escaping", () => {
     const name = "<script>alert(1)</script>";
     const out = html`<p>Hi ${name}</p>`.value;
 
-    expect(out.includes("<script>")).toBeFalsy();
+    expect(out).not.toContain("<script>");
     expect(out).toContain("&lt;script&gt;");
   });
 
   it("escapes the quote characters that would close an attribute", () => {
     const out = html`<a title="${`say "hi" it's me`}">x</a>`.value;
 
-    expect(out.includes('title=""say')).toBeFalsy();
+    expect(out).not.toContain('title=""say');
     expect(out).toContain("&quot;");
     expect(out).toContain("&#39;");
   });
@@ -28,7 +28,7 @@ describe("html — escaping", () => {
   it("escapes space, backtick and equals, so an unquoted attribute cannot be extended", () => {
     const out = html`<a href=${`x onmouseover=alert\`1\``}>x</a>`.value;
 
-    expect(out.includes(" onmouseover")).toBeFalsy();
+    expect(out).not.toContain(" onmouseover");
     expect(out).toContain("&#32;");
     expect(out).toContain("&#61;");
     expect(out).toContain("&#96;");

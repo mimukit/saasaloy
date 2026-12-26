@@ -89,10 +89,10 @@ describe(cacheAside, () => {
   it("caches false and 0, which are values rather than absences", async () => {
     const { api, calls } = store();
 
-    await expect(cacheAside(api, "f", 60, () => false)).resolves.toBeFalsy();
+    await expect(cacheAside(api, "f", 60, () => false)).resolves.toBe(false);
     await expect(cacheAside(api, "z", 60, () => 0)).resolves.toBe(0);
     expect(calls.set).toBe(2);
-    await expect(cacheAside(api, "f", 60, () => true)).resolves.toBeFalsy();
+    await expect(cacheAside(api, "f", 60, () => true)).resolves.toBe(false);
   });
 
   // Documented, not fixed: a lock would need an atomic compare-and-set, which Workers KV

@@ -84,8 +84,8 @@ describe("resolution order", () => {
     const { source: db } = source();
     const client = registry.create(ENV, db);
 
-    await expect(client.flag("subscription.new-checkout")).resolves.toBeFalsy();
-    await expect(client.flag("kill.payments")).resolves.toBeTruthy();
+    await expect(client.flag("subscription.new-checkout")).resolves.toBe(false);
+    await expect(client.flag("kill.payments")).resolves.toBe(true);
   });
 
   it("lets a global row beat the code default", async () => {
@@ -94,9 +94,7 @@ describe("resolution order", () => {
     });
     const client = registry.create(ENV, db);
 
-    await expect(
-      client.flag("subscription.new-checkout")
-    ).resolves.toBeTruthy();
+    await expect(client.flag("subscription.new-checkout")).resolves.toBe(true);
   });
 
   it("lets a tenant override beat a global row", async () => {
@@ -108,9 +106,9 @@ describe("resolution order", () => {
 
     await expect(
       client.flag("subscription.new-checkout", { tenantId: "tenant-a" })
-    ).resolves.toBeTruthy();
+    ).resolves.toBe(true);
     // The same flag, no tenant: the global row still says false.
-    await expect(client.flag("subscription.new-checkout")).resolves.toBeFalsy();
+    await expect(client.flag("subscription.new-checkout")).resolves.toBe(false);
   });
 
   it("falls through to the global row for a tenant with no override", async () => {
@@ -122,7 +120,7 @@ describe("resolution order", () => {
 
     await expect(
       client.flag("subscription.new-checkout", { tenantId: "tenant-b" })
-    ).resolves.toBeTruthy();
+    ).resolves.toBe(true);
   });
 
   it("refuses a key nobody registered", async () => {
@@ -143,7 +141,7 @@ describe("percentage flags", () => {
 
     await expect(
       registry.create(ENV, db).flag("ui.redesign", { subjectId: "user-1" })
-    ).resolves.toBeTruthy();
+    ).resolves.toBe(true);
   });
 
   it("is off for every subject at 0", async () => {
@@ -153,7 +151,7 @@ describe("percentage flags", () => {
 
     await expect(
       registry.create(ENV, db).flag("ui.redesign", { subjectId: "user-1" })
-    ).resolves.toBeFalsy();
+    ).resolves.toBe(false);
   });
 
   it("is off with no subject to bucket", async () => {
@@ -161,9 +159,9 @@ describe("percentage flags", () => {
       "ui.redesign": { enabled: true, percentage: 50 },
     });
 
-    await expect(
-      registry.create(ENV, db).flag("ui.redesign")
-    ).resolves.toBeFalsy();
+    await expect(registry.create(ENV, db).flag("ui.redesign")).resolves.toBe(
+      false
+    );
   });
 
   it("stays off while the flag is disabled, whatever the share says", async () => {
@@ -173,7 +171,7 @@ describe("percentage flags", () => {
 
     await expect(
       registry.create(ENV, db).flag("ui.redesign", { subjectId: "user-1" })
-    ).resolves.toBeFalsy();
+    ).resolves.toBe(false);
   });
 
   it("gives one subject the same answer on every request", async () => {
@@ -206,9 +204,9 @@ describe("writes", () => {
     counts.get = 0;
     counts.set = 0;
     for (let index = 0; index < 20; index += 1) {
-      await expect(
-        client.flag("subscription.new-checkout")
-      ).resolves.toBeTruthy();
+      await expect(client.flag("subscription.new-checkout")).resolves.toBe(
+        true
+      );
     }
 
     expect(counts.set, "a reader never writes on a hit").toBe(0);
@@ -241,16 +239,14 @@ describe("writes", () => {
     };
     const client = cachedRegistry.create(ENV, db);
 
-    await expect(client.flag("subscription.new-checkout")).resolves.toBeFalsy();
+    await expect(client.flag("subscription.new-checkout")).resolves.toBe(false);
 
     // The admin route's move: write the database, then republish.
     values["subscription.new-checkout"] = { enabled: true };
     await client.publish();
 
     // No TTL wait. `publish` forgets the local copy, so the isolate that toggled sees it now.
-    await expect(
-      client.flag("subscription.new-checkout")
-    ).resolves.toBeTruthy();
+    await expect(client.flag("subscription.new-checkout")).resolves.toBe(true);
   });
 });
 

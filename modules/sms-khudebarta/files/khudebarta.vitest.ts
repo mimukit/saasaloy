@@ -269,7 +269,7 @@ describe("khudebarta: rejections", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.providerCode).toBeUndefined();
     expect(error.message).toMatch(/no Status/);
   });
@@ -279,7 +279,7 @@ describe("khudebarta: rejections", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.message).toMatch(/Message_ID/);
   });
 
@@ -288,7 +288,7 @@ describe("khudebarta: rejections", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.providerCode).toBe("-99");
   });
 
@@ -318,7 +318,7 @@ describe("khudebarta: transport failures", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.message).toMatch(/unreadable response \(HTTP 502\)/);
     expect(error.message).toMatch(/<html>Bad Gateway<\/html>/);
   });
@@ -332,7 +332,7 @@ describe("khudebarta: transport failures", () => {
     const extract = error.message.split("(HTTP 502): ")[1] ?? "";
 
     expect(extract).toHaveLength(200);
-    expect(extract.startsWith("<html> <body>xxx")).toBeTruthy();
+    expect(extract.startsWith("<html> <body>xxx")).toBe(true);
   });
 
   it("says the body was empty", async () => {
@@ -356,7 +356,7 @@ describe("khudebarta: transport failures", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.message).toMatch(/redirect \(HTTP 302\)/);
   });
 
@@ -367,7 +367,7 @@ describe("khudebarta: transport failures", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.cause).toBe(failure);
   });
 
@@ -378,7 +378,7 @@ describe("khudebarta: transport failures", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.message).toMatch(/timed out/);
     expect(error.cause).toBe(abort);
   });

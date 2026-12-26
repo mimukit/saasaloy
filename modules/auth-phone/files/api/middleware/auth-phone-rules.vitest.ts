@@ -46,15 +46,15 @@ describe(loginCodeRefusal, () => {
 
 describe(loginCodeLimitApplies, () => {
   it("skips the limit under the console provider", () => {
-    expect(loginCodeLimitApplies("console")).toBeFalsy();
+    expect(loginCodeLimitApplies("console")).toBe(false);
   });
 
   it("keeps the limit for a gateway, and when the provider is unset", () => {
-    expect(loginCodeLimitApplies("khudebarta")).toBeTruthy();
+    expect(loginCodeLimitApplies("khudebarta")).toBe(true);
 
     const { SMS_PROVIDER: unset }: Record<string, string | undefined> = {};
 
-    expect(loginCodeLimitApplies(unset)).toBeTruthy();
+    expect(loginCodeLimitApplies(unset)).toBe(true);
   });
 });
 

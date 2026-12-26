@@ -52,19 +52,19 @@ describe(tableKeysLive, () => {
   const table = { contains: (node: unknown) => node === inside };
 
   it("acts with nothing focused", () => {
-    expect(tableKeysLive(null, table)).toBeTruthy();
+    expect(tableKeysLive(null, table)).toBe(true);
   });
 
   it("acts with the page body focused", () => {
-    expect(tableKeysLive(element(false), table)).toBeTruthy();
+    expect(tableKeysLive(element(false), table)).toBe(true);
   });
 
   it("acts with the focus on one of the table's own controls", () => {
-    expect(tableKeysLive(inside, table)).toBeTruthy();
+    expect(tableKeysLive(inside, table)).toBe(true);
   });
 
   it("leaves the key to a focused control outside the table", () => {
-    expect(tableKeysLive(element(true), table)).toBeFalsy();
-    expect(tableKeysLive(element(true), null)).toBeFalsy();
+    expect(tableKeysLive(element(true), table)).toBe(false);
+    expect(tableKeysLive(element(true), null)).toBe(false);
   });
 });

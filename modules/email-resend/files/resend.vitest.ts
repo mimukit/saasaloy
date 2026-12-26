@@ -175,7 +175,7 @@ describe("resend: error table", () => {
     const error = await sendError();
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.providerCode).toBe("email_above_quota");
   });
 
@@ -189,7 +189,7 @@ describe("resend: error table", () => {
     const error = await sendError({ ...MESSAGE, to });
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(sentPayload().to as string[]).toHaveLength(51);
   });
 
@@ -201,7 +201,7 @@ describe("resend: error table", () => {
     const error = await sendError();
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeTruthy();
+    expect(error.retryable).toBe(true);
     expect(error.providerCode).toBe("502");
     expect(error.message).toMatch(/HTTP 502/);
   });
@@ -214,7 +214,7 @@ describe("resend: request failures", () => {
     const error = await sendError();
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeTruthy();
+    expect(error.retryable).toBe(true);
     expect(error.cause).toBe(cause);
     expect(error.message).toMatch(/request failed/);
   });
@@ -223,7 +223,7 @@ describe("resend: request failures", () => {
     next = () => Promise.reject(new DOMException("timed out", "TimeoutError"));
     const error = await sendError();
 
-    expect(error.retryable).toBeTruthy();
+    expect(error.retryable).toBe(true);
     expect(error.message).toMatch(/timed out/);
   });
 
@@ -280,7 +280,7 @@ describe("resend: request and success", () => {
     const error = await sendError();
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
   });
 });
 
@@ -302,7 +302,7 @@ async function expectKeyRefused(key: string): Promise<void> {
   const error = await keyedError(key);
 
   expect(error.code).toBe("invalid_message");
-  expect(error.retryable).toBeFalsy();
+  expect(error.retryable).toBe(false);
   expect(calls).toHaveLength(0);
 }
 
@@ -348,7 +348,7 @@ describe("resend: idempotency key", () => {
     await resend().send(ENV, { ...MESSAGE, idempotencyKey: KEY });
 
     expect(sentKey()).toBe(KEY);
-    expect(String(calls[0]?.init.body).includes(KEY)).toBeFalsy();
+    expect(String(calls[0]?.init.body)).not.toContain(KEY);
   });
 
   it("sends no header when the caller gives no key", async () => {
@@ -366,7 +366,7 @@ describe("resend: idempotency key", () => {
     };
     const error = await keyedError();
 
-    expect(error.retryable).toBeTruthy();
+    expect(error.retryable).toBe(true);
 
     next = () => Promise.resolve(vendor.accept());
     const result = await resend().send(ENV, {
@@ -389,7 +389,7 @@ describe("resend: idempotency key", () => {
     const error = await keyedError();
 
     expect(error.code).toBe("invalid_message");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(vendor.deliveries).toHaveLength(1);
   });
 
@@ -463,7 +463,7 @@ async function expectRedirectRefused(status: number): Promise<void> {
   const error = await sendError();
 
   expect(error.code).toBe("provider_error");
-  expect(error.retryable).toBeFalsy();
+  expect(error.retryable).toBe(false);
   expect(error.providerCode).toBe(String(status));
   expect(error.message).toBe(`resend: refused redirect (HTTP ${status})`);
   expect(calls).toHaveLength(1);

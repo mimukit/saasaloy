@@ -28,14 +28,14 @@ describe("field builders", () => {
     const field = text({ label: "Title", required: true, maxLength: 5 });
 
     expect(field.kind).toBe("text");
-    expect(field.schema.safeParse("Hello").success).toBeTruthy();
-    expect(field.schema.safeParse("").success).toBeFalsy();
-    expect(field.schema.safeParse("Too long").success).toBeFalsy();
+    expect(field.schema.safeParse("Hello").success).toBe(true);
+    expect(field.schema.safeParse("").success).toBe(false);
+    expect(field.schema.safeParse("Too long").success).toBe(false);
 
     const optional = text({ label: "Note" }).schema;
 
     // oxlint-disable-next-line unicorn/no-useless-undefined -- the missing value is the case under test
-    expect(optional.safeParse(undefined).success).toBeTruthy();
+    expect(optional.safeParse(undefined).success).toBe(true);
   });
 
   it("slug accepts lower-case kebab and refuses the rest", () => {
@@ -43,10 +43,10 @@ describe("field builders", () => {
 
     expect(field.kind).toBe("slug");
     expect(field.from).toBe("title");
-    expect(field.schema.safeParse("hello-world-2").success).toBeTruthy();
+    expect(field.schema.safeParse("hello-world-2").success).toBe(true);
 
     for (const bad of ["Hello", "hello world", "-a", "a-", "a--b", "", "a/b"]) {
-      expect(field.schema.safeParse(bad).success, bad).toBeFalsy();
+      expect(field.schema.safeParse(bad).success, bad).toBe(false);
     }
   });
 
@@ -54,19 +54,19 @@ describe("field builders", () => {
     expect(slugify("  Hello, World! Ünïcode — 2026 ")).toBe(
       "hello-world-unicode-2026"
     );
-    expect(
-      slug().schema.safeParse(slugify("Ship it: v2.0")).success
-    ).toBeTruthy();
+    expect(slug().schema.safeParse(slugify("Ship it: v2.0")).success).toBe(
+      true
+    );
   });
 
   it("richText accepts a Tiptap doc and refuses anything else", () => {
     const field = richText({ label: "Body", required: true });
 
-    expect(field.schema.safeParse(DOC).success).toBeTruthy();
-    expect(field.schema.safeParse("<p>Hi</p>").success).toBeFalsy();
-    expect(field.schema.safeParse({ type: "paragraph" }).success).toBeFalsy();
+    expect(field.schema.safeParse(DOC).success).toBe(true);
+    expect(field.schema.safeParse("<p>Hi</p>").success).toBe(false);
+    expect(field.schema.safeParse({ type: "paragraph" }).success).toBe(false);
     // oxlint-disable-next-line unicorn/no-useless-undefined -- the missing value is the case under test
-    expect(field.schema.safeParse(undefined).success).toBeFalsy();
+    expect(field.schema.safeParse(undefined).success).toBe(false);
   });
 
   it("media holds a storage key and alt text, and may be empty when optional", () => {
@@ -77,26 +77,26 @@ describe("field builders", () => {
       alt: "A",
     };
 
-    expect(field.schema.safeParse(image).success).toBeTruthy();
-    expect(field.schema.safeParse(null).success).toBeTruthy();
-    expect(field.schema.safeParse({ alt: "A" }).success).toBeFalsy();
+    expect(field.schema.safeParse(image).success).toBe(true);
+    expect(field.schema.safeParse(null).success).toBe(true);
+    expect(field.schema.safeParse({ alt: "A" }).success).toBe(false);
     expect(
       media({ label: "Cover", required: true }).schema.safeParse(null).success
-    ).toBeFalsy();
+    ).toBe(false);
   });
 
   it("seo holds an optional meta title, description and Open Graph image", () => {
     const field = seo();
 
-    expect(field.schema.safeParse({}).success).toBeTruthy();
+    expect(field.schema.safeParse({}).success).toBe(true);
     // oxlint-disable-next-line unicorn/no-useless-undefined -- the missing value is the case under test
-    expect(field.schema.safeParse(undefined).success).toBeTruthy();
-    expect(
-      field.schema.safeParse({ metaTitle: "x".repeat(71) }).success
-    ).toBeFalsy();
+    expect(field.schema.safeParse(undefined).success).toBe(true);
+    expect(field.schema.safeParse({ metaTitle: "x".repeat(71) }).success).toBe(
+      false
+    );
     expect(
       field.schema.safeParse({ metaDescription: "x".repeat(161) }).success
-    ).toBeFalsy();
+    ).toBe(false);
   });
 });
 
@@ -105,13 +105,13 @@ describe(defineCollection, () => {
     const collection = pages();
 
     expect(Object.keys(collection.dataSchema.shape)).toStrictEqual(["body"]);
-    expect(collection.dataSchema.safeParse({ body: DOC }).success).toBeTruthy();
+    expect(collection.dataSchema.safeParse({ body: DOC }).success).toBe(true);
   });
 
   it("refuses unknown keys in data", () => {
     const result = pages().dataSchema.safeParse({ body: DOC, extra: 1 });
 
-    expect(result.success).toBeFalsy();
+    expect(result.success).toBe(false);
   });
 
   it("requires a text title field and a slug field", () => {
@@ -150,8 +150,8 @@ describe(defineCms, () => {
     const cms = defineCms({ collections: [pages(), blogCollection()] });
 
     expect(cms.collection("pages").name).toBe("pages");
-    expect(cms.has("blog")).toBeTruthy();
-    expect(cms.has("nope")).toBeFalsy();
+    expect(cms.has("blog")).toBe(true);
+    expect(cms.has("nope")).toBe(false);
     expect(cms.collections.map((collection) => collection.name)).toStrictEqual([
       "pages",
       "blog",
@@ -190,10 +190,10 @@ describe("blog collection", () => {
   });
 
   it("accepts a post with only a body", () => {
-    expect(blog.dataSchema.safeParse({ body: DOC }).success).toBeTruthy();
+    expect(blog.dataSchema.safeParse({ body: DOC }).success).toBe(true);
   });
 
   it("refuses a post with no body", () => {
-    expect(blog.dataSchema.safeParse({}).success).toBeFalsy();
+    expect(blog.dataSchema.safeParse({}).success).toBe(false);
   });
 });

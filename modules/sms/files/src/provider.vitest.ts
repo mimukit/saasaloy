@@ -18,22 +18,20 @@ const NOT_RETRYABLE: SmsErrorCode[] = [
 describe("SmsError: retryable coercion", () => {
   for (const code of RETRYABLE) {
     it(`keeps retryable true for ${code}`, () => {
-      expect(
-        new SmsError(code, "x", { retryable: true }).retryable
-      ).toBeTruthy();
+      expect(new SmsError(code, "x", { retryable: true }).retryable).toBe(true);
     });
   }
 
   for (const code of NOT_RETRYABLE) {
     it(`forces retryable false for ${code}`, () => {
-      expect(
-        new SmsError(code, "x", { retryable: true }).retryable
-      ).toBeFalsy();
+      expect(new SmsError(code, "x", { retryable: true }).retryable).toBe(
+        false
+      );
     });
   }
 
   it("defaults retryable to false when the option is absent", () => {
-    expect(new SmsError("provider_error", "x").retryable).toBeFalsy();
+    expect(new SmsError("provider_error", "x").retryable).toBe(false);
   });
 
   it("keeps the code, the message and the provider code", () => {

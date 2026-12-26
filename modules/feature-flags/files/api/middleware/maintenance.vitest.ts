@@ -67,18 +67,18 @@ async function run(options: MaintenanceOptions, path: string) {
 
 describe(isBypassPath, () => {
   it("matches a prefix at a path boundary", () => {
-    expect(isBypassPath("/auth/sign-in", ["/auth"])).toBeTruthy();
-    expect(isBypassPath("/auth", ["/auth"])).toBeTruthy();
+    expect(isBypassPath("/auth/sign-in", ["/auth"])).toBe(true);
+    expect(isBypassPath("/auth", ["/auth"])).toBe(true);
   });
 
   it("does not match a prefix mid-segment", () => {
     // `/authors` is not under `/auth`, and matching it would leave a route open by accident.
-    expect(isBypassPath("/authors", ["/auth"])).toBeFalsy();
+    expect(isBypassPath("/authors", ["/auth"])).toBe(false);
   });
 
   it("matches only itself for the root path", () => {
-    expect(isBypassPath("/", ["/"])).toBeTruthy();
-    expect(isBypassPath("/anything", ["/"])).toBeFalsy();
+    expect(isBypassPath("/", ["/"])).toBe(true);
+    expect(isBypassPath("/anything", ["/"])).toBe(false);
   });
 });
 
@@ -93,7 +93,7 @@ describe(maintenance, () => {
       "/users"
     );
 
-    expect(calls.nexted).toBeTruthy();
+    expect(calls.nexted).toBe(true);
     expect(calls.html).toBeUndefined();
     expect(flags.asked).toStrictEqual([MAINTENANCE_KEY]);
   });
@@ -105,7 +105,7 @@ describe(maintenance, () => {
       "/users"
     );
 
-    expect(calls.nexted).toBeFalsy();
+    expect(calls.nexted).toBe(false);
     expect(calls.html?.status).toBe(503);
     expect(calls.html?.headers["Retry-After"]).toBe("300");
     expect(calls.html?.headers["Cache-Control"]).toBe("no-store");
@@ -119,7 +119,7 @@ describe(maintenance, () => {
       "/users"
     );
 
-    expect(calls.nexted).toBeTruthy();
+    expect(calls.nexted).toBe(true);
     expect(calls.html).toBeUndefined();
   });
 
@@ -134,7 +134,7 @@ describe(maintenance, () => {
       "/health"
     );
 
-    expect(calls.nexted).toBeTruthy();
+    expect(calls.nexted).toBe(true);
     expect(flags.asked, "a health check costs no kv read").toStrictEqual([]);
   });
 
@@ -145,7 +145,7 @@ describe(maintenance, () => {
       "/users"
     );
 
-    expect(calls.nexted, "a store outage does not close the site").toBeTruthy();
+    expect(calls.nexted, "a store outage does not close the site").toBe(true);
     expect(calls.html).toBeUndefined();
   });
 
@@ -177,7 +177,7 @@ describe(maintenanceHtml, () => {
       title: "<script>alert(1)</script>",
     });
 
-    expect(html.includes("<script>")).toBeFalsy();
+    expect(html).not.toContain("<script>");
     expect(html).toMatch(/&lt;script&gt;/);
     expect(html).toMatch(/&quot;quote&quot; &amp; an &lt;img&gt;/);
   });
@@ -185,7 +185,7 @@ describe(maintenanceHtml, () => {
   it("depends on no other request", () => {
     const html = maintenanceHtml({ message: "m", title: "t" });
 
-    expect(html.includes("<link")).toBeFalsy();
-    expect(html.includes("<script")).toBeFalsy();
+    expect(html).not.toContain("<link");
+    expect(html).not.toContain("<script");
   });
 });

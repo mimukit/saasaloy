@@ -88,17 +88,17 @@ describe("GUARDED_PATHS constant", () => {
 
 describe("the bearer header", () => {
   it("claims the scheme in any case", () => {
-    expect(hasBearer(headers("Bearer sk_abc"))).toBeTruthy();
-    expect(hasBearer(headers("bearer sk_abc"))).toBeTruthy();
-    expect(hasBearer(headers("BEARER sk_abc"))).toBeTruthy();
-    expect(hasBearer(headers("Bearer\tsk_abc"))).toBeTruthy();
+    expect(hasBearer(headers("Bearer sk_abc"))).toBe(true);
+    expect(hasBearer(headers("bearer sk_abc"))).toBe(true);
+    expect(hasBearer(headers("BEARER sk_abc"))).toBe(true);
+    expect(hasBearer(headers("Bearer\tsk_abc"))).toBe(true);
     expect(bearerKey(headers("Bearer\tsk_abc"))).toBe("sk_abc");
-    expect(hasBearer(headers("Bearersk_abc"))).toBeFalsy();
+    expect(hasBearer(headers("Bearersk_abc"))).toBe(false);
   });
 
   it("does not claim another scheme or a missing header", () => {
-    expect(hasBearer(headers("Basic dXNlcjpwYXNz"))).toBeFalsy();
-    expect(hasBearer(headers())).toBeFalsy();
+    expect(hasBearer(headers("Basic dXNlcjpwYXNz"))).toBe(false);
+    expect(hasBearer(headers())).toBe(false);
   });
 
   it("returns the presented key, trimmed", () => {
@@ -109,20 +109,20 @@ describe("the bearer header", () => {
     // `Headers` trims a value, so the reader is built by hand to keep the spaces. The
     // scheme is claimed, and the resolver answers the missing key with a 401.
     expect(bearerKey({ get: () => "Bearer    " })).toBeNull();
-    expect(hasBearer({ get: () => "Bearer    " })).toBeTruthy();
+    expect(hasBearer({ get: () => "Bearer    " })).toBe(true);
   });
 
   it("claims the bare scheme a real request arrives with", () => {
     // `Headers` trims `Bearer ` to `Bearer`, and so does every Fetch request a Worker
     // receives. That value must still commit the request to the key path, or an empty
     // key would fall back to the cookie riding along with it.
-    expect(hasBearer(headers("Bearer "))).toBeTruthy();
-    expect(hasBearer(headers("bearer"))).toBeTruthy();
+    expect(hasBearer(headers("Bearer "))).toBe(true);
+    expect(hasBearer(headers("bearer"))).toBe(true);
     expect(bearerKey(headers("Bearer "))).toBeNull();
   });
 
   it("does not claim a scheme that only starts with the word", () => {
-    expect(hasBearer(headers("Bearerx sk_abc"))).toBeFalsy();
+    expect(hasBearer(headers("Bearerx sk_abc"))).toBe(false);
   });
 
   it("returns null when the request presents no bearer key", () => {

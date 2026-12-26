@@ -53,7 +53,7 @@ describe(buildRss, () => {
       xml.startsWith(
         '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"'
       )
-    ).toBeTruthy();
+    ).toBe(true);
     expect(xml).toMatch(/<\/rss>\n?$/);
   });
 
@@ -108,9 +108,9 @@ describe(buildSitemap, () => {
       },
     ]);
 
-    expect(
-      xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n')
-    ).toBeTruthy();
+    expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n')).toBe(
+      true
+    );
     expect(xml).toMatch(
       /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/
     );

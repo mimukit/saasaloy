@@ -154,7 +154,7 @@ describe("cloudflare provider: the binding path", () => {
 
     const listed = await files.list({ limit: 10, prefix: "t/t1/" });
 
-    expect(listed.truncated).toBeTruthy();
+    expect(listed.truncated).toBe(true);
     expect(listed.cursor).toBe("next-page");
     expect(listed.objects.map((entry) => entry.key)).toStrictEqual([KEY]);
 
@@ -213,7 +213,7 @@ describe("cloudflare provider: the binding path", () => {
     expect(complete?.args[0]).toStrictEqual([
       { etag: "part-etag", partNumber: 1 },
     ]);
-    expect(bucket.calls.some((call) => call.name === "abort")).toBeTruthy();
+    expect(bucket.calls.some((call) => call.name === "abort")).toBe(true);
   });
 });
 
@@ -305,7 +305,7 @@ describe("cloudflare provider: presign or proxy", () => {
       contentType: "text/plain",
     });
 
-    expect(target.direct).toBeTruthy();
+    expect(target.direct).toBe(true);
     expect(target.method).toBe("PUT");
 
     const url = new URL(target.url);
@@ -328,7 +328,7 @@ describe("cloudflare provider: presign or proxy", () => {
       KEY
     );
 
-    expect(target.direct).toBeTruthy();
+    expect(target.direct).toBe(true);
     expect(new URL(target.url).searchParams.get("X-Amz-Expires")).toBe("3600");
   });
 
@@ -351,7 +351,7 @@ describe("cloudflare provider: presign or proxy", () => {
       const partial = { ...API_CREDENTIALS, [missing]: undefined };
       const target = await client(envWith(partial)).createUploadUrl(KEY);
 
-      expect(target.direct, missing).toBeFalsy();
+      expect(target.direct, missing).toBe(false);
       expect(target.url, missing).toMatch(/^\/storage\/objects\?token=/);
     }
   });

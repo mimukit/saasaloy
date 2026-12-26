@@ -54,8 +54,8 @@ describe(excerptOf, () => {
       result.length <= 160 && result.length > 150,
       String(result.length)
     );
-    expect(result.endsWith("…")).toBeTruthy();
-    expect(long.startsWith(result.slice(0, -1).trimEnd())).toBeTruthy();
+    expect(result.endsWith("…")).toBe(true);
+    expect(long.startsWith(result.slice(0, -1).trimEnd())).toBe(true);
   });
 
   it("keeps a short body whole", () => {

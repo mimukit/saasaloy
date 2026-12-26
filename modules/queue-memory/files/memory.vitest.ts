@@ -178,7 +178,7 @@ describe("memory() — the inline run", () => {
     expect(failure?.payload).toStrictEqual({ id: 1 });
     expect(failure?.steps).toStrictEqual(["try"]);
     expect(failure?.error.code).toBe("provider_error");
-    expect(failure?.error.retryable).toBeFalsy();
+    expect(failure?.error.retryable).toBe(false);
     expect(failure?.error.message ?? "").toMatch(/upstream is down/);
     expect(provider.ran).toHaveLength(1);
     expect(errors).toHaveLength(1);
@@ -200,7 +200,7 @@ describe("memory() — the inline run", () => {
     await createQueue(ENV).enqueue("limited");
 
     expect(provider.failed[0]?.error).toBe(thrown);
-    expect(provider.failed[0]?.error.retryable).toBeTruthy();
+    expect(provider.failed[0]?.error.retryable).toBe(true);
     expect(provider.failed[0]?.error.providerCode).toBe("429");
   });
 

@@ -53,7 +53,7 @@ describe(buildKey, () => {
     const key = buildKey({ ...base, filename: "../../etc/passwd" });
 
     expect(key).toBe("t/t1/s/i/_._etc_passwd");
-    expect(key.includes("..")).toBeFalsy();
+    expect(key).not.toContain("..");
   });
 
   it("folds a non-ASCII filename and keeps its extension", () => {
@@ -73,7 +73,7 @@ describe(buildKey, () => {
   });
 
   it("produces a key it recognises as its own", () => {
-    expect(isValidKey(buildKey(base))).toBeTruthy();
+    expect(isValidKey(buildKey(base))).toBe(true);
     expect(assertValidKey(buildKey(base))).toBe("t/t1/s/i/a.txt");
   });
 });
@@ -88,7 +88,7 @@ describe(isValidKey, () => {
       "other/t1/s/i/a.txt",
       "",
     ]) {
-      expect(isValidKey(key), key).toBeFalsy();
+      expect(isValidKey(key), key).toBe(false);
     }
   });
 

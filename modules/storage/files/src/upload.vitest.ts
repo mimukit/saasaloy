@@ -33,7 +33,7 @@ describe(readLimited, () => {
     const result = await readLimited(chunked(3, 4, 3), 10);
 
     expect(result?.byteLength).toBe(10);
-    expect(result?.every((value) => value === 7)).toBeTruthy();
+    expect(result?.every((value) => value === 7)).toBe(true);
   });
 
   it("returns null past the cap, with no Content-Length to go on", async () => {
@@ -114,36 +114,36 @@ describe(ownsKey, () => {
   });
 
   it("accepts a key under the caller's own prefix", () => {
-    expect(ownsKey(own, parts)).toBeTruthy();
+    expect(ownsKey(own, parts)).toBe(true);
   });
 
   it("refuses another tenant, another scope and another record", () => {
-    expect(ownsKey(own, { ...parts, tenantId: "u2" })).toBeFalsy();
-    expect(ownsKey(own, { ...parts, scope: "support" })).toBeFalsy();
-    expect(ownsKey(own, { ...parts, id: "p2" })).toBeFalsy();
+    expect(ownsKey(own, { ...parts, tenantId: "u2" })).toBe(false);
+    expect(ownsKey(own, { ...parts, scope: "support" })).toBe(false);
+    expect(ownsKey(own, { ...parts, id: "p2" })).toBe(false);
   });
 
   it("refuses a key that only shares a prefix with the record id", () => {
     const longer = buildKey({ ...parts, id: "p10", filename: "a.png" });
 
-    expect(ownsKey(longer, parts)).toBeFalsy();
+    expect(ownsKey(longer, parts)).toBe(false);
   });
 
   it("refuses a key with a traversal in it", () => {
-    expect(
-      ownsKey("t/u1/payment-receipts/p1/../../u2/x.png", parts)
-    ).toBeFalsy();
-    expect(ownsKey("t/u1/payment-receipts/p1/..", parts)).toBeFalsy();
+    expect(ownsKey("t/u1/payment-receipts/p1/../../u2/x.png", parts)).toBe(
+      false
+    );
+    expect(ownsKey("t/u1/payment-receipts/p1/..", parts)).toBe(false);
   });
 
   it("applies the filename pattern when one is given", () => {
     const uuidImage = /^[a-f\d-]{36}\.(jpg|png|webp)$/;
 
-    expect(ownsKey(own, parts, { filename: uuidImage })).toBeTruthy();
+    expect(ownsKey(own, parts, { filename: uuidImage })).toBe(true);
 
     const named = buildKey({ ...parts, filename: "my-receipt.png" });
 
-    expect(ownsKey(named, parts, { filename: uuidImage })).toBeFalsy();
+    expect(ownsKey(named, parts, { filename: uuidImage })).toBe(false);
   });
 
   it("throws when the route passes parts that are not key segments", () => {

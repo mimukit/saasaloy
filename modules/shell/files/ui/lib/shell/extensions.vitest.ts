@@ -25,7 +25,7 @@ describe(defineShellExtensions, () => {
     const input = [extension("command")];
     const list = defineShellExtensions({ extensions: input });
 
-    expect(Object.isFrozen(list)).toBeTruthy();
+    expect(Object.isFrozen(list)).toBe(true);
 
     input.push(extension("late"));
 

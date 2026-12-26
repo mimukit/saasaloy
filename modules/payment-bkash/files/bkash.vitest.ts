@@ -973,7 +973,7 @@ describe("payment-bkash: the token job", () => {
     await expect(runBkashToken(fakeKv(), ENV, now)).rejects.toThrow(
       expect.toSatisfy((error: Error) => {
         expect((error as { providerCode?: string }).providerCode).toBe("9999");
-        expect((error as { retryable?: boolean }).retryable).toBeFalsy();
+        expect((error as { retryable?: boolean }).retryable).toBe(false);
         expect(error.message).toMatch(/App key does not exist$/);
 
         return true;

@@ -652,7 +652,7 @@ describe("error normalization", () => {
 
     expect.assert(thrown instanceof PaymentError);
     expect(thrown.code).toBe("provider_error");
-    expect(thrown.retryable).toBeFalsy();
+    expect(thrown.retryable).toBe(false);
     expect(thrown.cause).toBe(cause);
   });
 
@@ -764,30 +764,30 @@ describe(isReviewable, () => {
   it("is true for a submitted payment", () => {
     expect(
       isReviewable({ providerData: withFields, status: "submitted" })
-    ).toBeTruthy();
-    expect(
-      isReviewable({ providerData: null, status: "submitted" })
-    ).toBeTruthy();
+    ).toBe(true);
+    expect(isReviewable({ providerData: null, status: "submitted" })).toBe(
+      true
+    );
   });
 
   it("is true for a pending payment with no submit fields", () => {
-    expect(
-      isReviewable({ providerData: noFields, status: "pending" })
-    ).toBeTruthy();
+    expect(isReviewable({ providerData: noFields, status: "pending" })).toBe(
+      true
+    );
   });
 
   it("is false for a pending payment with submit fields", () => {
-    expect(
-      isReviewable({ providerData: withFields, status: "pending" })
-    ).toBeFalsy();
-    expect(isReviewable({ providerData: null, status: "pending" })).toBeFalsy();
+    expect(isReviewable({ providerData: withFields, status: "pending" })).toBe(
+      false
+    );
+    expect(isReviewable({ providerData: null, status: "pending" })).toBe(false);
   });
 
   it("is false for a settled payment", () => {
-    expect(
-      isReviewable({ providerData: noFields, status: "successful" })
-    ).toBeFalsy();
-    expect(isReviewable({ providerData: null, status: "failed" })).toBeFalsy();
+    expect(isReviewable({ providerData: noFields, status: "successful" })).toBe(
+      false
+    );
+    expect(isReviewable({ providerData: null, status: "failed" })).toBe(false);
   });
 });
 

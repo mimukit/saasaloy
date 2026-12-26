@@ -15,7 +15,7 @@ const column = { contains: (node: string | null) => node === "list text" };
 
 describe(dismissesDetail, () => {
   it("closes on empty space in the list column", () => {
-    expect(dismissesDetail(inside(), column, null)).toBeTruthy();
+    expect(dismissesDetail(inside(), column, null)).toBe(true);
   });
 
   for (const ancestor of [
@@ -28,7 +28,7 @@ describe(dismissesDetail, () => {
     "[data-detail-trigger]",
   ]) {
     it(`keeps the panel on a click inside ${ancestor}`, () => {
-      expect(dismissesDetail(inside(ancestor), column, null)).toBeFalsy();
+      expect(dismissesDetail(inside(ancestor), column, null)).toBe(false);
     });
   }
 
@@ -38,7 +38,7 @@ describe(dismissesDetail, () => {
         isCollapsed: false,
         anchorNode: "list text",
       })
-    ).toBeFalsy();
+    ).toBe(false);
   });
 
   it("closes when the selection is empty or sits outside the list", () => {
@@ -47,12 +47,12 @@ describe(dismissesDetail, () => {
         isCollapsed: true,
         anchorNode: "list text",
       })
-    ).toBeTruthy();
+    ).toBe(true);
     expect(
       dismissesDetail(inside(), column, {
         isCollapsed: false,
         anchorNode: "panel text",
       })
-    ).toBeTruthy();
+    ).toBe(true);
   });
 });

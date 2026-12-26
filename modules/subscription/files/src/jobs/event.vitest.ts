@@ -143,7 +143,7 @@ describe(reviveEvent, () => {
   it("defaults a missing occurredAt rather than minting an Invalid Date", () => {
     const event = reviveEvent(payload({ occurredAt: undefined }));
 
-    expect(Number.isNaN(event.occurredAt.getTime())).toBeFalsy();
+    expect(Number.isNaN(event.occurredAt.getTime())).toBe(false);
   });
 });
 
@@ -163,7 +163,7 @@ describe(handleSubscriptionEvent, () => {
       handleSubscriptionEvent(payload())
     );
 
-    expect(result.applied).toBeTruthy();
+    expect(result.applied).toBe(true);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.plan).toBe("pro");
     expect(rows[0]?.status).toBe("active");
@@ -179,9 +179,9 @@ describe(handleSubscriptionEvent, () => {
       handleSubscriptionEvent(payload({ subscription: undefined }))
     );
 
-    expect(first.duplicate).toBeFalsy();
-    expect(second.applied).toBeFalsy();
-    expect(second.duplicate).toBeTruthy();
+    expect(first.duplicate).toBe(false);
+    expect(second.applied).toBe(false);
+    expect(second.duplicate).toBe(true);
     // The row write sits inside the guarded body, so the second delivery never reached it.
     expect(calls.record).toBe(2);
     expect(calls.upsert).toBe(1);
@@ -192,7 +192,7 @@ describe(handleSubscriptionEvent, () => {
 describe(subscriptionEventJob, () => {
   it("registers under the name the routes enqueue", () => {
     expect(subscriptionEventJob().name).toBe("subscription.event");
-    expect(subscriptionEventJob().durable).toBeFalsy();
+    expect(subscriptionEventJob().durable).toBe(false);
   });
 
   it("runs the handler through the queue's Job shape", async () => {

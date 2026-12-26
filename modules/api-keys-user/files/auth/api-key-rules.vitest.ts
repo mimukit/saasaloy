@@ -129,7 +129,7 @@ describe("keyAllows, for an API key", () => {
   });
 
   it("refuses everything for a key that holds no statement", () => {
-    expect(keyAllows(key({}), { cards: ["read"] }).allowed).toBeFalsy();
+    expect(keyAllows(key({}), { cards: ["read"] }).allowed).toBe(false);
   });
 
   it("refuses an empty demand even for a key that holds statements", () => {
@@ -160,36 +160,36 @@ describe(ownerMayUseKeys, () => {
   const NOW = Date.parse("2026-10-24T00:00:00.000Z");
 
   it("lets an owner who is not banned use their keys", () => {
-    expect(ownerMayUseKeys({ banned: false }, NOW)).toBeTruthy();
-    expect(ownerMayUseKeys({ banned: null }, NOW)).toBeTruthy();
-    expect(ownerMayUseKeys({}, NOW)).toBeTruthy();
+    expect(ownerMayUseKeys({ banned: false }, NOW)).toBe(true);
+    expect(ownerMayUseKeys({ banned: null }, NOW)).toBe(true);
+    expect(ownerMayUseKeys({}, NOW)).toBe(true);
   });
 
   it("refuses a banned owner with no expiry", () => {
-    expect(ownerMayUseKeys({ banned: true }, NOW)).toBeFalsy();
-    expect(
-      ownerMayUseKeys({ banned: true, banExpires: null }, NOW)
-    ).toBeFalsy();
+    expect(ownerMayUseKeys({ banned: true }, NOW)).toBe(false);
+    expect(ownerMayUseKeys({ banned: true, banExpires: null }, NOW)).toBe(
+      false
+    );
   });
 
   it("refuses a banned owner whose ban has not expired", () => {
     const later = new Date(NOW + 60_000);
 
-    expect(
-      ownerMayUseKeys({ banned: true, banExpires: later }, NOW)
-    ).toBeFalsy();
+    expect(ownerMayUseKeys({ banned: true, banExpires: later }, NOW)).toBe(
+      false
+    );
   });
 
   it("lets a banned owner through once the ban has expired", () => {
     const earlier = new Date(NOW - 60_000).toISOString();
 
-    expect(
-      ownerMayUseKeys({ banned: true, banExpires: earlier }, NOW)
-    ).toBeTruthy();
+    expect(ownerMayUseKeys({ banned: true, banExpires: earlier }, NOW)).toBe(
+      true
+    );
   });
 
   it("refuses a key with no owner row", () => {
-    expect(ownerMayUseKeys(null, NOW)).toBeFalsy();
-    expect(ownerMayUseKeys(undefined, NOW)).toBeFalsy();
+    expect(ownerMayUseKeys(null, NOW)).toBe(false);
+    expect(ownerMayUseKeys(undefined, NOW)).toBe(false);
   });
 });

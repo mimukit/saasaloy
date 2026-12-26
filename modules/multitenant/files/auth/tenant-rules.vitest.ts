@@ -201,7 +201,7 @@ describe(mayCrossOrganizations, () => {
         session: { audience: ADMIN_AUDIENCE },
         user: { role: SUPERADMIN_ROLE },
       })
-    ).toBeTruthy();
+    ).toBe(true);
   });
 
   it("refuses a superadmin on the client session", () => {
@@ -210,7 +210,7 @@ describe(mayCrossOrganizations, () => {
         session: { audience: CLIENT_AUDIENCE },
         user: { role: SUPERADMIN_ROLE },
       })
-    ).toBeFalsy();
+    ).toBe(false);
   });
 
   it("refuses an admin on the admin session, and a session with no audience", () => {
@@ -219,9 +219,9 @@ describe(mayCrossOrganizations, () => {
         session: { audience: ADMIN_AUDIENCE },
         user: { role: "admin" },
       })
-    ).toBeFalsy();
-    expect(
-      mayCrossOrganizations({ user: { role: SUPERADMIN_ROLE } })
-    ).toBeFalsy();
+    ).toBe(false);
+    expect(mayCrossOrganizations({ user: { role: SUPERADMIN_ROLE } })).toBe(
+      false
+    );
   });
 });

@@ -18,15 +18,15 @@ const DEV_PASSWORD_HASH =
 
 describe(verifyPassword, () => {
   it("accepts the seed password against the hash Better Auth signs in with", async () => {
-    await expect(
-      verifyPassword(DEV_PASSWORD_HASH, DEV_PASSWORD)
-    ).resolves.toBeTruthy();
+    await expect(verifyPassword(DEV_PASSWORD_HASH, DEV_PASSWORD)).resolves.toBe(
+      true
+    );
   });
 
   it("refuses a wrong password", async () => {
     await expect(
       verifyPassword(DEV_PASSWORD_HASH, "saasaloy-dev-passwore")
-    ).resolves.toBeFalsy();
+    ).resolves.toBe(false);
   });
 
   it("throws on something that is not a hash", async () => {
@@ -41,9 +41,9 @@ describe(hashPassword, () => {
     const hash = await hashPassword("a long enough password");
 
     expect(hash).toMatch(/^[0-9a-f]{32}:[0-9a-f]{128}$/);
-    await expect(
-      verifyPassword(hash, "a long enough password")
-    ).resolves.toBeTruthy();
+    await expect(verifyPassword(hash, "a long enough password")).resolves.toBe(
+      true
+    );
   });
 
   it("salts every hash", async () => {
@@ -56,9 +56,7 @@ describe(hashPassword, () => {
     // U+FB01 (the "fi" ligature) folds to "fi" under NFKC.
     const hash = await hashPassword("proﬁle password");
 
-    await expect(
-      verifyPassword(hash, "profile password")
-    ).resolves.toBeTruthy();
+    await expect(verifyPassword(hash, "profile password")).resolves.toBe(true);
   });
 });
 

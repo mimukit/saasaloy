@@ -63,11 +63,11 @@ describe(delegateToLatest, () => {
     const [registered] = delegateToLatest(latest, () => latest);
     latest = [command({ active: () => current })];
 
-    expect(registered?.active?.()).toBeFalsy();
+    expect(registered?.active?.()).toBe(false);
 
     current = true;
 
-    expect(registered?.active?.()).toBeTruthy();
+    expect(registered?.active?.()).toBe(true);
   });
 
   it("runs the latest closure of the same id", () => {
@@ -98,11 +98,11 @@ describe(delegateToLatest, () => {
     const latest = [command({ when: () => open }), command({ id: "shell.b" })];
     const [gated, plain] = delegateToLatest(latest, () => latest);
 
-    expect(gated?.when?.()).toBeFalsy();
+    expect(gated?.when?.()).toBe(false);
 
     open = true;
 
-    expect(gated?.when?.()).toBeTruthy();
+    expect(gated?.when?.()).toBe(true);
     expect(plain?.when).toBeUndefined();
   });
 
@@ -117,7 +117,7 @@ describe(delegateToLatest, () => {
     registered?.run({ source: "shortcut" });
 
     expect(calls).toStrictEqual([]);
-    expect(registered?.when?.()).toBeFalsy();
+    expect(registered?.when?.()).toBe(false);
   });
 
   it("keeps every other field", () => {

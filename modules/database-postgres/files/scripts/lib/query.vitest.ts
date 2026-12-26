@@ -187,9 +187,9 @@ describe("AUTH_TRACE queries", () => {
   });
 
   it("keys each query on the email as $1, and caps sessions at 20", () => {
-    expect(
-      AUTH_TRACE.every((query) => query.sql.includes("email = $1"))
-    ).toBeTruthy();
+    expect(AUTH_TRACE.every((query) => query.sql.includes("email = $1"))).toBe(
+      true
+    );
     expect(AUTH_TRACE[2]?.sql ?? "").toMatch(/limit 20$/);
   });
 });

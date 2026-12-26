@@ -205,7 +205,7 @@ describe("subscription-console", () => {
 
     const after = await currentSubscription(store, SUBJECT);
 
-    expect(after?.cancelAtPeriodEnd).toBeTruthy();
+    expect(after?.cancelAtPeriodEnd).toBe(true);
     // The plan survives the cancel. This is the assertion the whole `current` field exists
     // for: without it the provider would have to invent a plan and write it over this one.
     expect(after?.plan).toBe("pro");
@@ -248,7 +248,7 @@ describe("subscription-console", () => {
 
     const after = await currentSubscription(store, SUBJECT);
 
-    expect(after?.cancelAtPeriodEnd).toBeFalsy();
+    expect(after?.cancelAtPeriodEnd).toBe(false);
     expect(after?.cancelAt).toBeNull();
   });
 
@@ -368,9 +368,9 @@ describe("subscription-console", () => {
     const first = await applyEvent(store, result.event as SubscriptionEvent);
     const second = await applyEvent(store, result.event as SubscriptionEvent);
 
-    expect(first.applied).toBeTruthy();
-    expect(second.applied).toBeFalsy();
-    expect(second.duplicate).toBeTruthy();
+    expect(first.applied).toBe(true);
+    expect(second.applied).toBe(false);
+    expect(second.duplicate).toBe(true);
     expect(store.rows).toHaveLength(1);
   });
 });

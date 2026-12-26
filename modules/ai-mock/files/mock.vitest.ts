@@ -198,12 +198,10 @@ describe("ai-mock scripts", () => {
 
       const fields = error as unknown as Record<string | symbol, unknown>;
 
-      expect(fields[Symbol.for("vercel.ai.error")]).toBeTruthy();
-      expect(
-        fields[Symbol.for("vercel.ai.error.AI_APICallError")]
-      ).toBeTruthy();
+      expect(fields[Symbol.for("vercel.ai.error")]).toBe(true);
+      expect(fields[Symbol.for("vercel.ai.error.AI_APICallError")]).toBe(true);
       expect(fields.statusCode).toBe(429);
-      expect(fields.isRetryable).toBeTruthy();
+      expect(fields.isRetryable).toBe(true);
     }
   });
 
@@ -230,7 +228,7 @@ describe("ai-mock scripts", () => {
     const fields = error as Record<string, unknown>;
 
     expect(fields.statusCode).toBe(503);
-    expect(fields.isRetryable).toBeFalsy();
+    expect(fields.isRetryable).toBe(false);
   });
 });
 
@@ -244,7 +242,7 @@ describe("ai-mock normalizeError", () => {
 
     expect.assert(mapped instanceof AiError);
     expect(mapped.code).toBe("rate_limited");
-    expect(mapped.retryable).toBeTruthy();
+    expect(mapped.retryable).toBe(true);
     expect(mapped.status).toBe(429);
     expect(mapped.providerCode).toBe("rate_limit_exceeded");
   });
@@ -261,7 +259,7 @@ describe("ai-mock normalizeError", () => {
     const mapped = normalizeError(retry);
 
     expect(mapped.code).toBe("unavailable");
-    expect(mapped.retryable).toBeTruthy();
+    expect(mapped.retryable).toBe(true);
     expect(mapped.cause).toBe(retry);
   });
 
@@ -291,7 +289,7 @@ describe("ai-mock normalizeError", () => {
     const mapped = normalizeError(new TypeError("boom"));
 
     expect(mapped.code).toBe("unknown");
-    expect(mapped.retryable).toBeFalsy();
+    expect(mapped.retryable).toBe(false);
   });
 });
 

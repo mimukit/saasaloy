@@ -62,17 +62,17 @@ describe(assertProductActivatable, () => {
 
 describe(isLiveReservation, () => {
   it("counts a hold with no expiry and a hold that ends later", () => {
-    expect(isLiveReservation({ expiresAt: null }, NOW)).toBeTruthy();
+    expect(isLiveReservation({ expiresAt: null }, NOW)).toBe(true);
     expect(
       isLiveReservation({ expiresAt: new Date(NOW.getTime() + 1) }, NOW)
-    ).toBeTruthy();
+    ).toBe(true);
   });
 
   it("drops a hold that ended, at the instant it ends too", () => {
-    expect(isLiveReservation({ expiresAt: NOW }, NOW)).toBeFalsy();
+    expect(isLiveReservation({ expiresAt: NOW }, NOW)).toBe(false);
     expect(
       isLiveReservation({ expiresAt: new Date(NOW.getTime() - HOUR) }, NOW)
-    ).toBeFalsy();
+    ).toBe(false);
   });
 });
 

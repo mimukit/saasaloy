@@ -86,14 +86,14 @@ describe("bangladeshMobile rejections", () => {
 
   for (const [label, raw] of rejected) {
     it(`rejects ${label}`, () => {
-      expect(bangladeshMobile.safeParse(raw).success).toBeFalsy();
+      expect(bangladeshMobile.safeParse(raw).success).toBe(false);
     });
   }
 
   it("reports one message with an example", () => {
     const result = bangladeshMobile.safeParse("nope");
 
-    expect(result.success).toBeFalsy();
+    expect(result.success).toBe(false);
     expect(result.error?.issues[0]?.message).toBe(
       "must be a Bangladeshi mobile number, for example +8801712345678"
     );

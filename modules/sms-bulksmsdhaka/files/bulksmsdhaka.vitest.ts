@@ -140,8 +140,8 @@ describe("bulksmsdhaka: success", () => {
     expect.assert(call);
 
     expect(call.url).toBe("https://bulksmsdhaka.net/api/v2/sms/send");
-    expect(call.url.includes("secret-key")).toBeFalsy();
-    expect(call.url.includes("?")).toBeFalsy();
+    expect(call.url).not.toContain("secret-key");
+    expect(call.url).not.toContain("?");
     expect(call.init.method).toBe("POST");
     expect(call.headers.get("authorization")).toBe("Bearer secret-key");
     expect(call.headers.get("content-type")).toBe("application/json");
@@ -154,7 +154,7 @@ describe("bulksmsdhaka: success", () => {
       sender_id: "ACME",
       message: "Your code is 123456",
     });
-    expect(JSON.stringify(call.body).includes("secret-key")).toBeFalsy();
+    expect(JSON.stringify(call.body)).not.toContain("secret-key");
   });
 
   it("honors BULKSMSDHAKA_API_URL, trailing slash and all", async () => {
@@ -189,7 +189,7 @@ describe("bulksmsdhaka: refused before any request", () => {
     );
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(calls).toHaveLength(0);
   });
 
@@ -207,7 +207,7 @@ describe("bulksmsdhaka: refused before any request", () => {
     const error = await sendError(ENV, message({ from: undefined }));
 
     expect(error.code).toBe("invalid_message");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(calls).toHaveLength(0);
   });
 
@@ -218,7 +218,7 @@ describe("bulksmsdhaka: refused before any request", () => {
     );
 
     expect(error.code).toBe("invalid_number");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.message).toMatch(/\+14155550123/);
     expect(calls).toHaveLength(0);
   });
@@ -292,7 +292,7 @@ describe("bulksmsdhaka: rejections", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.providerCode).toBe("422");
   });
 
@@ -301,7 +301,7 @@ describe("bulksmsdhaka: rejections", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.providerCode).toBe("500");
     expect(error.message).toMatch(/no error code/);
   });
@@ -311,7 +311,7 @@ describe("bulksmsdhaka: rejections", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.providerCode).toBe("200");
   });
 
@@ -320,7 +320,7 @@ describe("bulksmsdhaka: rejections", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.message).toMatch(/message_id/);
   });
 
@@ -336,7 +336,7 @@ describe("bulksmsdhaka: rejections", () => {
     );
 
     expect(error.code).toBe("rate_limited");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(calls).toHaveLength(2);
   });
 });
@@ -347,7 +347,7 @@ describe("bulksmsdhaka: transport failures", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.providerCode).toBe("500");
     expect(error.message).toMatch(/unreadable response \(HTTP 500\)/);
   });
@@ -359,12 +359,12 @@ describe("bulksmsdhaka: transport failures", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
 
     const extract = error.message.split("(HTTP 200): ")[1] ?? "";
 
     expect(extract).toHaveLength(200);
-    expect(extract.startsWith("<html> <body>xxx")).toBeTruthy();
+    expect(extract.startsWith("<html> <body>xxx")).toBe(true);
   });
 
   it("says the body was empty", async () => {
@@ -372,7 +372,7 @@ describe("bulksmsdhaka: transport failures", () => {
     const error = await sendError(ENV, message());
 
     expect(error.message).toMatch(/\(HTTP 503\): \(empty body\)/);
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
   });
 
   it("refuses a redirect instead of following it", async () => {
@@ -387,7 +387,7 @@ describe("bulksmsdhaka: transport failures", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.message).toMatch(/redirect \(HTTP 302\)/);
   });
 
@@ -398,7 +398,7 @@ describe("bulksmsdhaka: transport failures", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.cause).toBe(failure);
   });
 
@@ -409,7 +409,7 @@ describe("bulksmsdhaka: transport failures", () => {
     const error = await sendError(ENV, message());
 
     expect(error.code).toBe("provider_error");
-    expect(error.retryable).toBeFalsy();
+    expect(error.retryable).toBe(false);
     expect(error.message).toMatch(/timed out/);
     expect(error.cause).toBe(abort);
   });
