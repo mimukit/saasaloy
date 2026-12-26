@@ -102,7 +102,7 @@ The capability can PUT an object and GET it back, and then knows nothing about i
 | `packages/validators/src/file-uploads.ts` | The upload request and list query schemas. |
 | `apps/api/src/lib/file-uploads.ts` | `resolveTenant`, `resolveScope`, the two key scopes, `publicUrl`, `publicImageUrl`. |
 | `apps/api/src/routes/files.ts` | Five authenticated routes and one deliberately unauthenticated one. |
-| `packages/ui/src/blocks/file-uploads.tsx` | The screen's markup. Presentational, as every block is. |
+| `packages/ui/src/blocks/file-uploads.tsx` | The screen's markup. Presentational, as every block is. Its Delete button asks in an `AlertDialog` that names the file, then calls `onDelete`; return a promise from `onDelete`, so the dialog closes on success and stays open on a rejection. |
 | `packages/ui/src/lib/public-image.ts` | `imageUrl(url, options, enabled)`, the browser half of the image path. |
 | `apps/admin/src/routes/files.tsx` | The `/files` screen, and the three-step upload. |
 | `packages/file-uploads/src/sweep.ts` | The daily housekeeping sweep, written against a port. |
