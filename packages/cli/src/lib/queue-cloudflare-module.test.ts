@@ -105,9 +105,9 @@ describe("queue-cloudflare descriptor", () => {
     ]);
   });
 
-  it("consumes the queues its provider file names", async () => {
-    // The handler compares `batch.queue` with these names (#420). A descriptor that
-    // renames a queue without them makes a deployed Worker skip every job.
+  it("dead-letters into the queue its provider file skips", async () => {
+    // The handler compares `batch.queue` with this name (#420). A descriptor that renames
+    // the queue without it makes a Worker that reads its dead letters run them again.
     const { patches } = await readDescriptor();
     const consumer = patches.find(
       (patch) =>
@@ -118,15 +118,11 @@ describe("queue-cloudflare descriptor", () => {
       repoFile("modules/queue-cloudflare/files/cloudflare.ts"),
       "utf-8"
     );
-    const main = /const MAIN_QUEUE = "(?<name>[^"]+)";/u.exec(provider)?.groups
-      ?.name;
+    const name = /const DEAD_LETTER_QUEUE = "(?<name>[^"]+)";/u.exec(provider)
+      ?.groups?.name;
 
-    expect(consumer).toMatchObject({
-      entry: { queue: main, dead_letter_queue: `${main}-dlq` },
-    });
-    expect(provider).toMatch(
-      /const DEAD_LETTER_QUEUE = `\$\{MAIN_QUEUE\}-dlq`;/u
-    );
+    expect(name).toBeDefined();
+    expect(consumer).toMatchObject({ entry: { dead_letter_queue: name } });
   });
 
   it("registers itself with the capability and the Worker's handler table", async () => {

@@ -234,7 +234,7 @@ Everything else in the consumer entry is Cloudflare's default and is fine. These
 
 3. Add it after the spread in `apps/api/src/worker.ts`: `handlers: [...workerHandlers, deadLetterHandlers()]`.
 
-**Check `batch.queue` first.** A Worker has one `queue` export, and `defineWorker` gives every batch to every handler set. Without the check, your handler also acks messages of `<project>-jobs`. `cloudflareQueueHandlers()` does the same check and handles `<project>-jobs` only.
+**Check `batch.queue` first.** A Worker has one `queue` export, and `defineWorker` gives every batch to every handler set. Without the check, your handler also acks messages of `<project>-jobs`. `cloudflareQueueHandlers()` skips `<project>-jobs-dlq` and runs the jobs of every other queue the Worker consumes, so a second job queue such as `<project>-jobs-otp` needs only its own entry in `queues.consumers`.
 
 A message in the dead-letter queue has one of two shapes:
 
@@ -249,7 +249,12 @@ Three rules for the handler:
 - **Expect to lose a message that keeps failing.** This consumer has no dead-letter queue of its own, so Cloudflare deletes a message when its retries run out.
 - **Run a job again only on purpose.** Fix the cause, then call `createQueue(env).enqueue(job, payload)` from a route or a script. A handler that enqueues every dead letter again makes a loop.
 
-**A renamed queue needs its name in two places.** The provider knows its queue by the `MAIN_QUEUE` constant in `packages/queue/src/providers/cloudflare.ts`. If you change the queue name in `apps/api/wrangler.jsonc`, set `MAIN_QUEUE` to the same name, or the handler skips every job and Cloudflare acks it. The dead-letter queue is `<MAIN_QUEUE>-dlq`; if yours has another name, set `DEAD_LETTER_QUEUE` in the same file. `saasaloy update` keeps your edit.
+**A renamed dead-letter queue needs its name in two places.** If `dead_letter_queue` in `apps/api/wrangler.jsonc` is not `<project>-jobs-dlq`, set `DEAD_LETTER_QUEUE` in `packages/queue/src/providers/cloudflare.ts` to the same name before you consume that queue. `saasaloy update` keeps your edit. Without it, the provider takes those batches too:
+
+- A `{ job, payload }` body from Cloudflare looks the same as a new job, so the failed job runs again.
+- A body the provider wrapped is left for your handler set, with one warning in the log. The provider does not ack it, retry it or send it again. If no handler set of yours settles it, Cloudflare acks it when the batch ends.
+
+A renamed main queue needs no edit here.
 
 ##### What the tick costs
 
@@ -348,7 +353,7 @@ Every route that imports `@repo/queue` to enqueue stops compiling.
 - `QueueError("unknown_job")` with `No job named "<name>" is registered.` Add the job to the `jobs` list in the queue `index.ts`.
 - `QueueError("invalid_job")` with `Payload for job "<name>" failed validation`. The payload does not match the job schema. Fix the caller. The consumer sends it to the dead-letter queue, because it is never retryable.
 - `QueueError("provider_error")` with ``No `<binding>` Queues binding on this Worker's env.`` from `queue-cloudflare`. Check the queue producer entry in `apps/api/wrangler.jsonc`.
-- `[queue] skipped a batch of job messages from "<x>"` in the Worker log. A queue name in `apps/api/wrangler.jsonc` differs from the one in `packages/queue/src/providers/cloudflare.ts`. If `<x>` is your main queue, those jobs did not run: set `MAIN_QUEUE` to `<x>` and deploy again. If `<x>` is your dead-letter queue, set `DEAD_LETTER_QUEUE` to `<x>`.
+- `[queue] left message <id> from "<x>" alone` in the Worker log. `<x>` is a dead-letter queue the provider does not know. Set `DEAD_LETTER_QUEUE` in `packages/queue/src/providers/cloudflare.ts` to `<x>`, and check that a handler set of yours reads that queue.
 - Any other `QueueError`. Branch on `code` (`invalid_job`, `unknown_job`, `too_large`, `rate_limited`, `provider_error`). The package never retries. The consumer reads `retryable` to decide.
 
 #### Next

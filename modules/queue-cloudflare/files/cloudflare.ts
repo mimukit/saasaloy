@@ -40,14 +40,10 @@ import type {
 const PROVIDER_NAME = "cloudflare";
 
 /**
- * The queue this provider produces to and consumes. The runtime puts no queue name on a
- * binding, so it stands here a second time: a project that renames the queue in
- * apps/api/wrangler.jsonc changes this line too, or its jobs are skipped.
+ * The `dead_letter_queue` in apps/api/wrangler.jsonc. The runtime puts no queue name on a
+ * binding, so a project that renames that queue changes this line too.
  */
-const MAIN_QUEUE = "{{PROJECT_NAME}}-jobs";
-
-/** Where `dead_letter_queue` in apps/api/wrangler.jsonc points. */
-const DEAD_LETTER_QUEUE = `${MAIN_QUEUE}-dlq`;
+const DEAD_LETTER_QUEUE = "{{PROJECT_NAME}}-jobs-dlq";
 
 /** First retry delay, in seconds. Each further attempt doubles it: 30, 60, 120. */
 const DEFAULT_BACKOFF_SECONDS = 30;
@@ -176,9 +172,9 @@ export function cloudflare(
  * The consumer half: the `queue` and `scheduled` Worker exports. Registered in the
  * `handlers` array in apps/api/src/worker.ts.
  *
- * `queue` handles the batches of `MAIN_QUEUE` only. The Worker has one `queue` export for
- * every queue it consumes, and `defineWorker` hands each batch to every handler set, so a
- * batch from the dead-letter queue belongs to the handler set the project wrote for it.
+ * `queue` runs the jobs of every queue the Worker consumes except `DEAD_LETTER_QUEUE`.
+ * `defineWorker` hands each batch to every handler set, so a dead-letter batch belongs to
+ * the handler set the project wrote for it.
  *
  * Both hooks gate on `QUEUE_PROVIDER` and return after one warn line when it names
  * anything else. The module is installed as a unit — bindings, trigger and handlers — so
@@ -193,8 +189,7 @@ export function cloudflareQueueHandlers(
 
   return {
     async queue(batch: MessageBatch<unknown>, env: unknown): Promise<void> {
-      if (batch.queue !== MAIN_QUEUE) {
-        warnIfRenamed(batch);
+      if (batch.queue === DEAD_LETTER_QUEUE) {
         return;
       }
 
@@ -207,6 +202,17 @@ export function cloudflareQueueHandlers(
       // handler owns its own subrequests; running ten at once is the quickest way to
       // hit the Worker's subrequest ceiling on the batch that mattered.
       for (const message of batch.messages) {
+        if (isDeadLetter(message.body)) {
+          // Not acked and not retried: the first call on a message wins, so either one
+          // would decide for the project's own handler set on this queue.
+          console.warn(
+            `[queue] left message ${message.id} from "${batch.queue}" alone: it is already ` +
+              "a dead letter. If you renamed the dead-letter queue, set DEAD_LETTER_QUEUE " +
+              "in packages/queue/src/providers/cloudflare.ts to that name. If no handler " +
+              "set of yours settles the message, Cloudflare acks it."
+          );
+          continue;
+        }
         await handle(message, queueEnv, dlqBinding, backoffBase);
       }
     },
@@ -241,26 +247,6 @@ export function cloudflareQueueHandlers(
       }
     },
   };
-}
-
-/**
- * A skipped batch is acked by the platform once every handler set has returned, so a
- * renamed main queue would lose its jobs with nothing in the log. Job messages from a
- * queue this file does not know are the sign of that. The dead-letter queue is known.
- */
-function warnIfRenamed(batch: MessageBatch<unknown>): void {
-  if (
-    batch.queue === DEAD_LETTER_QUEUE ||
-    !batch.messages.some((message) => readBody(message.body))
-  ) {
-    return;
-  }
-  console.warn(
-    `[queue] skipped a batch of job messages from "${batch.queue}": the Cloudflare ` +
-      `queue consumer handles "${MAIN_QUEUE}" only. If you renamed a queue in ` +
-      "apps/api/wrangler.jsonc, set MAIN_QUEUE (the jobs) or DEAD_LETTER_QUEUE in " +
-      "packages/queue/src/providers/cloudflare.ts to the new name."
-  );
 }
 
 /**
@@ -387,6 +373,16 @@ function readBody(body: unknown): QueueMessageBody | undefined {
   }
   const { job, payload } = body as { job?: unknown; payload?: unknown };
   return typeof job === "string" ? { job, payload } : undefined;
+}
+
+/** Whether `deadLetter` wrote this body. Sending it to the dead-letter queue again loops. */
+function isDeadLetter(body: unknown): boolean {
+  return (
+    typeof body === "object" &&
+    body !== null &&
+    !readBody(body) &&
+    ["body", "failedAt", "failure", "messageId"].every((key) => key in body)
+  );
 }
 
 function asQueueError(error: unknown): QueueError {

@@ -387,34 +387,81 @@ describe("cloudflareQueueHandlers() — the consumer", () => {
     assert.deepEqual(warnings, []);
   });
 
-  it("ignores a queue of the project's own without a warning", async () => {
-    const JOBS_DLQ = stubQueue();
-    const message = stubMessage({ url: "https://example.com" });
+  // Both are the project's own names, and Cloudflare acks a batch nobody settles, so
+  // skipping either one would lose jobs.
+  async function assertDispatchedFrom(queueName: string): Promise<void> {
+    const ran: number[] = [];
+    withJob("extra", () => {
+      ran.push(1);
+    });
+    const message = stubMessage({ job: "extra", payload: {} });
 
     await cloudflareQueueHandlers().queue(
-      stubBatch([message], "crawler"),
+      stubBatch([message], queueName),
+      { QUEUE_PROVIDER: "cloudflare" },
+      ctx
+    );
+
+    assert.deepEqual(ran, [1]);
+    assert.equal(message.settled.acked, 1);
+    assert.deepEqual(warnings, []);
+  }
+
+  it("dispatches a job from an extra job queue", async () => {
+    await assertDispatchedFrom("{{PROJECT_NAME}}-jobs-otp");
+  });
+
+  it("dispatches a job from a renamed main queue", async () => {
+    await assertDispatchedFrom("renamed-jobs");
+  });
+
+  it("does not send a wrapped message again from a renamed dead-letter queue", async () => {
+    const ran: number[] = [];
+    withJob("after", () => {
+      ran.push(1);
+    });
+    const JOBS_DLQ = stubQueue();
+    const wrapped = stubMessage({
+      body: { job: "doomed", payload: { secret: "payload-text" } },
+      failedAt: "2026-01-01T00:00:00.000Z",
+      failure: { code: "invalid_job", message: "bad shape" },
+      messageId: "msg-0",
+    });
+    const next = stubMessage({ job: "after", payload: {} });
+
+    await cloudflareQueueHandlers().queue(
+      stubBatch([wrapped, next], "renamed-dead-letters"),
       { JOBS_DLQ, QUEUE_PROVIDER: "cloudflare" },
       ctx
     );
 
     assert.deepEqual(JOBS_DLQ.sent, []);
-    assert.equal(message.settled.acked, 0);
-    assert.deepEqual(message.settled.retries, []);
-    assert.deepEqual(warnings, []);
+    // Unsettled on purpose: the first ack or retry on a message wins, so either one here
+    // would decide for the project's own handler set, which runs after this one.
+    assert.equal(wrapped.settled.acked, 0);
+    assert.deepEqual(wrapped.settled.retries, []);
+    assert.equal(warnings.length, 1);
+    assert.match(
+      warnings[0] ?? "",
+      /msg-1.*"renamed-dead-letters".*DEAD_LETTER_QUEUE/
+    );
+    assert.doesNotMatch(warnings[0] ?? "", /payload-text/);
+    assert.deepEqual(ran, [1]);
+    assert.equal(next.settled.acked, 1);
   });
 
-  it("warns when it skips job messages from a queue it does not know", async () => {
-    const message = stubMessage({ job: "example", payload: { message: "x" } });
+  it("still dead-letters a message that only looks like a wrapped one", async () => {
+    const JOBS_DLQ = stubQueue();
+    const message = stubMessage({ body: "text", messageId: "msg-0" });
 
     await cloudflareQueueHandlers().queue(
-      stubBatch([message], "renamed-jobs"),
-      { QUEUE_PROVIDER: "cloudflare" },
+      stubBatch([message]),
+      { JOBS_DLQ, QUEUE_PROVIDER: "cloudflare" },
       ctx
     );
 
-    assert.equal(message.settled.acked, 0);
-    assert.equal(warnings.length, 1);
-    assert.match(warnings[0] ?? "", /"renamed-jobs".*MAIN_QUEUE/);
+    assert.equal(JOBS_DLQ.sent.length, 1);
+    assert.equal(message.settled.acked, 1);
   });
 });
 

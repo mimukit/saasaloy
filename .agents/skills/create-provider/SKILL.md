@@ -387,10 +387,13 @@ What a provider copied from `email` gets wrong here:
   module installs as a unit, so a project that switched providers without removing yours would
   otherwise run every job twice. Warn rather than throw: the handlers are the Worker's, and
   throwing fails a batch another provider is legitimately handling.
-- **Handle your own queue only.** The Worker has one `queue` export for every queue it consumes, and
-  `defineWorker` gives each batch to every handler set. Compare `batch.queue` with your queue's
-  name and return for any other, or you settle messages that belong to the project's own consumer.
-- **Settle every message on every branch** — ack, retry, or dead-letter. A message left unsettled
+- **Skip the dead-letter queue, and only that one.** The Worker has one `queue` export for every
+  queue it consumes, and `defineWorker` gives each batch to every handler set. Return when
+  `batch.queue` is your dead-letter queue: the project's own handler set reads it. Run every other
+  queue, because a project can rename the main queue or add a job queue, and Cloudflare acks a
+  batch that every handler set skips. Never dead-letter a body you already wrapped, and leave it
+  unsettled, because the first `ack` or `retry` on a message wins.
+- **Settle every other message on every branch** — ack, retry, or dead-letter. A message left unsettled
   is redelivered when the visibility timeout expires, which reads as a job that ran twice for no
   reason. Read `QueueError.retryable` to choose; the core never retries for you.
 - **A cron tick enqueues, it never runs a job inline.** Call `dueSchedules(new Date(tick))` and
