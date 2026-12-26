@@ -41,7 +41,7 @@ The interview ends with one message that shows everything at once:
 - the wishes this build leaves out;
 - the steps that stay with you.
 
-Confirm the scope before design starts. You can accept a thin answer as written. The agent records it as `weak-accepted:` and leaves its claim out of the copy. If the scope needs a change, ask for it before you approve.
+Confirm the scope before design starts. You can accept a thin answer as written. The agent records it as `weak-accepted:` and leaves its claim out of the copy. If the scope needs a change, ask for it before you approve. The agent also asks once if the build may commit to the local `build/mvp` branch. With a no, the build asks before each commit.
 
 ## 4. Review the design and mockup images
 

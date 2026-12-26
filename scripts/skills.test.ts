@@ -381,6 +381,15 @@ describe("the interview joins the build (plan 0109 phase 6)", () => {
     assert.doesNotMatch(setup, /Run the build unattended\?/);
   });
 
+  it("asks for the commit permission at the read-back (#389)", () => {
+    const readBack = section(setup, /^Step 1/) ?? "";
+    assert.match(
+      readBack,
+      /\*\*May the build commit to the `build\/mvp` branch without asking again\?\*\*/
+    );
+    assert.match(design, /or does not allow the commits/);
+  });
+
   it("starts the design review after the product, and the build after the design (plan 0122)", () => {
     assert.match(
       section(setup, /^Start the design review$/) ?? "",

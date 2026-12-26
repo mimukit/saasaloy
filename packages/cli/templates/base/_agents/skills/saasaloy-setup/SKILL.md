@@ -226,8 +226,9 @@ Once the brief and spec are complete, write them to disk and show the owner:
 2. The module list, including local providers, with the reason or "needed by" for each module. Say that the build installs these modules and no others. With an empty list, say that the build ships the landing page only. When the owner dropped `email` from a product with sign-in, repeat the password reset warning.
 3. Each entity in build order, with its fields, access rule, actions and screens. When the list holds `agent`, name the MCP scopes for those actions. With no entity, say so.
 4. The excluded requests and the owner tasks, including deployment.
+5. The commits. Say that the build makes one commit for each stage and each entity on the local `build/mvp` branch, and that it never pushes.
 
-Ask: **Approve the product brief and spec and start design?** If the owner requests a change, update the files and present them again. On approval, change accepted `weak:` tags to `weak-accepted:` before you record the approval. The design review owns the next decision. Keep `autonomy` unset while that decision is pending.
+Ask both questions together: **Approve the product brief and spec and start design?** and **May the build commit to the `build/mvp` branch without asking again?** Many agent environments forbid a commit that the owner did not ask for, and an unattended build stops at its first commit without this answer. With a no, the build runs attended and asks before each commit. If the owner requests a change, update the files and present them again. On approval, change accepted `weak:` tags to `weak-accepted:` before you record the approval. The design review owns the next decision. Keep `autonomy` unset while that decision is pending.
 
 ### The approval record
 
