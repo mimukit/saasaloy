@@ -84,13 +84,6 @@
       }
     },
     {
-      "path": "files/upstash.fake.ts",
-      "target": "@kv/providers/upstash.fake.ts",
-      "when": {
-        "testing": true
-      }
-    },
-    {
       "path": "files/upstash.vitest.ts",
       "target": "@kv/providers/upstash.test.ts",
       "when": {

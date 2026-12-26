@@ -254,9 +254,9 @@ export function paymentContract(
             { status: 500 }
           );
 
-        it("ignores a path it does not serve", async () => {
-          const { value } = await receive("no/such/path", "status=VALID");
-          expect(value).toStrictEqual({ kind: "ignored" });
+        // Ignored or refused, as the provider likes: one that checks a signature first refuses.
+        it("moves no payment on a path it does not serve", async () => {
+          expectNoVerdict(await receive("no/such/path", "status=VALID"));
         });
 
         // Nothing on the request is evidence. Here the store holds no such payment and the
@@ -264,15 +264,12 @@ export function paymentContract(
         it.each(options.callbackPaths ?? [])(
           "reports no verdict from a forged request to %s",
           async (path) => {
-            const { error, value } = await receive(
-              path,
-              "status=VALID&tran_id=forged&val_id=forged&paymentId=forged&action=pay"
+            expectNoVerdict(
+              await receive(
+                path,
+                "status=VALID&tran_id=forged&val_id=forged&paymentId=forged&action=pay"
+              )
             );
-            if (error === undefined) {
-              expect(value).not.toHaveProperty("outcome");
-            } else {
-              expect(error).toBeInstanceOf(PaymentError);
-            }
           }
         );
       }
@@ -385,6 +382,19 @@ export function paymentContract(
         });
       });
     });
+  }
+}
+
+/** Check that a callback reported nothing, or was refused in the capability's own words. */
+function expectNoVerdict(answer: {
+  error?: unknown;
+  value?: CallbackResult;
+}): void {
+  if (answer.error === undefined) {
+    expect(answer.value).toBeDefined();
+    expect(answer.value).not.toHaveProperty("outcome");
+  } else {
+    expect(answer.error).toBeInstanceOf(PaymentError);
   }
 }
 

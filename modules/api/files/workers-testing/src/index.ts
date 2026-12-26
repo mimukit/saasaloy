@@ -77,6 +77,26 @@ export function stubVendor(script: VendorScript): VendorStub {
   };
 }
 
+/**
+ * Everything the requests carried, as text to search: each URL and body as sent, and again
+ * with form encoding undone. It holds for a vendor that takes JSON, a form or a query string.
+ */
+export function requestText(requests: readonly VendorRequest[]): string {
+  return requests
+    .flatMap(({ body, url }) => [url, body])
+    .flatMap((part) => [part, formDecoded(part)])
+    .join("\n");
+}
+
+function formDecoded(text: string): string {
+  try {
+    return decodeURIComponent(text.replaceAll("+", " "));
+  } catch {
+    // A `%` that starts no escape: the text is not form-encoded.
+    return "";
+  }
+}
+
 /** A provider file, and how to build the provider from what it exports. */
 export interface WorkerModule<Provider> {
   /** The provider's file: `new URL("resend.ts", import.meta.url)`. */

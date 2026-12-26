@@ -93,10 +93,13 @@ prove("payment over http", () => paymentContract("good", sslcommerz, options), [
     }),
   ],
   [
-    "ignores a path it does not serve",
+    "moves no payment on a path it does not serve",
     plant({
       handleCallback: () =>
-        Promise.resolve({ kind: "redirect", url: "http://localhost:3000" }),
+        Promise.resolve({
+          kind: "event",
+          outcome: { paymentId: "any", status: "successful" },
+        }),
     }),
   ],
   [
@@ -215,7 +218,7 @@ prove(
       }),
     ],
     [
-      "ignores a path it does not serve",
+      "moves no payment on a path it does not serve",
       plantByHand({
         handleCallback: () => Promise.reject(new Error("no callbacks")),
       }),

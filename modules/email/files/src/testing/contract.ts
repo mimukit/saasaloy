@@ -1,4 +1,9 @@
-import { liveEnv, openWorker, stubVendor } from "@repo/workers-testing";
+import {
+  liveEnv,
+  openWorker,
+  requestText,
+  stubVendor,
+} from "@repo/workers-testing";
 import type {
   VendorAnswer,
   VendorReply,
@@ -228,7 +233,7 @@ export function emailContract(
   function describeHttp({ accepted, worker }: EmailHttp): void {
     it("hands the vendor every part of the message", async () => {
       const { requests } = await send();
-      const sent = requests.map(({ body }) => body).join("\n");
+      const sent = requestText(requests);
       for (const part of [FROM, ...TO, "help@example.com", "Your order"]) {
         expect(sent).toContain(part);
       }

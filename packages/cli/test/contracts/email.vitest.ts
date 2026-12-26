@@ -1,10 +1,12 @@
 // The planted faults of the `email` contract suite. See `prove.ts`.
 
+import { describe } from "vitest";
 import { resend } from "../../../../modules/email-resend/files/resend.ts";
 import { EmailError } from "../../../../modules/email/files/src/provider.ts";
 import type { EmailProvider } from "../../../../modules/email/files/src/provider.ts";
 import { emailContract } from "../../../../modules/email/files/src/testing/contract.ts";
 import type { EmailContractOptions } from "../../../../modules/email/files/src/testing/contract.ts";
+import { formEmail } from "./form-providers.ts";
 import { prove, settle, WORKER_FAULTS } from "./prove.ts";
 import type { Faults } from "./prove.ts";
 
@@ -128,3 +130,17 @@ prove("email", () => emailContract("good", resend, options), [
     inWorker((exports) => exports.followsRedirects()),
   ],
 ]);
+
+// A correct provider with another wire format passes too. Its faults are the ones above.
+describe("good | email", () => {
+  emailContract("another format", formEmail, {
+    env: () => ({ KEY: "test" }),
+    http: {
+      accepted: { body: { id: "msg_1" } },
+      worker: {
+        make: (exports: { formEmail: typeof formEmail }) => exports.formEmail(),
+        module: new URL("form-providers.ts", import.meta.url),
+      },
+    },
+  });
+});

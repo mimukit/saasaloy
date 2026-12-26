@@ -1,4 +1,9 @@
-import { liveEnv, openWorker, stubVendor } from "@repo/workers-testing";
+import {
+  liveEnv,
+  openWorker,
+  requestText,
+  stubVendor,
+} from "@repo/workers-testing";
 import type {
   VendorAnswer,
   VendorReply,
@@ -198,9 +203,10 @@ export function smsContract(
   function describeHttp({ accepted, worker }: SmsHttp): void {
     it("hands the vendor each number and the whole text", async () => {
       const { requests } = await send();
-      const sent = requests.map(({ body }) => body).join("\n");
+      const sent = requestText(requests);
       for (const number of to) {
-        expect(sent).toContain(number.slice(1));
+        // The end of it, because a local gateway takes a number with no country code.
+        expect(sent).toContain(number.slice(-9));
       }
       expect(sent).toContain("Order 7 has shipped");
     });

@@ -1,5 +1,6 @@
 // The planted faults of the `sms` contract suite. See `prove.ts`.
 
+import { describe } from "vitest";
 import { growaloy } from "../../../../modules/sms-growaloy/files/growaloy.ts";
 import { SmsError } from "../../../../modules/sms/files/src/provider.ts";
 import type { SmsProvider } from "../../../../modules/sms/files/src/provider.ts";
@@ -8,6 +9,7 @@ import {
   smsContract,
 } from "../../../../modules/sms/files/src/testing/contract.ts";
 import type { SmsContractOptions } from "../../../../modules/sms/files/src/testing/contract.ts";
+import { querySms } from "./form-providers.ts";
 import { prove, settle, WORKER_FAULTS } from "./prove.ts";
 import type { Faults } from "./prove.ts";
 
@@ -137,3 +139,17 @@ prove("sms", () => smsContract("good", growaloy, options), [
     inWorker((exports) => exports.followsRedirects()),
   ],
 ]);
+
+// A correct provider with another wire format passes too. Its faults are the ones above.
+describe("good | sms", () => {
+  smsContract("another format", querySms, {
+    env: () => ({ KEY: "test" }),
+    http: {
+      accepted: { body: { id: "msg_1" } },
+      worker: {
+        make: (exports: { querySms: typeof querySms }) => exports.querySms(),
+        module: new URL("form-providers.ts", import.meta.url),
+      },
+    },
+  });
+});
