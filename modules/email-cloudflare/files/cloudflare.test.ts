@@ -127,3 +127,22 @@ describe("cloudflare: binding", () => {
     assert.equal(sent.length, 1);
   });
 });
+
+describe("cloudflare: idempotency key", () => {
+  it("sends the same payload with a key as without one, because the binding takes no key", async () => {
+    const sent: unknown[] = [];
+    const env: EmailEnv = {
+      EMAIL: {
+        send: (payload: unknown) => {
+          sent.push(payload);
+          return Promise.resolve({ messageId: `cf-${sent.length}` });
+        },
+      },
+    };
+    await cloudflare().send(env, MESSAGE);
+    await cloudflare().send(env, { ...MESSAGE, idempotencyKey: "order-7" });
+
+    assert.equal(sent.length, 2);
+    assert.deepEqual(sent[1], sent[0]);
+  });
+});

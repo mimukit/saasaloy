@@ -27,6 +27,7 @@ const MESSAGE: ResolvedEmailMessage = {
 
 const realFetch = globalThis.fetch;
 let calls: string[];
+let inits: RequestInit[];
 let next: () => Promise<Response>;
 
 function respondWith(status: number, body: unknown): void {
@@ -35,8 +36,10 @@ function respondWith(status: number, body: unknown): void {
 
 beforeEach(() => {
   calls = [];
-  globalThis.fetch = ((input: RequestInfo | URL) => {
+  inits = [];
+  globalThis.fetch = ((input: RequestInfo | URL, init: RequestInit = {}) => {
     calls.push(String(input));
+    inits.push(init);
     return next();
   }) as typeof fetch;
 });
@@ -198,4 +201,151 @@ describe("plunk: success", () => {
     assert.equal(error.code, "provider_error");
     assert.equal(error.retryable, false);
   });
+});
+
+const KEY = "order-7-shipped";
+const ACCEPTED = { data: { emails: [{ email: "em_1" }] } };
+
+async function keyedError(key = KEY): Promise<EmailError> {
+  try {
+    await plunk().send(ENV, { ...MESSAGE, idempotencyKey: key });
+  } catch (error) {
+    assert.ok(error instanceof EmailError, "send threw a non-EmailError");
+    return error;
+  }
+  assert.fail("send resolved, but a rejection was expected");
+}
+
+async function expectKeyRefused(key: string): Promise<void> {
+  const error = await keyedError(key);
+  assert.equal(error.code, "invalid_message");
+  assert.equal(error.retryable, false);
+  assert.equal(calls.length, 0);
+}
+
+function sentKey(call = 0): string | null {
+  return new Headers(inits[call]?.headers).get("idempotency-key");
+}
+
+/** Plunk's documented 409. `originalStatusCode` is null while the first request still runs. */
+function keyReused(originalStatusCode?: number | null) {
+  return {
+    success: false,
+    error: {
+      code: "IDEMPOTENCY_KEY_REUSED",
+      message: `Idempotency-Key "${KEY}" has already been used`,
+      statusCode: 409,
+      details: {
+        key: KEY,
+        originalRequest: "POST /v1/send",
+        ...(originalStatusCode === undefined ? {} : { originalStatusCode }),
+      },
+    },
+  };
+}
+
+describe("plunk: idempotency key", () => {
+  it("sends the caller's key in the Idempotency-Key header, and not in the body", async () => {
+    respondWith(200, ACCEPTED);
+    await plunk().send(ENV, { ...MESSAGE, idempotencyKey: KEY });
+    assert.equal(sentKey(), KEY);
+    assert.equal(String(inits[0]?.body).includes(KEY), false);
+  });
+
+  it("sends no header when the caller gives no key", async () => {
+    respondWith(200, ACCEPTED);
+    await plunk().send(ENV, MESSAGE);
+    assert.equal(sentKey(), null);
+  });
+
+  it("delivers once when a send that timed out after acceptance is retried with its key", async () => {
+    const claimed = new Set<string>();
+    let deliveries = 0;
+    const accept = () => {
+      const key = new Headers(inits.at(-1)?.headers).get("idempotency-key");
+      if (key !== null && claimed.has(key)) {
+        return Response.json(keyReused(200), { status: 409 });
+      }
+      deliveries += 1;
+      if (key !== null) {
+        claimed.add(key);
+      }
+      return Response.json(ACCEPTED);
+    };
+    next = () => {
+      accept();
+      return Promise.reject(new DOMException("timed out", "TimeoutError"));
+    };
+    assert.equal((await keyedError()).retryable, true);
+
+    next = () => Promise.resolve(accept());
+    const error = await keyedError();
+    assert.equal(error.code, "provider_error");
+    assert.equal(error.retryable, false);
+    assert.equal(error.providerCode, "IDEMPOTENCY_KEY_REUSED");
+    assert.match(error.message, /the first request answered HTTP 200/);
+    assert.equal(deliveries, 1);
+  });
+
+  for (const [original, retryable, detail] of [
+    [null, true, /still running/],
+    [500, false, /the first request answered HTTP 500/],
+    [undefined, false, /already been used/],
+  ] as const) {
+    it(`maps a 409 whose first request status is ${original} to provider_error, retryable ${retryable}`, async () => {
+      respondWith(409, keyReused(original));
+      const error = await keyedError();
+      assert.equal(error.code, "provider_error");
+      assert.equal(error.retryable, retryable);
+      assert.equal(error.providerCode, "IDEMPOTENCY_KEY_REUSED");
+      assert.match(error.message, detail);
+    });
+  }
+
+  it("keeps an unreadable 2xx not retryable, because Plunk refuses the key and returns no id", async () => {
+    respondWith(200, {});
+    assert.equal((await keyedError()).retryable, false);
+  });
+
+  it("accepts a key at the vendor cap", async () => {
+    respondWith(200, ACCEPTED);
+    const key = "k".repeat(255);
+    await plunk().send(ENV, { ...MESSAGE, idempotencyKey: key });
+    assert.equal(sentKey(), key);
+  });
+
+  for (const [why, key] of [
+    ["longer than the vendor cap", "k".repeat(256)],
+    ["not printable ASCII", "order-৭"],
+    ["a line break", "order\n7"],
+  ] as const) {
+    it(`refuses a key that is ${why} before the request`, () =>
+      expectKeyRefused(key));
+  }
+});
+
+async function expectRedirectRefused(status: number): Promise<void> {
+  next = () =>
+    Promise.resolve(
+      new Response(null, {
+        status,
+        headers: { location: "https://other-host.test/steal" },
+      })
+    );
+  const error = await sendError();
+
+  assert.equal(error.code, "provider_error");
+  assert.equal(error.retryable, false);
+  assert.equal(error.providerCode, String(status));
+  assert.equal(error.message, `plunk: refused redirect (HTTP ${status})`);
+  assert.equal(calls.length, 1);
+  // Workers throw on `redirect: "error"`, so the provider must ask for "manual".
+  assert.equal(inits[0]?.redirect, "manual");
+}
+
+describe("plunk: redirects", () => {
+  for (const status of [301, 302, 307, 308]) {
+    it(`refuses a ${status}, not retryable, and names the status`, () =>
+      expectRedirectRefused(status));
+  }
 });

@@ -30,6 +30,23 @@ export interface EmailMessage {
   /** Overrides `EMAIL_FROM` for this one message. */
   from?: string;
   replyTo?: string;
+  /**
+   * Names this send, so a vendor that deduplicates on it delivers once however many times
+   * the same call is retried. Optional: with no key, every call is a new message.
+   *
+   * Make it from the event the message reports, such as `order-<id>-shipped`, and make a new
+   * one for every new message. Send the same content with the same key, because a vendor
+   * compares the two or drops the second one unread. Never put a one-time code, a link token
+   * or an address in it: a key can appear in logs.
+   *
+   * **A provider whose vendor takes no key ignores it** (`cloudflare`, `ses`, `console`), and
+   * a retry there can still deliver twice. `retryable: true` does not promise otherwise.
+   *
+   * The core passes it unchanged. It rejects an empty or whitespace-only key as
+   * `invalid_message` and sets no length cap, because the cap is the vendor's. A key of up to
+   * 255 printable ASCII characters works under every shipped provider (ADR 0083).
+   */
+  idempotencyKey?: string;
 }
 
 /**
@@ -84,9 +101,10 @@ export type EmailErrorCode =
   | "rate_limited"
   | "too_large"
   /**
-   * The message never reached a provider: no sender could be resolved, or `to` was
-   * empty. Raised by the core rather than mapped from a vendor, and never `retryable` —
-   * the same call will fail identically until the caller or the config changes.
+   * The call itself is wrong: no sender could be resolved, `to` was empty, or the
+   * `idempotencyKey` is blank, malformed or already used for a different message. Raised by
+   * the core, or by a provider for its vendor's key rules, and never `retryable` — the same
+   * call will fail identically until the caller or the config changes.
    */
   | "invalid_message"
   | "provider_error";

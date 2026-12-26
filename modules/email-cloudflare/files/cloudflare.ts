@@ -16,6 +16,10 @@ import type {
 // dashboard (Compute → Email Service → Email Sending). Neither is something the CLI
 // can do or check for you; `email-console` exists so local dev needs neither.
 //
+// The binding takes no idempotency key, so this provider ignores `idempotencyKey`, and a retry can
+// double-send. Its docs name no deduplication on an `X-` header either.
+// https://developers.cloudflare.com/email-service/api/send-emails/workers-api/
+//
 // `SendEmail` is imported from @cloudflare/workers-types, never read as an ambient
 // global. The barrel in packages/email/src/index.ts imports this file, so every
 // workspace that imports `@repo/email` compiles it, packages/email-react included, and
