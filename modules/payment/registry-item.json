@@ -158,6 +158,11 @@
       "seed": true
     },
     {
+      "path": "files/e2e/specs/payment-link.spec.ts",
+      "target": "@e2e/specs/payment-link.spec.ts",
+      "when": { "installed": ["e2e"] }
+    },
+    {
       "path": "files/db/seed/payments.ts",
       "target": "@db/seed/slices/payments.ts"
     },
