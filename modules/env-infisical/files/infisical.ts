@@ -171,8 +171,9 @@ function fieldOf(value: unknown, key: string): unknown {
  * `/shared` plus one folder named after the service is the convention, so a key two
  * services read is stored once. A service row may name its own folders through
  * `INFISICAL_FOLDERS_<SERVICE>` for a project that organized Infisical differently. A dash
- * in the service name becomes an underscore, because a shell cannot export a dashed name.
- * The dashed name still works, for a project that set it with `env` or in CI.
+ * in the service name becomes an underscore, as in `INFISICAL_FOLDERS_DEV_PORTS`, because a
+ * shell cannot export a dashed name. The dashed name still works, for a project that set it
+ * with `env` or in CI.
  */
 export function foldersFor(request: LoadRequest): string[] {
   const dashed = `INFISICAL_FOLDERS_${request.service.name.toUpperCase()}`;
