@@ -47,6 +47,7 @@ pnpm install
 - Workspace `apps/api`, 1 files.
 Files:
 - `@storage/providers/cloudflare.ts`
+- `@storage/providers/cloudflare.contract.test.ts`
 - `@storage/providers/cloudflare.test.ts`
 - `@storage/env/r2.ts`
 

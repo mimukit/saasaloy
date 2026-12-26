@@ -51,7 +51,7 @@ QUEUE_PROVIDER=memory  uses queue-memory
 
 ## Files and workspaces it writes
 
-- Workspace `packages/queue`, 11 files.
+- Workspace `packages/queue`, 12 files.
   - Alias `@queue` points at `packages/queue/src`.
 
 ## Patches it applies
@@ -59,6 +59,7 @@ QUEUE_PROVIDER=memory  uses queue-memory
 | File | Kind |
 |---|---|
 | `apps/api/package.json` | `package-json-dependency` |
+| `packages/queue/package.json` | `package-json-dependency` |
 
 ## Tables it owns
 
@@ -397,6 +398,20 @@ It matches the schedule table against that UTC minute and **enqueues** each hit 
 One file in `src/providers/`, exporting a factory that returns a `QueueProvider`: a `name` and an `enqueue(env, job, payload, options)`. Add the optional `enqueueBatch(env, items)` when the service has a batch call; without it the core calls `enqueue` once per item. The core has already looked the job up and validated the payload by the time you are called, so serialize `{ job: job.name, payload }` and send it. Read the binding or secret off `env` inside that file and nowhere else, map every vendor failure onto `QueueError`, and set `retryable` honestly; a wrong `true` means the job runs twice. Honour `delaySeconds`, and refuse `job.durable` unless you can genuinely checkpoint.
 
 A provider whose service pushes work back into the Worker ships a second exported factory returning `{ queue?, scheduled? }` and adds it to the `handlers` array in `apps/api/src/worker.ts` with a `worker.handlers` row. That handler must gate on `QUEUE_PROVIDER` and settle every message on every branch. `queue-cloudflare` is the worked binding example and `queue-memory` the local one; the authoring rules are in `.agents/skills/create-provider/`, mode `queue`.
+
+##### Prove it with the contract suite
+
+A project with testing on has `packages/queue/src/testing/contract.ts`, the cases every `queue` provider passes. Call it from a test file beside your provider:
+
+```ts
+// packages/queue/src/providers/mine.contract.test.ts
+import { queueContract } from "../testing/contract";
+import { mine } from "./mine";
+
+queueContract("mine", () => mine());
+```
+
+The third argument is optional. `env` returns the env your provider reads. `received` returns the jobs the service has taken, and without it the suite cannot tell a delivered job from a lost one, so it leaves those cases out. `failures` takes recorded vendor failures. `openBindings` from `@repo/workers-testing` gives a real local queue: `cloudflare.contract.test.ts` shows it. With testing off, run `saasaloy testing tests-after` to get the file.
 
 #### Removal
 

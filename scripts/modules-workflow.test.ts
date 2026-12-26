@@ -38,6 +38,10 @@ describe("the modules workflow", () => {
     assert.doesNotMatch(WORKFLOW, /^ {2}(push|pull_request):/m);
   });
 
+  it("runs every journey spec", () => {
+    assert.match(WORKFLOW, /run: pnpm verify:e2e$/m);
+  });
+
   it("runs deps:check", () => {
     assert.match(WORKFLOW, /- run: pnpm deps:check$/m);
   });

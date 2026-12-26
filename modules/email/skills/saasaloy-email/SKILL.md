@@ -538,6 +538,33 @@ Then set `requireEmailVerification: true` in `auth`'s `emailAndPassword`. `packa
 
 `auth.ts` builds two instances: `auth` for the client session at `/auth` and `adminAuth` for the admin session at `/admin/auth`. Both mails go on `auth`, where clients sign up. Both instances read one `users` and one `accounts` table, so a verified email and a new password count on both. See the `saasaloy-auth` skill.
 
+### Prove it with the contract suite
+
+A project with testing on has `packages/email/src/testing/contract.ts`, the cases every `email` provider passes. Call it from a test file beside your provider:
+
+```ts
+// packages/email/src/providers/mine.contract.test.ts
+import { emailContract } from "../testing/contract";
+import { mine } from "./mine";
+
+emailContract("mine", () => mine(), {
+  env: () => ({ MINE_API_KEY: "test" }),
+  http: {
+    accepted: { body: { id: "msg_1" } },
+    worker: {
+      make: (exports: { mine: typeof mine }) => exports.mine(),
+      module: new URL("mine.ts", import.meta.url),
+    },
+  },
+});
+```
+
+`accepted` is the reply your vendor gives to a request it takes, copied from its docs. The suite answers every request with it, so nothing reaches the vendor. Add the failures you know to `failures.recorded`, each with the status and body and the code it maps to. A provider on a binding leaves `http` out and passes the binding in `env`.
+
+The cases under "in the Workers runtime" run your file in `workerd` through `@repo/workers-testing`. They catch what Node hides: Workers throw on `redirect: "error"`, and they follow a 3xx to another host with your credentials unless you set `redirect: "manual"` and refuse the 3xx. `make` is copied into the Worker, so it may use its argument and nothing else from your file.
+
+`liveKeys` names the env keys that reach the real vendor. That one case sends a real email, and it runs only when each key, `CONTRACT_EMAIL_FROM` and `CONTRACT_EMAIL_TO` are set in the shell. With testing off, run `saasaloy testing tests-after` to get the file.
+
 ## Removal
 
 Remove the providers first. `email-console`, `email-cloudflare`, `email-plunk`, `email-reloop`, `email-resend`, `email-ses` and `email-react` each depend on `email`, so `remove email` refuses while any of them is installed. `subscription` depends on `email` too, so remove `subscription` first or keep `email`. `--force` overrides the refusal, and it leaves the dependents broken.

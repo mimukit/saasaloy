@@ -46,6 +46,7 @@ pnpm install
 
 Files:
 - `@payment/providers/sslcommerz.ts`
+- `@payment/providers/sslcommerz.contract.test.ts`
 - `@payment/providers/sslcommerz.test.ts`
 - `@payment/env/sslcommerz.ts`
 

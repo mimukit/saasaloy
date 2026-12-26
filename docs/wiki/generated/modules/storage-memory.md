@@ -41,6 +41,7 @@ This module declares no environment variables.
 
 Files:
 - `@storage/providers/memory.ts`
+- `@storage/providers/memory.contract.test.ts`
 - `@storage/providers/memory.test.ts`
 
 ## Patches it applies

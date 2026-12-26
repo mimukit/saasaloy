@@ -43,6 +43,7 @@ pnpm install
 
 - Workspace `apps/api`, 17 files.
   - Alias `@api` points at `apps/api/src`.
+- Workspace `packages/workers-testing`, 4 files.
 
 ## Patches it applies
 

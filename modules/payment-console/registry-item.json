@@ -5,16 +5,30 @@
   "description": "A payment provider with a fake hosted checkout page for development, with no network and no secret.",
   "stage": "money",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": {
+    "saasaloy": ">=0.10.0"
+  },
   "dependsOn": ["payment"],
   "dependencies": [],
   "envVars": {},
   "files": [
-    { "path": "files/console.ts", "target": "@payment/providers/console.ts" },
+    {
+      "path": "files/console.ts",
+      "target": "@payment/providers/console.ts"
+    },
+    {
+      "path": "files/console.contract.vitest.ts",
+      "target": "@payment/providers/console.contract.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
     {
       "path": "files/console.vitest.ts",
       "target": "@payment/providers/console.test.ts",
-      "when": { "testing": true }
+      "when": {
+        "testing": true
+      }
     }
   ],
   "entries": [

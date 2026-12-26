@@ -41,6 +41,7 @@ This module declares no environment variables.
 
 Files:
 - `@logger/providers/console.ts`
+- `@logger/providers/console.contract.test.ts`
 
 ## Patches it applies
 

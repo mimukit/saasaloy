@@ -5,7 +5,9 @@
   "description": "A storage provider on Cloudflare R2, with the BUCKET binding and signed URLs.",
   "stage": "scale",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": {
+    "saasaloy": ">=0.10.0"
+  },
   "dependsOn": ["storage"],
   "dependencies": [],
   "envVars": {
@@ -73,6 +75,13 @@
       "target": "@storage/providers/cloudflare.ts"
     },
     {
+      "path": "files/cloudflare.contract.vitest.ts",
+      "target": "@storage/providers/cloudflare.contract.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/cloudflare.vitest.ts",
       "target": "@storage/providers/cloudflare.test.ts",
       "when": {
@@ -91,7 +100,9 @@
         {
           "path": "files/api/test/r2-bucket.vitest.ts",
           "target": "test/r2-bucket.test.ts",
-          "when": { "testing": true }
+          "when": {
+            "testing": true
+          }
         }
       ]
     }

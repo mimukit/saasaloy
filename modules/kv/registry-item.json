@@ -5,7 +5,9 @@
   "description": "A packages/kv workspace with the provider interface, namespaced keys and the consume contract for rate limits.",
   "stage": "scale",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": {
+    "saasaloy": ">=0.10.0"
+  },
   "dependsOn": ["api"],
   "dependencies": [],
   "envVars": {
@@ -23,6 +25,16 @@
       "section": "dependencies",
       "name": "@repo/kv",
       "range": "workspace:*"
+    },
+    {
+      "file": "packages/kv/package.json",
+      "kind": "package-json-dependency",
+      "section": "devDependencies",
+      "name": "@repo/workers-testing",
+      "range": "workspace:*",
+      "when": {
+        "testing": true
+      }
     }
   ],
   "tables": [
@@ -120,7 +132,9 @@
         {
           "path": "files/src/testing/contract.ts",
           "target": "src/testing/contract.ts",
-          "when": { "testing": true }
+          "when": {
+            "testing": true
+          }
         }
       ]
     }

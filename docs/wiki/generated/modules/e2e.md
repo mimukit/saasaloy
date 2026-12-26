@@ -39,7 +39,7 @@ This module declares no environment variables.
 
 ## Files and workspaces it writes
 
-- Workspace `packages/e2e`, 13 files.
+- Workspace `packages/e2e`, 12 files.
   - Alias `@e2e` points at `packages/e2e`.
 Files:
 - `@e2e/ci-prepare.ts`
@@ -153,7 +153,7 @@ node packages/e2e/lib/tee-log.ts packages/e2e/logs/api.log pnpm --filter @repo/a
 2. Wrap it in a `test.describe` that declares the modules it needs as tags.
 3. Add any new tag to `SPEC_TAGS` in `lib/project.ts`.
 
-A module can ship a flow of its own into this suite: a `files[]` row targets `@e2e/specs/<name>.spec.ts` under `"when": { "installed": ["e2e"] }`, and its helpers go to `@e2e/lib/`. `auth-phone` is the worked example. The tool repo's `scripts/e2e-tags.test.ts` reads those specs too.
+A module can ship a flow of its own into this suite: a `files[]` row targets `@e2e/specs/<name>.spec.ts` under `"when": { "installed": ["e2e"] }`, and its helpers go to `@e2e/lib/`. `auth-phone` is the worked example. A feature's spec lives with the feature, and only a flow that needs no feature, such as `health`, lives in `e2e`. The tool repo's `scripts/e2e-tags.test.ts` reads those specs too.
 
 ```ts
 import { expect, test } from "@playwright/test";
@@ -171,6 +171,8 @@ test.describe("api health", { tag: ["@api"] }, () => {
 Four rules, each one load-bearing:
 
 - **A tag is a module name, and nothing else.** `playwright.config.ts` turns every tag in `SPEC_TAGS` whose module is absent into `grepInvert`, so the spec is never collected. A tag that names no module is never in `installed`, so its spec would never run anywhere and the suite would still report green.
+- **A spec that opens a page carries one axe assertion.** Call `await expectAccessible(page)` from `lib/axe.ts` when the screen shows its data. It fails on a serious or critical WCAG 2.1 AA finding.
+- **Sign in with `signInAdmin(page)`** from `lib/session.ts` when the login screen is not what the spec tests.
 - **Never skip on a missing route.** A `test.skip()` when a page 404s turns a broken route into a green run, which is the exact failure this suite exists to catch. Gate on the tag, which is decided before anything runs.
 - **Wait for the island before you type.** A form on `apps/web` is a React island on a static Astro page. A value typed before hydration is thrown away when React mounts the controlled input, and the form then submits an empty value. Astro marks an island `<astro-island ssr>` until it hydrates, so wait for the island that holds your field to lose it: `await expect(page.locator("astro-island[ssr]").filter({ has: field })).toHaveCount(0)`. `waitlist.spec.ts` is the worked example.
 - **Imports carry the `.ts` extension.** `prepare.ts` runs under `node`, whose type stripping resolves the real file, so the whole workspace keeps one import style.
@@ -188,13 +190,21 @@ Every **other** row a spec writes is unique, with `uniqueEmail()` from `lib/fixt
 | Spec | Tags | What it proves |
 | --- | --- | --- |
 | `health.spec.ts` | `@api` | The Worker started and `GET /health` answers the documented body. The floor. |
-| `waitlist.spec.ts` | `@waitlist` | A real browser fills the real form on `apps/web`, the island posts, and the route answers 201. |
-| `admin-login.spec.ts` | `@admin` `@auth` | The login form signs the seeded admin in, the guard redirects, and `GET /admin/users` answers 200. |
-| `admin-unauthenticated.spec.ts` | `@admin` `@auth` | The same guarded route answers 401 with the api's error envelope when nobody is signed in. |
+| `waitlist.spec.ts` | `@waitlist` | Shipped by `waitlist`. A real browser fills the real form on `apps/web`, the island posts, and the route answers 201. |
+| `admin-login.spec.ts` | `@admin` `@auth` | Shipped by `admin`. The login form signs the seeded admin in, the guard redirects, and `GET /admin/users` answers 200. |
+| `admin-unauthenticated.spec.ts` | `@admin` `@auth` | Shipped by `admin`. The same guarded route answers 401 with the api's error envelope when nobody is signed in. |
+| `auth-session.spec.ts` | `@auth` `@app` | Shipped by `auth`. An account signs up, signs out, is refused with a wrong password, and signs in again. |
+| `teams-invite.spec.ts` | `@teams` `@admin` `@auth` | Shipped by `teams`. An owner makes an organization and an invitation, and the invited person accepts and shows up as a member. |
+| `api-keys-journey.spec.ts` | `@api-keys-user` `@file-uploads` `@app` `@auth` | Shipped by `api-keys-user`. A user makes a key, the api knows it, and a revoke ends it. |
+| `subscription-checkout.spec.ts` | `@subscription` `@subscription-console` `@queue-memory` `@admin` `@auth` | Shipped by `subscription`. An account with no subscription buys a plan through the console provider. |
+| `storage-upload.spec.ts` | `@storage` `@file-uploads` `@admin` `@auth` | Shipped by `storage`. A file goes up, comes back whole and is deleted. |
+| `feature-flags-toggle.spec.ts` | `@feature-flags` `@admin` `@auth` | Shipped by `feature-flags`. An admin flips a flag and it stays flipped. |
 | `auth-phone-journey.spec.ts` | `@app` `@auth-phone` `@sms-console` | Shipped by `auth-phone`. A new number signs up with the SMS code, sets a password, signs in, and resets the password with a code, on `apps/app`. |
 | `command-keyboard.spec.ts` | `@command` with `@admin` `@auth`, or with `@app` `@auth` | Shipped by `command`. In admin and in app, Mod+K opens and closes the palette, every sidebar row is reached through its "Go to" row and through its `G` sequence when it has one, and the `?` sheet lists every keyed palette row. Admin also walks the users table with J and K, opens a row with Enter and closes it with Escape. The app half signs in as `SEED_MEMBER`. |
 
 `admin-unauthenticated.spec.ts` is its own flow rather than a second assertion, because the admin SPA's guard runs in the browser and would hide a server that stopped checking.
+
+**`storage-upload.spec.ts` needs `STORAGE_PROXY_URL`** in `apps/api/.env` under `storage-memory`: the api's origin, `http://localhost:4000` on the pinned ports. **`subscription-checkout.spec.ts` needs `SUBSCRIPTION_APP_URL`** when the admin does not answer on `http://localhost:3001`, as in a linked worktree.
 
 **`waitlist.spec.ts` needs the form on a page.** `saasaloy add waitlist` writes the block and the island and then stops; the `saasaloy-waitlist` skill's Wire-up section has the two lines that place it. The spec says so in its failure message rather than skipping.
 

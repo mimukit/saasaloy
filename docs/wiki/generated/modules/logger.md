@@ -51,7 +51,7 @@ LOGGER_PROVIDER=console  uses logger-console
 
 ## Files and workspaces it writes
 
-- Workspace `packages/logger`, 8 files.
+- Workspace `packages/logger`, 9 files.
   - Alias `@logger` points at `packages/logger/src`.
 
 ## Patches it applies
@@ -353,6 +353,20 @@ Contract notes:
   declare each one in the descriptor's `envVars` if you package it as a module.
 - Any npm dependency belongs in `packages/logger/package.json`, not in another workspace — only this
   package touches provider SDKs (ADR 0020).
+
+##### Prove it with the contract suite
+
+A project with testing on has `packages/logger/src/testing/contract.ts`, the cases every `logger` provider passes. Call it from a test file beside your provider:
+
+```ts
+// packages/logger/src/providers/mine.contract.test.ts
+import { loggerContract } from "../testing/contract";
+import { mine } from "./mine";
+
+loggerContract("mine", () => mine());
+```
+
+The suite reads what your provider gives to `console`. For another sink, pass `written`, which returns every record so far. With testing off, run `saasaloy testing tests-after` to get the file.
 
 #### Removal
 

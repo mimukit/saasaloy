@@ -5,7 +5,9 @@
   "description": "Subscriptions in a packages/subscription workspace: the provider contract, plans.ts, the subscription projection and the plan entitlements.",
   "stage": "money",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": {
+    "saasaloy": ">=0.10.0"
+  },
   "dependsOn": ["api", "database", "auth", "admin", "queue", "email"],
   "dependencies": [],
   "envVars": {
@@ -160,12 +162,16 @@
     {
       "path": "files/api/subscription-store.vitest.ts",
       "target": "@api/subscription-store.test.ts",
-      "when": { "testing": true }
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/api/routes/subscription.vitest.ts",
       "target": "@api/routes/subscription.test.ts",
-      "when": { "testing": true }
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/config/subscription.ts",
@@ -217,6 +223,13 @@
     {
       "path": "files/db/column-classes/subscriptions.ts",
       "target": "@db/column-classes/subscriptions.ts"
+    },
+    {
+      "path": "files/e2e/specs/subscription-checkout.spec.ts",
+      "target": "@e2e/specs/subscription-checkout.spec.ts",
+      "when": {
+        "installed": ["e2e"]
+      }
     }
   ],
   "scaffolds": [

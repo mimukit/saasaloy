@@ -218,22 +218,18 @@ describe("cloudflare provider: the binding path", () => {
 });
 
 describe("cloudflare provider: error mapping", () => {
-  // R2 reports a failure as an `Error` carrying a numeric `code` from the binding, a
+  // R2 reports a failure as an `Error` whose message ends in the code from the binding, a
   // name from the S3 API, or only a status.
   const cases: [string, Error, string, boolean][] = [
     [
       "a binding code for a missing key",
-      Object.assign(new Error("The specified key does not exist. (10007)"), {
-        code: 10_007,
-      }),
+      new Error("The specified key does not exist. (10007)"),
       "not_found",
       false,
     ],
     [
       "a binding code for a missing bucket",
-      Object.assign(new Error("The specified bucket does not exist. (10006)"), {
-        code: 10_006,
-      }),
+      new Error("The specified bucket does not exist. (10006)"),
       "provider_error",
       false,
     ],

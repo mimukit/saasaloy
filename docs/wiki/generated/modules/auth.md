@@ -65,6 +65,7 @@ Files:
 - `@ui/blocks/auth/sign-in.tsx`
 - `@ui/blocks/auth/sign-up.tsx`
 - `@email/templates/reset-password.ts`
+- `@e2e/specs/auth-session.spec.ts`
 
 ## Patches it applies
 

@@ -44,6 +44,7 @@ pnpm install
 
 Files:
 - `@sms/providers/bulksmsdhaka.ts`
+- `@sms/providers/bulksmsdhaka.contract.test.ts`
 - `@sms/providers/bulksmsdhaka.test.ts`
 - `@sms/env/bulksmsdhaka.ts`
 - `@sms/env/bulksmsdhaka.test.ts`

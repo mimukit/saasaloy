@@ -247,7 +247,8 @@ describe("a shipped test", () => {
       .filter(
         (file) =>
           !file.source.endsWith(".vitest.ts") ||
-          !read(file.source).includes('from "vitest"')
+          // A provider's contract test may only call the suite, which imports Vitest.
+          !/from "(?:vitest|\.\.\/testing\/contract)"/.test(read(file.source))
       )
       .map((file) => file.source);
     assert.deepEqual(misnamed, []);
@@ -271,7 +272,11 @@ const RUNS: Record<string, string[]> = {
     "modules/*/files/**/*.test.ts",
     "modules/*/files/**/*.vitest.ts",
   ],
-  "test:scripts": ["scripts/**/*.test.ts"],
+  // `contract-faults.test.ts` starts the second run and reads its report.
+  "test:scripts": [
+    "scripts/**/*.test.ts",
+    "packages/cli/test/contracts/*.vitest.ts",
+  ],
 };
 
 describe("every test file", () => {
