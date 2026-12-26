@@ -135,14 +135,14 @@ Declare columns in these groups, top to bottom. Skip a group the table does not 
 
 | # | Group | What goes in it | Examples |
 | --- | --- | --- | --- |
-| 1 | Primary key | `id()`, always the first column. `uuid` with the `uuidv7()` default, on every table, Better Auth's included. | `id` |
+| 1 | Primary key | `id`, always the first column. `text("id").primaryKey()` holds a `crypto.randomUUID()` that the repository sets on insert, and Better Auth sets its own. A table whose id no other system stores can use `integer("id").primaryKey().generatedAlwaysAsIdentity()`. | `id` |
 | 2 | Row identifiers | The other names this row is known by, in this order: the customer-facing number, then the import keys. | `display_number`, `legacy_id`, `legacy_number` |
 | 3 | References | Foreign keys, the owner first (`user_id`, `order_id`), then other foreign keys, then soft references to rows or systems with no foreign key. | `user_id`, `affiliate_user_id`, `payment_id`, `legacy_product_id`, `gateway_tran_id`, `coupon_id` |
 | 4 | Defining data | The columns that say what the row is, most-read first. | `type`, `name`, `email`, `url`, `provider_id`, `token` |
 | 5 | Amounts | Money, rates, quantities, weights and points. A currency code sits directly before the amounts it applies to. | `currency`, `price`, `amount`, `quantity`, `weight` |
 | 6 | Status and lifecycle | `status` first, then its reason, its flags, the time it changed, and who changed it. | `status`, `cancel_reason`, `verified`, `verified_at`, `verified_by_user_id`, `expires_at` |
 | 7 | Detail | Long free text, import history, raw payloads and `jsonb` documents, read with the row but never filtered on. | `description`, `overview`, `account_type`, `route`, `others` |
-| 8 | Timestamps | `...timestamps()`, always last: `created_at`, then `updated_at`. | `created_at`, `updated_at` |
+| 8 | Timestamps | Always last: `created_at`, then `updated_at`. Declare each one in the table file, as the example above does for `createdAt`. No shared helper adds them. | `created_at`, `updated_at` |
 
 Three tie-breaks settle the order inside a group:
 

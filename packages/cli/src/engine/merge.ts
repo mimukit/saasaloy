@@ -45,6 +45,33 @@ export interface TextMergerOptions {
   git?: string;
 }
 
+/**
+ * The files `init` appends to when the folder already holds one: each is a list of rules
+ * that stays valid with the template's rules after the owner's own.
+ */
+const APPENDED_FILES: ReadonlySet<string> = new Set([
+  ".gitignore",
+  "AGENTS.md",
+]);
+
+/** True when a file with no record takes the render after its own text, with no markers. */
+export function appendsToOwner(path: string): boolean {
+  return APPENDED_FILES.has(path);
+}
+
+/**
+ * The owner's text, a blank line, then the render. The render goes last because the last
+ * matching line of a `.gitignore` wins, so the owner's file cannot un-ignore `.env`. Text
+ * that already holds the render stays as it is.
+ */
+export function appendToOwner(mine: string, theirs: string): string {
+  if (mine.includes(theirs)) {
+    return mine;
+  }
+  const own = mine.trimEnd();
+  return own === "" ? theirs : `${own}\n\n${theirs}`;
+}
+
 /** The label of the `theirs` side. */
 export function theirsLabel(version: string): string {
   return `saasaloy ${version}`;

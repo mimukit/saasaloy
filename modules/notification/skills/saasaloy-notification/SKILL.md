@@ -153,7 +153,7 @@ Add `queue` later and `saasaloy add queue` writes the two prune files and the th
 
 ## Wire-up
 
-No manual page edit is needed. The module's own app files import the three blocks: `notification-extension.tsx` renders `NotificationMenu` in the shell header, and `routes/notifications.tsx` renders `NotificationList` and `NotificationPreferences`. `saasaloy add` still prints "Manual wire-up needed ... on no page yet" for the three `@ui/blocks/notification/` files, because it flags every block target. For this module that line is wrong. Ignore it.
+No manual page edit is needed. The module's own app files import the three blocks: `notification-extension.tsx` renders `NotificationMenu` in the shell header, and `routes/notifications.tsx` renders `NotificationList` and `NotificationPreferences`.
 
 The table rows did the wiring. The CLI writes each row into the `.generated.ts` file beside the file that holds the table:
 

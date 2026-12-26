@@ -83,9 +83,11 @@ them into. It is skipped when the target already sits inside a working tree that
 `saasaloy init .` in an existing repo does not nest a second one. A target the outer repository ignores gets its own repository. A failure warns rather
 than aborting the scaffold.
 
-After a successful install in a repository it created, `init` runs `pnpm env:setup`, which writes each service's `.env` from the local defaults in `packages/env/.env.example`. So `pnpm check` and `pnpm dev` pass with no env step. A failure warns and leaves the exit code at 0.
+After a successful install, `init` runs `pnpm env:setup`, which writes each service's `.env` from the local defaults in `packages/env/.env.example`. So `pnpm check` and `pnpm dev` pass with no env step. A failure warns and leaves the exit code at 0.
 
-Last, in a repository it created, `init` commits the scaffold on `main` with the subject `chore(repo): initial commit`. The commit runs with `--no-verify`: the hooks would run lint-staged over every scaffold file, and `pnpm check` is the gate for those files. With no git identity (`user.name` and `user.email`), `init` warns and makes no commit. In a repository that existed before, and under `--no-git`, it makes none.
+Last, in a repository it created, `init` commits the scaffold on `main` with the subject `chore(repo): initial commit`. The commit runs with `--no-verify`: the hooks would run lint-staged over every scaffold file, and `pnpm check` is the gate for those files. With no git identity (`user.name` and `user.email`), `init` warns and makes no commit. In a repository that existed before, and under `--no-git`, it makes none. For a repository that existed before, the next steps name the commit to make, because `add` refuses to merge a file with uncommitted changes.
+
+In a folder that already holds an `AGENTS.md` or a `.gitignore`, `init --force` keeps the text of the file and appends its own after it. Any other file that both sides hold gets conflict markers, and `init` prints a `conflict` line that names it.
 
 Like every other command, `init` rejects a flag it does not know with exit 2.
 

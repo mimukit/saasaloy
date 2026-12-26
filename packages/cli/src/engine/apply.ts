@@ -11,6 +11,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { restoreLatestBackup, writeBackup } from "../lib/backup.js";
 import type { RestoreResult } from "../lib/backup.js";
 import { EXIT_OK, EXIT_WORK_PENDING, RefusalError } from "../lib/exit.js";
+import { ENV_EXAMPLE } from "../lib/env-example.js";
 import { formatSource } from "../lib/format.js";
 import {
   assertNoSymlinkPath,
@@ -26,8 +27,14 @@ import type { PendingNote } from "../lib/manifest.js";
 import type { ModuleProvenance } from "../lib/registry.js";
 import { linkAgentSkills } from "../lib/skill-links.js";
 import type { FileClass } from "./classes.js";
+import { mergeEnvExample } from "./env-merge.js";
 import { mergeJson, mergesByKey } from "./json-merge.js";
-import { createTextMerger, hasConflictMarkers } from "./merge.js";
+import {
+  appendsToOwner,
+  appendToOwner,
+  createTextMerger,
+  hasConflictMarkers,
+} from "./merge.js";
 import type { MergeOutput, TextMerger } from "./merge.js";
 import { loadManifestV2, nextLock, saveManifestV2 } from "./manifest.js";
 import type { FileRecord, ManifestV2 } from "./manifest.js";
@@ -72,7 +79,10 @@ export type ResultKind =
   | "clean"
   /** A three-way merge with conflicts: written with markers. */
   | "conflict"
-  /** The file exists on both sides and has no record: two-way markers. */
+  /**
+   * The file exists on both sides and has no record: two-way markers, or the render after
+   * the owner's text for `.gitignore` and `AGENTS.md`.
+   */
   | "both-no-base"
   /** A tracked file the owner changed, and no render matches its record: two-way markers. */
   | "no-base"
@@ -132,6 +142,8 @@ export interface PathResult {
 export interface ApplyReport {
   /** One entry for each path the render or the manifest names, in path order. */
   results: PathResult[];
+  /** The alias map of the new render, the added modules' folders included. */
+  aliases: Record<string, string>;
   /** Paths whose bytes the run changes: written, merged or deleted. */
   changed: string[];
   /** Files the run leaves with conflict markers: the manifest's `pendingMerges`. */
@@ -277,6 +289,9 @@ export async function planApply(args: PlanArgs): Promise<Plan> {
     theirsText: string
   ): Promise<MergeOutput> => {
     const input = { base: baseText, mine, path, theirs: theirsText, version };
+    if (path === ENV_EXAMPLE) {
+      return mergeEnvExample(input, merger);
+    }
     return mergesByKey(path) ? mergeJson(input, merger) : merger.merge(input);
   };
 
@@ -444,6 +459,8 @@ export async function planApply(args: PlanArgs): Promise<Plan> {
           continue;
         }
         push("generated-overwritten", await written(next));
+      } else if (appendsToOwner(path)) {
+        push("both-no-base", appendToOwner(mine, await written(next)), 0);
       } else {
         await merge(next, "clean", "both-no-base");
         continue;
@@ -779,6 +796,7 @@ export async function apply(args: ApplyArgs): Promise<ApplyReport> {
   const pick = (kind: ResultKind): string[] =>
     plan.results.filter((result) => result.kind === kind).map((r) => r.path);
   const draft: Omit<ApplyReport, "lines"> = {
+    aliases: theirs.aliases,
     changed,
     dryRun: args.dryRun === true,
     exitCode:

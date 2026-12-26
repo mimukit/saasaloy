@@ -294,6 +294,13 @@ describe("saasaloy-build runs on a fresh scaffold (plan 0109)", () => {
     assert.match(afterAdd, /pnpm env:setup`, after every `add`/);
   });
 
+  it("has a procedure for an add that exits 3 (#389)", () => {
+    assert.match(build, /#### An add that exits 3/);
+    assert.match(build, /do not run the same `add` again/);
+    assert.match(build, /no base: no render matches the manifest/);
+    assert.match(build, /\*\*`saasaloy add` exits 3\.\*\*/);
+  });
+
   it("makes the first commit at Intake when init skipped it", () => {
     const intake = subsection("Stage: Intake");
     assert.match(intake, /chore\(repo\): initial commit/);
@@ -372,6 +379,15 @@ describe("the interview joins the build (plan 0109 phase 6)", () => {
     assert.doesNotMatch(readBack, /Set `autonomy: afk`/);
     assert.match(design, /Set `autonomy: afk` in the brief after approval/);
     assert.doesNotMatch(setup, /Run the build unattended\?/);
+  });
+
+  it("asks for the commit permission at the read-back (#389)", () => {
+    const readBack = section(setup, /^Step 1/) ?? "";
+    assert.match(
+      readBack,
+      /\*\*May the build commit to the `build\/mvp` branch without asking again\?\*\*/
+    );
+    assert.match(design, /or does not allow the commits/);
   });
 
   it("starts the design review after the product, and the build after the design (plan 0122)", () => {

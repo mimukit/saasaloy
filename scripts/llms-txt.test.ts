@@ -45,6 +45,20 @@ describe("the link reader", () => {
 describe("llms.txt", () => {
   const path = join(ROOT, "llms.txt");
 
+  it("names the schemaVersion that `add --dry-run --json` prints (#389)", () => {
+    const source = readFileSync(
+      join(ROOT, "packages/cli/src/commands/add.ts"),
+      "utf-8"
+    );
+    const version = /ADD_JSON_SCHEMA_VERSION = (\d+)/.exec(source)?.[1];
+    assert.ok(version, "add.ts exports no ADD_JSON_SCHEMA_VERSION");
+    assert.ok(
+      readFileSync(path, "utf-8").includes(
+        `\`${version}\` for \`add --dry-run\``
+      )
+    );
+  });
+
   it("exists at the repo root", () => {
     assert.ok(existsSync(path), "llms.txt is missing");
   });

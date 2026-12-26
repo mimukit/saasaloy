@@ -48,7 +48,7 @@ import {
   settleRequirements,
 } from "../lib/requires.js";
 import { isInteractive, wrapForNote } from "../lib/tui.js";
-import { uiBlockFiles } from "../lib/ui-blocks.js";
+import { filesOnPages, uiBlockFiles } from "../lib/ui-blocks.js";
 import type { CommandHelp } from "../lib/usage.js";
 import { printCommandHelp, wantsHelp } from "../lib/usage.js";
 import { readVersion } from "../version.js";
@@ -353,7 +353,40 @@ function printNextSteps(
     written.map((result) => ({ module: result.module, target: result.path })),
     aliases
   );
+  const files = new Map(
+    report.results.flatMap(({ after, path }) =>
+      after === undefined ? [] : [[path, after] as const]
+    )
+  );
+  const moduleOf = new Map(
+    report.results.map((result) => [result.path, result.module])
+  );
+  const allAliases = { ...aliases, ...report.aliases };
+  // One block on a page answers for its module: the rest are a kit, such as the shell's.
+  const isOnPage = (
+    module: string,
+    isPage?: (path: string) => boolean
+  ): boolean => {
+    const reached = filesOnPages(files, allAliases, isPage);
+    return blocks.some(
+      (block) => block.module === module && reached.has(block.target)
+    );
+  };
   for (const module of new Set(blocks.map((block) => block.module))) {
+    // Another module's page renders the block, so that module did the wiring.
+    if (isOnPage(module, (path) => moduleOf.get(path) !== module)) {
+      continue;
+    }
+    // The module's own route renders it. A link to that route can still be a manual step.
+    if (isOnPage(module)) {
+      const own = skillOf.get(module);
+      if (own !== undefined) {
+        lines.push(
+          `The ${pc.cyan(module)} screens are on their own routes. The Wire-up section of ${pc.cyan(`/${own}`)} says if a step is left.`
+        );
+      }
+      continue;
+    }
     const targets = blocks
       .filter((block) => block.module === module)
       .map((block) => pc.cyan(block.target))

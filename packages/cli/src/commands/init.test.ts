@@ -746,6 +746,46 @@ describe("runInit — the first commit", () => {
     );
   });
 
+  it("in an existing repo, appends to AGENTS.md and .gitignore, runs env:setup and makes no commit", async () => {
+    useGitConfig("with-identity");
+    process.stdin.isTTY = false;
+    process.stdout.isTTY = false;
+    const log = await fakePnpm();
+    const target = join(dir, "existing-repo");
+    await mkdir(target);
+    git(target, ["init", "--quiet", "--initial-branch=main"]);
+    await writeFile(join(target, "AGENTS.md"), "# Our rules\n", "utf-8");
+    await writeFile(join(target, ".gitignore"), "secret-notes/", "utf-8");
+    git(target, ["add", "--all"]);
+    git(target, ["commit", "--quiet", "--message", "docs: our own history"]);
+
+    const { code, out } = await run(["existing-repo", "--force", "--yes"]);
+
+    expect(code).toBe(0);
+
+    const agents = await readFile(join(target, "AGENTS.md"), "utf-8");
+    const ignore = await readFile(join(target, ".gitignore"), "utf-8");
+
+    expect(agents).toMatch(/^# Our rules\n\n# /);
+    expect(ignore).toMatch(/^secret-notes\/\n\n/);
+    expect(ignore).toContain("\n.env\n");
+    expect(`${agents}${ignore}`).not.toMatch(/^(?:<{7}|={7}$|>{7})/m);
+    await expect(readFile(log, "utf-8")).resolves.toBe("install\nenv:setup\n");
+    expect(git(target, ["log", "--format=%s"])).toBe("docs: our own history");
+    expect(nextSteps(out)).toContain("git add . && git commit");
+  });
+
+  it("names a file it could only write with conflict markers", async () => {
+    useGitConfig("with-identity");
+    const target = join(dir, "existing-turbo");
+    await mkdir(target);
+    await writeFile(join(target, "turbo.json"), '{ "ours": true }\n', "utf-8");
+
+    const { out } = await run(["existing-turbo", "--force", "--no-install"]);
+
+    expect(out).toContain("conflict  turbo.json");
+  });
+
   it("warns, and still exits 0 and commits, when pnpm env:setup fails", async () => {
     useGitConfig("with-identity");
     process.stdin.isTTY = false;
