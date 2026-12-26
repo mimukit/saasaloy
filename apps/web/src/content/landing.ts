@@ -560,7 +560,7 @@ export const ui = {
     compactCli: "CLI",
     /** Accessible names for the compact buttons; `{name}` is the module. */
     compactPromptLabel: "Copy the agent prompt that adds the {name} module",
-    compactCliLabel: "Copy the command that adds the {name} module",
+    compactCliLabel: "Copy the CLI command that adds the {name} module",
   },
 
   footer: {
