@@ -40,12 +40,13 @@ const ORIGIN = { origin: "http://localhost:3000" };
 function signIn(
   env: object,
   email = "superadmin@example.test",
-  base: "/auth" | "/admin/auth" = "/auth"
+  base: "/auth" | "/admin/auth" = "/auth",
+  password = "saasaloy-dev-password"
 ) {
   return app.request(
     `${base}/sign-in/email`,
     {
-      body: JSON.stringify({ email, password: "saasaloy-dev-password" }),
+      body: JSON.stringify({ email, password }),
       headers: { "content-type": "application/json", ...ORIGIN },
       method: "POST",
     },
@@ -274,6 +275,60 @@ describe("two instances, two cookies", () => {
     await expect(
       sessionUser(database.env, "/auth", copied)
     ).resolves.toBeNull();
+  });
+});
+
+describe("a banned account", () => {
+  // The admin sign-in screen shows its own message for `BANNED_USER`, so the code must
+  // reach only a caller who proved the password. The ban check runs when the session is
+  // created, after the password check.
+  const attempt = async (
+    base: "/auth" | "/admin/auth",
+    email: string,
+    password?: string
+  ) => {
+    const res = await signIn(database.env, email, base, password);
+    const body = (await res.json()) as { code?: string; message?: string };
+    return { body, status: res.status };
+  };
+
+  const banAdmin = () =>
+    database.db.update(users).set({ banned: true }).where(eq(users.id, ADMIN));
+
+  it.each(["/auth", "/admin/auth"] as const)(
+    "gets BANNED_USER on %s for the correct password",
+    async (base) => {
+      await banAdmin();
+
+      const banned = await attempt(base, "admin@example.test");
+
+      expect(banned.status).toBe(403);
+      expect(banned.body.code).toBe("BANNED_USER");
+      await expect(database.db.select().from(sessions)).resolves.toHaveLength(
+        0
+      );
+    }
+  );
+
+  it.each(["/auth", "/admin/auth"] as const)(
+    "answers a wrong password on %s as it answers an unknown address",
+    async (base) => {
+      await banAdmin();
+
+      const banned = await attempt(base, "admin@example.test", "not-the-one");
+      const unknown = await attempt(base, "nobody@example.test", "not-the-one");
+
+      expect(banned.status).toBe(401);
+      expect(banned.body.code).toBe("INVALID_EMAIL_OR_PASSWORD");
+      expect(banned).toStrictEqual(unknown);
+    }
+  );
+
+  it("gets the wrong-password answer on /admin/auth when it is no admin", async () => {
+    const res = await attempt("/admin/auth", "banned@example.test");
+
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe("INVALID_EMAIL_OR_PASSWORD");
   });
 });
 
