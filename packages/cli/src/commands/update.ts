@@ -21,7 +21,7 @@ import {
   readProjectState,
 } from "../engine/project.js";
 import type { LoadedSide, ModuleCoordinate } from "../engine/project.js";
-import { closure, fixedOrder } from "../engine/render.js";
+import { closure, fixedOrder, render } from "../engine/render.js";
 import { upgradeCommand } from "../lib/cli-requires.js";
 import {
   EXIT_FAILURE,
@@ -500,6 +500,21 @@ async function updateProject(
       { cause: error }
     );
   }
+  // An older release can refuse a set the project now holds, such as a module whose
+  // prerequisite then excluded an installed driver. A conversion records only releases
+  // that rendered, so no file with a record needs this side as its base (#421).
+  let previousRenders = true;
+  if (conversion !== undefined) {
+    try {
+      render(previous.side);
+    } catch (error) {
+      previousRenders = false;
+      log.warn(
+        `saasaloy ${previousVersion} can't render this project's modules, so it is no merge base: ${formatFailure(error)}`,
+        tui
+      );
+    }
+  }
   const coordinates = new Map<string, ModuleCoordinate>();
   if (!isLocalRegistry()) {
     for (const [name, coordinate] of state.coordinates) {
@@ -635,7 +650,7 @@ async function updateProject(
           }),
       next: next.side,
       pendingNotes: notes.pending,
-      previous: previous.side,
+      ...(previousRenders ? { previous: previous.side } : {}),
       provenance: next.provenance,
       restore: restore.matched,
       root,
