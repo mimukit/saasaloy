@@ -144,7 +144,7 @@ export interface SubscriptionStore {
    * failed and still open.
    */
   unsettledRenewals(): Promise<
-    { payment: RenewalPayment; renewalId: string }[]
+    { payment: RenewalPayment; renewalId: string; subscriptionId: string }[]
   >;
   /**
    * Where a subscription email for this subject goes, or nothing when the project can no longer

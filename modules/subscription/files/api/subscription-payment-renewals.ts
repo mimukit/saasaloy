@@ -113,7 +113,11 @@ export function paymentRenewals(): SubscriptionPayments {
     // writes left a payment its renewal does not name yet.
     unsettled(db) {
       return db
-        .select({ payment: columns, renewalId: subscriptionRenewals.id })
+        .select({
+          payment: columns,
+          renewalId: subscriptionRenewals.id,
+          subscriptionId: subscriptionRenewals.subscriptionId,
+        })
         .from(payments)
         .innerJoin(
           subscriptionRenewals,
@@ -135,7 +139,12 @@ export function paymentRenewals(): SubscriptionPayments {
           )
         )
         .then(
-          (rows) => rows as { payment: RenewalPayment; renewalId: string }[]
+          (rows) =>
+            rows as {
+              payment: RenewalPayment;
+              renewalId: string;
+              subscriptionId: string;
+            }[]
         );
     },
   };

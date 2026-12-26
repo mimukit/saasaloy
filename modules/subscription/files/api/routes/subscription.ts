@@ -134,7 +134,12 @@ export const subscriptionRoute = new Hono<{
 
         // A locked subscriber is not live here, and still has a row with rules of its own.
         if (client.renewsByPayment) {
-          await assertPlanChange(store, subject, planId);
+          await assertPlanChange(
+            store,
+            subject,
+            planId,
+            config.subscription.renewalWindowDays
+          );
         }
 
         const result = await client.createCheckout(host, {
@@ -383,7 +388,12 @@ export const subscriptionRoute = new Hono<{
         // does not touch — the trial above all.
         const current = await currentSubscription(store, subject);
 
-        await assertPlanChange(store, subject, planId);
+        await assertPlanChange(
+          store,
+          subject,
+          planId,
+          config.subscription.renewalWindowDays
+        );
 
         const result = await client.changePlan(host, {
           cancelUrl,

@@ -1,8 +1,8 @@
 import type { Db } from "@repo/db/client";
 import type {
-  Renewal,
   RenewalPayment,
   RenewalPayments,
+  SubscriptionStore,
 } from "@repo/subscription";
 
 import { subscriptionPayments } from "./subscription-payments.generated";
@@ -16,9 +16,7 @@ export interface SubscriptionPayments {
   /** What a renewal calls, on this request's client. */
   client(env: object, db: Db): RenewalPayments;
   payment(db: Db, paymentId: string): Promise<RenewalPayment | undefined>;
-  unsettled(
-    db: Db
-  ): Promise<{ payment: RenewalPayment; renewalId: Renewal["id"] }[]>;
+  unsettled(db: Db): ReturnType<SubscriptionStore["unsettledRenewals"]>;
 }
 
 const registered: readonly SubscriptionPayments[] = subscriptionPayments;

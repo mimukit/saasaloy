@@ -64,8 +64,11 @@ export async function runRenewalDue(
     }
   };
 
-  for (const { payment, renewalId } of await db.unsettledRenewals()) {
-    let subscriptionId: string | undefined;
+  for (const {
+    payment,
+    renewalId,
+    subscriptionId,
+  } of await db.unsettledRenewals()) {
     const settled = await attempt(async () => {
       if (payment.status !== "successful") {
         await db.updateRenewal(renewalId, ["open"], {
@@ -75,10 +78,7 @@ export async function runRenewalDue(
         });
         return;
       }
-      const renewal = await db.findRenewal(renewalId);
-      subscriptionId = renewal?.subscriptionId;
-      const row =
-        renewal && (await db.findSubscription(renewal.subscriptionId));
+      const row = await db.findSubscription(subscriptionId);
       if (row) {
         const { applied } = await applyEvent(
           db,
@@ -89,7 +89,7 @@ export async function runRenewalDue(
         result.settled += applied ? 1 : 0;
       }
     });
-    if (!settled && subscriptionId !== undefined) {
+    if (!settled) {
       failed.add(subscriptionId);
     }
   }

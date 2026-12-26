@@ -408,7 +408,7 @@ function Subscription() {
                 . The default plan carries no price, so it has nothing to buy.
                 {renewal === null
                   ? null
-                  : " A dearer plan starts at once and shortens the time you have paid for, so it is worth the same money. A cheaper one keeps the date."}
+                  : " A dearer plan starts at once and shortens the time you have paid for, so it is worth the same money. You can move to a cheaper one when renewal opens."}
               </CardDescription>
             </CardHeader>
             <CardPanel className="px-0 pt-0 pb-2">

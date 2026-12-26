@@ -246,25 +246,25 @@ export function extended(
 }
 
 /**
- * How much dearer `to` is than `from`, never below 1. Prices compare over the interval the
- * row is on when both plans sell it, and by the month otherwise.
+ * What `to` costs against `from`: 2 is twice as dear, 0.5 half. Both are priced by the month
+ * at the interval the row is on, or at the only interval a plan sells.
  */
-function dearer(
+function priceRatio(
   from: string,
   to: string,
   interval: PlanInterval,
   policy: RenewalPolicy
 ): number {
-  const [old, next] = [from, to].map(
-    (id) => policy.plans.find((plan) => plan.id === id)?.price ?? {}
-  ) as [Plan["price"], Plan["price"]];
-  const monthly = (price: Plan["price"]) =>
-    price.monthly?.amount ?? (price.yearly?.amount ?? 0) / 12;
-  const [a, b] =
-    old[interval] && next[interval]
-      ? [old[interval].amount, next[interval].amount]
-      : [monthly(old), monthly(next)];
-  return a > 0 && b > a ? b / a : 1;
+  const byMonth = (id: string): number => {
+    const price = policy.plans.find((plan) => plan.id === id)?.price ?? {};
+    const yearly = price.yearly && price.yearly.amount / 12;
+    const monthly = price.monthly?.amount;
+    return (
+      (interval === "yearly" ? (yearly ?? monthly) : (monthly ?? yearly)) ?? 0
+    );
+  };
+  const [old, next] = [byMonth(from), byMonth(to)];
+  return old > 0 && next > 0 ? next / old : 1;
 }
 
 /**
@@ -310,7 +310,7 @@ export function keepPaidPeriod(
   policy: RenewalPolicy
 ): SubscriptionWrite {
   const left = (row.periodEnd?.getTime() ?? 0) - now.getTime();
-  const ratio = dearer(row.plan, input.plan, intervalOf(row), policy);
+  const ratio = priceRatio(row.plan, input.plan, intervalOf(row), policy);
   const periodEnd =
     row.status === "active" && left > 0 && ratio > 1
       ? new Date(now.getTime() + Math.floor(left / ratio))
@@ -664,7 +664,7 @@ async function replaceable(
     }
     return "not_started";
   }
-  if (payment.status === "submitted") {
+  if (payment.status !== "successful" && (await inReview(tx, prior, now))) {
     throw new SubscriptionError(
       "conflict",
       "Your last payment is under review. Wait for the result before you pay again."
@@ -724,6 +724,12 @@ export async function submitRenewal(
         "This renewal is no longer open. Reload the page and start again."
       );
     }
+    if (await inReview(tx, renewal, now)) {
+      throw new SubscriptionError(
+        "conflict",
+        "This payment was sent already and is under review."
+      );
+    }
     await tx.updateRenewal(renewal.id, ["open"], { submittedAt: now });
     return renewal.paymentId;
   });
@@ -777,6 +783,8 @@ export async function assertPlanChange(
   store: SubscriptionStore,
   subject: BillableSubject,
   planId: string,
+  windowDays: number,
+  now: Date = new Date(),
   policy: RenewalPolicy = renewalPolicy()
 ): Promise<void> {
   const row = await store.latestSubscription(subject);
@@ -788,7 +796,7 @@ export async function assertPlanChange(
   ) {
     return;
   }
-  if (await paymentInReview(store, row.id)) {
+  if (await paymentInReview(store, row.id, now)) {
     throw new SubscriptionError(
       "conflict",
       "A renewal payment for the current plan is under review. Change the plan after the result."
@@ -798,6 +806,19 @@ export async function assertPlanChange(
     throw new SubscriptionError(
       "invalid_request",
       `A subscription on "${row.plan}" is paid by the period and cannot move to "${planId}". Cancel it, and subscribe again once it has ended.`
+    );
+  }
+  // A dearer plan shortens the time left, so going down and up again would destroy time that
+  // was paid for. Going down waits until there is little left to lose.
+  const opensAt = opensAtOf(dueAtOf(row) ?? now, windowDays);
+  if (
+    row.status === "active" &&
+    opensAt > now &&
+    priceRatio(row.plan, planId, intervalOf(row), policy) < 1
+  ) {
+    throw new SubscriptionError(
+      "invalid_request",
+      `The current plan is paid for. You can move to a cheaper one from ${opensAt.toISOString().slice(0, 10)}.`
     );
   }
 }

@@ -440,7 +440,7 @@ bKash, Nagad, a bank transfer and SSLCOMMERZ have no subscription object, so nob
 - **The price is the quote.** A price change in `plans.ts` replaces an unpaid attempt and honours a paid one.
 - **Grace days count as used, and locked days do not.** A subscriber locked for 6 days before staff confirm gets those 6 days back.
 - **The core owns the period of a live row.** A plan change, a cancel or a restore cannot start a new free period or restart the lockout clock.
-- **A dearer plan shortens the time left.** It starts at once, and the time that is left is cut so that it is worth the same money: 30 days at 499 become 15 days at 998. A cheaper plan keeps the date. A move to a plan that renews another way, or that has another currency, is refused; the subscriber cancels and subscribes again.
+- **A dearer plan shortens the time left.** It starts at once, and the time that is left is cut so that it is worth the same money: 30 days at 499 become 15 days at 998. A cheaper plan keeps the date, and the move is refused until renewal opens, so that going down and up again cannot destroy paid time. A move to a plan that renews another way, or that has another currency, is refused; the subscriber cancels and subscribes again.
 - **The plan is held while a payment is under review.** Checkout and change-plan answer `conflict`.
 - **A subscriber can act only on their own.** The routes take the subscription from `resolveSubject(c)` and check `assertSubject(user, subject, "manage")`. When you replace `subject.ts` to bill an organization, `authorizeSubject` decides which members may pay.
 

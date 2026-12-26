@@ -235,7 +235,13 @@ function world(seed: Subscription[] = [row()]) {
                 ? ["open"]
                 : [];
           return renewal && missed.includes(renewal.status)
-            ? [{ payment, renewalId: renewal.id }]
+            ? [
+                {
+                  payment,
+                  renewalId: renewal.id,
+                  subscriptionId: renewal.subscriptionId,
+                },
+              ]
             : [];
         })
       ),
@@ -348,6 +354,8 @@ function world(seed: Subscription[] = [row()]) {
     submit: (renewalId: string, subject = ADA) =>
       submitRenewal(store, client, { renewalId, subject, submission: {} }, now),
     sweep: () => runRenewalDue(store, now, POLICY),
+    change: (plan: string, policy = POLICY) =>
+      assertPlanChange(store, ADA, plan, 7, now, policy),
     view: (subject = ADA) => readRenewal(store, subject, 7, now, POLICY),
     apply: (event: SubscriptionEvent) => applyEvent(store, event, now, POLICY),
     get row() {
@@ -544,6 +552,23 @@ describe("two renewals for one period", () => {
     const { renewalId } = await w.renew();
     await w.submit(renewalId);
     await assert.rejects(w.renew("nagad"), code("conflict"));
+  });
+
+  it("refuses a second payment or submission while the first is being sent", async () => {
+    const w = world();
+    const { renewalId } = await w.renew();
+    const submit = w.client.submit.bind(w.client);
+    const crossed: unknown[] = [];
+    w.client.submit = async (id, input) => {
+      crossed.push(
+        await w.renew("nagad").catch((error: unknown) => error),
+        await w.submit(renewalId).catch((error: unknown) => error)
+      );
+      await submit(id, input);
+    };
+    await w.submit(renewalId);
+    assert.ok(crossed.every((error) => code("conflict")(error)));
+    assert.equal(w.payments.size, 1);
   });
 
   it("refuses a new payment while a received one is being applied", async () => {
@@ -829,11 +854,11 @@ describe("a cancel around a renewal", () => {
     await w.move("p_1", "successful", true);
     w.row.cancelAtPeriodEnd = cancelled.cancelAtPeriodEnd;
     w.at(days(END, 1));
-    const read = w.store.renewalPayment;
-    w.store.renewalPayment = () => Promise.reject(new Error("db"));
+    const read = w.store.findSubscription;
+    w.store.findSubscription = () => Promise.reject(new Error("db"));
     await assert.rejects(w.sweep(), AggregateError);
     assert.equal(w.row.status, "active");
-    w.store.renewalPayment = read;
+    w.store.findSubscription = read;
     await w.sweep();
     assert.deepEqual(w.row.periodEnd, NEXT_END);
   });
@@ -900,12 +925,9 @@ describe("a plan or price change around a renewal", () => {
     it(`keeps ${name} subscriber's plan while a payment is under review`, async () => {
       const w = world([row(seed)]);
       const { renewalId } = await w.renew();
-      await assertPlanChange(w.store, ADA, "max", POLICY);
+      await w.change("max");
       await w.submit(renewalId);
-      await assert.rejects(
-        assertPlanChange(w.store, ADA, "max", POLICY),
-        code("conflict")
-      );
+      await assert.rejects(w.change("max"), code("conflict"));
       // An event that was on its way already.
       await w.apply(changed(w.row, { plan: "max", status: "active" }, "e1"));
       await w.move("p_1", "successful");
@@ -935,17 +957,14 @@ describe("a plan or price change around a renewal", () => {
     const { renewalId } = await w.renew();
     w.client.submit = () => Promise.reject(new Error("bad id"));
     await assert.rejects(w.submit(renewalId), /bad id/);
-    await assertPlanChange(w.store, ADA, "max", POLICY);
+    await w.change("max");
   });
 
   it("gives no free period on a detour through a vendor plan", async () => {
     const w = world([row({ status: "past_due", updatedAt: days(END, 1) })]);
     w.at(days(END, 13));
     const late = { ...w.row };
-    await assert.rejects(
-      assertPlanChange(w.store, ADA, "vendor", POLICY),
-      code("invalid_request")
-    );
+    await assert.rejects(w.change("vendor"), code("invalid_request"));
     const free = {
       periodEnd: days(END, 60),
       status: "trialing" as const,
@@ -958,6 +977,27 @@ describe("a plan or price change around a renewal", () => {
     assert.equal(w.row.status, "past_due");
     assert.deepEqual(w.row.periodEnd, late.periodEnd);
     assert.deepEqual(w.row.updatedAt, late.updatedAt);
+  });
+
+  it("lets a payer down only when renewal opens, so two clicks cost no paid time", async () => {
+    const w = world([row({ plan: "max" })]);
+    w.at(days(END, -20));
+    await assert.rejects(w.change("pro"), code("invalid_request"));
+    w.at(days(END, -7));
+    await w.change("pro");
+  });
+
+  it("compares a yearly payer's own price with a plan sold by the month", async () => {
+    const w = world([row({ billingInterval: "year" })]);
+    const now = days(END, -20);
+    w.at(now);
+    await w.apply(changed(w.row, { plan: "max" }, "e1"));
+    // 499.00 a month, paid as 4,990 a year, against 999 a month.
+    const ratio = 99_900 / (499_000 / 12);
+    assert.equal(
+      (w.row.periodEnd as Date).getTime() - now.getTime(),
+      Math.floor((20 * DAY) / ratio)
+    );
   });
 
   it("makes the paid time worth the same on a dearer plan, and no more on a cheaper", async () => {
