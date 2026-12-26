@@ -53,7 +53,7 @@ AI_PROVIDER=mock  uses ai-mock
 
 ## Files and workspaces it writes
 
-- Workspace `packages/ai`, 9 files.
+- Workspace `packages/ai`, 11 files.
   - Alias `@ai` points at `packages/ai/src`.
 Files:
 - `@config/sections/ai.ts`
@@ -197,10 +197,10 @@ Every failure reaches the caller as `AiError`, with `code`, `retryable`, `status
 
 #### Settings
 
-| Key | Required | What it does |
-| --- | --- | --- |
-| `AI_PROVIDER` | Always | The provider that serves models: `gateway` or `mock`. There is no default. |
-| `AI_MODEL` | No | The model id for every feature with no id of its own. Blank uses `config.ai.defaultModel`. |
+| Key | What it does |
+| --- | --- |
+| `AI_PROVIDER` | The provider that serves models: `gateway` or `mock`. There is no default. |
+| `AI_MODEL` | The model id for every feature with no id of its own. Blank uses `config.ai.defaultModel`. |
 
 Put both in `packages/env/.env` and run `pnpm env:setup`. In production, set them with `wrangler secret put` or as Worker variables.
 

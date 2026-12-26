@@ -35,11 +35,11 @@ A rejected or cancelled payment frees its transaction id. The partial unique ind
 
 ## Env checklist
 
-| Key | Required | What it does |
-| --- | --- | --- |
-| `PAYMENT_PROVIDER` | yes | A comma list of providers in priority order, e.g. `manual,sslcommerz`. Unset, empty or an unknown name throws when `createPayment(env)` builds the client. There is no default. |
-| `PAYMENT_APP_URL` | no | The origin a `returnUrl` may name, e.g. `https://shop.x.com`. Unset, only `http://localhost` origins pass. |
-| `BETTER_AUTH_URL` | from `auth` | The api's own origin. A redirect provider builds its callback URL on it, so a gateway provider needs it set. |
+| Key | What it does |
+| --- | --- |
+| `PAYMENT_PROVIDER` | A comma list of providers in priority order, e.g. `manual,sslcommerz`. Unset, empty or an unknown name throws when `createPayment(env)` builds the client. There is no default. |
+| `PAYMENT_APP_URL` | The origin a `returnUrl` may name, e.g. `https://shop.x.com`. Unset, only `http://localhost` origins pass. |
+| `BETTER_AUTH_URL` | The api's own origin, a key of the `auth` module. A redirect provider builds its callback URL on it, so a gateway provider needs it set. |
 
 `PAYMENT_PROVIDER` is a list because a shop takes bKash by hand and cards through a gateway at once. `create({ method })` picks the first listed provider whose `methods()` has that method available, and stores the provider name on the row. Every later call on that payment goes to the stored provider, even when the list changes. A callback is accepted only for a provider still in the list.
 
@@ -183,6 +183,10 @@ The area is `payments`, the target type is `payment`, the target id is the payme
 
 A refund calls the provider inside the transaction. Under `database-postgres`, if the provider refunds and a later statement fails, the rollback removes the `payment_refunds` row while the gateway's refund stands. Check the gateway's dashboard after a refund that answered 500.
 
+### Link to one payment
+
+`/payments?payment=<id>` opens that payment's panel, also when the list does not show the payment. Link with `<Link to="/payments" search={{ payment: id }}>`. The address is the panel's only state: a row click writes `payment`, and a close, an outside click or a status chip clears it and keeps every other key. The list stays on the Submitted chip. An id the api does not know opens a "Payment not found" panel, and a malformed value is dropped.
+
 ### Add a search param to the Payments screen
 
 `apps/admin/src/routes/payments.tsx` is a module file that `saasaloy update` merges. Its search schema spreads `paymentsSearchExtension` from `apps/admin/src/extend/payments.ts`, a seed file this module writes once. `saasaloy update` never changes it, and `saasaloy update --restore <path>` writes it again if you delete it (ADR 0060, ADR 0067). Add a key there, as a zod field:
@@ -191,7 +195,7 @@ A refund calls the provider inside the transaction. Under `database-postgres`, i
 import { z } from "zod";
 
 export const paymentsSearchExtension = {
-  payment: z
+  method: z
     .string()
     .regex(/^[\w-]{1,64}$/)
     .optional()
@@ -199,7 +203,7 @@ export const paymentsSearchExtension = {
 } satisfies z.ZodRawShape;
 ```
 
-The key is then typed on every `<Link to="/payments" search={{ payment }}>` and on `Route.useSearch()`, with no edit to `payments.tsx`. A key the screen itself must act on, such as opening that payment's panel, still needs a read in `payments.tsx`; that read is the only edit left in the managed file. The `.catch(undefined)` drops a malformed value instead of failing the screen. The module adds `zod` to `apps/admin/package.json` for this file. The `saasaloy-admin` skill, "Extension seams", lists every seed file in the admin app.
+The key is then typed on every `<Link to="/payments" search={{ method }}>` and on `Route.useSearch()`, with no edit to `payments.tsx`. The screen owns the key `payment`, so give yours another name. A key the screen itself must act on, such as a first value for the Method select, still needs a read in `payments.tsx`; that read is the only edit left in the managed file. The `.catch(undefined)` drops a malformed value instead of failing the screen. The module adds `zod` to `apps/admin/package.json` for this file. The `saasaloy-admin` skill, "Extension seams", lists every seed file in the admin app.
 
 ## Providers
 
@@ -217,7 +221,7 @@ Never list `console` in a deployed environment. Anyone who can reach the api can
 
 ### payment-sslcommerz: the SSLCOMMERZ hosted checkout
 
-`saasaloy add payment-sslcommerz` adds `packages/payment/src/providers/sslcommerz.ts` and its env preset at `packages/payment/src/env/sslcommerz.ts`. Set `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD` and `SSLCOMMERZ_RECEIPT_EMAIL` with `saasaloy env`, then run `pnpm env:setup`. The env check requires the three keys only while `PAYMENT_PROVIDER` lists `sslcommerz`. `SSLCOMMERZ_MODE` is `sandbox` by default; set it to `live` only on the production deploy. Add `sslcommerz` to `PAYMENT_PROVIDER`, for example `PAYMENT_PROVIDER=manual,sslcommerz`: card goes to SSLCOMMERZ and bKash goes to `manual`.
+`saasaloy add payment-sslcommerz` adds `packages/payment/src/providers/sslcommerz.ts` and its env preset at `packages/payment/src/env/sslcommerz.ts`. Set `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD` and `SSLCOMMERZ_RECEIPT_EMAIL` with `saasaloy env`, then run `pnpm env:setup`. The comment above each key in `packages/env/.env.example` states when the key is required, and the `saasaloy-env` skill explains the marker lines. `SSLCOMMERZ_MODE` is `sandbox` by default; set it to `live` only on the production deploy. Add `sslcommerz` to `PAYMENT_PROVIDER`, for example `PAYMENT_PROVIDER=manual,sslcommerz`: card goes to SSLCOMMERZ and bKash goes to `manual`.
 
 - `create` takes BDT only. It opens a session with the payment id as `tran_id` and answers a redirect to the gateway page. The session registers four callbacks under `/payment/callback/sslcommerz/`: `ipn`, `return/success`, `return/fail` and `return/cancel`, all on `BETTER_AUTH_URL`. The gateway must reach that origin, so a local api needs a tunnel for the IPN.
 - Nothing the gateway posts is evidence. The provider sends the `val_id` to the Order Validation API, or the `tran_id` to the transaction query API when there is no `val_id`. It then checks `tran_id`, currency and amount against the row. A valid answer moves the payment to `successful` with `settled_amount` set and keeps `bank_tran_id` in `providerData`. A replayed IPN changes nothing. A forged `val_id` or a mismatch answers `callback_invalid` (400). An unreachable gateway answers a retryable `provider_error` (502), so the gateway retries.

@@ -24,6 +24,42 @@ app.post("/digest", async (c) => {
 
 `enqueue(name, payload?, options?)` accepts `{ delaySeconds }`. It throws `QueueError("unknown_job")` for an unregistered name and `QueueError("invalid_job")` when the payload fails the job's schema; neither reaches a provider and neither is retryable.
 
+### Enqueue many jobs at once
+
+A job that fans out into many child jobs sends them in one `enqueueBatch` call. Each item is `{ job, payload?, options? }`, the same three arguments as `enqueue`:
+
+```ts
+await createQueue(env).enqueueBatch(
+  userIds.map((userId) => ({ job: "send-digest", payload: { userId } }))
+);
+```
+
+- **Every item is looked up and validated before the first is sent.** One `unknown_job` or `invalid_job` refuses the whole list. The message names the item, counted from 0, and nothing was sent.
+- **An empty list resolves and sends nothing.**
+- **`options` belong to one item.** A `delaySeconds` on one item does not hold the others.
+- **The provider picks the calls.** `queue-cloudflare` groups the items into `sendBatch` calls. A provider with no `enqueueBatch`, `queue-memory` included, gets one `enqueue` per item, in order.
+
+**A batch is not atomic.** When a call fails, the batch stops there and the items of earlier calls stay sent. The `QueueError` keeps the `code` and `retryable` of the failure, and `unsent` holds the indexes of the items the service did not confirm. Send only those again:
+
+```ts
+import { createQueue, QueueError } from "@repo/queue";
+
+try {
+  await createQueue(env).enqueueBatch(items);
+} catch (error) {
+  if (!(error instanceof QueueError && error.unsent)) {
+    throw error;
+  }
+  const unsent = new Set(error.unsent);
+  await saveForLater(items.filter((_, index) => unsent.has(index))); // your own function
+}
+```
+
+- **Do not store the rest and also throw.** In a job handler, the throw delivers the parent again, and it sends the whole list on top of the stored rest.
+- **`retryable: true` does not mean that nothing was sent.** A job handler that lets the error through is delivered again and sends the whole list again, so the earlier children run twice. Their handlers must be idempotent, or the parent must record how far it got.
+- **An item of the failed call is in `unsent` and can have arrived all the same**, for example when the connection drops before the answer.
+- **`unsent` is `undefined` when the provider did not say what it sent.** Then any item may have been sent. The providers of Saasaloy always set it.
+
 ## Write a job
 
 A job lives in `@queue/jobs/<name>.ts` and exports a **factory**, because the `jobs` table registers a call and that is what an install patch appends and a `remove` takes back out. `src/jobs/example.ts` is the worked example; copy it.
@@ -72,7 +108,7 @@ One error shape, five codes.
 | `rate_limited` | usually | a provider |
 | `provider_error` | provider's call | a provider, or the core wrapping a raw throw |
 
-A provider maps its vendor code onto one of these and keeps the raw value in `providerCode`. The core never retries: `retryable` is the flag a consumer reads to choose between another delivery and the dead-letter queue.
+A provider maps its vendor code onto one of these and keeps the raw value in `providerCode`. A failed `enqueueBatch` also sets `unsent`; see [Enqueue many jobs at once](#enqueue-many-jobs-at-once). The core never retries: `retryable` is the flag a consumer reads to choose between another delivery and the dead-letter queue.
 
 ## Providers
 
@@ -95,9 +131,34 @@ The module patches `apps/api/wrangler.jsonc` with two producer bindings (`JOBS` 
 
 A job declared `durable: true` is refused at `enqueue` with `QueueError("provider_error")` rather than run as a plain message. Cloudflare Queues cannot checkpoint, and downgrading in silence would drop the replay the handler asked for. The Workflows path is issue #131.
 
+### Batches
+
+`enqueueBatch` sends the items in order with [`sendBatch`](https://developers.cloudflare.com/queues/configuration/javascript-apis/), one call after another. Each call holds at most 100 messages and 256 KB, the [Queues limits](https://developers.cloudflare.com/queues/platform/limits/) read 2026-12-26, where 1 KB is 1000 bytes and each message carries about 100 bytes of metadata. So 250 small jobs take 3 calls and not 250. The number of queue operations stays the same, because Cloudflare counts messages, not calls.
+
+One message can hold 128 KB. The provider measures the whole list first, so a larger message throws `QueueError("too_large")` with nothing sent, and so does a `durable: true` job or a missing binding. Store large data in a table or in storage, and send its id.
+
 ### The first deploy creates the queues
 
-The bindings name queues, and `wrangler deploy` creates each producer queue the account does not have yet: `<project>-jobs` and `<project>-jobs-dlq`, since the dead-letter queue has a producer binding too. A later deploy finds both by name and creates nothing. You run no `wrangler queues create`. Queues need a Workers **paid plan**; `queue-memory` exists so local development needs neither the plan nor the queues.
+The bindings name queues, and `wrangler deploy` creates each producer queue the account does not have yet: `<project>-jobs` and `<project>-jobs-dlq`, since the dead-letter queue has a producer binding too. A later deploy finds both by name and creates nothing. You run no `wrangler queues create`. `queue-memory` exists so local development needs neither an account nor the queues.
+
+### What the Workers Free plan allows
+
+Cloudflare Queues is on the Workers Free plan [since 2026-02-04](https://developers.cloudflare.com/changelog/post/2026-02-04-queues-free-plan/), so `queue-cloudflare` needs no paid plan. The numbers below are from Cloudflare's [Queues pricing](https://developers.cloudflare.com/queues/platform/pricing/) and [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) pages, read 2026-12-26.
+
+| Limit | Workers Free | Workers Paid |
+| --- | --- | --- |
+| Queue operations | 10,000 a day | 1,000,000 a month included, then $0.40 a million |
+| Message retention | 24 hours at most | 4 days by default, up to 14 days |
+| CPU time per invocation | 10 ms | 30 seconds by default, up to 5 minutes |
+| Subrequests per invocation | 50, and 1,000 to Cloudflare services such as KV | 10,000 by default |
+| Cron Triggers per account | 5 | 1,000 |
+
+- **A small job costs about three operations**: one write, one read and one delete, each counted per 64 KB. So Workers Free carries about 3,300 jobs a day. Each retry adds a read, and a move to the dead-letter queue adds a write.
+- **A batch shares one invocation.** The consumer takes up to 10 messages (`max_batch_size`), and all of them spend the same 10 ms of CPU and the same 50 subrequests. Time spent waiting on a `fetch` is not CPU time. Lower `max_batch_size` when a job is heavy.
+- **The module's `* * * * *` trigger uses one of the 5 Cron Triggers**, which every Worker on the account shares.
+- **A message older than 24 hours is deleted**, in `<project>-jobs` and in `<project>-jobs-dlq`.
+
+Move to Workers Paid when a project needs more operations, more CPU time or longer retention. Nothing in the module changes, but deploy once after the upgrade: a version deployed before it keeps the Free CPU limit. To keep messages longer, set the retention on each queue with [`wrangler queues update <queue> --message-retention-period-secs <seconds>`](https://developers.cloudflare.com/queues/reference/wrangler-commands/#queues-update), because Cloudflare does not say whether a queue created on Free gets the longer default.
 
 ### `wrangler dev` does not deliver a message to your consumer
 
@@ -118,7 +179,7 @@ Everything else in the consumer entry is Cloudflare's default and is fine. These
 
 ### Read the dead-letter queue
 
-`<project>-jobs-dlq` has a producer binding and no consumer, so a failed job waits there until Cloudflare deletes it. The [default](https://developers.cloudflare.com/queues/configuration/dead-letter-queues/) is four days. To store or report failed jobs, consume that queue in the same Worker.
+`<project>-jobs-dlq` has a producer binding and no consumer, so a failed job waits there until Cloudflare deletes it. The [default](https://developers.cloudflare.com/queues/configuration/dead-letter-queues/) is four days on Workers Paid, and at most 24 hours on Workers Free. To store or report failed jobs, consume that queue in the same Worker.
 
 1. Add a consumer to `queues.consumers` in `apps/api/wrangler.jsonc`, next to the one for `<project>-jobs`:
 
@@ -214,10 +275,11 @@ The local provider. It runs the job **inline, in the same Worker, the moment it 
 
 Install both providers side by side and let the variable choose. `QUEUE_PROVIDER=memory` locally, `cloudflare` in staging and production. The Cloudflare handlers stay installed and warn-and-return while `memory` is selected, so nothing runs twice. One caveat if you switch a **deployed** Worker from `cloudflare` to `memory`: the gated consumer returns without running the job, and Cloudflare acks a batch whose handler returns without an error, so any message still in `<project>-jobs` is lost. Drain the queue before you switch.
 
-Three ways it differs from production, each deliberate:
+Four ways it differs from production, each deliberate:
 
 - **A handler's failure does not reach the caller.** `enqueue` records the failure and returns, because that is what a real enqueue does: the service accepts the message and the handler fails later, on the consumer. A route that behaved differently here would defeat the point of developing against this provider. Pass `memory({ rethrow: true })` in a test that wants the throw at the call site.
 - **`delaySeconds` is recorded, not slept.** Holding a `pnpm dev` request for ten minutes is not a useful simulation. The number is on the run so a test can assert on it.
+- **A batch runs its items one after another, inline.** A failed handler does not stop the next item. With `memory({ rethrow: true })` the batch stops at the first failed handler, and `unsent` starts at that item although it ran.
 - **`durable: true` warns instead of being refused.** Nothing here survives the process, so nothing here is durable either, but refusing would mean a handler written for the Workflows path (issue #131) could not be run locally at all. The steps run inline and are recorded. Do not read a passing local run as proof the job resumes.
 
 ### Assert on what it recorded
@@ -251,7 +313,7 @@ It matches the schedule table against that UTC minute and **enqueues** each hit 
 
 ## Write a third provider
 
-One file in `src/providers/`, exporting a factory that returns a `QueueProvider`: a `name` and an `enqueue(env, job, payload, options)`. The core has already looked the job up and validated the payload by the time you are called, so serialize `{ job: job.name, payload }` and send it. Read the binding or secret off `env` inside that file and nowhere else, map every vendor failure onto `QueueError`, and set `retryable` honestly; a wrong `true` means the job runs twice. Honour `delaySeconds`, and refuse `job.durable` unless you can genuinely checkpoint.
+One file in `src/providers/`, exporting a factory that returns a `QueueProvider`: a `name` and an `enqueue(env, job, payload, options)`. Add the optional `enqueueBatch(env, items)` when the service has a batch call; without it the core calls `enqueue` once per item. The core has already looked the job up and validated the payload by the time you are called, so serialize `{ job: job.name, payload }` and send it. Read the binding or secret off `env` inside that file and nowhere else, map every vendor failure onto `QueueError`, and set `retryable` honestly; a wrong `true` means the job runs twice. Honour `delaySeconds`, and refuse `job.durable` unless you can genuinely checkpoint.
 
 A provider whose service pushes work back into the Worker ships a second exported factory returning `{ queue?, scheduled? }` and adds it to the `handlers` array in `apps/api/src/worker.ts` with a `worker.handlers` row. That handler must gate on `QUEUE_PROVIDER` and settle every message on every branch. `queue-cloudflare` is the worked binding example and `queue-memory` the local one; the authoring rules are in `.agents/skills/create-provider/`, mode `queue`.
 

@@ -1,8 +1,10 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 
 import { siteName } from "@repo/ui";
 import { SignInCard } from "@repo/ui/blocks/auth/sign-in";
 import type { SignInValues } from "@repo/ui/blocks/auth/sign-in";
+import { adminAuth } from "@repo/ui/content/admin-auth";
 
 import { auth, forgetSession } from "@admin/lib/auth";
 import { resolveDestination, toInternalPath } from "@admin/lib/redirect";
@@ -28,6 +30,7 @@ export const Route = createFileRoute("/login")({
 
 function LoginScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const search = Route.useSearch();
 
   async function handleSignIn({
@@ -43,6 +46,11 @@ function LoginScreen() {
       const { error } = await auth.signIn.email({ email, password });
 
       if (error) {
+        // Only a correct password on an account that may open this app gets this code, so
+        // the message tells a stranger nothing about who has an account.
+        if (error.code === "BANNED_USER") {
+          return adminAuth.errors.banned;
+        }
         // better-auth answers a wrong password and an unknown address with the same message on
         // purpose; repeating it verbatim keeps this screen from becoming an account oracle.
         return error.message ?? "Sign-in failed. Check the email and password.";
@@ -54,7 +62,10 @@ function LoginScreen() {
     // The cookie is set, so the cached session is now wrong. Drop it, re-run the root guard,
     // and let it decide where this account may go — the shell for an admin, the denied panel
     // for anyone else. This screen deliberately does not make that call.
+    // Every cached query goes too: it may hold the rows of the account that used this tab
+    // before, and a query inside its staleTime would show them to this one with no refetch.
     forgetSession();
+    queryClient.clear();
     await router.invalidate();
 
     // Back to the page the guard interrupted, or / when there was none. The second gate

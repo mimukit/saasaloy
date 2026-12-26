@@ -42,6 +42,20 @@
     {
       "file": "packages/db/package.json",
       "kind": "package-json-script",
+      "name": "db:check",
+      "value": "node scripts/check.ts",
+      "when": { "testing": true }
+    },
+    {
+      "file": "packages/db/package.json",
+      "kind": "package-json-script",
+      "name": "test",
+      "value": "pnpm run db:check",
+      "when": { "testing": true }
+    },
+    {
+      "file": "packages/db/package.json",
+      "kind": "package-json-script",
       "name": "db:drop",
       "value": "node scripts/drop.ts"
     },
@@ -193,7 +207,8 @@
   "files": [
     {
       "path": "files/src/client.ts",
-      "target": "@db/client.ts"
+      "target": "@db/client.ts",
+      "untested": "Every route test opens its database through it."
     },
     {
       "path": "files/src/env-preset.ts",
@@ -205,7 +220,8 @@
     },
     {
       "path": "files/src/testing.ts",
-      "target": "@db/testing.ts"
+      "target": "@db/testing.ts",
+      "untested": "It is the test harness every route test runs on."
     }
   ],
   "scaffolds": [
@@ -230,6 +246,21 @@
           "target": "scripts/status.ts"
         },
         {
+          "path": "files/scripts/check.ts",
+          "target": "scripts/check.ts",
+          "when": { "testing": true }
+        },
+        {
+          "path": "files/scripts/lib/drift.ts",
+          "target": "scripts/lib/drift.ts",
+          "when": { "testing": true }
+        },
+        {
+          "path": "files/scripts/lib/drift.vitest.ts",
+          "target": "scripts/lib/drift.test.ts",
+          "when": { "testing": true }
+        },
+        {
           "path": "files/scripts/drop.ts",
           "target": "scripts/drop.ts"
         },
@@ -250,28 +281,77 @@
           "target": "scripts/lib/branch-name.ts"
         },
         {
+          "path": "files/scripts/lib/branch-name.vitest.ts",
+          "target": "scripts/lib/branch-name.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/scripts/lib/context.ts",
           "target": "scripts/lib/context.ts"
+        },
+        {
+          "path": "files/scripts/lib/context.vitest.ts",
+          "target": "scripts/lib/context.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/scripts/lib/env-file.ts",
           "target": "scripts/lib/env-file.ts"
         },
         {
+          "path": "files/scripts/lib/env-file.vitest.ts",
+          "target": "scripts/lib/env-file.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/scripts/lib/seed.ts",
           "target": "scripts/lib/seed.ts"
+        },
+        {
+          "path": "files/scripts/lib/seed.vitest.ts",
+          "target": "scripts/lib/seed.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/scripts/lib/state.ts",
           "target": "scripts/lib/state.ts"
         },
         {
+          "path": "files/scripts/lib/state.vitest.ts",
+          "target": "scripts/lib/state.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/scripts/lib/mapping.ts",
           "target": "scripts/lib/mapping.ts"
         },
         {
+          "path": "files/scripts/lib/mapping.vitest.ts",
+          "target": "scripts/lib/mapping.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/scripts/lib/prune.ts",
           "target": "scripts/lib/prune.ts"
+        },
+        {
+          "path": "files/scripts/lib/prune.vitest.ts",
+          "target": "scripts/lib/prune.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/scripts/lib/url.ts",
@@ -303,8 +383,22 @@
           "target": "scripts/lib/query.ts"
         },
         {
+          "path": "files/scripts/lib/query.vitest.ts",
+          "target": "scripts/lib/query.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/scripts/lib/mask.ts",
           "target": "scripts/lib/mask.ts"
+        },
+        {
+          "path": "files/scripts/lib/mask.vitest.ts",
+          "target": "scripts/lib/mask.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/scripts/readonly-grants.ts",
@@ -330,14 +424,37 @@
           "when": { "installed": ["auth"] }
         },
         {
+          "path": "files/scripts/lib/superadmin-args.vitest.ts",
+          "target": "scripts/lib/superadmin-args.test.ts",
+          "when": {
+            "testing": true,
+            "installed": ["auth"]
+          }
+        },
+        {
           "path": "files/scripts/lib/password.ts",
           "target": "scripts/lib/password.ts",
           "when": { "installed": ["auth"] }
         },
         {
+          "path": "files/scripts/lib/password.vitest.ts",
+          "target": "scripts/lib/password.test.ts",
+          "when": {
+            "testing": true,
+            "installed": ["auth"]
+          }
+        },
+        {
           "path": "files/scripts/lib/prompt.ts",
           "target": "scripts/lib/prompt.ts",
           "when": { "installed": ["auth"] }
+        },
+        {
+          "path": "files/scripts/lib/readonly-sql.vitest.ts",
+          "target": "scripts/lib/readonly-sql.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/scripts/lib/superadmin.vitest.ts",

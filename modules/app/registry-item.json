@@ -148,6 +148,11 @@
           "target": "src/lib/auth.ts"
         },
         {
+          "path": "files/src/lib/auth-env.vitest.ts",
+          "target": "src/lib/auth-env.test.ts",
+          "when": { "testing": true }
+        },
+        {
           "path": "files/src/lib/api.ts",
           "target": "src/lib/api.ts"
         },
@@ -160,12 +165,33 @@
           "target": "src/lib/redirect.ts"
         },
         {
+          "path": "files/src/lib/redirect.vitest.ts",
+          "target": "src/lib/redirect.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/lib/contact.ts",
           "target": "src/lib/contact.ts"
         },
         {
+          "path": "files/src/lib/contact.vitest.ts",
+          "target": "src/lib/contact.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/lib/device.ts",
           "target": "src/lib/device.ts"
+        },
+        {
+          "path": "files/src/lib/device.vitest.ts",
+          "target": "src/lib/device.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/components/app-shell.tsx",

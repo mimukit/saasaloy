@@ -19,11 +19,16 @@ import type {
 //
 // 1. **`reply_to` must sit on the `from` domain or a parent of it.** Reloop rejects any other
 //    reply address, so a `replyTo` on a foreign domain fails the send.
-// 2. **A retry can double-send.** Reloop accepts an `Idempotency-Key`, but the provider contract
-//    carries none, so this file sends no key. A caller that retries a `retryable` failure may
-//    deliver the message twice, because the request can fail after Reloop accepted it.
+// 2. **A retry is safe only with the caller's `idempotencyKey`.** The request can fail after
+//    Reloop accepted it. Reloop answers a repeated key and body with the first response for as
+//    long as the email log exists, and sends nothing. Without a key, a retry can double-send.
+//    https://reloop.sh/docs/api/idempotency
 
 const DEFAULT_API_URL = "https://reloop.sh";
+
+/** Reloop's documented cap for the send endpoint. Its other endpoints stop at 255. */
+const MAX_KEY_LENGTH = 500;
+const PRINTABLE_ASCII = /^[\u0020-\u007E]+$/;
 
 /**
  * Status decides first, because it is the one field always present; a Reloop `code` listed here
@@ -38,6 +43,11 @@ const ERROR_CODES: Record<
   payment_required: { code: "rate_limited", retryable: false },
   payload_too_large: { code: "too_large", retryable: false },
   rate_limited: { code: "rate_limited", retryable: true },
+  invalid_idempotency_key: { code: "invalid_message", retryable: false },
+  // The key names an earlier message with another body, so the caller has to change one.
+  idempotency_key_reused: { code: "invalid_message", retryable: false },
+  // The first request still runs, and a later retry gets its response.
+  idempotency_in_progress: { code: "provider_error", retryable: true },
 };
 
 interface ReloopPayload {
@@ -67,6 +77,11 @@ export function reloop(): EmailProvider {
         );
       }
 
+      const { idempotencyKey } = message;
+      if (idempotencyKey !== undefined) {
+        checkKey(idempotencyKey);
+      }
+
       const baseUrl = validateBaseUrl(
         typeof env.RELOOP_API_URL === "string" && env.RELOOP_API_URL
           ? env.RELOOP_API_URL
@@ -91,10 +106,14 @@ export function reloop(): EmailProvider {
             headers: {
               "x-api-key": apiKey,
               "content-type": "application/json",
+              ...(idempotencyKey === undefined
+                ? {}
+                : { "idempotency-key": idempotencyKey }),
             },
             body: JSON.stringify(payload),
             // Following a redirect would replay `x-api-key` at whatever host it names.
-            redirect: "error",
+            // Workers throw on `redirect: "error"`, so ask for the raw 3xx and refuse it below.
+            redirect: "manual",
             // Without a bound, a hung provider holds the Worker's response open until the
             // platform kills it, and the caller gets no `EmailError` at all.
             signal: AbortSignal.timeout(10_000),
@@ -110,6 +129,15 @@ export function reloop(): EmailProvider {
         );
       }
 
+      if (response.status >= 300 && response.status < 400) {
+        // A configuration fault, not a blip: the same URL redirects again.
+        throw new EmailError(
+          "provider_error",
+          `reloop: refused redirect (HTTP ${response.status})`,
+          { providerCode: String(response.status), retryable: false }
+        );
+      }
+
       const body = await readJson(response);
 
       if (!response.ok) {
@@ -120,10 +148,12 @@ export function reloop(): EmailProvider {
       // `messageId` is the SMTP header value, which no endpoint looks up.
       const id = (body as { id?: unknown } | undefined)?.id;
       if (typeof id !== "string" || !id) {
-        // The mail may have gone out, so claim no id and do not invite a retry.
+        // The mail may have gone out, so claim no id. Only a caller's key makes a retry safe:
+        // Reloop then replays the first response.
         throw new EmailError(
           "provider_error",
-          "reloop: send succeeded but the response carried no id"
+          "reloop: send succeeded but the response carried no id",
+          { retryable: idempotencyKey !== undefined }
         );
       }
 
@@ -162,6 +192,19 @@ function validateBaseUrl(baseUrl: string): string {
     );
   }
   return baseUrl;
+}
+
+/**
+ * Refused here because `fetch` throws on a header value it cannot encode, and that throw would
+ * read as a retryable network failure.
+ */
+function checkKey(key: string): void {
+  if (key.length > MAX_KEY_LENGTH || !PRINTABLE_ASCII.test(key)) {
+    throw new EmailError(
+      "invalid_message",
+      `reloop: the idempotency key must hold 1 to ${MAX_KEY_LENGTH} printable ASCII characters.`
+    );
+  }
 }
 
 /** Tolerates a non-JSON body, such as an HTML error page or an empty 502. */

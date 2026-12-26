@@ -22,7 +22,7 @@ The workflow runs these steps, in this order:
 3. `pnpm ci:prepare`. It runs `ci:prepare:env` first, then every other root script whose name starts with `ci:prepare:`, one at a time, in the order `package.json` lists them. It prints the list of steps, and the first step that fails stops the run with its exit code. `ci:prepare:env` runs `node packages/env/scripts/env-setup.ts --example`, which writes each service's `.env` from the defaults in `packages/env/.env.example`. It refuses nothing, and a key with no default is written blank.
 4. `pnpm lint`, `pnpm typecheck` and `pnpm test`. `test` passes with no test files, so a project with testing off stays green.
 5. `pnpm build`. A broken build fails here, not at deploy time.
-6. `pnpm run --if-present ci:e2e`. It runs only when the root `package.json` has a `ci:e2e` script. No module adds one yet, so the step does nothing until you write it.
+6. `pnpm run --if-present ci:e2e`. It runs only when the root `package.json` has a `ci:e2e` script. The `e2e` module adds one, which runs the browser suite.
 
 ## When the workflow runs
 
@@ -37,16 +37,24 @@ The CLI writes `ci.yml` once. No module patches it, and the steps above are the 
 | Module | Script | Runs |
 | --- | --- | --- |
 | `database-postgres` | `ci:prepare:database` | `docker compose up -d --wait`, the Postgres from `compose.yaml` |
+| `e2e` | `ci:prepare:e2e` | writes `packages/env/.env`, then `pnpm env:setup`, then `pnpm e2e:install --with-deps` |
+| `e2e` | `ci:e2e` | `pnpm e2e`, the browser suite |
 
-`saasaloy add ci` after that module writes its script too. `saasaloy remove ci` deletes the workflow and `ci-prepare.ts` and resets `ciWorkflow`, but it leaves the `ci:*` scripts in `package.json` and warns about each one, so delete them by hand. The job sets `DATABASE_URL` to the compose database's literal development credentials. Only the Postgres driver reads it, and the test setup creates `<database>_test` on that server.
+`saasaloy add ci` after that module writes its script too. `saasaloy remove ci` deletes the workflow, `ci-prepare.ts` and the `ci:*` scripts the modules added, and resets `ciWorkflow`. The job sets `DATABASE_URL` to the compose database's literal development credentials. Only the Postgres driver reads it, and the test setup creates `<database>_test` on that server.
 
 To add a CI step of your own, add a `ci:prepare:<name>` script to the root `package.json`. Edit `ci.yml` only for a step that cannot be a script, such as a service container or a secret. `saasaloy update` then merges the file three ways, keeps your step, and leaves conflict markers where upstream changed the same lines.
 
-## The e2e suite is not in CI yet
+## The e2e suite
 
-The `e2e` module adds no `ci:*` script. `ci:prepare:env` writes every `apps/<app>/.env` from the example's defaults, but a key with no default stays blank there. With the Postgres driver, `packages/env/.env.example` also leaves `DATABASE_URL` blank, and `db:seed` reads the job's `DATABASE_URL` ahead of `apps/api/.env`. To run the suite in CI, add a `ci:prepare:e2e` script that writes `packages/env/.env`, runs `pnpm env:setup` (which replaces the files `ci:prepare:env` wrote) and runs `pnpm e2e:install --with-deps`. Then add a `ci:e2e` script that runs `pnpm e2e`, and give the seed a project database rather than the server URL.
+With `e2e` installed, `ci:prepare:e2e` makes the job ready for the suite and `ci:e2e` runs it.
 
-On CI, `pnpm e2e` serves built apps rather than dev servers, because `CI` is set and `E2E_SERVE` is unset. Each app's build goes through turbo, and the job's `pnpm build` step runs first, so an app whose `.env` files did not change since that step is a cache hit. `db:setup` can write a new `DATABASE_URL` into `apps/api/.env`, and then the api builds again. Set `E2E_SERVE=dev` in the `ci:e2e` script to use dev servers. The `saasaloy-e2e` skill explains the two modes.
+`ci:prepare:e2e` runs `packages/e2e/ci-prepare.ts`, which copies `packages/env/.env.example` to `packages/env/.env` and puts the job's `DATABASE_URL` in the blank `DATABASE_URL` line. It keeps a `packages/env/.env` that already exists. Then `pnpm env:setup` replaces the files `ci:prepare:env` wrote and generates each `# @generate-local` secret. `env:setup` refuses a key with no value, so a key with no default stops the step here and the log names it. Then `pnpm e2e:install --with-deps` downloads Chromium and the system libraries it needs.
+
+The job's `DATABASE_URL` names the Postgres server, not a database of the project. `pnpm e2e` runs `pnpm db:setup`, which creates the project's own database on the compose server and writes its URL to `apps/api/.env`. On CI the suite then runs `pnpm db:seed` without the job's `DATABASE_URL`, so the seed and the api both use that database. The migrations must be in the repository: run `pnpm --filter @repo/db db:generate` and commit `packages/db/migrations/` before the first run.
+
+A `# @generate-local` secret is new on every run, so a service that has one, such as the api with `storage`, builds again and does not use the cached build of an older run.
+
+On CI, `pnpm e2e` serves built apps rather than dev servers, because `CI` is set and `E2E_SERVE` is unset. The suite builds each app again, although the job's `pnpm build` step runs first: it builds with turbo's `--only` flag, which gives the build another cache key. Set `E2E_SERVE=dev` in the `ci:e2e` script to use dev servers. The `saasaloy-e2e` skill explains the two modes.
 
 ## The deploy gate
 
@@ -60,6 +68,8 @@ On CI, `pnpm e2e` serves built apps rather than dev servers, because `CI` is set
 - `test` cannot reach Postgres on `localhost:5432`, and the `pnpm ci:prepare` step shows no `ci:prepare:database`: the root `ci:prepare` script still holds the pnpm pattern `(?!env$)`, which pnpm 12 does not match. Run `saasaloy update`, or set the script to `node packages/tooling/src/ci-prepare.ts` if that file exists.
 - `ci:prepare:env` fails with `Unknown option --example`: the project's `packages/env/scripts/env-setup.ts` is older than saasaloy 0.9.0. Run `saasaloy update` to take the current file.
 - `install` fails with a lockfile error: run `pnpm install` and commit `pnpm-lock.yaml`.
+- `ci:prepare:e2e` fails with `has no value for <KEY>`: `packages/env/.env.example` gives the key no default. Set a local default there, as for the unset key above.
+- `ci:e2e` fails in `waitlist.spec.ts`: the landing page does not show the waitlist form. The Wire-up section of the `saasaloy-waitlist` skill has the lines that place it.
 - `ci:prepare:database` times out: the container's health check failed. Read the step log for the `postgres` service output.
 
 ## Next

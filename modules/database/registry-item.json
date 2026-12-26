@@ -79,6 +79,13 @@
           "target": "src/column-class.ts"
         },
         {
+          "path": "files/src/column-class.vitest.ts",
+          "target": "src/column-class.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/column-classes.ts",
           "target": "src/column-classes.ts"
         },
@@ -122,6 +129,13 @@
         {
           "path": "files/src/seed/apply.ts",
           "target": "src/seed/apply.ts"
+        },
+        {
+          "path": "files/src/seed/engine.vitest.ts",
+          "target": "src/seed/engine.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/seed/completeness.vitest.ts",

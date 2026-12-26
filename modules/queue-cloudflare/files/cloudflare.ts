@@ -1,14 +1,16 @@
 import type {
   Message,
   MessageBatch,
+  MessageSendRequest,
   Queue,
   ScheduledController,
 } from "@cloudflare/workers-types";
 import { createQueue, dispatch, dueSchedules } from "../index";
-import { QueueError } from "../provider";
+import { batchError, QueueError } from "../provider";
 import type {
   EnqueueOptions,
   Job,
+  QueueBatchItem,
   QueueEnv,
   QueueErrorCode,
   QueueProvider,
@@ -47,6 +49,14 @@ const DEAD_LETTER_QUEUE = "{{PROJECT_NAME}}-jobs-dlq";
 
 /** First retry delay, in seconds. Each further attempt doubles it: 30, 60, 120. */
 const DEFAULT_BACKOFF_SECONDS = 30;
+
+// The Queues limits, from https://developers.cloudflare.com/queues/platform/limits/ (read
+// 2026-12-26). Cloudflare counts 1 KB as 1000 bytes, and up to about 100 bytes of its own
+// metadata per message toward the totals.
+const MAX_BATCH_MESSAGES = 100;
+const MAX_BATCH_BYTES = 256_000;
+const MAX_MESSAGE_BYTES = 128_000;
+const MESSAGE_METADATA_BYTES = 100;
 
 export interface CloudflareQueueOptions {
   /** Producer binding name in wrangler.jsonc. The module's own patch writes `JOBS`. */
@@ -128,29 +138,8 @@ export function cloudflare(
       payload: unknown,
       enqueueOptions: EnqueueOptions
     ): Promise<void> {
-      // Refuse rather than quietly downgrade. A handler written against `ctx.step` and
-      // enqueued as a plain message still runs, but it loses the replay the caller asked
-      // for, and it loses it silently — which is exactly the failure a `durable` flag
-      // exists to prevent.
-      if (job.durable) {
-        throw new QueueError(
-          "provider_error",
-          `Job "${job.name}" asks for a durable run, which Cloudflare Queues cannot ` +
-            "give it. The Cloudflare Workflows path is tracked in issue #131. Until it " +
-            "lands, drop `durable: true` and keep the handler's `ctx.step` calls — they " +
-            "run inline and become replayable when the provider gains the capability."
-        );
-      }
-
-      const producer = readQueue(env, bindingName);
-      if (!producer) {
-        throw new QueueError(
-          "provider_error",
-          `No \`${bindingName}\` Queues binding on this Worker's env. Check the ` +
-            "queues.producers entry in apps/api/wrangler.jsonc: `wrangler deploy` " +
-            "creates the queue that entry names."
-        );
-      }
+      refuseDurable(job);
+      const producer = requireQueue(env, bindingName);
 
       const body: QueueMessageBody = { job: job.name, payload };
       try {
@@ -164,8 +153,94 @@ export function cloudflare(
         throw normalize(error);
       }
     },
+
+    // Chunks go out one after another. A Worker has few simultaneous connections, and a
+    // batch that stops at its first failure can say exactly which items are left.
+    async enqueueBatch(
+      env: QueueEnv,
+      items: readonly QueueBatchItem[]
+    ): Promise<void> {
+      let sent = 0;
+      try {
+        const producer = requireQueue(env, bindingName);
+        for (const chunk of toChunks(items)) {
+          await producer.sendBatch(chunk);
+          sent += chunk.length;
+        }
+      } catch (error) {
+        throw batchError(normalize(error), sent, items.length);
+      }
+    },
     name: PROVIDER_NAME,
   };
+}
+
+/**
+ * Refuse rather than quietly downgrade. A handler written against `ctx.step` and enqueued
+ * as a plain message still runs, but it loses the replay the caller asked for, and it
+ * loses it silently, which is the failure a `durable` flag exists to prevent.
+ */
+function refuseDurable(job: Job): void {
+  if (job.durable) {
+    throw new QueueError(
+      "provider_error",
+      `Job "${job.name}" asks for a durable run, which Cloudflare Queues cannot ` +
+        "give it. The Cloudflare Workflows path is tracked in issue #131. Until it " +
+        "lands, drop `durable: true` and keep the handler's `ctx.step` calls — they " +
+        "run inline and become replayable when the provider gains the capability."
+    );
+  }
+}
+
+/**
+ * Split a batch into `sendBatch` calls. The whole list is measured before the caller sends
+ * the first chunk, so a job or a message that Queues can never take fails with nothing
+ * sent.
+ */
+function toChunks(
+  items: readonly QueueBatchItem[]
+): MessageSendRequest<QueueMessageBody>[][] {
+  const chunks: MessageSendRequest<QueueMessageBody>[][] = [];
+  const encoder = new TextEncoder();
+  let chunk: MessageSendRequest<QueueMessageBody>[] = [];
+  let chunkBytes = 0;
+
+  for (const [index, { job, options, payload }] of items.entries()) {
+    refuseDurable(job);
+
+    const body: QueueMessageBody = { job: job.name, payload };
+    // Queues sends JSON by default, so this is the size it counts.
+    const bytes = encoder.encode(JSON.stringify(body)).length;
+    if (bytes > MAX_MESSAGE_BYTES) {
+      throw new QueueError(
+        "too_large",
+        `Batch item ${index} (job "${job.name}") is ${bytes} bytes. Cloudflare Queues ` +
+          `takes at most ${MAX_MESSAGE_BYTES} bytes a message. Store the data and send ` +
+          "its id."
+      );
+    }
+
+    const size = bytes + MESSAGE_METADATA_BYTES;
+    if (
+      chunk.length === MAX_BATCH_MESSAGES ||
+      chunkBytes + size > MAX_BATCH_BYTES
+    ) {
+      chunks.push(chunk);
+      chunk = [];
+      chunkBytes = 0;
+    }
+    chunk.push(
+      options.delaySeconds === undefined
+        ? { body }
+        : { body, delaySeconds: options.delaySeconds }
+    );
+    chunkBytes += size;
+  }
+
+  if (chunk.length > 0) {
+    chunks.push(chunk);
+  }
+  return chunks;
 }
 
 /**
@@ -364,6 +439,19 @@ function readQueue(
 ): Queue<unknown> | undefined {
   const binding = env[bindingName] as Queue<unknown> | undefined;
   return binding && typeof binding.send === "function" ? binding : undefined;
+}
+
+function requireQueue(env: QueueEnv, bindingName: string): Queue<unknown> {
+  const producer = readQueue(env, bindingName);
+  if (!producer) {
+    throw new QueueError(
+      "provider_error",
+      `No \`${bindingName}\` Queues binding on this Worker's env. Check the ` +
+        "queues.producers entry in apps/api/wrangler.jsonc: `wrangler deploy` " +
+        "creates the queue that entry names."
+    );
+  }
+  return producer;
 }
 
 function readBody(body: unknown): QueueMessageBody | undefined {

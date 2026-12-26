@@ -52,10 +52,11 @@ SUBSCRIPTION_PROVIDER=stripe  uses subscription-stripe
 
 ## Files and workspaces it writes
 
-- Workspace `packages/subscription`, 17 files.
+- Workspace `packages/subscription`, 22 files.
   - Alias `@subscription` points at `packages/subscription/src`.
 Files:
 - `@api/routes/subscription.ts`
+- `@api/routes/subscription-actions.test.ts`
 - `@api/subscription-store.ts`
 - `@api/subscription-store.test.ts`
 - `@api/routes/subscription.test.ts`
@@ -65,6 +66,7 @@ Files:
 - `@email/templates/trial-ending.ts`
 - `@email/templates/payment-failed.ts`
 - `@email/templates/account-locked.ts`
+- `@email/subscription-templates.test.ts`
 - `@db/schema/subscription.ts`
 - `@db/seed/slices/subscriptions.ts`
 - `@db/seed/slices/subscription-events.ts`
@@ -319,10 +321,10 @@ Locally, forward them with `stripe listen --forward-to localhost:4000/auth/strip
 
 | Provider | `SUBSCRIPTION_PROVIDER` | Needs | Auth plugin |
 |---|---|---|---|
-| `subscription-stripe` | `stripe` | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `stripe` 22.6.1 + `@better-auth/stripe` 1.7.3 | yes — mounts the endpoints and the webhook |
+| `subscription-stripe` | `stripe` | a Stripe account, `stripe` 22.6.1 + `@better-auth/stripe` 1.7.3 | yes — mounts the endpoints and the webhook |
 | `subscription-console` | `console` | nothing | no |
 
-The env check requires `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` only while `SUBSCRIPTION_PROVIDER=stripe`. A project with `subscription-stripe` installed can develop on `console` with both keys blank.
+`subscription-stripe` reads `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. The comment above each key in `packages/env/.env.example` states when the key is required, and the `saasaloy-env` skill explains the marker lines.
 
 **`subscription-console` is how you develop.** It completes checkout, portal, change-plan, cancel and restore with no account and no network, by handing the route a `CheckoutResult.event` the route enqueues. With `queue-memory` installed the consumer runs inline, so the row is there by the time the route answers. Its ids are `console_sub_…` and `console_cus_…`, derived from the subject, so a `console_`-prefixed id in a production table is a loud signal that the wrong provider is selected.
 

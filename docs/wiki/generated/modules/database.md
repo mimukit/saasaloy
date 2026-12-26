@@ -40,7 +40,7 @@ This module declares no environment variables.
 
 ## Files and workspaces it writes
 
-- Workspace `packages/db`, 19 files.
+- Workspace `packages/db`, 21 files.
   - Alias `@db` points at `packages/db/src`.
 Files:
 - `@api/routes/health-db.ts`
@@ -135,14 +135,14 @@ Declare columns in these groups, top to bottom. Skip a group the table does not 
 
 | # | Group | What goes in it | Examples |
 | --- | --- | --- | --- |
-| 1 | Primary key | `id()`, always the first column. `uuid` with the `uuidv7()` default, on every table, Better Auth's included. | `id` |
+| 1 | Primary key | `id`, always the first column. `text("id").primaryKey()` holds a `crypto.randomUUID()` that the repository sets on insert, and Better Auth sets its own. A table whose id no other system stores can use `integer("id").primaryKey().generatedAlwaysAsIdentity()`. | `id` |
 | 2 | Row identifiers | The other names this row is known by, in this order: the customer-facing number, then the import keys. | `display_number`, `legacy_id`, `legacy_number` |
 | 3 | References | Foreign keys, the owner first (`user_id`, `order_id`), then other foreign keys, then soft references to rows or systems with no foreign key. | `user_id`, `affiliate_user_id`, `payment_id`, `legacy_product_id`, `gateway_tran_id`, `coupon_id` |
 | 4 | Defining data | The columns that say what the row is, most-read first. | `type`, `name`, `email`, `url`, `provider_id`, `token` |
 | 5 | Amounts | Money, rates, quantities, weights and points. A currency code sits directly before the amounts it applies to. | `currency`, `price`, `amount`, `quantity`, `weight` |
 | 6 | Status and lifecycle | `status` first, then its reason, its flags, the time it changed, and who changed it. | `status`, `cancel_reason`, `verified`, `verified_at`, `verified_by_user_id`, `expires_at` |
 | 7 | Detail | Long free text, import history, raw payloads and `jsonb` documents, read with the row but never filtered on. | `description`, `overview`, `account_type`, `route`, `others` |
-| 8 | Timestamps | `...timestamps()`, always last: `created_at`, then `updated_at`. | `created_at`, `updated_at` |
+| 8 | Timestamps | Always last: `created_at`, then `updated_at`. Declare each one in the table file, as the example above does for `createdAt`. No shared helper adds them. | `created_at`, `updated_at` |
 
 Three tie-breaks settle the order inside a group:
 
@@ -286,6 +286,8 @@ connection. Review the emitted SQL and commit it beside
 the schema change.
 
 **Two branches, one migration number.** drizzle-kit numbers each migration from the journal it finds, so two branches that each run `db:generate` both write the same `NNNN_` prefix, and the merge holds two migrations with one number and a `meta/_journal.json` that names only one of them. Do not rename the files to fix it, because the journal and the snapshot chain still point at the old names. drizzle-kit names a snapshot by its number alone, so both branches also wrote the same `meta/NNNN_snapshot.json` path, and that file must stay the other branch's: with it deleted, the next `db:generate` diffs against an older snapshot and writes the other branch's tables a second time. After the merge, delete only your branch's `.sql` file, and resolve `meta/NNNN_snapshot.json` and `meta/_journal.json` to the other branch's version. Then run `db:generate` again, which writes your change as the next number on top of the merged schema. Read the new SQL before you commit it. A migration already applied to a shared or production database is never deleted; generate a new one after it.
+
+**With testing on, `pnpm test` checks for a missing migration.** The driver adds `db:check` to `packages/db`, and the package's `test` script runs it, so `pnpm test` stops there before Vitest when a table changed and `db:generate` did not run. The message holds the SQL that is missing. Run `db:generate`, review the SQL and commit it with the table. The check opens no connection and writes no migration. A project with `testing.mode` `off` has neither script.
 
 It still needs the driver installed, because the config it reads, `drizzle.config.ts`, ships with the
 driver. Run it on a core-only project and drizzle-kit falls back to its own default and reports

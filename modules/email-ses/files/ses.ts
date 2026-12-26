@@ -16,9 +16,11 @@ import type {
 // up to ten times by default, and a retry after SES accepted the message delivers it twice. The
 // package never retries; a caller decides from `EmailError.retryable`.
 //
-// A retry can still double-send. SES `SendEmail` takes no idempotency key, so a request that fails
-// after SES accepted it (a timeout, a dropped connection) is reported as retryable, and a caller
-// that retries may deliver the message twice. Email idempotency is tracked separately.
+// A retry can still double-send, with or without an `idempotencyKey`. SES `SendEmail` takes no
+// idempotency key, so this provider ignores the field. A request that fails after SES accepted it
+// (a timeout, a dropped connection) is reported as retryable, and a caller that retries may
+// deliver the message twice.
+// https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendEmail.html
 
 const REGION_PATTERN = /^[a-z]{2}(-[a-z]+)+-\d$/;
 
@@ -101,7 +103,8 @@ export function ses(): EmailProvider {
             headers: { "content-type": "application/json" },
             body: JSON.stringify(toPayload(message)),
             // Following a redirect would replay the signed request at another host.
-            redirect: "error",
+            // Workers throw on `redirect: "error"`, so ask for the raw 3xx and refuse it below.
+            redirect: "manual",
             // Without a bound, a hung request holds the Worker's response open.
             signal: AbortSignal.timeout(10_000),
           }
@@ -114,6 +117,15 @@ export function ses(): EmailProvider {
           "provider_error",
           timedOut ? "ses: request timed out" : "ses: request failed",
           { cause: error, retryable: true }
+        );
+      }
+
+      if (response.status >= 300 && response.status < 400) {
+        // A configuration fault, not a blip: the same URL redirects again.
+        throw new EmailError(
+          "provider_error",
+          `ses: refused redirect (HTTP ${response.status})`,
+          { providerCode: String(response.status), retryable: false }
         );
       }
 

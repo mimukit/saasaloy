@@ -28,19 +28,29 @@
     },
     {
       "path": "files/auth/plugins/organization.ts",
-      "target": "@auth/plugins/organization.ts"
+      "target": "@auth/plugins/organization.ts",
+      "untested": "It only passes options to the Better Auth plugin, and the route tests drive the result."
     },
     {
       "path": "files/auth/plugins/organization-client.ts",
-      "target": "@auth/plugins/organization-client.ts"
+      "target": "@auth/plugins/organization-client.ts",
+      "untested": "It returns the vendor client plugin with no logic of its own."
     },
     {
       "path": "files/auth/permission-rules.ts",
       "target": "@auth/permission-rules.ts"
     },
     {
+      "path": "files/auth/permission-rules.vitest.ts",
+      "target": "@auth/permission-rules.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/auth/plugins/role-lock.ts",
-      "target": "@auth/plugins/role-lock.ts"
+      "target": "@auth/plugins/role-lock.ts",
+      "untested": "permission-rules.test.ts tests the rule, and the route tests drive the guard."
     },
     {
       "path": "files/admin/routes/teams.tsx",

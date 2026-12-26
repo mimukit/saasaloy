@@ -32,16 +32,32 @@
       "target": "@ui/lib/command/registry.ts"
     },
     {
+      "path": "files/ui/lib/command/registry.vitest.ts",
+      "target": "@ui/lib/command/registry.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/ui/lib/command/engine.ts",
-      "target": "@ui/lib/command/engine.ts"
+      "target": "@ui/lib/command/engine.ts",
+      "untested": "It is a React hook over the DOM, and registry.test.ts tests the rules it calls."
     },
     {
       "path": "files/ui/lib/command/filter.ts",
-      "target": "@ui/lib/command/filter.ts"
+      "target": "@ui/lib/command/filter.ts",
+      "untested": "No test yet: it hands the rows to uFuzzy, which filters and ranks them."
     },
     {
       "path": "files/ui/lib/command/record-search.ts",
       "target": "@ui/lib/command/record-search.ts"
+    },
+    {
+      "path": "files/ui/lib/command/record-search.vitest.ts",
+      "target": "@ui/lib/command/record-search.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/ui/blocks/command/keycaps.tsx",

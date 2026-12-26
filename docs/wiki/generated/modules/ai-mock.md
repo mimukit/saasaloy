@@ -41,6 +41,7 @@ This module declares no environment variables.
 
 Files:
 - `@ai/providers/mock.ts`
+- `@ai/providers/mock.test.ts`
 
 ## Patches it applies
 

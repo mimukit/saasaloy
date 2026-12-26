@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { PINNED_PORTS, portsFrom } from "./project.ts";
+import { PINNED_PORTS, portsFrom, projectEnv } from "./project.ts";
 
 describe("portsFrom", () => {
   it("takes the pinned ports on localhost with no .devports.json", () => {
@@ -38,5 +38,21 @@ describe("portsFrom", () => {
 
   it("throws on a record that is not valid JSON", () => {
     assert.throws(() => portsFrom("{"), /\.devports\.json/);
+  });
+});
+
+describe("projectEnv", () => {
+  const server = "postgres://postgres:postgres@localhost:5432/postgres";
+
+  it("leaves out the job's DATABASE_URL on CI and keeps the rest", () => {
+    assert.deepEqual(
+      projectEnv({ CI: "true", DATABASE_URL: server, HUSKY: "0" }),
+      { CI: "true", HUSKY: "0" }
+    );
+  });
+
+  it("changes nothing off CI, where prepare.ts checks the shell's DATABASE_URL", () => {
+    const env = { DATABASE_URL: server, HUSKY: "0" };
+    assert.deepEqual(projectEnv(env), env);
   });
 });

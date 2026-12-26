@@ -18,12 +18,21 @@ Check each one before the first command. A missing one stops the build partway.
 
 Start with `init`. Confirm product scope and design before the build.
 
-1. In the folder you were given, run `npx saasaloy@latest init . --force --yes --testing=tests-after`. `--force` lets `init` scaffold into a folder that is not empty. `--yes` runs `pnpm install` with no prompt, writes the local env files, and commits the scaffold on `main`. The tests-after mode makes `add` write the route tests the MVP needs.
-2. Read the generated `AGENTS.md`, then run the `saasaloy-setup` skill from `.agents/skills/saasaloy-setup/SKILL.md`. Use the owner’s description first. Ask for missing facts, write `docs/product-brief.md` and `docs/product-spec.md`, and confirm both in a product read-back.
+1. In the folder you were given, run `npx saasaloy@latest init . --force --yes --testing=tests-after`. `--force` lets `init` scaffold into a folder that is not empty. `--yes` runs `pnpm install` with no prompt, writes the local env files, and commits the scaffold on `main`. In a folder that is already a git repository, read "An existing repository" below. The tests-after mode makes `add` write the route tests the MVP needs.
+2. Read the generated `AGENTS.md`, then run the `saasaloy-setup` skill from `.agents/skills/saasaloy-setup/SKILL.md`. Use the owner’s description first. Ask for missing facts, write `docs/product-brief.md` and `docs/product-spec.md`, and confirm both in a product read-back. Ask there for the permission to commit to `build/mvp`, so that the unattended build does not stop at its first commit.
 3. After product approval, run the `saasaloy-design` review. Propose the brand and generate mockup images for the landing page and main customer workflow. Ask the owner to approve the current round.
 4. After design approval, set `autonomy: afk` unless the owner requests an attended build. Start `saasaloy-build` in the same session. Ask no questions during the unattended build.
 
 No env file is needed. A missing `packages/env/.env` reads as empty, so every key takes its local default.
+
+### An existing repository
+
+`init . --force` also works in a repository that has its own history, a worktree included. Four things differ:
+
+- It makes no commit and no branch. Commit the scaffold yourself before the first `saasaloy add`, for example with `git add . && git commit -m "chore(repo): add the saasaloy scaffold"`. `add` refuses to merge a file that has uncommitted changes.
+- It keeps your `AGENTS.md` and `.gitignore`, and appends its own text after yours. Read the merged `AGENTS.md` once, and remove a rule of yours that contradicts the project.
+- Any other file that both sides hold, such as `package.json`, gets conflict markers, and `init` prints a `conflict` line for it. Resolve the markers, then run `pnpm install` and `pnpm env:setup`.
+- The project takes the name of the folder. In a worktree, that is the name of the worktree folder.
 
 ## When nobody can answer
 
@@ -35,7 +44,7 @@ No env file is needed. A missing `packages/env/.env` reads as empty, so every ke
 - `docs/product-brief.md`: the ten landing answers (Name, Language, Audience, Problem, Current alternative, Differentiator, Proof, Tone, Pricing, Where "sign up" goes). It is complete when all ten are filled and none is tagged `weak:`. The owner settles each thin answer at the read-back, and an accepted one is tagged `weak-accepted:` and counts as filled. With an incomplete brief the build stops before the first module and lists the gaps under `## Blocked` in `docs/build-log.md`.
 - `docs/product-design.md` holds the approved design values and image references. `docs/product-approvals.json` records both approvals.
 - `docs/product-spec.md`: the modules the owner approved, each with its reason (no module is fixed, and the landing page alone is a valid MVP), one table for each entity (its fields, who may see it, its actions and its screens) in the owner's order, the wishes that are not in this build, and the steps left for the owner. The build makes each entity with one commit, with no limit on their number.
-- Every CLI command runs with no terminal. A command that would prompt exits 2 and names the flag that answers it. `--json` prints one JSON document with `schemaVersion: 1`.
+- Every CLI command runs with no terminal. A command that would prompt exits 2 and names the flag that answers it. `--json` prints one JSON document on stdout, and the human text goes to stderr, so do not merge the two streams. Each document has a `schemaVersion`: `3` for `add --dry-run`, `1` for `list`, `doctor`, `outdated`, `env --check` and `skill`.
 - Never invent a price, a proof, a customer name or a URL. The brief holds only what the owner said.
 
 ## What the build leaves

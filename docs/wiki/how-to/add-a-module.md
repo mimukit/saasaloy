@@ -93,7 +93,7 @@ Cannot add api-keys-organization — module conflict:
   api-keys-user is already installed and declares a conflict with api-keys-organization. Run `saasaloy remove api-keys-user` first.
 ```
 
-Provider modules are the other shape. A capability such as `email`, `kv`, `queue`, `storage`, `sms`, `logger`, `payment` or `ai` takes any number of providers side by side, and a `<CAP>_PROVIDER` environment variable picks the one that runs. The value is always required and there is no default, so `add` lists the variable under **Env vars to set** and `saasaloy env` prompts for it.
+Provider modules are the other shape. A capability such as `email`, `kv`, `queue`, `storage`, `sms`, `logger`, `payment` or `ai` takes any number of providers side by side, and a `<CAP>_PROVIDER` environment variable picks the one that runs. A new project has no value for it, so `add` lists the variable under **Env vars to set** and `saasaloy env` prompts for it.
 
 ## Look before you leap
 
@@ -128,9 +128,9 @@ saasaloy env --check    # report what is still missing, prompt for nothing, exit
 pnpm env:setup          # write each service's .env from packages/env/.env
 ```
 
-`pnpm env:setup` generates a signing secret such as `STORAGE_URL_SECRET` for local development, so it needs no value from you until you deploy.
+`pnpm env:setup` generates a signing secret for local development, so it needs no value from you until you deploy. [The environment reference](../generated/env.md) marks each such key "generated for local dev".
 
-A provider module's vendor keys are conditional keys. `pnpm env:setup` accepts them blank while the capability's `<CAP>_PROVIDER` key selects another provider, so a project develops on `EMAIL_PROVIDER=console` with `PLUNK_API_KEY` blank. The `# @required-when` line above each key in `packages/env/.env.example` names its condition.
+A provider module's vendor keys are conditional keys. `pnpm env:setup` accepts them blank while the capability's `<CAP>_PROVIDER` key selects another provider, so a project develops on a local provider, such as `console` or `memory`, with every vendor key blank. The `# @required-when` line above each key in `packages/env/.env.example` names its condition, and so does the Optional column of [the environment reference](../generated/env.md).
 
 `env` only fills blanks at the prompt. A value you already typed is never rewritten, except by `--set KEY=VALUE` or `--from-file <path>`, which answer the prompts on the command line. It refuses to write a file git does not ignore. Production secrets are printed as the commands to run, not run for you.
 
@@ -151,7 +151,8 @@ The default registry moves as one release. `add` reads every default module at t
 `add` renders the whole set, so it can touch a file that is already in the project:
 
 - **A tracked file you edited** that the new render changes, such as `package.json`, merges three ways. Your lines stay. Where both sides changed the same lines, the file gets conflict markers, the run exits 3, and `add`, `remove` and `update` refuse until no marker line remains.
-- **A file at a new path that Saasaloy never wrote** gets two-way markers, unless the path is a `once` file. A `once` path that already holds a file is yours, and the run leaves it.
+- **A file at a new path that Saasaloy never wrote** gets two-way markers, unless the path is a `once` file. In `AGENTS.md` and `.gitignore` the new text goes after yours, with no markers. A `once` path that already holds a file is yours, and the run leaves it.
+- **A test you wrote where a module ships one**, such as `packages/kv/src/keys.test.ts`, stays yours, with no markers and no record. The run names it in one line. To take the module's test, delete yours and run `saasaloy update`.
 - **A file with uncommitted changes** that the run must merge or delete refuses the run with exit 2. Commit first, or pass `--force`. A write of a new file needs no clean tree.
 
 The same restraint applies to skill links: a `.claude/skills/<name>` path occupied by

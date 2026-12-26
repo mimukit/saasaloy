@@ -41,11 +41,15 @@ This module declares no environment variables.
 
 - Workspace `packages/e2e`, 13 files.
   - Alias `@e2e` points at `packages/e2e`.
+Files:
+- `@e2e/ci-prepare.ts`
 
 ## Patches it applies
 
 | File | Kind |
 |---|---|
+| `package.json` | `package-json-script` |
+| `package.json` | `package-json-script` |
 | `package.json` | `package-json-script` |
 | `package.json` | `package-json-script` |
 
@@ -107,7 +111,7 @@ Built mode tests the code that ships, and it uses much less memory. On one proje
 
 In built mode:
 
-- The build goes through turbo, so a build that `pnpm build` already made for the same sources and env files is a cache hit. The turbo `build` task hashes each workspace's `.env`, `.env.local` and every `PUBLIC_*` variable, so a changed origin rebuilds the app.
+- The build goes through turbo, so a second run on the same sources and env files is a cache hit. The suite does not reuse a build that `pnpm build` made, because its `--only` flag gives the build another cache key. The turbo `build` task hashes each workspace's `.env`, `.env.local` and every `PUBLIC_*` variable, so a changed origin rebuilds the app.
 - Playwright waits up to 300 seconds for each app, because the build runs first. Dev mode waits 120 seconds.
 - Playwright never reuses a running server. Stop `pnpm dev` before a built run, or Playwright fails because the port is already used.
 - `vite preview` and `astro preview` serve on the app's dev port, so the origins `pnpm dev:ports` wrote still match.
@@ -217,7 +221,11 @@ The database is dropped **on CI only**. Locally it is kept, because a drop means
 
 #### CI
 
-This module adds no workflow. A project that wants the suite on CI writes its own job: install, `pnpm env:setup`, `pnpm --filter @repo/e2e exec playwright install --with-deps chromium`, then `pnpm e2e` with `CI=true`.
+With the `ci` module installed, the `ci` workflow runs this suite. This module then adds two root scripts, in either install order: `ci:prepare:e2e`, which writes the env files and installs Chromium with its system libraries, and `ci:e2e`, which runs `pnpm e2e` as the last step. The `saasaloy-ci` skill explains both.
+
+With `CI=true`, `prepare.ts` runs `pnpm db:setup` and `pnpm db:seed` without the job's `DATABASE_URL`. A job sets that key to a Postgres server, and `db:seed` reads it ahead of the project's own URL in `apps/api/.env`.
+
+A project with its own workflow runs the same steps: install, `pnpm env:setup`, `pnpm e2e:install --with-deps`, then `pnpm e2e` with `CI=true`.
 
 #### What this suite is not
 

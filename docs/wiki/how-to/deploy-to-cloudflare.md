@@ -41,7 +41,7 @@ The command runs `packages/tooling/src/deploy-production.ts`. It stops at the fi
    - no file matching `migrations` (`packages/db/migrations/*.sql`) changed since the last deploy tag, unless you pass `--migrate`. With no tag yet, every migration file counts as new.
 
    A failed gate stops the run before anything builds, and every message ends with the command that clears it.
-2. **Env check.** `node packages/env/src/deploy.ts --check` loads the production values of every service and exits non-zero, naming each blank key, when one is missing. A provider's key that carries `# @required-when` in `packages/env/.env.example` counts only while its condition holds, so a blank `PLUNK_API_KEY` stops the deploy under `EMAIL_PROVIDER=plunk` and passes under `console`.
+2. **Env check.** `node packages/env/src/deploy.ts --check` loads the production values of every service and exits non-zero, naming each blank key, when one is missing. A provider's key that carries `# @required-when` in `packages/env/.env.example` counts only while its condition holds.
 3. **Migration**, with `--migrate` only: `pnpm --filter @repo/db run db:prod:migrate`. It dumps the production database first, then applies the pending migrations. A failed or empty dump stops the migration. No deploy migrates without the flag.
 4. **Workers**, one at a time, lowest `order` first from `DEPLOY_TARGETS` in `packages/tooling/src/targets.ts`: `api` (10), `admin` (20), `app` (25), `web` (30), for the workspaces the project has. The base ships only the `web` row. Each module adds its own row to `targets.generated.ts`, which the CLI writes on every run and `DEPLOY_TARGETS` spreads. A workspace under `apps/` with a `wrangler.jsonc` and a `deploy` script but no row stops the run. Each Worker runs `pnpm --filter <package> run deploy`, which is `env-deploy <service>`:
    - load that service's production values and the Cloudflare credentials into memory,
@@ -94,7 +94,7 @@ Wrangler creates a missing resource on deploy and reuses it on the next one. Eac
 - **`database-postgres`**: no Cloudflare resource. The database lives at the Postgres host, and the `DATABASE_URL` secret names it. Create it at the host before the first `pnpm deploy:production --migrate`. A `HYPERDRIVE` binding is an opt-in; the `saasaloy-database-postgres` skill covers it.
 - **`kv-cloudflare`**: a namespace titled `<worker name>-kv`. A later deploy reuses the namespace the deployed Worker already holds.
 - **`storage-cloudflare`**: the R2 bucket named in `bucket_name` (`<project>-storage`).
-- **`queue-cloudflare`**: both queues, `<project>-jobs` and `<project>-jobs-dlq`. Queues need a Workers paid plan.
+- **`queue-cloudflare`**: both queues, `<project>-jobs` and `<project>-jobs-dlq`. The Workers Free plan includes Queues, with 10,000 operations a day and 24-hour message retention ([Queues pricing](https://developers.cloudflare.com/queues/platform/pricing/), read 2026-12-26).
 
 A deploy in an interactive terminal offers to write the new ids back into `wrangler.jsonc`. Keep them or discard them; later deploys work either way.
 
@@ -109,37 +109,15 @@ Two kinds of setup stay manual:
 
 ## Environment variables and secrets
 
-`saasaloy add` prints the variables a module needs, and `saasaloy env` fills in the local dev file. `saasaloy env --check` reports what is still missing. For production, `node packages/env/src/deploy.ts --check` is the gate, and `pnpm deploy:production` runs it for you. [The environment reference](../generated/env.md) lists every variable of every module. The ones a first deploy meets:
+`saasaloy add` prints the variables a module needs, and `saasaloy env` fills in the local dev file. `saasaloy env --check` reports what is still missing. For production, `node packages/env/src/deploy.ts --check` is the gate, and `pnpm deploy:production` runs it for you. [The environment reference](../generated/env.md) lists every variable of every module. Its Optional column states when each one is required. To see the variables of one module, open its page from [the module catalog](../generated/modules.md) and read the "Environment variables" section.
 
-| Module | Variables |
-|---|---|
-| base (`deploy`) | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
-| `api` | `CORS_ORIGINS` |
-| `admin`, `app` | `PUBLIC_API_URL` |
-| `mobile` | `MOBILE_MIN_BUILD` on the api, optional; `EXPO_PUBLIC_API_URL` goes into the app build, not the Worker, but the env check still stops on a blank production value |
-| `auth` | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `COOKIE_DOMAIN` |
-| `email` | `EMAIL_PROVIDER`, `EMAIL_FROM` |
-| `sms` | `SMS_PROVIDER`, `SMS_FROM` |
-| `logger` | `LOGGER_PROVIDER`, `LOG_LEVEL` |
-| `queue` | `QUEUE_PROVIDER` |
-| `kv` | `KV_PROVIDER`, `KV_KEY_PREFIX` |
-| `storage` | `STORAGE_PROVIDER`, `STORAGE_URL_SECRET`, `STORAGE_PROXY_URL` |
-| `storage-cloudflare` | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` |
-| `email-plunk` | `PLUNK_API_KEY`, `PLUNK_API_URL` |
-| `email-reloop` | `RELOOP_API_KEY`, `RELOOP_API_URL` |
-| `email-resend` | `RESEND_API_KEY` |
-| `email-ses` | `SES_REGION`, `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY` |
-| `payment` | `PAYMENT_PROVIDER`, `PAYMENT_APP_URL` |
-| `subscription` | `SUBSCRIPTION_PROVIDER`, `SUBSCRIPTION_APP_URL` |
-| `subscription-stripe` | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` |
-| `ai` | `AI_PROVIDER`, `AI_MODEL` |
-| `ai-gateway` | `AI_GATEWAY_URL`, `AI_GATEWAY_API_KEY`, `AI_GATEWAY_HEADERS` |
-| `database-postgres` | `DATABASE_URL` |
-| `waitlist` | `PUBLIC_API_URL` |
+Three groups need care on a first deploy:
 
-`BETTER_AUTH_SECRET` is marked blank on purpose, because local dev on a loopback `BETTER_AUTH_URL` runs without one, so the check lets it through. In production it is required: `auth` throws while the Worker initializes when it is unset, and `wrangler deploy` reports that startup failure. Set it in the production values.
+- **The Cloudflare credentials** belong to the base project, so the reference does not list them: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+- **The provider selectors.** A production value of each `<CAP>_PROVIDER` key decides which vendor keys the check asks for. The check refuses a blank [conditional key](../../../CONTEXT.md#conditional-key) only while its condition holds.
+- **The mobile app's api origin.** `EXPO_PUBLIC_API_URL` goes into the app build, not the Worker, but the env check reads its production value too.
 
-A provider's own keys are conditional keys. They may stay blank while the `<CAP>_PROVIDER` key selects another provider, and the check refuses them while it selects theirs. For example, `PLUNK_API_KEY` is required while `EMAIL_PROVIDER=plunk`, and `EMAIL_FROM` while `EMAIL_PROVIDER!=console`. The Optional column of [the environment reference](../generated/env.md) names each condition.
+[`BETTER_AUTH_SECRET`](../generated/modules/auth.md#environment-variables) is a trap. It is marked blank on purpose, because local dev on a loopback `BETTER_AUTH_URL` runs without one, so the check lets it through. In production it is required: `auth` throws while the Worker initializes when it is unset, and `wrangler deploy` reports that startup failure. Set it in the production values.
 
 No sign-up becomes the first superadmin. Make one before the api origin is public: `pnpm db:prod:superadmin --email <you>`.
 

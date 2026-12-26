@@ -13,6 +13,13 @@
     {
       "path": "files/mock.ts",
       "target": "@ai/providers/mock.ts"
+    },
+    {
+      "path": "files/mock.vitest.ts",
+      "target": "@ai/providers/mock.test.ts",
+      "when": {
+        "testing": true
+      }
     }
   ],
   "entries": [

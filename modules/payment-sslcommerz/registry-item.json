@@ -39,6 +39,14 @@
       "target": "@payment/providers/sslcommerz.ts"
     },
     {
+      "path": "files/sslcommerz.vitest.ts",
+      "target": "@payment/providers/sslcommerz.test.ts",
+      "when": {
+        "testing": true,
+        "installed": ["payment-manual"]
+      }
+    },
+    {
       "path": "files/env.ts",
       "target": "@payment/env/sslcommerz.ts"
     }

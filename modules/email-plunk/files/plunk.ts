@@ -26,12 +26,19 @@ import type {
 //    non-destructive option.
 // 2. **Plunk has no plaintext field.** `/v1/send` takes one `body`, so the `text` the core
 //    derived from the HTML is dropped. Messages go out HTML-only through this provider.
-// 3. **A retry can double-send.** Plunk's send endpoint takes no idempotency key, so a caller
-//    that retries a `retryable` failure may deliver the message twice — the request can fail
-//    after Plunk accepted it. Retrying is the caller's decision (the package never retries);
-//    email idempotency is tracked separately.
+// 3. **Plunk refuses a repeated `idempotencyKey`; it does not replay.** The request can fail
+//    after Plunk accepted it, so a retry with no key can double-send. A retry with the caller's
+//    key cannot, but it answers 409 with no email id, and Plunk does not compare the bodies. So
+//    `send()` throws on that 409 instead of claiming a success it cannot check. A key lives 24
+//    hours, a 4xx frees it, and a 2xx or a 5xx keeps it.
+//    https://docs.useplunk.com/idempotency
 
 const DEFAULT_API_URL = "https://next-api.useplunk.com";
+
+/** Plunk's documented key format: 1 to 255 printable ASCII characters. */
+const MAX_KEY_LENGTH = 255;
+const KEY_REUSED = "IDEMPOTENCY_KEY_REUSED";
+const PRINTABLE_ASCII = /^[\u0020-\u007E]+$/;
 
 /**
  * Plunk answers a rejection with an HTTP status and a JSON body carrying its own `code`
@@ -46,6 +53,7 @@ const DEFAULT_API_URL = "https://next-api.useplunk.com";
  * | 401 | `PLUNK_API_KEY` is wrong, or holds the `pk_` public key instead of `sk_` |
  * | 403 | the key is valid but the project may not send |
  * | 404 | wrong `PLUNK_API_URL`, or a project that no longer exists |
+ * | 409 | the idempotency key was used before, see `keyReused` |
  * | 413, 422 + size code | the message is too big |
  * | 422 | Plunk rejected the payload (bad address, empty body, unverified sender) |
  * | 429 | rate limited |
@@ -86,6 +94,11 @@ export function plunk(): EmailProvider {
         );
       }
 
+      const { idempotencyKey } = message;
+      if (idempotencyKey !== undefined) {
+        checkKey(idempotencyKey);
+      }
+
       const baseUrl = validateBaseUrl(
         typeof env.PLUNK_API_URL === "string" && env.PLUNK_API_URL
           ? env.PLUNK_API_URL
@@ -108,11 +121,15 @@ export function plunk(): EmailProvider {
           headers: {
             authorization: `Bearer ${apiKey}`,
             "content-type": "application/json",
+            ...(idempotencyKey === undefined
+              ? {}
+              : { "idempotency-key": idempotencyKey }),
           },
           body: JSON.stringify(payload),
           // The send endpoint has no business redirecting, and following one would replay the
-          // `authorization` header at whatever host the redirect names. Refuse instead.
-          redirect: "error",
+          // `authorization` header at whatever host the redirect names.
+          // Workers throw on `redirect: "error"`, so ask for the raw 3xx and refuse it below.
+          redirect: "manual",
           // Bound the call. Without this a hung provider holds the Worker's response open
           // until the platform kills it, and the caller gets no `EmailError` at all.
           signal: AbortSignal.timeout(10_000),
@@ -126,6 +143,15 @@ export function plunk(): EmailProvider {
           "provider_error",
           timedOut ? "plunk: request timed out" : "plunk: request failed",
           { cause: error, retryable: true }
+        );
+      }
+
+      if (response.status >= 300 && response.status < 400) {
+        // A configuration fault, not a blip: the same URL redirects again.
+        throw new EmailError(
+          "provider_error",
+          `plunk: refused redirect (HTTP ${response.status})`,
+          { providerCode: String(response.status), retryable: false }
         );
       }
 
@@ -185,6 +211,19 @@ function validateBaseUrl(baseUrl: string): string {
   return baseUrl;
 }
 
+/**
+ * Refused here because `fetch` throws on a header value it cannot encode, and that throw would
+ * read as a retryable network failure.
+ */
+function checkKey(key: string): void {
+  if (key.length > MAX_KEY_LENGTH || !PRINTABLE_ASCII.test(key)) {
+    throw new EmailError(
+      "invalid_message",
+      `plunk: the idempotency key must hold 1 to ${MAX_KEY_LENGTH} printable ASCII characters.`
+    );
+  }
+}
+
 /** Parses the response body, tolerating a non-JSON one (an HTML error page, an empty 502). */
 async function readJson(response: Response): Promise<unknown> {
   try {
@@ -212,8 +251,32 @@ function readMessageId(body: unknown): string | undefined {
   return typeof first === "string" ? first : undefined;
 }
 
+/**
+ * A 409 for a key Plunk already holds. `originalStatusCode` is the first request's answer, and
+ * `null` while that request still runs, which is the one case a later retry can settle.
+ */
+function keyReused(body: unknown): EmailError {
+  const { details } = readError(body);
+  const original = (details as { originalStatusCode?: unknown } | undefined)
+    ?.originalStatusCode;
+  const inFlight = original === null;
+  let detail = readDetail(body) ?? "the idempotency key has already been used";
+  if (inFlight) {
+    detail += "; the first request is still running";
+  } else if (typeof original === "number") {
+    detail += `; the first request answered HTTP ${original}`;
+  }
+  return new EmailError("provider_error", `plunk: ${detail}`, {
+    providerCode: KEY_REUSED,
+    retryable: inFlight,
+  });
+}
+
 function normalize(status: number, body: unknown): EmailError {
   const providerCode = readCode(body);
+  if (providerCode === KEY_REUSED) {
+    return keyReused(body);
+  }
   const mapped = providerCode ? ERROR_CODES[providerCode] : undefined;
   const detail = readDetail(body) ?? `HTTP ${status}`;
 
@@ -295,18 +358,21 @@ function describeField(entry: unknown): string | undefined {
   return typeof field === "string" && field ? `${field}: ${message}` : message;
 }
 
-/** The body is either `{ error: { … } }` or the flat `{ code, message }` shape. */
-function readError(body: unknown): {
+interface PlunkError {
   code?: unknown;
   message?: unknown;
   errors?: unknown;
-} {
+  details?: unknown;
+}
+
+/** The body is either `{ error: { … } }` or the flat `{ code, message }` shape. */
+function readError(body: unknown): PlunkError {
   if (typeof body !== "object" || body === null) {
     return {};
   }
   const { error } = body as { error?: unknown };
   if (typeof error === "object" && error !== null) {
-    return error as { code?: unknown; message?: unknown; errors?: unknown };
+    return error as PlunkError;
   }
-  return body as { code?: unknown; message?: unknown; errors?: unknown };
+  return body as PlunkError;
 }

@@ -427,6 +427,13 @@
       "target": "@validators/ecommerce.ts"
     },
     {
+      "path": "files/validators/ecommerce.vitest.ts",
+      "target": "@validators/ecommerce.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/db/repositories/ecommerce/zones.ts",
       "target": "@db/repositories/ecommerce/zones.ts"
     },
@@ -473,6 +480,13 @@
     {
       "path": "files/api/lib/ecommerce/report-range.ts",
       "target": "@api/lib/ecommerce/report-range.ts"
+    },
+    {
+      "path": "files/api/lib/ecommerce/report-range.vitest.ts",
+      "target": "@api/lib/ecommerce/report-range.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/api/lib/ecommerce/catalog.vitest.ts",
@@ -569,6 +583,13 @@
       "target": "@admin/lib/shop-format.ts"
     },
     {
+      "path": "files/admin/lib/shop-format.vitest.ts",
+      "target": "@admin/lib/shop-format.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/admin/lib/shop-dates.ts",
       "target": "@admin/lib/shop-dates.ts"
     },
@@ -651,6 +672,13 @@
     {
       "path": "files/web/lib/districts.ts",
       "target": "@web/lib/districts.ts"
+    },
+    {
+      "path": "files/web/lib/districts.vitest.ts",
+      "target": "@web/lib/districts.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/web/components/shop/shop-ui.tsx",
@@ -748,16 +776,44 @@
           "target": "src/money.ts"
         },
         {
+          "path": "files/src/money.vitest.ts",
+          "target": "src/money.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/totals.ts",
           "target": "src/totals.ts"
+        },
+        {
+          "path": "files/src/totals.vitest.ts",
+          "target": "src/totals.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/status.ts",
           "target": "src/status.ts"
         },
         {
+          "path": "files/src/status.vitest.ts",
+          "target": "src/status.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/rules.ts",
           "target": "src/rules.ts"
+        },
+        {
+          "path": "files/src/rules.vitest.ts",
+          "target": "src/rules.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/types.ts",
@@ -768,12 +824,33 @@
           "target": "src/notify.ts"
         },
         {
+          "path": "files/src/notify.vitest.ts",
+          "target": "src/notify.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/payment-listener.ts",
           "target": "src/payment-listener.ts"
         },
         {
+          "path": "files/src/payment-listener.vitest.ts",
+          "target": "src/payment-listener.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/client.ts",
           "target": "src/client.ts"
+        },
+        {
+          "path": "files/src/client.vitest.ts",
+          "target": "src/client.test.ts",
+          "when": {
+            "testing": true
+          }
         }
       ]
     }

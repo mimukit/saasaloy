@@ -17,6 +17,9 @@ import type {
 // it (password reset, magic link, invitation), which in production is a live credential
 // sitting in log retention for anyone with dashboard access.
 //
+// It ignores `idempotencyKey`: a repeated key logs the message again, so a log with two copies
+// shows a caller that sent twice.
+//
 // The factory is `consoleEmail`, not `console`, so the generated import in
 // packages/email/src/index.ts can't shadow the global `console`. The provider's *name*
 // — the value EMAIL_PROVIDER takes — is still plain "console".

@@ -12,11 +12,20 @@
   "files": [
     {
       "path": "files/kv/policies/ratelimit.ts",
-      "target": "@kv/policies/ratelimit.ts"
+      "target": "@kv/policies/ratelimit.ts",
+      "untested": "It declares three limits, with no logic of its own."
     },
     {
       "path": "files/api/middleware/ratelimit.ts",
       "target": "@api/middleware/ratelimit.ts"
+    },
+    {
+      "path": "files/api/middleware/ratelimit.vitest.ts",
+      "target": "@api/middleware/ratelimit.test.ts",
+      "when": {
+        "testing": true,
+        "installed": ["kv-memory"]
+      }
     }
   ],
   "entries": [

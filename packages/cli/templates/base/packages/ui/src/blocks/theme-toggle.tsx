@@ -46,6 +46,9 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
       // The script names the painted palette the moment the DOM is ready. Until then the
       // palette is unknown, so this names the action only.
       aria-label={THEME_TOGGLE_LABEL}
+      // The script has already renamed the button when an island around it hydrates, such
+      // as the navbar, so the attribute differs from this one on purpose.
+      suppressHydrationWarning
       className={cn("hidden in-data-theme:inline-flex", className)}
     >
       <SunIcon className="dark:hidden" />

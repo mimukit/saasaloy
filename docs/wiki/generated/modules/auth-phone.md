@@ -41,6 +41,7 @@ This module declares no environment variables.
 
 Files:
 - `@auth/phone-rules.ts`
+- `@auth/phone-rules.test.ts`
 - `@auth/phone.ts`
 - `@api/lib/auth-phone/send-login-code.test.ts`
 - `@auth/plugins/phone-number.ts`
@@ -49,6 +50,7 @@ Files:
 - `@db/seed/phone-accounts.ts`
 - `@db/repositories/phone-logins.ts`
 - `@api/middleware/auth-phone-rules.ts`
+- `@api/middleware/auth-phone-rules.test.ts`
 - `@api/middleware/auth-phone.ts`
 - `@api/routes/auth-phone.test.ts`
 - `@api/routes/auth-phone-guards.test.ts`
@@ -58,11 +60,13 @@ Files:
 - `@ui/blocks/auth/code-input.tsx`
 - `@ui/blocks/auth/new-password.tsx`
 - `@app/lib/phone-results.ts`
+- `@app/lib/phone-results.test.ts`
 - `@app/lib/phone-auth.ts`
 - `@app/routes/phone/sign-in.tsx`
 - `@app/routes/phone/sign-up.tsx`
 - `@app/routes/phone/reset.tsx`
 - `@db/repositories/login-code-rules.ts`
+- `@db/repositories/login-code-rules.test.ts`
 - `@db/repositories/login-codes.ts`
 - `@api/routes/admin-login-codes.ts`
 - `@api/routes/admin-login-codes.test.ts`

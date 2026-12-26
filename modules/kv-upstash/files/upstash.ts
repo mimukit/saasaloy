@@ -36,13 +36,17 @@ import type {
 //   does, so a page may hold more or fewer keys than asked — and an empty page with a
 //   live cursor is normal, not the end. Page until `complete` is true, never until a page
 //   comes back empty.
-// - **Sizes disagree at the two ends.** The core refuses a value over 25 MiB, and Upstash
-//   caps one record at 1 MB on the free plan (100 MB on paid). A value can therefore pass
-//   the core and still be refused here; that refusal is mapped to `too_large` so a caller
-//   sees one code either way.
+// - **A value is limited by the request that carries it.** Upstash refuses a request over
+//   10 MB on the Free and Pay as you go plans, so the provider declares 10 MiB and the core
+//   refuses a larger value before a request leaves. The request is JSON and escapes every
+//   quote in the value, so one just under the limit can still be refused; that refusal is
+//   mapped to `too_large` too.
 
 /** Redis `EX` takes whole seconds and rejects 0, so one second is the true floor. */
 const MIN_TTL_SECONDS = 1;
+
+/** One request's size limit on the Free and Pay as you go plans. */
+const MAX_VALUE_BYTES = 10 * 1024 * 1024;
 
 /** Glob metacharacters Redis `MATCH` reads, escaped with a backslash. */
 const GLOB_SPECIAL = /[*?[\]^\\]/g;
@@ -111,6 +115,11 @@ export interface UpstashKvOptions {
   client?: UpstashRedisClient;
   /** Put in front of a policy name to build its limiter bucket. Default `rl:`. */
   limiterPrefix?: string;
+  /**
+   * The largest encoded value, in bytes. Default 10 MiB. Raise it on a plan with a larger
+   * max request size; the core still refuses anything over 25 MiB.
+   */
+  maxValueBytes?: number;
 }
 
 interface UpstashEnv extends KvEnv {
@@ -265,6 +274,8 @@ export function upstash(options: UpstashKvOptions = {}): KvProvider {
         throw normalize(error);
       }
     },
+
+    maxValueBytes: options.maxValueBytes ?? MAX_VALUE_BYTES,
 
     minTtlSeconds: MIN_TTL_SECONDS,
 

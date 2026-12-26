@@ -148,6 +148,14 @@
       "when": { "installed": ["api-keys-user"] }
     },
     {
+      "path": "files/ui/lib/agent/keys.vitest.ts",
+      "target": "@ui/lib/agent/keys.test.ts",
+      "when": {
+        "testing": true,
+        "installed": ["api-keys-user"]
+      }
+    },
+    {
       "path": "files/ui/content/agent.ts",
       "target": "@ui/content/agent.ts",
       "when": { "installed": ["api-keys-user"] }

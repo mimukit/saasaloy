@@ -69,7 +69,7 @@ Run them in this order. Each one ends with [The stage gate](#the-stage-gate).
 ### Stage: Intake
 
 1. **Keep the env file out of git.** When the person left a dotenv file inside the project (`./env`), add its path to `.gitignore`. The stage commits run `git add -A`, and that file can hold a secret.
-2. **Make the first commit when `init` skipped it.** `saasaloy init` commits the scaffold on `main`, except under `--no-git` or with no git identity. When `git rev-parse --verify --quiet HEAD` prints nothing, `main` has no commit. Run `git init --initial-branch=main` first when the project has no `.git`. Then run `git add -A` and `git commit -m "chore(repo): initial commit"` on `main`. When git reports no identity (user.name and user.email), write it under `## Blocked`, and stop: the identity is a person's choice.
+2. **Make the first commit when `init` skipped it.** `saasaloy init` commits the scaffold on `main`, except in a repository that existed before, under `--no-git`, or with no git identity. When `git status --porcelain saasaloy.json` prints `??` in a repository that has commits, commit the scaffold alone first: run `git add .` in the project folder, then `git commit -m "chore(repo): add the saasaloy scaffold"`. When `git rev-parse --verify --quiet HEAD` prints nothing, `main` has no commit. Run `git init --initial-branch=main` first when the project has no `.git`. Then run `git add -A` and `git commit -m "chore(repo): initial commit"` on `main`. When git reports no identity (user.name and user.email), write it under `## Blocked`, and stop: the identity is a person's choice.
 3. **Move the brief and the spec.** When `./product-brief.md` exists at the project root, or one directory up when `saasaloy init` made a subfolder, move it to `docs/product-brief.md`. Do the same for `./product-spec.md`. Keep the file in `docs/` when both exist, and log that you kept it.
 4. **Check that the brief is complete**, by `saasaloy-setup`'s rule. With an incomplete brief, list each missing, empty or weak section under `## Blocked` as `saasaloy-setup` says, and stop. Install no module.
 5. **Check the spec.** When `docs/product-spec.md` exists, it must hold each `##` heading of `.agents/skills/saasaloy-setup/product-spec-template.md`: `## Modules`, `## Entities`, `## Not in this build` and `## Left for the owner`. Each entity under `## Entities` must have a table with the rows `Table`, `Fields`, `Who may see it`, `Actions` and `Screens`. List each missing heading or row under `## Blocked` (`- Product spec: books has no Actions row`), and stop. Install no module. When the spec does not exist, note `- No product spec; the build follows "Without a spec".` for the log, and carry on.
@@ -96,7 +96,7 @@ Read the spec's `## Modules` table. With no spec, derive the table first, as [Wi
 5. **Add the rest in one call per stage**: `saasaloy add <modules...> --yes`. Name the picked driver or provider in the list itself (`database-postgres`, `email-console`, `queue-memory`), and `add` resolves `dependsOn` and the `requiresOneOf` choice from it. Pass `--with <module>` only when `add` exits 2 and names an unmet choice: `add` also exits 2 on a `--with` that answers no open choice.
 6. **Skip an empty stage.** When a stage has no module, run no `add`. Write `- No module: the spec lists none for this stage.` in its section, and commit the log alone as the stage's commit. A spec whose `## Modules` is `None.` builds the landing page only.
 
-After each `add`, run these steps in this order, from the project root:
+After each `add` that exits `0`, run these steps in this order, from the project root. On exit `3`, first follow [An add that exits 3](#an-add-that-exits-3):
 
 1. **Install.** Run `pnpm install --no-frozen-lockfile`. `add` runs no install, and with `CI=1` a plain `pnpm install` refuses the lockfile that `add` changed.
 2. **Wire up.** Read each new module's skill and follow its Wire-up section when it has one. `add` prints which skills need it.
@@ -106,6 +106,18 @@ After each `add`, run these steps in this order, from the project root:
 6. **Seed.** Run `pnpm db:seed`.
 
 A project with no `packages/db` skips steps 3, 4 and 6. Then run [The stage gate](#the-stage-gate).
+
+#### An add that exits 3
+
+Exit `3` means that `add` applied the modules and left conflict markers in at least one file. The lock already lists the modules, so do not run the same `add` again, and do not undo it.
+
+1. **List the files.** `add` prints one `conflict` line for each file. `git grep -lE '^(<{7}|>{7}) '` finds a tracked file you missed.
+2. **Resolve each file** as `saasaloy-update`, "Conflict markers", says: keep the project's change and the new module's change, then delete every marker line.
+3. **Read the reason on the line.** `no base: no render matches the manifest` usually means that the project was renamed after `init`. In `package.json`, `saasaloy.json`, `AGENTS.md` and `apps/web/wrangler.jsonc`, keep the project's new name. For each other line, take the `saasaloy` side and put back an edit the project made on purpose.
+4. **Check the result.** The command of step 1 prints nothing, and `node -e 'JSON.parse(require("fs").readFileSync("saasaloy.json", "utf8"))'` exits `0`. The next `add` refuses with exit `2` while a marker line is left.
+5. **Log each resolved file** in the stage's section, with the side you kept. Then continue with the steps after `add`.
+
+When you cannot keep both changes, write the file and the two sides under `## Blocked`, and stop.
 
 #### Fill a key with no default
 
@@ -223,6 +235,7 @@ Under `autonomy: afk`, `AGENTS.md` "Unattended work" allows schema changes, migr
 
 - **`saasaloy add` exits 2 and names a flag.** The CLI has no terminal to ask on. Pass the flag it names: `--yes`, or `--with <module>` for an unmet `requiresOneOf` choice.
 - **`saasaloy add` exits 2 with "answers no unmet requirement".** A `--with` named a module that is already in the list or already installed. Drop the `--with`.
+- **`saasaloy add` exits 3.** The modules are installed, and a file holds conflict markers. Follow [An add that exits 3](#an-add-that-exits-3).
 - **`saasaloy add` refuses a module that conflicts with an installed one.** Rule 2 above picked two drivers or providers for one capability. Keep the local one.
 - **`pnpm check` fails in a file you did not touch.** Read the error first. A scaffolded file fails only when a module's wire-up step was skipped, so run the module's Wire-up section before you change the file.
 - **The dev server cannot bind its port.** Another process holds it. Stop the process you started; never stop a process you did not start, and never move a port, because the CORS lists name the fixed ports.

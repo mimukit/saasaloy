@@ -43,12 +43,13 @@ pnpm install
 
 ## Files and workspaces it writes
 
-- Workspace `packages/file-uploads`, 6 files.
+- Workspace `packages/file-uploads`, 7 files.
   - Alias `@file-uploads` points at `packages/file-uploads/src`.
 Files:
 - `@api/routes/files.ts`
 - `@api/routes/files.test.ts`
 - `@api/lib/file-uploads.ts`
+- `@api/lib/file-uploads.test.ts`
 - `@api/lib/storage-sweep.ts`
 - `@db/schema/file-uploads.ts`
 - `@db/repositories/objects.ts`
@@ -57,6 +58,7 @@ Files:
 - `@validators/file-uploads.ts`
 - `@ui/blocks/file-uploads.tsx`
 - `@ui/lib/public-image.ts`
+- `@ui/lib/public-image.test.ts`
 - `@admin/routes/files.tsx`
 
 ## Patches it applies
@@ -225,7 +227,7 @@ The rest of this section is for putting the block on a *second* surface, such as
 #### Things that will bite you
 
 - **A migration is yours to run.** Dropping the schema file into `packages/db/src/schema/` gets it into the barrel; it does not touch your database. Run `pnpm db:generate`, read the migration, then apply it.
-- **`STORAGE_URL_SECRET` is still required**, by `storage`, not by this module. Without it the first upload throws while signing the target.
+- **`STORAGE_URL_SECRET` belongs to `storage`, not to this module.** Without it the first upload throws while signing the target.
 - **The public route answers 404 for every refusal.** A bad scope, a malformed key, a missing row and a missing object all look identical from outside. That is intentional: an unauthenticated caller learns nothing about which check it failed.
 - **`GET /files/:id/download` refuses a public id** with a 400 rather than signing one. The list response already carries `url` for a public row; a second, expiring URL would imply a revocability this module does not have.
 - **The list is keyset-paginated, not offset-paginated.** The cursor carries the last row's `createdAt` *and* `id`, because two rows can share a millisecond. Treat it as opaque; an unreadable one falls back to the first page.

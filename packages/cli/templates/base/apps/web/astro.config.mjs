@@ -17,6 +17,15 @@ const PORT = devPort(
   "apps/web/.env.local"
 );
 
+// The public origin: `PUBLIC_SITE_URL`, the key the canonical URLs read through
+// src/env.ts. Astro hands it to every page and endpoint as `site`, so sitemap.xml and
+// robots.txt name the same host. An unset key stops the build in src/env.ts.
+const { PUBLIC_SITE_URL } = loadEnv(
+  process.env.NODE_ENV ?? "development",
+  process.cwd(),
+  "PUBLIC_SITE_URL"
+);
+
 // Only `astro dev` uses node_modules/.vite; every other command gets its own Vite cache.
 // Each command keeps pre-bundled dependencies there, stamped with a hash of the config
 // that made them. The hashes differ between commands, and Vite deletes a cache whose hash
@@ -62,7 +71,7 @@ const COMPONENT_ENTRIES = ["src/**/*.tsx", "../../packages/ui/src/**/*.tsx"];
 // downstream module (waitlist, admin, ui components) needs `.tsx` islands sooner or
 // later, so it's set up once here rather than patched in repeatedly.
 export default defineConfig({
-  site: "https://example.com",
+  site: PUBLIC_SITE_URL,
   output: "static",
   // Sessions off. Left unset, the Cloudflare adapter reads this key, decides sessions are
   // wanted, and writes a `SESSION` KV namespace binding with no id into the config it

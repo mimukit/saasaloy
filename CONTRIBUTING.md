@@ -20,6 +20,8 @@ This repository is a monorepo.
 
 Run `pnpm gate`. It runs `lint`, `typecheck`, `test`, `verify:content`, `verify:pins`, `docs:check` and `badges:check`, the same scripts in the same order as the `gate` job in `.github/workflows/ci.yml`, and stops at the first failure. `scripts/release-preflight.test.ts` fails when the root `gate` script and the CI job disagree. The `scaffold` job is not part of it; `pnpm scaffold:check` runs that one.
 
+`pnpm typecheck` covers the public site too. `apps/web` runs `astro sync` to generate the Astro types, then `tsc` with the [`@astrojs/ts-content-mapper`](https://github.com/withastro/astro/tree/main/packages/language-tools/ts-content-mapper) package, which `apps/web/tsconfig.json` registers so that TypeScript 7 reads `.astro` files. `tsc` runs that package only with `--runExternalCode`. We do not use `astro check`, because it refuses TypeScript 7. A new workspace needs its own `typecheck` script, because Turborepo skips a workspace that has none.
+
 ## Repository conventions
 
 These sections hold the reasons behind the short rules in [`AGENTS.md`](AGENTS.md).
@@ -37,6 +39,8 @@ Any `package.json` under `packages/cli/templates/base/` or `modules/*/files/` de
 `docs/wiki/generated/` holds the module catalog, one page for each module, the environment variable reference, the CLI reference, the glossary and the ADR index. `scripts/docs-generate.ts` writes it from `modules/*/registry-item.json`, the module skills, `packages/cli/src/commands/`, `CONTEXT.md` and `docs/adr/`. A descriptor, command or ADR change runs `pnpm docs:generate`. Never edit a generated file by hand: CI runs `pnpm docs:check` and fails on any difference.
 
 A path listed under `documents:` in `docs/wiki/.wikimap.yaml` is covered by that page. A change to a covered path checks the covering pages in the same PR and runs `pnpm docs:stale`. Use the `docs: none` PR label only when no page needs a change.
+
+A hand-written page states no key's required, optional or conditional status, because the generated reference already holds it. Link to `docs/wiki/generated/env.md` or to the module page's "Environment variables" section. A module skill ships into a project that has no `docs/wiki/`, so it points at the comment above the key in `packages/env/.env.example`, which the CLI writes from the same descriptor. Keep what the reference cannot hold: how to get a vendor key, what a key is for, or a production trap.
 
 `scripts/docs-names.ts` checks that the hand-written wiki pages and the agent instructions (`AGENTS.md`, this file, `llms.txt`, the repo skills, the template's `AGENTS.md` and skills, and the module skills) name only commands, flags, modules, env vars and repo paths that exist. `pnpm test:scripts` runs it. A false positive takes a reasoned line in one of its allowlists.
 
@@ -111,15 +115,9 @@ The watcher also re-scaffolds the base when `packages/cli/templates/base` change
 
 ### Unit tests over module payloads
 
-`pnpm test` is three passes. `turbo run test` runs the CLI's vitest suite, `pnpm test:modules`
-runs `node --test` over `modules/*/files/**/*.test.ts` — the security-relevant pure functions a
-module ships, such as `deriveCookieDomain` and `requireAuthSecret` in `modules/auth/files/src/env.ts` —
-and `pnpm test:scripts` runs the same runner over `scripts/**/*.test.ts`, which today covers the
-write path of `scripts/update-deps.ts`, the pin rules in `scripts/verify-pins.ts`, and the two
-release scripts' pure decisions — the `workspace:` detector in `scripts/release-smoke.ts` and the
-skip flag in `scripts/release-preflight.ts`.
+`pnpm test` runs one pass per kind of test. `turbo run test` runs the CLI's vitest suite, `pnpm test:modules` runs the tests under `modules/*/files/`, and `pnpm test:scripts` runs `node --test` over `scripts/**/*.test.ts`, which covers the maintainer scripts and the guards that read every descriptor.
 
-That last file guards its `main()` call behind a `process.argv[1]` check, because a test importing
+`scripts/release-preflight.ts` guards its `main()` call behind a `process.argv[1]` check, because a test importing
 its helpers must not start a registry scan. Keep the guard if you add another script test.
 
 `scripts/provider-selection.test.ts` checks the `<CAP>_PROVIDER` rule in every capability core: a
@@ -128,22 +126,18 @@ module with both `files/src/define.ts` and a `files/src/providers/` folder. It i
 uses. A new core fails that test until you add its row to `CORES`, with its env key, its
 `define<Cap>` export and its mode (`required`, `optional` or `list`).
 
-The second pass uses Node's own test runner rather than vitest, and the reason is mechanical.
-Vite loads a tsconfig for every file it transforms; a module payload's `tsconfig.json` extends
-`@repo/tsconfig/base.json`, which resolves only inside a scaffolded project, so vitest fails those
-files with `TSCONFIG_ERROR` before an assertion runs. Node 24 strips the types with no tsconfig at
-all — the same reason `scripts/*.ts` needs no build step.
+`pnpm test:modules` is two runs, because a module holds two kinds of test (#243):
 
-Two rules for a test under `modules/`:
+- **A test that ships is `<name>.vitest.ts`.** Its descriptor entry renames it to `<name>.test.ts` and gates it with `"when": { "testing": true }`, so a project with testing off receives none. `packages/cli/vitest.modules.config.ts` runs it here in place, with no scaffold and no network.
+- **A test that stays here is `<name>.test.ts`**, on `node --test`. Keep a test here only when it reads this repo's descriptors, matches another file's source text, or belongs to `packages/env` or `packages/e2e`, which a project's Vitest run skips.
 
-- Keep it out of the descriptor's `files` and `scaffolds[].files` lists, so `add` never copies it
-  into a user's project.
-- Import with the explicit `.ts` extension (`from "./env.ts"`). Node resolves the real file. Shipped
-  payload code keeps the extensionless style the bundler expects.
+Write a shipped test for the project it lands in. Its imports carry no extension and name the project's paths: `packages/validators/src/ecommerce.test.ts` imports `./phone`, although `phone.ts` sits in another module here. `packages/cli/test/support/module-resolver.ts` reads the descriptors and answers each import with the file a project would hold at that path. `@repo/config` resolves to every module's section, and a `*.generated` table resolves to its render with no rows.
 
-A payload file may import a sibling. `pnpm test:modules` runs with `--import ./scripts/ts-resolve-hook.ts`, a `registerHooks` resolver that appends `.ts` to an extensionless relative specifier, so `import { defineQueue } from "./define"` inside a payload resolves under `node --test` without putting a non-portable extension into every generated project. The hook touches relative specifiers only.
+- **List what the test needs in `when.installed`.** A test that imports `kv-memory` from a module that depends on `kv` alone needs `"installed": ["kv-memory"]`. The gate of the file under test counts too.
+- **Expect more modules than your own.** A capability's `./index` loads every provider, job and listener the project registered, and those can import what only a Worker has. Mock the generated tables, as `modules/queue-memory/files/memory.vitest.ts` does.
+- **A test that needs `hono`, `drizzle-orm`, `better-auth` or a database cannot run here.** Add it to `packages/cli/test/support/project-only.ts`. It runs in a generated project, through `pnpm scaffold:check` and the scheduled `modules` workflow.
 
-What still will not resolve is anything outside the payload: `cloudflare:workers`, `better-auth`, or a `@repo/*` workspace package all need a scaffolded project. Extract the pure part into its own file first, the way `auth.ts` extracted `env.ts`.
+`scripts/module-tests.test.ts` guards all of it: a logic file in a `packages/*/src` folder needs a shipped test that imports it or a reason (`untested` on a `files[]` entry, or a row in its reasons table for a scaffolded file), a shipped test imports only what its module set installs, and every test file in the repo sits in a run.
 
 ### The two suites `pnpm test` does not run
 
@@ -241,7 +235,7 @@ pnpm play:down                  # stop the dev servers play:up started
 
 The presets live in `scripts/play-presets.json`: a module list and an `env` map each. `full` is every module with a local provider, so it needs no vendor account and no network. `BETTER_AUTH_SECRET` stays unset, and Better Auth then uses its dev key on the loopback `BETTER_AUTH_URL`. Sign in as `superadmin@example.test`, `admin@example.test` or `member@example.test` with the password `saasaloy-dev-password`; `banned@example.test` is refused.
 
-`play:up` gives this checkout its own Compose project (`playground-<hash>`), removes that project's container and named volume, and refuses when another Postgres answers on 5432. Remove the container when you are done with `docker compose --project-name playground-<hash> down --volumes`, using the name `docker ps` shows.
+`play:up` gives this checkout its own Compose project (`playground-<hash>`), removes that project's container and named volume, and refuses when another Postgres answers on 5432. Remove the container when you are done with `docker compose --project-name playground-<hash> down --volumes`, using the name `docker ps` shows. Where another Postgres holds 5432, set `PLAY_DATABASE_SERVER` to a connection string with CREATEDB rights, and `play:up` replaces the playground database on that server instead of starting a container.
 
 A module can ship `modules/<name>/smoke.ts`, beside its descriptor. It is never copied into a project. It drives the api over HTTP only, and it uses the helper in `scripts/smoke.ts`, which signs a seeded user in on the client (`/auth`) or admin (`/admin/auth`) surface, keeps the cookie, and prints one `PASS` or `FAIL` line per check. `pnpm play:smoke` runs the script of every installed module in install order, prints the total, and exits 1 on any failure. Run it on a fresh seed.
 
@@ -482,6 +476,7 @@ repo's own workspace deps (root, `packages/cli`) stay on `pnpm outdated` / `pnpm
 | `pnpm deps:check` | read-only drift report, run by the scheduled `modules` workflow; non-zero exit iff a default `deps:update` would change something |
 | `pnpm deps:verify` | `verify-pins` → `play:init` (which runs `git init` and installs) → build → lint → `verify-css` → typecheck the generated project (post-update gate) |
 | `pnpm verify:a11y` | axe, overflow, reduced-motion, skip-link, island and metadata checks over the built playground at four widths in both themes (by hand, and nightly in `smoke.yml`) |
+| `pnpm verify:a11y:admin` | axe over every page of the signed-in, seeded admin, with a detail panel, a dialog and an empty state, at two widths in both themes (by hand, and nightly in `smoke.yml`) |
 | `pnpm verify:e2e` | scaffolds a clean playground with the `e2e` module and runs its Playwright suite against the running apps on Postgres (by hand, and in `e2e.yml` on a path filter) |
 
 `verify-css` (`scripts/verify-css.ts`) covers the one template break that `build` and
@@ -541,6 +536,17 @@ pnpm verify:a11y
 ```
 
 The `a11y` job in `.github/workflows/smoke.yml` runs the same steps every night.
+
+`verify-a11y-admin` (`scripts/verify-a11y-admin.ts`, run with `pnpm verify:a11y:admin`) runs the same axe engine and tags over the admin app. It is a script of its own because the landing page is a folder of static files, and the admin needs an api, a seeded database and a session. It signs in as the seeded superadmin and scans every route in the playground's generated route tree at 360 and 1280 px in both themes, so a module that adds a page needs no edit here. On each page it also opens the first dialog and the first record, and it scans `/users` with no rows. A `serious` or `critical` finding fails the run and prints the page, the rule and the element, and so does a page that answers an api error or never loads.
+
+```sh
+pnpm play:up
+pnpm exec playwright install chromium   # once per machine
+pnpm verify:a11y:admin                  # about 40 s
+pnpm play:down
+```
+
+A finding you decide to keep goes in `ACCEPTED` in the script, with its page, rule, element and a reason. An entry that matches nothing fails the run, so delete it with the fix. The `a11y-admin` job in `smoke.yml` runs these steps every night.
 
 `verify-e2e` (`scripts/verify-e2e.ts`, run with `pnpm verify:e2e`) is the gate for the **`e2e` module**. It runs `play:reset`, adds the driver plus `auth`, `admin`, `waitlist` and `e2e` through the local-registry shim, places the waitlist form the way a project owner would, writes every service's `.env` from the example's local defaults, generates the migrations, downloads Chromium, lints and typechecks `packages/e2e` in the project, and runs `pnpm e2e`. The suite migrates and seeds the database, starts the apps, signs the seeded superadmin in, submits the waitlist form and checks that a guarded route refuses an anonymous caller.
 

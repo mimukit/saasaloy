@@ -56,7 +56,7 @@ EMAIL_PROVIDER=ses  uses email-ses
 
 ## Files and workspaces it writes
 
-- Workspace `packages/email`, 9 files.
+- Workspace `packages/email`, 11 files.
   - Alias `@email` points at `packages/email/src`.
 
 ## Patches it applies
@@ -165,6 +165,30 @@ try {
 
 Both shapes stay correct if a `queue` capability lands later — that's where a real retry belongs,
 and `EmailError.retryable` is the flag it will read.
+
+##### Retry without a second delivery: `idempotencyKey`
+
+A send can time out after the vendor accepted it. Pass `idempotencyKey` when a caller may send the same message again, such as a queue job:
+
+```ts
+await mail.send({ to: order.email, ...shipped(order), idempotencyKey: `order-${order.id}-shipped` });
+```
+
+What the key does depends on the provider (ADR 0083, vendor docs read 2026-12-26):
+
+| Provider | A repeated key | Key format | Window |
+|---|---|---|---|
+| `resend` | Sends nothing and returns the first `messageId` ([docs](https://resend.com/docs/dashboard/emails/idempotency-keys)) | 1 to 256 characters | 24 hours |
+| `reloop` | Sends nothing and returns the first `messageId` ([docs](https://reloop.sh/docs/api/idempotency)) | up to 500 characters | as long as the email log exists |
+| `plunk` | Sends nothing and **throws**: `provider_error`, not retryable, `providerCode: "IDEMPOTENCY_KEY_REUSED"` ([docs](https://docs.useplunk.com/idempotency)) | 1 to 255 printable ASCII characters | 24 hours, unless a self-hosted Plunk sets another |
+| `cloudflare`, `ses`, `console` | **Ignored. The message goes out again.** | any | none |
+
+- **Make the key from the event**, one key per message. Send the same content with the same key: Resend and Reloop refuse a changed body as `invalid_message`, and Plunk drops it without a comparison.
+- **Stay within 255 printable ASCII characters**, so the key works under every provider. A provider refuses a key outside its vendor's format as `invalid_message`, before the request.
+- **Never put a one-time code, a link token or an address in the key.** A key can appear in logs.
+- **No key means no protection.** The package never makes one, because a key the caller does not hold cannot be repeated.
+- **`retryable: true` does not mean that a retry is free of duplicates.** It means that a second send can succeed. Only a caller key under `resend`, `reloop` or `plunk` stops the second delivery.
+- **Under `plunk`, read the 409 text.** `the first request answered HTTP 200` means that Plunk took the first message. `HTTP 500` means that Plunk cannot say, and it keeps the key: send with a new key only if a duplicate is acceptable. A first request that still runs is `retryable: true`.
 
 #### Env checklist (`add email` prints this)
 
@@ -316,8 +340,9 @@ Three behaviours worth knowing before your first send:
 Errors map on HTTP status, refined by Plunk's own `code`, with the raw value kept in `providerCode`:
 429 → `rate_limited` (retryable), an oversize payload → `too_large`, 401/403/404/422 → `provider_error`
 (not retryable — a bad key, a disabled project or a rejected payload cannot succeed on a resend), and
-5xx or a failed request → `provider_error` with `retryable: true`. Plunk's send endpoint takes no
-idempotency key, so a retry can deliver twice.
+5xx or a failed request → `provider_error` with `retryable: true`. A retry without an `idempotencyKey`
+can deliver twice. A repeated key answers 409 → `provider_error`, retryable only while the first
+request still runs. See [Retry without a second delivery](#retry-without-a-second-delivery-idempotencykey).
 
 ##### Resend: the setup runbook
 
@@ -333,7 +358,7 @@ Behaviours worth knowing before your first send:
 - **`text` is kept.** The plaintext part the core derived from your HTML goes out beside the HTML. `replyTo` becomes Resend's `reply_to`, and it is omitted when unset.
 - **`messageId` is Resend's email `id`.**
 
-Errors map on HTTP status, refined by Resend's own code (the `name` field of its error body), with the raw value kept in `providerCode`: `rate_limit_exceeded` and any other 429 → `rate_limited` (retryable); `daily_quota_exceeded` and `monthly_quota_exceeded` → `rate_limited`, not retryable, because a resend in the same window fails again; `missing_api_key`, `restricted_api_key`, `suspended_api_key`, `validation_error` and `missing_required_field` → `provider_error`, not retryable; `application_error`, `service_unavailable`, any other 5xx and a failed request → `provider_error` with `retryable: true`. Any other code is `provider_error`, not retryable. The provider sends no `Idempotency-Key`, so a retry can deliver twice.
+Errors map on HTTP status, refined by Resend's own code (the `name` field of its error body), with the raw value kept in `providerCode`: `rate_limit_exceeded` and any other 429 → `rate_limited` (retryable); `daily_quota_exceeded` and `monthly_quota_exceeded` → `rate_limited`, not retryable, because a resend in the same window fails again; `missing_api_key`, `restricted_api_key`, `suspended_api_key`, `validation_error` and `missing_required_field` → `provider_error`, not retryable; `application_error`, `service_unavailable`, any other 5xx and a failed request → `provider_error` with `retryable: true`. `invalid_idempotency_key` and `invalid_idempotent_request` (the key was used for another payload) → `invalid_message`; `concurrent_idempotent_requests` → `provider_error`, retryable. Any other code is `provider_error`, not retryable. The provider sends `Idempotency-Key` when the message has an `idempotencyKey`. Without one, a retry can deliver twice.
 
 ##### Reloop: the setup runbook
 
@@ -350,7 +375,7 @@ Behaviours to know before your first send:
 - **One send goes to every recipient.** `to` goes to Reloop as one array, capped at 50 addresses. A longer list comes back as a vendor error and surfaces as `provider_error`, not retryable.
 - **Both `html` and the derived `text` go out**, so the message carries a plaintext part.
 
-Errors map on HTTP status, refined by Reloop's own `code`, with the raw code kept in `providerCode` and the `errors[]` field detail of a `validation_error` kept in the message: 429 `rate_limited` → `rate_limited` (retryable), 402 `payment_required` → `rate_limited` (not retryable, because the quota stays spent), 413 `payload_too_large` → `too_large`, 400/401/403/404/409/422 → `provider_error` (not retryable), and 500/503 or a failed request → `provider_error` with `retryable: true`. Reloop accepts an `Idempotency-Key`, but the provider sends none, so a retry can deliver twice.
+Errors map on HTTP status, refined by Reloop's own `code`, with the raw code kept in `providerCode` and the `errors[]` field detail of a `validation_error` kept in the message: 429 `rate_limited` → `rate_limited` (retryable), 402 `payment_required` → `rate_limited` (not retryable, because the quota stays spent), 413 `payload_too_large` → `too_large`, `invalid_idempotency_key` and `idempotency_key_reused` (the key was used for another body) → `invalid_message`, 409 `idempotency_in_progress` → `provider_error` (retryable), any other 400/401/403/404/409/422 → `provider_error` (not retryable), and 500/503 or a failed request → `provider_error` with `retryable: true`. The provider sends `Idempotency-Key` when the message has an `idempotencyKey`. Without one, a retry can deliver twice.
 
 ##### Amazon SES: the setup runbook
 
@@ -376,7 +401,7 @@ Three behaviours worth knowing before your first send:
 
 - **One message goes to every recipient.** `to` becomes `Destination.ToAddresses`, so every recipient sees the others. SES caps a message at 50 recipients, and a larger list fails as `provider_error`, not retryable.
 - **The message carries both parts.** The HTML goes to `Body.Html` and the `text` the core derived goes to `Body.Text`, each with `Charset: "UTF-8"`. `messageId` is the SES `MessageId`.
-- **The provider never retries.** It calls only `AwsClient.sign()`, because `AwsClient.fetch()` retries up to ten times on its own. SES takes no idempotency key, so a caller that retries a `retryable` failure can deliver the message twice.
+- **The provider never retries.** It calls only `AwsClient.sign()`, because `AwsClient.fetch()` retries up to ten times on its own. SES takes no idempotency key, so the provider ignores `idempotencyKey`, and a caller that retries a `retryable` failure can deliver the message twice.
 
 Errors map on the HTTP status, refined by the SES error type from the `x-amzn-ErrorType` header or the body, with the type kept in `providerCode`: `TooManyRequestsException` (429) → `rate_limited`, retryable; `LimitExceededException` → `rate_limited`, not retryable, because a resend in the same quota window fails again; `MailFromDomainNotVerifiedException` → `sender_not_verified`; `SendingPausedException`, `AccountSuspendedException`, `MessageRejected`, `BadRequestException` and `NotFoundException` → `provider_error`, not retryable; 5xx or a failed request → `provider_error`, retryable. A sandbox rejection ("Email address is not verified") arrives as `MessageRejected` and is `provider_error` for now.
 
@@ -522,7 +547,7 @@ Contract notes:
   requires it for every provider except `console`.
 - Normalize failures into `EmailError` with one of the four `code` values a provider may raise
   (`sender_not_verified`, `rate_limited`, `too_large`, `provider_error` — `invalid_message` is the
-  core's, for a message that never reached you), set `retryable` honestly, and keep the vendor's
+  core's, except for a key your vendor refuses), set `retryable` honestly, and keep the vendor's
   own code in `providerCode`. Default to
   `provider_error` / `retryable: false` for anything you don't recognize — a wrong `retryable: true`
   means duplicate mail. Cover *every* path out of the call, not just a non-2xx status: a rejected
@@ -531,6 +556,10 @@ Contract notes:
   `EmailError` is wrapped as `provider_error` / `retryable: false`, with the original kept in
   `cause` — so a caller can always branch on `code`. Relying on that costs you the accurate
   `retryable` only you can determine.
+- `message.idempotencyKey` is optional. When your vendor deduplicates on a key, send the caller's
+  key and nothing when there is none. When it does not, ignore the field and say so in a comment.
+- Pass `redirect: "manual"` to `fetch` and refuse a 3xx answer when the request carries a credential.
+  Workers throw on `redirect: "error"`, and Node does not, so a unit test does not show it.
 - Read secrets off the `env` you're handed. `process.env` does not exist on Workers.
 - Any npm dependency belongs in `packages/email/package.json`, not in another workspace — only this
   package touches provider SDKs (ADR 0020).
@@ -610,11 +639,15 @@ Every route or job that imports `@repo/email` stops compiling. Search for the im
 - `EMAIL_PROVIDER is "<x>", which is not registered.` The value names a provider that is not installed. The message lists the registered names. Fix the value or `saasaloy add email-<x>`.
 - `EmailError("invalid_message")` with `No sender address: set EMAIL_FROM, or pass \`from\` on the message. The <name> provider has no default sender of its own.` Set `EMAIL_FROM` or pass `from`.
 - `EmailError("invalid_message")` with `No recipients`. The `to` array is empty. Check the caller.
+- `EmailError("invalid_message")` with `Empty idempotencyKey`, or with `the idempotency key must hold 1 to <n> printable ASCII characters`. The caller built a bad key. Leave the field out, or make the key from the event.
+- `EmailError("invalid_message")` with `providerCode` `invalid_idempotent_request` (Resend) or `idempotency_key_reused` (Reloop). One key names two different messages. Make one key per message, and send the same content on a retry.
 - `EmailError("provider_error")` with ``No `<binding>` Email Sending binding on this Worker's env.`` from `email-cloudflare`. Add the `send_email` entry to `apps/api/wrangler.jsonc`.
 - `EmailError("provider_error")` with ``No `PLUNK_API_KEY` on this Worker's env.`` from `email-plunk`. Set the key in `packages/env/.env` and run `pnpm env:setup`, or `wrangler secret put PLUNK_API_KEY` for a deployed Worker.
 - `EmailError("provider_error")` with ``No `RESEND_API_KEY` on this Worker's env.`` from `email-resend`. Set the key in `packages/env/.env` and run `pnpm env:setup`, or `wrangler secret put RESEND_API_KEY` for a deployed Worker.
 - `EmailError("provider_error")` with ``No `RELOOP_API_KEY` on this Worker's env.`` from `email-reloop`. Set the key in `packages/env/.env` and run `pnpm env:setup`, or `wrangler secret put RELOOP_API_KEY` for a deployed Worker.
 - `EmailError("provider_error")` with ``No `SES_REGION` on this Worker's env.`` (or `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY`) from `email-ses`. Set the key in `packages/env/.env` and run `pnpm env:setup`, or `wrangler secret put <key>` for a deployed Worker.
+- `EmailError("provider_error")` with `<provider>: refused redirect (HTTP <status>)`, not retryable. The vendor URL answered a redirect, and the provider does not follow one, because the request carries your credential. Check `PLUNK_API_URL` or `RELOOP_API_URL` for a wrong host or a missing `https`.
+- `EmailError("provider_error")` with `<provider>: request failed`, on every send from a Worker, with `Invalid redirect value` in `cause`. The provider file is older than the fix for `redirect: "error"`, which Workers refuse. Run `saasaloy update`.
 - `EmailError("provider_error")` with `<provider>: send failed`. The provider threw a raw error, and the core wrapped it with `retryable: false`. Read `cause` for the vendor error.
 - Any other `EmailError`. Branch on `code` (`sender_not_verified`, `rate_limited`, `too_large`, `invalid_message`, `provider_error`), never on the message. Retry only when `retryable` is true. The vendor code is in `providerCode`.
 

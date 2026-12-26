@@ -3,6 +3,7 @@ import { RouterProvider, createRouter } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { appEnv } from "@app/env";
 import { PageSkeleton } from "@repo/ui/blocks/shell/page-skeleton";
 import { RouteError } from "@repo/ui/components/shell/route-error";
 import {
@@ -16,6 +17,10 @@ import { routeTree } from "./routeTree.gen";
 // The one stylesheet for the whole SPA: brand.css, shell.css and this app's canvas
 // values. Never admin.css. No route imports a stylesheet of its own.
 import "@repo/ui/styles/app.css";
+
+// An unset or invalid `PUBLIC_API_URL` stops the app here and names the key, before a
+// screen renders or a request leaves. `src/lib/auth.ts` relies on this check.
+appEnv();
 
 // One QueryClient for the app. A screen that reads the api uses it through
 // `useQuery`, and `context.queryClient` reaches every route loader.

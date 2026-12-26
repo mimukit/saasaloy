@@ -128,12 +128,26 @@
       "target": "@api/routes/payment.ts"
     },
     {
+      "path": "files/api/routes/payment.vitest.ts",
+      "target": "@api/routes/payment.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/api/audit/payment.ts",
       "target": "@api/audit/payment.ts"
     },
     {
       "path": "files/api/routes/admin-payment.ts",
       "target": "@api/routes/admin-payment.ts"
+    },
+    {
+      "path": "files/api/routes/admin-payment.vitest.ts",
+      "target": "@api/routes/admin-payment.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/api/payment-store.ts",
@@ -156,6 +170,11 @@
       "path": "files/admin/extend/payments.ts",
       "target": "@admin/extend/payments.ts",
       "seed": true
+    },
+    {
+      "path": "files/e2e/specs/payment-link.spec.ts",
+      "target": "@e2e/specs/payment-link.spec.ts",
+      "when": { "installed": ["e2e"] }
     },
     {
       "path": "files/db/seed/payments.ts",
@@ -204,6 +223,13 @@
         {
           "path": "files/src/define.ts",
           "target": "src/define.ts"
+        },
+        {
+          "path": "files/src/define.vitest.ts",
+          "target": "src/define.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/provider.ts",

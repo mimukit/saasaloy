@@ -33,9 +33,11 @@ const PRISTINE: Record<string, string> = {
 interface Descriptor {
   name: string;
   type: string;
+  description: string;
+  needs: string[];
   dependsOn: string[];
   envVars: Record<string, string>;
-  files: { path: string; target: string }[];
+  files: { path: string; target: string; when?: { testing: true } }[];
   scaffolds: unknown[];
   patches: (Patch & { file: string })[];
   entries: RegistryEntry[];
@@ -46,7 +48,7 @@ async function readDescriptor(): Promise<Descriptor> {
 }
 
 describe("queue-cloudflare descriptor", () => {
-  it("is a valid provider module: one file, into the capability's providers folder", async () => {
+  it("is a valid provider module: one file and its test, into the capability's providers folder", async () => {
     const descriptor = await readDescriptor();
 
     await expect(
@@ -61,7 +63,21 @@ describe("queue-cloudflare descriptor", () => {
     expect(descriptor.envVars).toStrictEqual({});
     expect(descriptor.files).toStrictEqual([
       { path: "files/cloudflare.ts", target: "@queue/providers/cloudflare.ts" },
+      {
+        path: "files/cloudflare.vitest.ts",
+        target: "@queue/providers/cloudflare.test.ts",
+        when: { testing: true },
+      },
     ]);
+  });
+
+  // Cloudflare Queues is on the Workers Free plan since 2026-02-04. The build skills drop
+  // a module with a non-empty `needs`, so a wrong value here swaps in `queue-memory`.
+  it("needs nothing outside the Workers Free plan", async () => {
+    const descriptor = await readDescriptor();
+
+    expect(descriptor.needs).toStrictEqual([]);
+    expect(descriptor.description).not.toMatch(/paid/iu);
   });
 
   it("declares the two producers, the consumer's knobs, and the every-minute tick", async () => {

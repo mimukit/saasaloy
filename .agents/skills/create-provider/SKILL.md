@@ -81,7 +81,7 @@ A provider that reads **vendor keys** declares each one conditional on its own n
 - an `.optional()` schema on the key in the preset, so `createEnv` accepts it blank while another provider is selected.
 - `requires.saasaloy` set to `>=0.13.0`, the first CLI that reads `envRequiredWhen` (ADR 0044).
 
-The `is` value is the provider's `name`, the value `<CAP>_PROVIDER` holds to select it. For a list-valued key such as `PAYMENT_PROVIDER`, `is` holds when the list names the provider. Do not put the key in `envOptional` too; doctor reports a key in both. `scripts/env-presets.test.ts` fails when the descriptor and the preset disagree. A key with a default, such as `PLUNK_API_URL`, stays in `envOptional`.
+The `is` value is the provider's `name`, the value `<CAP>_PROVIDER` holds to select it. For a list-valued key such as `PAYMENT_PROVIDER`, `is` holds when the list names the provider. Do not put the key in `envOptional` too; doctor reports a key in both. `scripts/env-presets.test.ts` fails when the descriptor and the preset disagree. `scripts/provider-env-keys.test.ts` reads the descriptor and checks the keys through `createEnv`, so a provider writes its own `files/env.vitest.ts` only for a value format or a default. A key with a default, such as `PLUNK_API_URL`, stays in `envOptional`.
 
 A provider that carries a **checked-in constant** — a page size, a default the vendor does not supply — puts it in a config section rather than in its one runtime file or in an env var. That is a second file (`files/config/<capability>-<provider>.ts` → `@config/sections/…`) and a second `entries` row, in the `config.sections` table. Think twice first: a value that differs between two deployments of one project is an `envVars` entry, and a value the capability owns belongs in the *capability's* section, not the provider's. See `create-module`'s `config` bullet and ADR 0052.
 
@@ -155,6 +155,13 @@ Contract points that are easy to get wrong:
   and the vendor's raw code in `providerCode`. Map only codes you have actually seen; let the rest
   fall through to `provider_error` / `retryable: false`. A wrong `retryable: true` means duplicate
   mail.
+- **Refuse a redirect with `redirect: "manual"`** and a check for a 3xx status, so the credential never
+  reaches another host. Workers throw on `redirect: "error"` and Node does not, so run a new HTTP
+  provider in `workerd` once. `scripts/fetch-redirect.test.ts` fails on the refused value.
+- **`idempotencyKey` is the caller's.** When the vendor deduplicates on a key, send the caller's key,
+  refuse one outside the vendor's format as `invalid_message`, and send no key when there is none.
+  When the vendor takes no key, ignore the field and say in the provider comment that a retry can
+  deliver twice ([ADR 0083](../../../docs/adr/0083-adr-an-email-send-carries-an-optional-idempotency-key-2026-12-26.md)).
 - **Never retry, sleep, or queue inside `send()`.** The caller decides — a retry loop holds the
   Worker's response open.
 - **Read secrets off the `env` argument**, never `process.env` (it doesn't exist on Workers), and
@@ -344,7 +351,7 @@ guessing at it.
 binding flavour, `queue-memory` is the local one, and the capability's runbook is
 `modules/queue/skills/saasaloy-queue/SKILL.md`.
 
-The interface itself is one method:
+The interface itself is one required method:
 
 ```ts
 import { QueueError } from "../provider";
@@ -369,6 +376,13 @@ What a provider copied from `email` gets wrong here:
 - **`enqueue` returns void, and returns fast.** There is no message id in the contract, on purpose,
   because a provider that batches has no single id to give back. Never run the handler, retry, or
   sleep inside `enqueue` on a provider that has a real service behind it; the caller is a request.
+- **`enqueueBatch(env, items)` is optional. Add it only when the service has a batch call.** Without
+  it the core calls `enqueue` once per item and reports the unsent ones. With it, you own the
+  service's limits: split the list, and refuse an item that can never be sent before the first call.
+  When a later call fails, throw a `QueueError` whose `unsent` lists the index of every item the
+  service did not confirm. `batchError(failure, sent, total)` from `../provider` builds it for a
+  provider that sends in order. Never leave `unsent` out: the caller then cannot tell what to send
+  again.
 - **Refuse `job.durable` unless you can actually checkpoint.** A handler asking for a durable run
   and getting a plain message still runs, but it loses the replay it asked for, and it loses it
   silently. Throw `QueueError("provider_error")` naming the limitation. `queue-memory` is the one
@@ -468,6 +482,7 @@ export function upstash(): KvProvider {
   return {
     name: "upstash",       // the value KV_PROVIDER must hold to select this provider
     minTtlSeconds: 0,      // the shortest TTL this store accepts, in seconds
+    // maxValueBytes: …,   // only when the store takes less than the core's 25 MiB
     async get(env: KvEnv, key: string): Promise<string | null> { /* … */ },
     async set(env: KvEnv, key: string, value: string, options: KvSetOptions) { /* … */ },
     async delete(env: KvEnv, key: string): Promise<void> { /* … */ },
@@ -478,22 +493,26 @@ export function upstash(): KvProvider {
 }
 ```
 
-Six contract points that are easy to get wrong, and this capability's core does more for you than
+Eight contract points that are easy to get wrong, and this capability's core does more for you than
 `email`'s does:
 
 - **You store strings, and nothing else.** The core owns `JSON.stringify` / `JSON.parse`, the
-  25 MiB `too_large` check, the 512-byte key check and the namespace rules. Don't re-encode, don't
+  `too_large` check, the 512-byte key check and the namespace rules. Don't re-encode, don't
   re-measure, and don't build a key. `set` hands you a string that has already passed every check.
 - **`minTtlSeconds` is a declaration, not a clamp.** The core compares against it and throws
   `invalid_ttl` before you are called. Never round a TTL up yourself: the whole point of the floor
   is that the same call cannot expire at a different time on a different provider with nothing in
   the logs to say so. `options.ttlSeconds` arrives either absent or already legal.
+- **`maxValueBytes` is optional, and only lowers the limit.** The core refuses a value over it, or over
+  25 MiB when it is absent, before you are called. Map a size the store itself refuses to `too_large` too.
 - **A miss returns `null` from `get`. It is not an error.** `delete` on an absent key succeeds.
 - **`list` must page with a real cursor.** Return `{ keys, cursor, complete }`, where `cursor` is
   present exactly when `complete` is false and is **opaque** to the caller — pass through the
-  vendor's own token, or base64 something of your own. A `list` shipped without a paging test is a
-  `list` nobody has ever run past page one; `modules/kv-memory/files/memory.test.ts` pages 2,500
-  keys for that reason.
+  vendor's own token, or base64 something of your own.
+- **`prefix` is the start of the whole stored key, and `limit` is a hint.** Never put `KV_KEY_PREFIX`
+  in front of `prefix`: the caller built it with `client.key()`. Cap a `limit` over the vendor's
+  maximum instead of passing on a refusal. A store shared with other projects keeps `list({})` inside
+  `KV_KEY_PREFIX`.
 - **`consume` receives a resolved `Policy`, and a refusal is a value.** The core looks the policy
   name up in the table and throws `not_supported` for an unregistered one, so you never do that
   lookup. Return `{ success: false }` when the budget is spent — never throw. `remaining` and
@@ -503,6 +522,13 @@ Six contract points that are easy to get wrong, and this capability's core does 
 - **Omit `consume` entirely if the store cannot count.** The core then throws `not_supported`
   naming the provider, on the first call rather than at construction. A stub returning
   `{ success: true }` is worse than no method: it silently disables every rate limit in the project.
+
+**Run the shared suite.** `kvContract(name, makeProvider, options)` in
+`modules/kv/files/src/testing/contract.ts` holds the cases every provider passes. Add
+`files/<provider>.contract.vitest.ts` that calls it with a fake binding or client and the recorded
+vendor failures, plus a one-line shim at `modules/kv-<provider>/testing/contract.ts`. `pnpm test:modules`
+runs it. Keep `files/<provider>.vitest.ts` for facts about your vendor alone, and ship it as `<provider>.test.ts` under `"when": { "testing": true }`. `scripts/module-tests.test.ts` fails on a provider with no shipped test and no `untested` reason.
+`modules/kv-upstash/files/upstash.contract.vitest.ts` is the example for an HTTP provider.
 
 Failure codes are `invalid_key`, `invalid_ttl`, `too_large`, `rate_limited`, `not_supported` and
 `provider_error`; the first three are usually the core's. Map the vendor's own code onto one, keep

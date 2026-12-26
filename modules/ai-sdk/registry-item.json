@@ -49,12 +49,34 @@
       "target": "@ai/sdk/chat.ts"
     },
     {
+      "path": "files/chat.vitest.ts",
+      "target": "@ai/sdk/chat.test.ts",
+      "when": {
+        "testing": true,
+        "installed": ["ai-mock"]
+      }
+    },
+    {
       "path": "files/stream.ts",
       "target": "@ai/sdk/stream.ts"
     },
     {
+      "path": "files/stream.vitest.ts",
+      "target": "@ai/sdk/stream.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/turn.ts",
       "target": "@ai/sdk/turn.ts"
+    },
+    {
+      "path": "files/turn.vitest.ts",
+      "target": "@ai/sdk/turn.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/app/ai-chat.tsx",
@@ -63,6 +85,13 @@
     {
       "path": "files/app/ai-chat-messages.ts",
       "target": "@app/lib/ai-chat-messages.ts"
+    },
+    {
+      "path": "files/app/ai-chat-messages.vitest.ts",
+      "target": "@app/lib/ai-chat-messages.test.ts",
+      "when": {
+        "testing": true
+      }
     }
   ],
   "scaffolds": [],

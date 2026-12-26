@@ -44,6 +44,7 @@ Files:
 - `@auth/api-key-owner.ts`
 - `@config/sections/api-keys.ts`
 - `@auth/plugins/api-key-options.ts`
+- `@auth/plugins/api-key-options.test.ts`
 - `@auth/plugins/api-key-client.ts`
 
 ## Patches it applies

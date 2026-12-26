@@ -75,12 +75,26 @@
           "target": "src/define.ts"
         },
         {
+          "path": "files/src/define.vitest.ts",
+          "target": "src/define.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/provider.ts",
           "target": "src/provider.ts"
         },
         {
           "path": "files/src/cron.ts",
           "target": "src/cron.ts"
+        },
+        {
+          "path": "files/src/cron.vitest.ts",
+          "target": "src/cron.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/jobs/example.ts",

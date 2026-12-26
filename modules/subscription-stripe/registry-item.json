@@ -83,7 +83,8 @@
   "files": [
     {
       "path": "files/stripe.ts",
-      "target": "@subscription/providers/stripe.ts"
+      "target": "@subscription/providers/stripe.ts",
+      "untested": "No test yet: it imports cloudflare:workers, which Vitest in packages/subscription does not provide."
     },
     {
       "path": "files/env.ts",

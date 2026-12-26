@@ -132,7 +132,7 @@ If the network or `pnpm dlx` is unavailable, continue with the fingerprint and l
 4. If image generation is unavailable, offer owner-supplied images or explicit approval of a named preset without images. Record the selected option in the design document. If the owner wants generated mockups, leave the review pending until the tool is available.
 5. Name the round when you ask for approval. If the owner requests a revision, clear any design approval, save the new round and show it again. If the change affects product scope, return to setup for product approval first.
 6. Before recording approval, check that the product approval still matches. In `docs/product-approvals.json`, record `design.approvedAt`, `design.round`, `design.documentSha256` and `design.images`. Each image entry holds its name, location and SHA-256 checksum. An empty image list applies only to an explicitly approved preset without images. Keep any replacement locations in the approval record so a move does not change the approved design document.
-7. Set `autonomy: afk` in the brief after approval. Remove the field instead when the owner requests an attended build. Start `saasaloy-build` in the same session. If nobody can approve, leave the draft in place and wait.
+7. Set `autonomy: afk` in the brief after approval. The field also records that the owner lets the build commit to `build/mvp`, which the product read-back asks. When you do not know that answer, ask for it now. Remove the field instead when the owner requests an attended build or does not allow the commits. Start `saasaloy-build` in the same session. If nobody can approve, leave the draft in place and wait.
 
 ### Apply the approved design
 

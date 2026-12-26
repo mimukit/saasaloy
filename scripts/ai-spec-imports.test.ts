@@ -96,7 +96,7 @@ describe("what a project receives imports @ai-sdk/provider as types only", () =>
   it("finds the ai core's sources and the provider tests", () => {
     for (const path of [
       "modules/ai/files/src/provider.ts",
-      "modules/ai-mock/files/mock.test.ts",
+      "modules/ai-mock/files/mock.vitest.ts",
     ]) {
       assert.ok(
         files.some((file) => file.endsWith(join(path))),

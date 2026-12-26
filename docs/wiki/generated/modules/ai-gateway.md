@@ -45,7 +45,9 @@ pnpm install
 
 Files:
 - `@ai/providers/gateway.ts`
+- `@ai/providers/gateway.test.ts`
 - `@ai/env/gateway.ts`
+- `@ai/env/gateway.test.ts`
 
 ## Patches it applies
 
@@ -83,13 +85,13 @@ One provider file serves every gateway, because each one speaks the OpenAI chat 
 
 #### Settings
 
-| Key | Required | What it does |
-| --- | --- | --- |
-| `AI_GATEWAY_URL` | While `AI_PROVIDER=gateway` | The base URL, without `/chat/completions`. |
-| `AI_GATEWAY_API_KEY` | While `AI_PROVIDER=gateway` | The key, sent as `Authorization: Bearer <key>`. |
-| `AI_GATEWAY_HEADERS` | No | Extra headers as a JSON object of strings. Blank sends none. |
+| Key | What it does |
+| --- | --- |
+| `AI_GATEWAY_URL` | The base URL, without `/chat/completions`. |
+| `AI_GATEWAY_API_KEY` | The key, sent as `Authorization: Bearer <key>`. |
+| `AI_GATEWAY_HEADERS` | Extra headers as a JSON object of strings. Blank sends none. |
 
-Under any other provider, the URL and the key may stay blank. The env check refuses `AI_GATEWAY_HEADERS` when it is not a JSON object of strings, so `[1]` and `{"a":1}` fail. Put the keys in `packages/env/.env` and run `pnpm env:setup`. In production, store the key with `wrangler secret put AI_GATEWAY_API_KEY`.
+The comment above each key in `packages/env/.env.example` states when the key is required, and the `saasaloy-env` skill explains the marker lines. The env check refuses `AI_GATEWAY_HEADERS` when it is not a JSON object of strings, so `[1]` and `{"a":1}` fail. Put the keys in `packages/env/.env` and run `pnpm env:setup`. In production, store the key with `wrangler secret put AI_GATEWAY_API_KEY`.
 
 The model id is the gateway's own `vendor/model` form, such as `openai/gpt-6-luna`. Set it per feature with `<FEATURE>_MODEL`, for all features with `AI_MODEL`, or in `config.ai`, as the `saasaloy-ai` skill describes.
 

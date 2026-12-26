@@ -11,6 +11,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { restoreLatestBackup, writeBackup } from "../lib/backup.js";
 import type { RestoreResult } from "../lib/backup.js";
 import { EXIT_OK, EXIT_WORK_PENDING, RefusalError } from "../lib/exit.js";
+import { ENV_EXAMPLE } from "../lib/env-example.js";
 import { formatSource } from "../lib/format.js";
 import {
   assertNoSymlinkPath,
@@ -19,6 +20,7 @@ import {
   readIfPresent,
   resolveWithinRoot,
 } from "../lib/fs-utils.js";
+import { BASE_MODULE } from "../lib/base.js";
 import { dirtyPaths, workingTreeState } from "../lib/git-state.js";
 import { loadLock, saveLock } from "../lib/lock.js";
 import type { Lockfile } from "../lib/lock.js";
@@ -26,8 +28,14 @@ import type { PendingNote } from "../lib/manifest.js";
 import type { ModuleProvenance } from "../lib/registry.js";
 import { linkAgentSkills } from "../lib/skill-links.js";
 import type { FileClass } from "./classes.js";
+import { mergeEnvExample } from "./env-merge.js";
 import { mergeJson, mergesByKey } from "./json-merge.js";
-import { createTextMerger, hasConflictMarkers } from "./merge.js";
+import {
+  appendsToOwner,
+  appendToOwner,
+  createTextMerger,
+  hasConflictMarkers,
+} from "./merge.js";
 import type { MergeOutput, TextMerger } from "./merge.js";
 import { loadManifestV2, nextLock, saveManifestV2 } from "./manifest.js";
 import type { FileRecord, ManifestV2 } from "./manifest.js";
@@ -72,7 +80,10 @@ export type ResultKind =
   | "clean"
   /** A three-way merge with conflicts: written with markers. */
   | "conflict"
-  /** The file exists on both sides and has no record: two-way markers. */
+  /**
+   * The file exists on both sides and has no record: two-way markers, or the render after
+   * the owner's text for `.gitignore` and `AGENTS.md`.
+   */
   | "both-no-base"
   /** A tracked file the owner changed, and no render matches its record: two-way markers. */
   | "no-base"
@@ -90,6 +101,11 @@ export type ResultKind =
   | "once-left"
   /** A `once` path that already holds a file with no record: left, and now tracked. */
   | "once-kept"
+  /**
+   * A test the owner wrote at a path where a module now ships one: left, with no record.
+   * The two test the same code, so markers would only break a file that passes (#243).
+   */
+  | "own-test"
   /** An owner-edited `generated` file overwritten under `force`. */
   | "generated-overwritten"
   /** A file the new render drops that `keep` names: left on disk, its record dropped. */
@@ -108,6 +124,7 @@ const ACTION_OF: Record<ResultKind, ApplyAction> = {
   "no-base": "merge",
   "once-kept": "leave",
   "once-left": "report",
+  "own-test": "leave",
   restored: "write",
   unchanged: "leave",
   untracked: "leave",
@@ -132,6 +149,8 @@ export interface PathResult {
 export interface ApplyReport {
   /** One entry for each path the render or the manifest names, in path order. */
   results: PathResult[];
+  /** The alias map of the new render, the added modules' folders included. */
+  aliases: Record<string, string>;
   /** Paths whose bytes the run changes: written, merged or deleted. */
   changed: string[];
   /** Files the run leaves with conflict markers: the manifest's `pendingMerges`. */
@@ -216,6 +235,9 @@ export interface Plan {
 
 const sha = hashContent;
 
+/** A Vitest file a module ships behind the testing mode. */
+const TEST_FILE = /\.test\.tsx?$/;
+
 function recordOf(file: RenderedFile, version: string): FileRecord {
   return {
     class: file.class,
@@ -277,6 +299,9 @@ export async function planApply(args: PlanArgs): Promise<Plan> {
     theirsText: string
   ): Promise<MergeOutput> => {
     const input = { base: baseText, mine, path, theirs: theirsText, version };
+    if (path === ENV_EXAMPLE) {
+      return mergeEnvExample(input, merger);
+    }
     return mergesByKey(path) ? mergeJson(input, merger) : merger.merge(input);
   };
 
@@ -444,6 +469,11 @@ export async function planApply(args: PlanArgs): Promise<Plan> {
           continue;
         }
         push("generated-overwritten", await written(next));
+      } else if (next.module !== BASE_MODULE && TEST_FILE.test(path)) {
+        push("own-test", mine);
+        continue;
+      } else if (appendsToOwner(path)) {
+        push("both-no-base", appendToOwner(mine, await written(next)), 0);
       } else {
         await merge(next, "clean", "both-no-base");
         continue;
@@ -653,6 +683,16 @@ function reportLines(report: Omit<ApplyReport, "lines">): string[] {
       }
     }
   }
+  const own = report.results
+    .filter((result) => result.kind === "own-test")
+    .map((result) => result.path);
+  if (own.length > 0) {
+    const [first = ""] = own;
+    const rest = own.length === 1 ? "" : ` and ${String(own.length - 1)} more`;
+    lines.push(
+      `kept  ${first}${rest} (your own test, where a module ships one; delete yours and run \`saasaloy update\` to take the module's)`
+    );
+  }
   for (const warning of report.warnings) {
     lines.push(`warning  ${warning}`);
   }
@@ -779,6 +819,7 @@ export async function apply(args: ApplyArgs): Promise<ApplyReport> {
   const pick = (kind: ResultKind): string[] =>
     plan.results.filter((result) => result.kind === kind).map((r) => r.path);
   const draft: Omit<ApplyReport, "lines"> = {
+    aliases: theirs.aliases,
     changed,
     dryRun: args.dryRun === true,
     exitCode:

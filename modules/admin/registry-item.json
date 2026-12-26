@@ -47,8 +47,22 @@
       "target": "@api/lib/changed-fields.ts"
     },
     {
+      "path": "files/api/lib/changed-fields.vitest.ts",
+      "target": "@api/lib/changed-fields.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/api/lib/audit-actions.ts",
       "target": "@api/lib/audit-actions.ts"
+    },
+    {
+      "path": "files/api/lib/audit-actions.vitest.ts",
+      "target": "@api/lib/audit-actions.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/api/audit/admin.ts",
@@ -85,8 +99,22 @@
       "target": "@api/lib/members.ts"
     },
     {
+      "path": "files/api/lib/members.vitest.ts",
+      "target": "@api/lib/members.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/src/lib/contact.ts",
       "target": "@api/lib/contact.ts"
+    },
+    {
+      "path": "files/src/lib/contact.vitest.ts",
+      "target": "@api/lib/contact.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/api/lib/record-search.ts",
@@ -95,6 +123,13 @@
     {
       "path": "files/api/lib/audit-query.ts",
       "target": "@api/lib/audit-query.ts"
+    },
+    {
+      "path": "files/api/lib/audit-query.vitest.ts",
+      "target": "@api/lib/audit-query.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/api/routes/admin-members.vitest.ts",
@@ -121,6 +156,16 @@
     {
       "path": "files/db/column-classes/audit-events.ts",
       "target": "@db/column-classes/audit-events.ts"
+    },
+    {
+      "path": "files/e2e/specs/admin-banned.spec.ts",
+      "target": "@e2e/specs/admin-banned.spec.ts",
+      "when": { "installed": ["e2e"] }
+    },
+    {
+      "path": "files/ui/content/admin-auth.ts",
+      "target": "@ui/content/admin-auth.ts",
+      "seed": true
     },
     {
       "path": "files/ui/styles/admin.css",
@@ -319,6 +364,11 @@
           "target": "src/lib/auth.ts"
         },
         {
+          "path": "files/src/lib/auth-env.vitest.ts",
+          "target": "src/lib/auth-env.test.ts",
+          "when": { "testing": true }
+        },
+        {
           "path": "files/src/lib/api.ts",
           "target": "src/lib/api.ts"
         },
@@ -330,6 +380,13 @@
         {
           "path": "files/src/lib/redirect.ts",
           "target": "src/lib/redirect.ts"
+        },
+        {
+          "path": "files/src/lib/redirect.vitest.ts",
+          "target": "src/lib/redirect.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/components/app-shell.tsx",
@@ -431,6 +488,13 @@
         {
           "path": "files/src/lib/activity.ts",
           "target": "src/lib/activity.ts"
+        },
+        {
+          "path": "files/src/lib/activity.vitest.ts",
+          "target": "src/lib/activity.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/lib/activity-query.ts",

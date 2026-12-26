@@ -41,6 +41,7 @@ export const MODULES = [
   "auth",
   "admin",
   "waitlist",
+  "payment-console",
   "e2e",
 ] as const;
 
@@ -135,6 +136,11 @@ export function withDatabaseUrl(source: string, url: string): string {
     : `${source.replace(/\n*$/, "\n")}DATABASE_URL=${url}\n`;
 }
 
+/** Name `payment-console` as the payment provider: the example leaves the key blank. */
+export function withPaymentProvider(source: string): string {
+  return source.replace(/^PAYMENT_PROVIDER=.*$/m, "PAYMENT_PROVIDER=console");
+}
+
 function main(): void {
   const error = argumentError(process.argv.slice(2));
   if (error !== undefined) {
@@ -193,7 +199,9 @@ function main(): void {
   );
   writeFileSync(
     values,
-    withDatabaseUrl(example, databaseServer(process.env.E2E_DATABASE_SERVER))
+    withPaymentProvider(
+      withDatabaseUrl(example, databaseServer(process.env.E2E_DATABASE_SERVER))
+    )
   );
   // `--no-frozen-lockfile`, because pnpm freezes the lockfile by default when `CI` is set. The
   // lockfile `play:init` wrote predates the workspaces `saasaloy add` just made, such as

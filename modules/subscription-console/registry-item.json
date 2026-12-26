@@ -13,6 +13,13 @@
     {
       "path": "files/console.ts",
       "target": "@subscription/providers/console.ts"
+    },
+    {
+      "path": "files/console.vitest.ts",
+      "target": "@subscription/providers/console.test.ts",
+      "when": {
+        "testing": true
+      }
     }
   ],
   "entries": [

@@ -39,7 +39,7 @@ This module declares no environment variables.
 
 ## Files and workspaces it writes
 
-- Workspace `packages/validators`, 4 files.
+- Workspace `packages/validators`, 5 files.
   - Alias `@validators` points at `packages/validators/src`.
 
 ## Patches it applies
