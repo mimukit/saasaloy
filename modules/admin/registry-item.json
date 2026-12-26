@@ -85,6 +85,10 @@
       "target": "@api/lib/members.ts"
     },
     {
+      "path": "files/src/lib/contact.ts",
+      "target": "@api/lib/contact.ts"
+    },
+    {
       "path": "files/api/lib/record-search.ts",
       "target": "@api/lib/record-search.ts"
     },
@@ -317,6 +321,10 @@
         {
           "path": "files/src/lib/api.ts",
           "target": "src/lib/api.ts"
+        },
+        {
+          "path": "files/src/lib/contact.ts",
+          "target": "src/lib/contact.ts"
         },
         {
           "path": "files/src/lib/redirect.ts",

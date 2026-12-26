@@ -77,6 +77,7 @@ import {
 import { memberActivityQuery } from "@admin/lib/activity-query";
 import { api } from "@admin/lib/api";
 import { ADMIN_ROLE, SUPERADMIN_ROLE } from "@admin/lib/auth";
+import { contactOf } from "@admin/lib/contact";
 import { failureMessage, membersQuery } from "@admin/lib/members-query";
 import type {
   ActiveMember,
@@ -135,10 +136,11 @@ function PersonCell({
   email: string;
   you: boolean;
 }) {
+  const contact = contactOf(email);
   return (
     <div className="flex min-w-0 items-center gap-2.5">
       <Avatar className="size-7">
-        <AvatarFallback>{initialsOf(name)}</AvatarFallback>
+        <AvatarFallback>{initialsOf(name || contact)}</AvatarFallback>
       </Avatar>
       <div className="flex min-w-0 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
@@ -153,10 +155,10 @@ function PersonCell({
         </span>
         <span
           dir="auto"
-          title={email}
+          title={contact}
           className="text-muted-foreground truncate text-xs"
         >
-          {email}
+          {contact}
         </span>
       </div>
     </div>
@@ -319,7 +321,7 @@ function RecentActivity({ member }: { member: ActiveMember }) {
           <li key={event.id} className="text-muted-foreground">
             {event.label}{" "}
             <span dir="auto" className="text-foreground font-medium">
-              {event.target.label}
+              {contactOf(event.target.label)}
             </span>{" "}
             · {agoLabel(event.createdAt, now)}
           </li>
@@ -365,8 +367,8 @@ function MemberDetail({
     <DetailPanel
       title={member.name}
       description={
-        <span dir="auto" title={member.email}>
-          {member.email}
+        <span dir="auto" title={contactOf(member.email)}>
+          {contactOf(member.email)}
         </span>
       }
       media={
@@ -575,7 +577,7 @@ function AddMemberForm({
         <DialogPanel className="grid gap-2">
           <Field>
             <FieldLabel>Email</FieldLabel>
-            <Input value={match.email} readOnly aria-invalid />
+            <Input value={contactOf(match.email)} readOnly aria-invalid />
           </Field>
           <p className="text-destructive text-sm" role="alert">
             {match.name} was removed on {dateLabel(match.removedAt)}.{" "}
@@ -932,7 +934,7 @@ function Members() {
       : members.filter(
           (member) =>
             member.name.toLowerCase().includes(needle) ||
-            member.email.toLowerCase().includes(needle)
+            contactOf(member.email).toLowerCase().includes(needle)
         );
   }, [members, search]);
 

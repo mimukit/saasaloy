@@ -55,6 +55,7 @@ import {
 import type { ActivityRange } from "@admin/lib/activity";
 import { activityPeopleQuery, activityQuery } from "@admin/lib/activity-query";
 import type { ActivityEvent } from "@admin/lib/activity-query";
+import { contactOf } from "@admin/lib/contact";
 
 // The Activity page at `/activity`: the admin audit log. Every change an admin made
 // through an admin write route, newest first, 50 rows a page with "Load older". The
@@ -147,16 +148,16 @@ const COLUMNS: readonly DataTableColumn<ActivityEvent>[] = [
   {
     id: "target",
     header: "Target",
-    value: (event) => event.target.label,
+    value: (event) => contactOf(event.target.label),
     // A target label can be a whole URL. It truncates inside the column, and the title
     // holds the full value, so the table never grows past its box.
     cell: (event) => (
       <span
         dir="auto"
-        title={event.target.label}
+        title={contactOf(event.target.label)}
         className="block max-w-xs truncate"
       >
-        {event.target.label}
+        {contactOf(event.target.label)}
       </span>
     ),
   },
@@ -232,7 +233,7 @@ function EventDetail({
           label: "Target",
           value: (
             <span dir="auto" className="wrap-anywhere">
-              {event.target.label}
+              {contactOf(event.target.label)}
             </span>
           ),
         },

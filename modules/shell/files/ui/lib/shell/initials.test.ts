@@ -37,4 +37,21 @@ describe("initialsOf", () => {
     assert.equal(initialsOf(""), "?");
     assert.equal(initialsOf("   "), "?");
   });
+
+  // A phone sign-up has no name yet, so Better Auth stores the number as the name.
+  it("takes the last two digits of a phone number", () => {
+    for (const name of [
+      "+8801700000001",
+      " +880 1700-000001 ",
+      "+1 (202) 555-0101",
+    ]) {
+      assert.equal(initialsOf(name), "01", name);
+    }
+  });
+
+  it("keeps the word rule for a name that only holds digits or a plus", () => {
+    assert.equal(initialsOf("Agent 47"), "A4");
+    assert.equal(initialsOf("+1 Club"), "+C");
+    assert.equal(initialsOf("2026"), "2");
+  });
 });

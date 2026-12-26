@@ -36,7 +36,6 @@ A customer signs up by phone with an SMS code, sets a password, signs in with ph
 | `files/db/repositories/login-codes.ts` | `packages/db/src/repositories/login-codes.ts`, `listLoginCodes()`, the codes of the last 30 minutes with their state, with `admin` |
 | `files/api/routes/admin-login-codes.ts` | `apps/api/src/routes/admin-login-codes.ts`, `GET /admin/login-codes`, admin only, with `admin` |
 | `files/api/routes/admin-login-codes.vitest.ts` | `apps/api/src/routes/admin-login-codes.test.ts`, with testing on and `admin` |
-| `files/admin/lib/contact.ts` | `apps/admin/src/lib/contact.ts`, `contactOf()`, which names a phone account by its phone and not its placeholder email, with `admin` |
 | `files/admin/routes/login-codes.tsx` | `apps/admin/src/routes/login-codes.tsx`, the login codes screen at `/login-codes`, with `admin` |
 | `files/e2e/lib/sms-log.ts` | `packages/e2e/lib/sms-log.ts`, the import-free reader of the console provider's printed blocks, with `e2e` |
 | `files/e2e/lib/sms.ts` | `packages/e2e/lib/sms.ts`, `uniquePhone()`, `smsMark()` and `smsCode()`, with `e2e` |
@@ -90,7 +89,7 @@ The state comes from Better Auth's `verifications` row for the code. A sign-up o
 
 The screen never shows a code, and the api answer holds none: `parseLoginCodeValue()` reads the tries and drops the digits. A reveal for support waits on the admin audit log (#310) and is a follow-up issue. Do not add a code field to the route.
 
-`apps/admin/src/lib/contact.ts` belongs to `admin` once issue #294 lands. Until then `auth-phone` ships it. It imports nothing from `auth-phone`, because `admin` can be installed without it. Use `contactOf(email)` wherever a screen names an account.
+`apps/admin/src/lib/contact.ts` belongs to `admin`, and the login codes screen imports `contactOf()` from it. It imports nothing from `auth-phone`, because `admin` can be installed without it. It repeats the shape that `placeholderEmail()` in `phone-rules.ts` writes, so change both together. Use `contactOf(email)` wherever a screen names an account.
 
 ## E2E journey
 
@@ -191,7 +190,7 @@ Phone accounts lose their sign-in path. Run `pnpm --filter @repo/db db:generate`
 
 With `e2e` installed, `remove` also deletes `lib/sms-log.ts`, `lib/sms.ts` and the journey spec from `packages/e2e`.
 
-With `admin` installed, `remove` also deletes the login codes screen, its route, its repositories and `apps/admin/src/lib/contact.ts`, and takes the nav row and the route mount back out. Until #294 lands, nothing else imports `contact.ts`.
+With `admin` installed, `remove` also deletes the login codes screen, its route and its repositories, and takes the nav row and the route mount back out. `apps/admin/src/lib/contact.ts` stays, because `admin` owns it.
 
 `remove` takes the `@repo/sms` dependency back out of `packages/auth/package.json`, because the render without the module has no such line. Put it back by hand if other code in `packages/auth` still imports `@repo/sms`.
 

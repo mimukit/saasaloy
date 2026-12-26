@@ -71,6 +71,7 @@ import type {
   ReadonlyPermissionMap,
 } from "@admin/components/permission-grid";
 import { auth } from "@admin/lib/auth";
+import { contactOf } from "@admin/lib/contact";
 
 // The whole `/roles` page below the frame: the header with its "New role" action, a tab
 // strip, the roles table with the selected role's detail panel, and the member table that
@@ -398,7 +399,7 @@ export function RoleWorkspace({
     const holderEmails = (role: string) =>
       (members.data ?? [])
         .filter((member) => member.role === role)
-        .map((member) => member.user.email);
+        .map((member) => contactOf(member.user.email));
     return [
       ...BASE_ROLE_ROWS.map((role) => ({
         id: `base:${role.name}`,
@@ -423,8 +424,8 @@ export function RoleWorkspace({
   const memberRows: readonly MemberRow[] = (members.data ?? []).map(
     (member) => ({
       id: member.id,
-      name: member.user.name || member.user.email,
-      email: member.user.email,
+      name: member.user.name || contactOf(member.user.email),
+      email: contactOf(member.user.email),
       role: member.role,
       assignment: canManage
         ? {

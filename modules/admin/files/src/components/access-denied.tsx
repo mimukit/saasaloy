@@ -5,6 +5,7 @@ import { BrandMark } from "@repo/ui/blocks/shell/brand-mark";
 
 import type { AdminSession } from "@admin/lib/auth";
 import { SignOutButton } from "@admin/components/sign-out-button";
+import { contactOf } from "@admin/lib/contact";
 
 // What a signed-in account without an admin-app role sees. It renders in place and does
 // not redirect: bouncing this user to /login would send them straight back here the moment
@@ -34,9 +35,9 @@ export function AccessDenied({ session }: { session: AdminSession }) {
           This account cannot open {siteName} admin
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">
-          You are signed in as {session.user.email}, but the account does not
-          carry an admin role. Ask an existing admin to grant it, then sign in
-          again.
+          You are signed in as {contactOf(session.user.email)}, but the account
+          does not carry an admin role. Ask an existing admin to grant it, then
+          sign in again.
         </p>
         <div className="mt-6">
           <SignOutButton variant="outline" />

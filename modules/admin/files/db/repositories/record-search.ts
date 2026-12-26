@@ -21,17 +21,33 @@ export interface UserMatch {
   email: string;
 }
 
-/** Up to `limit` users whose name or email holds `text`, in any case, by name. */
+/** The start of a phone number as a screen shows it, `+` and digits. */
+const SHOWN_PHONE = /^\+(\d+)$/;
+
+/**
+ * Up to `limit` users whose name or email holds `text`, in any case, by name. A phone
+ * sign-up's email is the placeholder `<digits>@phone.invalid`, and the screens show it as
+ * `+<digits>`, so a text in that form also matches the placeholder's digits.
+ */
 export async function searchUsers(
   db: Db,
   text: string,
   limit: number
 ): Promise<UserMatch[]> {
   const pattern = containsPattern(text);
+  const digits = SHOWN_PHONE.exec(text)?.[1];
   return db
     .select({ email: users.email, id: users.id, name: users.name })
     .from(users)
-    .where(or(ilike(users.name, pattern), ilike(users.email, pattern)))
+    .where(
+      or(
+        ilike(users.name, pattern),
+        ilike(users.email, pattern),
+        digits === undefined
+          ? undefined
+          : ilike(users.email, `${digits}%@phone.invalid`)
+      )
+    )
     .orderBy(asc(users.name), asc(users.id))
     .limit(limit);
 }

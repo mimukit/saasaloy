@@ -11,6 +11,7 @@ import { withDb } from "@repo/db/client";
 import { searchUsers } from "@repo/db/repositories/record-search";
 import { Hono } from "hono";
 import { z } from "zod";
+import { contactOf } from "../lib/contact";
 import { authRefusal } from "../lib/members";
 import { searchQuery } from "../lib/record-search";
 import type { SearchResult } from "../lib/record-search";
@@ -153,8 +154,8 @@ export const adminUsers = new Hono<{ Bindings: AuthDbBindings }>()
         const found = await withDb(c, (db) => searchUsers(db, q, limit));
         const results: SearchResult[] = found.map((user) => ({
           id: user.id,
-          title: user.name || user.email,
-          subtitle: user.email,
+          title: user.name || contactOf(user.email),
+          subtitle: contactOf(user.email),
           to: `/users?user=${encodeURIComponent(user.id)}`,
         }));
         return c.json({ results }, 200);

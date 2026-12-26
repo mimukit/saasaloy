@@ -21,6 +21,7 @@ import type { Command } from "@repo/ui/lib/shell/commands";
 import { initialsOf } from "@repo/ui/lib/shell/initials";
 
 import { ADMIN_ROLE } from "@admin/lib/auth";
+import { contactOf, placeholderPhone } from "@admin/lib/contact";
 import { userQuery, usersQuery } from "@admin/lib/users-query";
 import type { AdminUser } from "@admin/lib/users-query";
 
@@ -105,7 +106,9 @@ const COLUMNS: readonly DataTableColumn<AdminUser>[] = [
     cell: (user) => (
       <div className="flex min-w-0 items-center gap-2.5">
         <Avatar className="size-7">
-          <AvatarFallback>{initialsOf(user.name)}</AvatarFallback>
+          <AvatarFallback>
+            {initialsOf(user.name || contactOf(user.email))}
+          </AvatarFallback>
         </Avatar>
         <span className="truncate font-medium">{user.name}</span>
       </div>
@@ -114,7 +117,7 @@ const COLUMNS: readonly DataTableColumn<AdminUser>[] = [
   {
     id: "email",
     header: "Email",
-    value: (user) => user.email,
+    value: (user) => contactOf(user.email),
     sortable: true,
   },
   {
@@ -260,11 +263,13 @@ function Users() {
       detail={
         selected === undefined ? undefined : (
           <DetailPanel
-            title={selected.name || selected.email}
-            description={selected.email}
+            title={selected.name || contactOf(selected.email)}
+            description={contactOf(selected.email)}
             media={
               <Avatar className="size-10">
-                <AvatarFallback>{initialsOf(selected.name)}</AvatarFallback>
+                <AvatarFallback>
+                  {initialsOf(selected.name || contactOf(selected.email))}
+                </AvatarFallback>
               </Avatar>
             }
             // The role is the record's status, so it sits in the header beside the name
@@ -278,7 +283,13 @@ function Users() {
             onClose={() => {
               setSelectedId(null);
             }}
-            attributes={[{ label: "Email", value: selected.email }]}
+            attributes={[
+              {
+                label:
+                  placeholderPhone(selected.email) === null ? "Email" : "Phone",
+                value: contactOf(selected.email),
+              },
+            ]}
             groups={[
               {
                 id: "account",

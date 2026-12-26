@@ -25,6 +25,7 @@ import { notify } from "@repo/ui/lib/notify";
 import { copyText } from "@repo/ui/lib/clipboard";
 
 import { auth } from "@admin/lib/auth";
+import { contactOf } from "@admin/lib/contact";
 
 // The members and invitations of the active organization. It renders in the actions
 // slot of that organization's detail panel on /teams, so it is sized for a narrow column:
@@ -231,10 +232,10 @@ export function OrganizationWorkspace({
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">
-                    {member.user.name || member.user.email}
+                    {member.user.name || contactOf(member.user.email)}
                   </p>
                   <p className="text-muted-foreground truncate text-xs">
-                    {member.user.email}
+                    {contactOf(member.user.email)}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
@@ -383,7 +384,7 @@ export function OrganizationWorkspace({
             <AlertDialogTitle>Remove this member?</AlertDialogTitle>
             <AlertDialogDescription>
               {memberPendingRemoval
-                ? `${memberPendingRemoval.user.name || memberPendingRemoval.user.email} loses access to ${organization.name}.`
+                ? `${memberPendingRemoval.user.name || contactOf(memberPendingRemoval.user.email)} loses access to ${organization.name}.`
                 : `The member loses access to ${organization.name}.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
