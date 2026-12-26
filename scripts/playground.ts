@@ -13,6 +13,10 @@
 //                                            snapped, with every app's dev server running
 //   node scripts/playground.ts down          stop the dev servers `up` started
 //
+// `up` starts its own Postgres container on 5432. Where another Postgres holds that port,
+// set `PLAY_DATABASE_SERVER` to a connection string with CREATEDB rights, and `up` creates
+// the playground's database on that server instead, replacing the one an earlier run left.
+//
 // Ignored files survive a restore, so node_modules and the env files stay. The Postgres
 // database lives in a Docker volume, outside the playground, and only `--db` resets it.
 // Every git call pins GIT_DIR to the playground's own `.git`: the playground sits inside
@@ -353,6 +357,11 @@ const playState = resolve(root, ".dev/play");
 const POSTGRES_PORT = 5432;
 const POSTGRES_ADMIN_URL = `postgres://postgres:postgres@localhost:${POSTGRES_PORT}/postgres`;
 
+/** The server `up` creates the database on, or undefined to start a container. */
+export function databaseServer(value?: string): string | undefined {
+  return value === undefined || value === "" ? undefined : value;
+}
+
 /** The fixed dev port of each app, from its astro, vite or wrangler config. */
 export const DEV_PORTS: Readonly<Record<string, number>> = {
   admin: 3001,
@@ -636,26 +645,43 @@ async function up(name: string): Promise<void> {
   pnpm(["install"]);
   step("write packages/env/.env and each app's .env");
   const database = hasDatabase(installed());
+  const externalServer = databaseServer(process.env.PLAY_DATABASE_SERVER);
   const envPath = resolve(playground, "packages/env/.env");
   // `env:setup` refuses an unset DATABASE_URL, and `db:setup` is what names the database.
   // So the container's admin URL stands in until `db:setup` writes the real one.
   const env = database
-    ? { ...preset, env: { ...preset.env, DATABASE_URL: POSTGRES_ADMIN_URL } }
+    ? {
+        ...preset,
+        env: {
+          ...preset.env,
+          DATABASE_URL: externalServer ?? POSTGRES_ADMIN_URL,
+        },
+      }
     : preset;
   writeFileSync(envPath, envFile(env));
   pnpm(["env:setup"]);
   if (database) {
     step("migrate and seed the database");
     const dbDir = resolve(playground, "packages/db");
+    if (externalServer !== undefined) {
+      // A server keeps the last run's database, and the migration generated below cannot
+      // apply over its tables. This call adopts it while no migration exists, so the
+      // `--reset` after `db:generate` can drop it.
+      pnpm(["db:setup", "--server"]);
+    }
     pnpm(["-C", dbDir, "db:generate"]);
     // db:setup starts the Compose container (a named volume, no host path) and points
     // DATABASE_URL in apps/api/.env at a fresh database. Copy that URL back to the
     // value source, so a later `pnpm env:setup` keeps it.
-    freshPostgres();
-    pnpm(["db:setup", "--docker"], {
-      ...process.env,
-      COMPOSE_PROJECT_NAME: composeProject,
-    });
+    if (externalServer === undefined) {
+      freshPostgres();
+      pnpm(["db:setup", "--docker"], {
+        ...process.env,
+        COMPOSE_PROJECT_NAME: composeProject,
+      });
+    } else {
+      pnpm(["db:setup", "--server", "--reset"]);
+    }
     const url = databaseUrl();
     writeFileSync(
       envPath,

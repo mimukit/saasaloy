@@ -23,6 +23,13 @@
       "target": "@email/providers/resend.ts"
     },
     {
+      "path": "files/resend.vitest.ts",
+      "target": "@email/providers/resend.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/env.ts",
       "target": "@email/env/resend.ts"
     }

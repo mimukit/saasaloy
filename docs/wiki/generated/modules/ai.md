@@ -53,7 +53,7 @@ AI_PROVIDER=mock  uses ai-mock
 
 ## Files and workspaces it writes
 
-- Workspace `packages/ai`, 9 files.
+- Workspace `packages/ai`, 11 files.
   - Alias `@ai` points at `packages/ai/src`.
 Files:
 - `@config/sections/ai.ts`

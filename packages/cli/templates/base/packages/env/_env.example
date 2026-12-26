@@ -27,7 +27,7 @@
 # @services web
 
 # The public origin this site is served from (e.g. https://example.com). Astro reads it
-# at build time for canonical URLs and the sitemap. Unset, the build fails rather than
+# at build time for canonical URLs, the sitemap and robots.txt. Unset, the build fails rather than
 # writing localhost links into a production bundle.
 PUBLIC_SITE_URL=http://localhost:3000
 

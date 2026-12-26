@@ -51,7 +51,7 @@ QUEUE_PROVIDER=memory  uses queue-memory
 
 ## Files and workspaces it writes
 
-- Workspace `packages/queue`, 9 files.
+- Workspace `packages/queue`, 11 files.
   - Alias `@queue` points at `packages/queue/src`.
 
 ## Patches it applies

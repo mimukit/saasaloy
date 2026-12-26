@@ -48,6 +48,7 @@ Files:
 - `@config/sections/mobile.ts`
 - `@validators/mobile.ts`
 - `@api/routes/mobile.ts`
+- `@api/routes/mobile.test.ts`
 - `@api/env/mobile.ts`
 - `@auth/plugins/mobile.ts`
 - `@auth/expo.ts`

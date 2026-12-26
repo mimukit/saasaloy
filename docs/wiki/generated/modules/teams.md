@@ -46,6 +46,7 @@ Files:
 - `@auth/plugins/organization.ts`
 - `@auth/plugins/organization-client.ts`
 - `@auth/permission-rules.ts`
+- `@auth/permission-rules.test.ts`
 - `@auth/plugins/role-lock.ts`
 - `@admin/routes/teams.tsx`
 - `@admin/components/organization-create-form.tsx`

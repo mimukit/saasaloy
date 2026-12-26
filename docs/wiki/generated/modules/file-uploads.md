@@ -43,12 +43,13 @@ pnpm install
 
 ## Files and workspaces it writes
 
-- Workspace `packages/file-uploads`, 6 files.
+- Workspace `packages/file-uploads`, 7 files.
   - Alias `@file-uploads` points at `packages/file-uploads/src`.
 Files:
 - `@api/routes/files.ts`
 - `@api/routes/files.test.ts`
 - `@api/lib/file-uploads.ts`
+- `@api/lib/file-uploads.test.ts`
 - `@api/lib/storage-sweep.ts`
 - `@db/schema/file-uploads.ts`
 - `@db/repositories/objects.ts`
@@ -57,6 +58,7 @@ Files:
 - `@validators/file-uploads.ts`
 - `@ui/blocks/file-uploads.tsx`
 - `@ui/lib/public-image.ts`
+- `@ui/lib/public-image.test.ts`
 - `@admin/routes/files.tsx`
 
 ## Patches it applies

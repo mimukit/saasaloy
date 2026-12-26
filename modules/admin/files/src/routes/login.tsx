@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 
 import { siteName } from "@repo/ui";
@@ -29,6 +30,7 @@ export const Route = createFileRoute("/login")({
 
 function LoginScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const search = Route.useSearch();
 
   async function handleSignIn({
@@ -60,7 +62,10 @@ function LoginScreen() {
     // The cookie is set, so the cached session is now wrong. Drop it, re-run the root guard,
     // and let it decide where this account may go — the shell for an admin, the denied panel
     // for anyone else. This screen deliberately does not make that call.
+    // Every cached query goes too: it may hold the rows of the account that used this tab
+    // before, and a query inside its staleTime would show them to this one with no refetch.
     forgetSession();
+    queryClient.clear();
     await router.invalidate();
 
     // Back to the page the guard interrupted, or / when there was none. The second gate

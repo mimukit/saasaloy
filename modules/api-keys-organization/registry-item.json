@@ -16,7 +16,8 @@
   "files": [
     {
       "path": "files/auth/api-key-creator.ts",
-      "target": "@auth/api-key-creator.ts"
+      "target": "@auth/api-key-creator.ts",
+      "untested": "resolvers/api-key.test.ts drives it through the bearer resolver."
     },
     {
       "path": "files/db/schema/api-keys.ts",
@@ -24,11 +25,19 @@
     },
     {
       "path": "files/auth/plugins/api-key.ts",
-      "target": "@auth/plugins/api-key.ts"
+      "target": "@auth/plugins/api-key.ts",
+      "untested": "It only passes options to the Better Auth plugin, and the route tests drive the result."
     },
     {
       "path": "files/auth/resolvers/api-key.ts",
       "target": "@auth/resolvers/api-key.ts"
+    },
+    {
+      "path": "files/auth/resolvers/api-key.vitest.ts",
+      "target": "@auth/resolvers/api-key.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/api/routes/api-keys.vitest.ts",

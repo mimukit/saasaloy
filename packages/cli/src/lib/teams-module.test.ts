@@ -40,14 +40,14 @@ describe("teams module descriptor", () => {
           path: "files/auth/access.ts",
           target: "@auth/access.ts",
         },
-        {
+        expect.objectContaining({
           path: "files/auth/plugins/organization.ts",
           target: "@auth/plugins/organization.ts",
-        },
-        {
+        }),
+        expect.objectContaining({
           path: "files/auth/plugins/organization-client.ts",
           target: "@auth/plugins/organization-client.ts",
-        },
+        }),
       ])
     );
   });
@@ -99,10 +99,10 @@ describe("teams module descriptor", () => {
           path: "files/auth/permission-rules.ts",
           target: "@auth/permission-rules.ts",
         },
-        {
+        expect.objectContaining({
           path: "files/auth/plugins/role-lock.ts",
           target: "@auth/plugins/role-lock.ts",
-        },
+        }),
       ])
     );
   });

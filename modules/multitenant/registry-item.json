@@ -15,10 +15,15 @@
     "Custom roles stored in the organization_roles table stay live after this removal: teams keeps dynamicAccessControl, so members holding a custom role keep its statements, but the /roles screen that edits and deletes those roles goes with this module. Edit, reassign or delete custom roles before you remove this module, or manage them afterwards through the Better Auth organization API."
   ],
   "files": [
-    { "path": "files/db/tenant.ts", "target": "@db/tenant.ts" },
+    {
+      "path": "files/db/tenant.ts",
+      "target": "@db/tenant.ts",
+      "untested": "The route tests drive it through the api on the test database."
+    },
     {
       "path": "files/db/tenant-column.ts",
-      "target": "@db/tenant-column.ts"
+      "target": "@db/tenant-column.ts",
+      "untested": "The route tests drive it through the api on the test database."
     },
     {
       "path": "files/db/tenant.typecheck.ts",
@@ -41,8 +46,21 @@
       "target": "@db/repositories/projects.ts"
     },
     { "path": "files/auth/tenant-rules.ts", "target": "@auth/tenant-rules.ts" },
-    { "path": "files/auth/tenant.ts", "target": "@auth/tenant.ts" },
-    { "path": "files/auth/statements.ts", "target": "@auth/statements.ts" },
+    {
+      "path": "files/auth/tenant-rules.vitest.ts",
+      "target": "@auth/tenant-rules.test.ts",
+      "when": { "testing": true }
+    },
+    {
+      "path": "files/auth/tenant.ts",
+      "target": "@auth/tenant.ts",
+      "untested": "The route tests drive it through the api on the test database."
+    },
+    {
+      "path": "files/auth/statements.ts",
+      "target": "@auth/statements.ts",
+      "untested": "The route tests drive it through the api on the test database."
+    },
     { "path": "files/api/routes/tenant.ts", "target": "@api/routes/tenant.ts" },
     {
       "path": "files/api/routes/projects.ts",
@@ -66,7 +84,11 @@
       "path": "files/db/column-classes/projects.ts",
       "target": "@db/column-classes/projects.ts"
     },
-    { "path": "files/auth/permissions.ts", "target": "@auth/permissions.ts" },
+    {
+      "path": "files/auth/permissions.ts",
+      "target": "@auth/permissions.ts",
+      "untested": "The route tests drive it through the api on the test database."
+    },
     { "path": "files/admin/lib/tenant.ts", "target": "@admin/lib/tenant.ts" },
     {
       "path": "files/admin/routes/roles.tsx",

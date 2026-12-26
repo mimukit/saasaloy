@@ -45,16 +45,25 @@
       "target": "@api/routes/mobile.ts"
     },
     {
+      "path": "files/api/routes/mobile.vitest.ts",
+      "target": "@api/routes/mobile.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/src/env-preset.ts",
       "target": "@api/env/mobile.ts"
     },
     {
       "path": "files/auth/plugins/mobile.ts",
-      "target": "@auth/plugins/mobile.ts"
+      "target": "@auth/plugins/mobile.ts",
+      "untested": "It only passes options to the Better Auth Expo plugin, and the route tests drive the result."
     },
     {
       "path": "files/auth/expo.ts",
-      "target": "@auth/expo.ts"
+      "target": "@auth/expo.ts",
+      "untested": "It configures the vendor client with no rule of its own."
     }
   ],
   "tables": [

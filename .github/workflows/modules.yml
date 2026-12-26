@@ -1,7 +1,7 @@
 # Every module in `modules/`, each inside a scaffolded project, on a timer.
 #
 # ci.yml's `scaffold` job checks only the modules an agent's build adds first
-# (`MVP_MODULES` in scripts/scaffold-check.ts). A module outside that set meets a real
+# (`DEFAULT_MODULES` in scripts/scaffold-check.ts). A module outside that set meets a real
 # project's type-aware lint, typecheck and its own shipped tests only here and in the
 # release smoke. `scaffold-check.ts --all` plans the projects with the smoke's
 # `fullScaffolds()`, so modules that conflict land in separate projects, and the `plan`

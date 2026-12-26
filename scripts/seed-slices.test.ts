@@ -38,7 +38,7 @@ function schemaTables(module: string): Table[] {
   }
   const tables = new Map<string, Table>();
   for (const file of readdirSync(dir)) {
-    if (!file.endsWith(".ts") || file.endsWith(".test.ts")) {
+    if (!file.endsWith(".ts") || /\.(?:test|vitest)\.ts$/.test(file)) {
       continue;
     }
     const source = readFileSync(join(dir, file), "utf-8");

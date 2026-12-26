@@ -40,7 +40,7 @@ This module declares no environment variables.
 
 ## Files and workspaces it writes
 
-- Workspace `packages/db`, 19 files.
+- Workspace `packages/db`, 21 files.
   - Alias `@db` points at `packages/db/src`.
 Files:
 - `@api/routes/health-db.ts`
@@ -286,6 +286,8 @@ connection. Review the emitted SQL and commit it beside
 the schema change.
 
 **Two branches, one migration number.** drizzle-kit numbers each migration from the journal it finds, so two branches that each run `db:generate` both write the same `NNNN_` prefix, and the merge holds two migrations with one number and a `meta/_journal.json` that names only one of them. Do not rename the files to fix it, because the journal and the snapshot chain still point at the old names. drizzle-kit names a snapshot by its number alone, so both branches also wrote the same `meta/NNNN_snapshot.json` path, and that file must stay the other branch's: with it deleted, the next `db:generate` diffs against an older snapshot and writes the other branch's tables a second time. After the merge, delete only your branch's `.sql` file, and resolve `meta/NNNN_snapshot.json` and `meta/_journal.json` to the other branch's version. Then run `db:generate` again, which writes your change as the next number on top of the merged schema. Read the new SQL before you commit it. A migration already applied to a shared or production database is never deleted; generate a new one after it.
+
+**With testing on, `pnpm test` checks for a missing migration.** The driver adds `db:check` to `packages/db`, and the package's `test` script runs it, so `pnpm test` stops there before Vitest when a table changed and `db:generate` did not run. The message holds the SQL that is missing. Run `db:generate`, review the SQL and commit it with the table. The check opens no connection and writes no migration. A project with `testing.mode` `off` has neither script.
 
 It still needs the driver installed, because the config it reads, `drizzle.config.ts`, ships with the
 driver. Run it on a core-only project and drizzle-kit falls back to its own default and reports

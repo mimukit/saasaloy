@@ -43,6 +43,7 @@ pnpm install
 
 Files:
 - `@email/providers/resend.ts`
+- `@email/providers/resend.test.ts`
 - `@email/env/resend.ts`
 
 ## Patches it applies

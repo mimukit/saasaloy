@@ -20,6 +20,7 @@ import {
   readIfPresent,
   resolveWithinRoot,
 } from "../lib/fs-utils.js";
+import { BASE_MODULE } from "../lib/base.js";
 import { dirtyPaths, workingTreeState } from "../lib/git-state.js";
 import { loadLock, saveLock } from "../lib/lock.js";
 import type { Lockfile } from "../lib/lock.js";
@@ -100,6 +101,11 @@ export type ResultKind =
   | "once-left"
   /** A `once` path that already holds a file with no record: left, and now tracked. */
   | "once-kept"
+  /**
+   * A test the owner wrote at a path where a module now ships one: left, with no record.
+   * The two test the same code, so markers would only break a file that passes (#243).
+   */
+  | "own-test"
   /** An owner-edited `generated` file overwritten under `force`. */
   | "generated-overwritten"
   /** A file the new render drops that `keep` names: left on disk, its record dropped. */
@@ -118,6 +124,7 @@ const ACTION_OF: Record<ResultKind, ApplyAction> = {
   "no-base": "merge",
   "once-kept": "leave",
   "once-left": "report",
+  "own-test": "leave",
   restored: "write",
   unchanged: "leave",
   untracked: "leave",
@@ -227,6 +234,9 @@ export interface Plan {
 }
 
 const sha = hashContent;
+
+/** A Vitest file a module ships behind the testing mode. */
+const TEST_FILE = /\.test\.tsx?$/;
 
 function recordOf(file: RenderedFile, version: string): FileRecord {
   return {
@@ -459,6 +469,9 @@ export async function planApply(args: PlanArgs): Promise<Plan> {
           continue;
         }
         push("generated-overwritten", await written(next));
+      } else if (next.module !== BASE_MODULE && TEST_FILE.test(path)) {
+        push("own-test", mine);
+        continue;
       } else if (appendsToOwner(path)) {
         push("both-no-base", appendToOwner(mine, await written(next)), 0);
       } else {
@@ -669,6 +682,16 @@ function reportLines(report: Omit<ApplyReport, "lines">): string[] {
         break;
       }
     }
+  }
+  const own = report.results
+    .filter((result) => result.kind === "own-test")
+    .map((result) => result.path);
+  if (own.length > 0) {
+    const [first = ""] = own;
+    const rest = own.length === 1 ? "" : ` and ${String(own.length - 1)} more`;
+    lines.push(
+      `kept  ${first}${rest} (your own test, where a module ships one; delete yours and run \`saasaloy update\` to take the module's)`
+    );
   }
   for (const warning of report.warnings) {
     lines.push(`warning  ${warning}`);

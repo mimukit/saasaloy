@@ -11,6 +11,7 @@ import { resolve } from "node:path";
 import { describe, it } from "node:test";
 import {
   addArgs,
+  databaseServer,
   envFile,
   hasDatabase,
   insideDir,
@@ -20,6 +21,17 @@ import {
   readPresets,
 } from "./playground.ts";
 import type { Preset } from "./playground.ts";
+
+describe("databaseServer", () => {
+  it("starts a container when the variable is unset or empty", () => {
+    assert.equal(databaseServer(), undefined);
+    assert.equal(databaseServer(""), undefined);
+  });
+
+  it("uses the server the variable names", () => {
+    assert.equal(databaseServer("postgres://h:1/db"), "postgres://h:1/db");
+  });
+});
 
 describe("parseArgs", () => {
   it("reads snap", () => {

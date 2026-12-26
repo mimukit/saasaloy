@@ -47,6 +47,7 @@ pnpm install
 
 Files:
 - `@payment/providers/bkash.ts`
+- `@payment/providers/bkash.test.ts`
 - `@payment/env/bkash.ts`
 
 ## Patches it applies

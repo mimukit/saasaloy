@@ -42,6 +42,7 @@ This module declares no environment variables.
 Files:
 - `@kv/policies/ratelimit.ts`
 - `@api/middleware/ratelimit.ts`
+- `@api/middleware/ratelimit.test.ts`
 
 ## Patches it applies
 

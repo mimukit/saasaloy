@@ -53,12 +53,26 @@
       "target": "@ui/blocks/shell/data-table-cards.ts"
     },
     {
+      "path": "files/ui/blocks/shell/data-table-cards.vitest.ts",
+      "target": "@ui/blocks/shell/data-table-cards.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/ui/blocks/shell/data-table.tsx",
       "target": "@ui/blocks/shell/data-table.tsx"
     },
     {
       "path": "files/ui/blocks/shell/data-table-highlight.ts",
       "target": "@ui/blocks/shell/data-table-highlight.ts"
+    },
+    {
+      "path": "files/ui/blocks/shell/data-table-highlight.vitest.ts",
+      "target": "@ui/blocks/shell/data-table-highlight.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/ui/blocks/shell/detail-panel.tsx",
@@ -309,8 +323,22 @@
       "target": "@ui/lib/shell/attention.ts"
     },
     {
+      "path": "files/ui/lib/shell/attention.vitest.ts",
+      "target": "@ui/lib/shell/attention.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/ui/lib/shell/command-registration.ts",
       "target": "@ui/lib/shell/command-registration.ts"
+    },
+    {
+      "path": "files/ui/lib/shell/command-registration.vitest.ts",
+      "target": "@ui/lib/shell/command-registration.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/ui/lib/shell/commands.ts",
@@ -321,44 +349,115 @@
       "target": "@ui/lib/shell/detail-dismiss.ts"
     },
     {
+      "path": "files/ui/lib/shell/detail-dismiss.vitest.ts",
+      "target": "@ui/lib/shell/detail-dismiss.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/ui/lib/shell/destination.ts",
       "target": "@ui/lib/shell/destination.ts"
+    },
+    {
+      "path": "files/ui/lib/shell/destination.vitest.ts",
+      "target": "@ui/lib/shell/destination.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/ui/lib/shell/extensions.ts",
       "target": "@ui/lib/shell/extensions.ts"
     },
     {
+      "path": "files/ui/lib/shell/extensions.vitest.ts",
+      "target": "@ui/lib/shell/extensions.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/ui/lib/shell/greeting.ts",
       "target": "@ui/lib/shell/greeting.ts"
+    },
+    {
+      "path": "files/ui/lib/shell/greeting.vitest.ts",
+      "target": "@ui/lib/shell/greeting.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/ui/lib/shell/group-rows.ts",
       "target": "@ui/lib/shell/group-rows.ts"
     },
     {
+      "path": "files/ui/lib/shell/group-rows.vitest.ts",
+      "target": "@ui/lib/shell/group-rows.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/ui/lib/shell/initials.ts",
       "target": "@ui/lib/shell/initials.ts"
+    },
+    {
+      "path": "files/ui/lib/shell/initials.vitest.ts",
+      "target": "@ui/lib/shell/initials.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/ui/lib/shell/nav-counts.ts",
       "target": "@ui/lib/shell/nav-counts.ts"
     },
     {
+      "path": "files/ui/lib/shell/nav-counts.vitest.ts",
+      "target": "@ui/lib/shell/nav-counts.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/ui/lib/shell/record-icon.ts",
       "target": "@ui/lib/shell/record-icon.ts"
     },
     {
+      "path": "files/ui/lib/shell/record-icon.vitest.ts",
+      "target": "@ui/lib/shell/record-icon.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/ui/lib/shell/record-search.ts",
-      "target": "@ui/lib/shell/record-search.ts"
+      "target": "@ui/lib/shell/record-search.ts",
+      "untested": "It is a React context with no logic of its own."
     },
     {
       "path": "files/ui/lib/shell/restored-page.ts",
       "target": "@ui/lib/shell/restored-page.ts"
     },
     {
+      "path": "files/ui/lib/shell/restored-page.vitest.ts",
+      "target": "@ui/lib/shell/restored-page.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/ui/lib/shell/quick-actions.ts",
       "target": "@ui/lib/shell/quick-actions.ts"
+    },
+    {
+      "path": "files/ui/lib/shell/quick-actions.vitest.ts",
+      "target": "@ui/lib/shell/quick-actions.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/ui/lib/shell/shell-keys.ts",
@@ -369,6 +468,13 @@
       "target": "@ui/lib/shell/shortcut-hints.ts"
     },
     {
+      "path": "files/ui/lib/shell/shortcut-hints.vitest.ts",
+      "target": "@ui/lib/shell/shortcut-hints.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/ui/lib/shell/segmented-control.ts",
       "target": "@ui/lib/shell/segmented-control.ts"
     },
@@ -377,8 +483,16 @@
       "target": "@ui/lib/shell/updated-at.ts"
     },
     {
+      "path": "files/ui/lib/shell/updated-at.vitest.ts",
+      "target": "@ui/lib/shell/updated-at.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
       "path": "files/ui/lib/shell/use-media-query.ts",
-      "target": "@ui/lib/shell/use-media-query.ts"
+      "target": "@ui/lib/shell/use-media-query.ts",
+      "untested": "It is a React hook over matchMedia, which Vitest's node environment does not have."
     },
     {
       "path": "files/ui/styles/shell.css",

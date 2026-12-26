@@ -13,6 +13,13 @@
     {
       "path": "files/memory.ts",
       "target": "@kv/providers/memory.ts"
+    },
+    {
+      "path": "files/memory.vitest.ts",
+      "target": "@kv/providers/memory.test.ts",
+      "when": {
+        "testing": true
+      }
     }
   ],
   "entries": [

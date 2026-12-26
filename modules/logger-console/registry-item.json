@@ -10,7 +10,11 @@
   "dependencies": [],
   "envVars": {},
   "files": [
-    { "path": "files/console.ts", "target": "@logger/providers/console.ts" }
+    {
+      "path": "files/console.ts",
+      "target": "@logger/providers/console.ts",
+      "untested": "It prints one line, and define.test.ts tests the redaction before it."
+    }
   ],
   "entries": [
     {

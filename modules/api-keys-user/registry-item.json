@@ -20,7 +20,8 @@
     },
     {
       "path": "files/auth/plugins/api-key.ts",
-      "target": "@auth/plugins/api-key.ts"
+      "target": "@auth/plugins/api-key.ts",
+      "untested": "It only passes options to the Better Auth plugin, and the route tests drive the result."
     },
     {
       "path": "files/auth/api-key-scopes.ts",
@@ -31,8 +32,17 @@
       "target": "@auth/api-key-rules.ts"
     },
     {
+      "path": "files/auth/api-key-rules.vitest.ts",
+      "target": "@auth/api-key-rules.test.ts",
+      "when": {
+        "testing": true,
+        "installed": ["teams"]
+      }
+    },
+    {
       "path": "files/auth/caller.ts",
-      "target": "@auth/caller.ts"
+      "target": "@auth/caller.ts",
+      "untested": "The route tests drive it through the api on the test database."
     },
     {
       "path": "files/api/routes/api-keys.vitest.ts",
