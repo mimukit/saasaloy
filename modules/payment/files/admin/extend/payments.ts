@@ -9,14 +9,16 @@ import type { z } from "zod";
 // added here is typed on `Route.useSearch()` and on every `<Link to="/payments" search>`
 // with no edit to payments.tsx, and that file keeps taking updates cleanly.
 //
+// payments.tsx already reads `payment`, the id of the payment whose panel is open.
+//
 // Give each key a fallback, such as `.optional().catch(undefined)`, so a malformed value
 // in a pasted link drops the param instead of failing the screen. For example, a link
-// that opens one payment's panel:
+// that names a payment method, which your own code on the screen then reads:
 //
 //   import { z } from "zod";
 //
 //   export const paymentsSearchExtension = {
-//     payment: z
+//     method: z
 //       .string()
 //       .regex(/^[\w-]{1,64}$/)
 //       .optional()

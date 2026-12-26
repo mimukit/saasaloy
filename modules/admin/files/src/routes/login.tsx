@@ -3,6 +3,7 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { siteName } from "@repo/ui";
 import { SignInCard } from "@repo/ui/blocks/auth/sign-in";
 import type { SignInValues } from "@repo/ui/blocks/auth/sign-in";
+import { adminAuth } from "@repo/ui/content/admin-auth";
 
 import { auth, forgetSession } from "@admin/lib/auth";
 import { resolveDestination, toInternalPath } from "@admin/lib/redirect";
@@ -43,6 +44,11 @@ function LoginScreen() {
       const { error } = await auth.signIn.email({ email, password });
 
       if (error) {
+        // Only a correct password on an account that may open this app gets this code, so
+        // the message tells a stranger nothing about who has an account.
+        if (error.code === "BANNED_USER") {
+          return adminAuth.errors.banned;
+        }
         // better-auth answers a wrong password and an unknown address with the same message on
         // purpose; repeating it verbatim keeps this screen from becoming an account oracle.
         return error.message ?? "Sign-in failed. Check the email and password.";

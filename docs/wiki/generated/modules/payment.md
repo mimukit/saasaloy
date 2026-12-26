@@ -65,6 +65,7 @@ Files:
 - `@db/schema/payment.ts`
 - `@admin/routes/payments.tsx`
 - `@admin/extend/payments.ts` (seed, written once)
+- `@e2e/specs/payment-link.spec.ts`
 - `@db/seed/slices/payments.ts`
 - `@db/seed/slices/payment-events.ts`
 - `@db/seed/slices/payment-refunds.ts`
@@ -287,6 +288,10 @@ The area is `payments`, the target type is `payment`, the target id is the payme
 
 A refund calls the provider inside the transaction. Under `database-postgres`, if the provider refunds and a later statement fails, the rollback removes the `payment_refunds` row while the gateway's refund stands. Check the gateway's dashboard after a refund that answered 500.
 
+##### Link to one payment
+
+`/payments?payment=<id>` opens that payment's panel, also when the list does not show the payment. Link with `<Link to="/payments" search={{ payment: id }}>`. The address is the panel's only state: a row click writes `payment`, and a close, an outside click or a status chip clears it and keeps every other key. The list stays on the Submitted chip. An id the api does not know opens a "Payment not found" panel, and a malformed value is dropped.
+
 ##### Add a search param to the Payments screen
 
 `apps/admin/src/routes/payments.tsx` is a module file that `saasaloy update` merges. Its search schema spreads `paymentsSearchExtension` from `apps/admin/src/extend/payments.ts`, a seed file this module writes once. `saasaloy update` never changes it, and `saasaloy update --restore <path>` writes it again if you delete it (ADR 0060, ADR 0067). Add a key there, as a zod field:
@@ -295,7 +300,7 @@ A refund calls the provider inside the transaction. Under `database-postgres`, i
 import { z } from "zod";
 
 export const paymentsSearchExtension = {
-  payment: z
+  method: z
     .string()
     .regex(/^[\w-]{1,64}$/)
     .optional()
@@ -303,7 +308,7 @@ export const paymentsSearchExtension = {
 } satisfies z.ZodRawShape;
 ```
 
-The key is then typed on every `<Link to="/payments" search={{ payment }}>` and on `Route.useSearch()`, with no edit to `payments.tsx`. A key the screen itself must act on, such as opening that payment's panel, still needs a read in `payments.tsx`; that read is the only edit left in the managed file. The `.catch(undefined)` drops a malformed value instead of failing the screen. The module adds `zod` to `apps/admin/package.json` for this file. The `saasaloy-admin` skill, "Extension seams", lists every seed file in the admin app.
+The key is then typed on every `<Link to="/payments" search={{ method }}>` and on `Route.useSearch()`, with no edit to `payments.tsx`. The screen owns the key `payment`, so give yours another name. A key the screen itself must act on, such as a first value for the Method select, still needs a read in `payments.tsx`; that read is the only edit left in the managed file. The `.catch(undefined)` drops a malformed value instead of failing the screen. The module adds `zod` to `apps/admin/package.json` for this file. The `saasaloy-admin` skill, "Extension seams", lists every seed file in the admin app.
 
 #### Providers
 

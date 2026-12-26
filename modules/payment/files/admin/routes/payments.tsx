@@ -146,6 +146,12 @@ const paymentQuery = (id: string) =>
       const res = await api.admin.payment.payments[":id"].$get({
         param: { id },
       });
+      // Read before the narrowing: a 404 is an answer, a link to an id the api does not
+      // know, and the panel says so.
+      const status: number = res.status;
+      if (status === 404) {
+        return null;
+      }
       if (res.status !== 200) {
         throw new Error(`The api answered ${String(res.status)}.`);
       }
@@ -153,12 +159,20 @@ const paymentQuery = (id: string) =>
     },
   });
 
-// The screen's search params. It reads none of its own yet; the project's own keys come
+// The screen's search params. `?payment=<id>` opens that payment's panel, so another screen
+// can link to one payment; a malformed value is dropped. The project's own keys come
 // from src/extend/payments.ts, a seed file the project owns, spread in here so a key
 // added there is typed on `Route.useSearch()` and on every link to `/payments` with no
 // edit to this file. A key of this file's own goes before the spread, so a project key
 // of the same name wins.
-const paymentsSearch = z.object({ ...paymentsSearchExtension });
+const paymentsSearch = z.object({
+  payment: z
+    .string()
+    .regex(/^[\w-]{1,64}$/u)
+    .optional()
+    .catch(undefined),
+  ...paymentsSearchExtension,
+});
 
 export const Route = createFileRoute("/payments")({
   validateSearch: paymentsSearch,
@@ -176,8 +190,8 @@ type Payment = Awaited<
   ReturnType<NonNullable<ReturnType<typeof paymentsQuery>["queryFn"]>>
 >["payments"][number];
 
-type PaymentDetail = Awaited<
-  ReturnType<NonNullable<ReturnType<typeof paymentQuery>["queryFn"]>>
+type PaymentDetail = NonNullable<
+  Awaited<ReturnType<NonNullable<ReturnType<typeof paymentQuery>["queryFn"]>>>
 >;
 
 type PaymentEvent = PaymentDetail["events"][number];
@@ -775,6 +789,51 @@ function RefundForm({
   );
 }
 
+/** The panel for a `?payment=<id>` link that opens no payment. */
+function UnopenedPaymentPanel({
+  id,
+  error,
+  onClose,
+  onRetry,
+}: {
+  id: string;
+  /** Why the read failed, or `null` when the api knows no payment with this id. */
+  error: string | null;
+  onClose: () => void;
+  onRetry: () => void;
+}) {
+  return (
+    <DetailPanel
+      title={error === null ? "Payment not found" : "Payment did not load"}
+      onClose={onClose}
+      className="flex-1"
+      banner={
+        <Alert variant="warning">
+          <TriangleAlertIcon />
+          <AlertDescription>
+            {error === null
+              ? "No payment has this ID. Check the link you followed."
+              : error}
+          </AlertDescription>
+        </Alert>
+      }
+      attributes={[
+        {
+          label: "Payment ID",
+          value: <span className="font-mono text-xs break-all">{id}</span>,
+        },
+      ]}
+      footer={
+        error === null ? undefined : (
+          <Button variant="outline" onClick={onRetry}>
+            Try again
+          </Button>
+        )
+      }
+    />
+  );
+}
+
 /** The panel beside the table, built from the detail query and the list row before it. */
 function PaymentDetailView({
   payment,
@@ -1053,8 +1112,17 @@ function selectColumn(
 function Payments() {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<StatusFilter>("submitted");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // The open panel lives in the search params, so a link can open it and Back can leave it.
+  const { payment: selectedId = null } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const [dialog, setDialog] = useState<"reject" | "refund" | null>(null);
+  // Back or Forward can swap the payment under an open dialog, which must not then act on
+  // the payment that replaced it.
+  const [dialogFor, setDialogFor] = useState(selectedId);
+  if (dialogFor !== selectedId) {
+    setDialogFor(selectedId);
+    setDialog(null);
+  }
 
   const [method, setMethod] = useState<string | null>(null);
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
@@ -1084,11 +1152,9 @@ function Payments() {
     enabled: selectedId !== null,
   });
   const [lastRow, setLastRow] = useState<Payment | undefined>();
-  const listRow = rows.find((row) => row.id === selectedId);
+  const listRow = [...rows, lastRow].find((row) => row?.id === selectedId);
   const selected =
-    selectedId === null
-      ? undefined
-      : (detail.data?.payment ?? listRow ?? lastRow);
+    selectedId === null ? undefined : (detail.data?.payment ?? listRow);
 
   const chips = useMemo(
     () =>
@@ -1127,7 +1193,7 @@ function Payments() {
     const now = queryClient.getQueryData(paymentQuery(id).queryKey);
     notify.info("Someone else reviewed this payment first.", {
       description:
-        now === undefined
+        now === undefined || now === null
           ? "The list shows its current status."
           : `It is now ${STATUS_LABEL[now.payment.status]}. The list shows its current status.`,
       duration: 8000,
@@ -1266,7 +1332,9 @@ function Payments() {
   };
 
   const reviewError =
-    review.error === null || review.error instanceof ReviewConflictError
+    review.error === null ||
+    review.error instanceof ReviewConflictError ||
+    review.variables?.id !== selectedId
       ? null
       : review.error.message;
 
@@ -1275,21 +1343,44 @@ function Payments() {
     refund.reset();
     setDialog(null);
     setLastRow(row);
-    setSelectedId(row?.id ?? null);
+    void navigate({
+      replace: true,
+      search: (current) => ({ ...current, payment: row?.id }),
+    });
   };
+
+  const unopened =
+    selectedId !== null &&
+    selected === undefined &&
+    (detail.data === null || detail.isError) ? (
+      <UnopenedPaymentPanel
+        id={selectedId}
+        error={detail.error?.message ?? null}
+        onClose={() => {
+          select();
+        }}
+        onRetry={() => {
+          void detail.refetch();
+        }}
+      />
+    ) : undefined;
 
   return (
     <PageLayout
-      detailLabel={selected === undefined ? undefined : reference(selected)}
+      detailLabel={
+        selected === undefined ? "Payment not opened" : reference(selected)
+      }
       onDetailClose={() => {
         select();
       }}
       detail={
-        selected === undefined ? undefined : (
+        selected === undefined ? (
+          unopened
+        ) : (
           <>
             <PaymentDetailView
               payment={selected}
-              detail={detail.data}
+              detail={detail.data ?? undefined}
               pending={review.isPending || refund.isPending}
               error={dialog === null ? reviewError : null}
               onClose={() => {
@@ -1308,7 +1399,9 @@ function Payments() {
               }}
             />
 
+            {/* Keyed, so a typed reason or amount never moves to another payment. */}
             <RejectDialog
+              key={`reject-${selected.id}`}
               payment={selected}
               open={dialog === "reject"}
               pending={review.isPending}
@@ -1327,6 +1420,7 @@ function Payments() {
             />
 
             <RefundDialog
+              key={`refund-${selected.id}`}
               payment={selected}
               open={dialog === "refund"}
               pending={refund.isPending}
