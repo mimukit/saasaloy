@@ -6,7 +6,8 @@
 // browser takes each journey the modules ship, or the gate is red.
 //
 // It adds every module a shipped spec needs, so no spec stays uncollected. `--core` adds the
-// few that the flows of `admin`, `payment` and `waitlist` need, and takes a third of the time.
+// few that the flows of `admin`, `payment` and `waitlist` need, and leaves out
+// `apps/app` and the shop. On a fast box it saves 15 s of 100; a CI runner has fewer cores.
 //
 // NOT part of `deps:verify`, and it must not become part of it. It downloads a browser and
 // takes minutes, so the repo's standing green gate cannot depend on it. Run it by hand,

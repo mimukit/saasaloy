@@ -121,7 +121,7 @@ jobs:
           fi
 
   # Every journey spec the modules ship, in a real browser against one project that holds them
-  # all. `e2e.yml` runs the core flows on a pull request; the whole set takes too long there.
+  # all. `e2e.yml` runs the core flows on a pull request.
   e2e:
     name: e2e
     if: inputs.modules == ''
