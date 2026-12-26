@@ -25,3 +25,9 @@ declare const __BUILD_INFO__: {
   commit: string | undefined;
   date: string | undefined;
 };
+
+/**
+ * A virtual module that `@vitejs/plugin-react` serves. The plugin arrives through
+ * `@astrojs/react`, which owns its version, so its own types do not resolve from here.
+ */
+declare module "@vitejs/plugin-react/preamble";
