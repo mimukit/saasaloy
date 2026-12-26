@@ -39,7 +39,7 @@
 // types, so there is no build step; `pnpm typecheck` checks it via tsconfig.scripts.json.
 
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import {
@@ -330,6 +330,19 @@ export async function setupEnv(
   run("pnpm", ["env:setup"], dir, env);
 }
 
+/**
+ * Whether the project declares a table. drizzle-kit fails on an empty schema folder, which
+ * is what `database` has with no module that adds a table, and a project with no `database`
+ * has no `@repo/db` at all. Exported for its own test.
+ */
+export function hasTables(dir: string): boolean {
+  const schema = join(dir, "packages/db/src/schema");
+  return (
+    existsSync(schema) &&
+    readdirSync(schema).some((file) => file.endsWith(".ts"))
+  );
+}
+
 /** Build the CLI that `run("node", ...)` starts. */
 export function buildCli(): void {
   run("pnpm", ["--filter", "saasaloy", "build"], root);
@@ -349,7 +362,9 @@ export function scaffoldProject(
   run("node", ["init", name, "--yes", TESTING_FLAG], parent, env);
   run("node", ["add", ...modules, "--yes"], dir, env);
   run("pnpm", INSTALL, dir, env);
-  run("pnpm", ["--filter", "@repo/db", "db:generate"], dir, env);
+  if (hasTables(dir)) {
+    run("pnpm", ["--filter", "@repo/db", "db:generate"], dir, env);
+  }
   return dir;
 }
 
@@ -374,20 +389,26 @@ async function checkProject(
   const dir = scaffoldProject(scratch, project.name, env, project.modules);
   const server = process.env.SCAFFOLD_DATABASE_SERVER;
   const setupArgs = dbSetupArgs(server);
-  if (server !== undefined && setupArgs.length > 0) {
-    step("pointing DATABASE_URL in apps/api/.env at SCAFFOLD_DATABASE_SERVER");
-    await pointAtServer(dir, server);
+  const hasDatabase = project.modules.includes("database");
+  const usesContainer = hasDatabase && setupArgs.length === 0;
+  if (hasDatabase) {
+    if (server !== undefined && setupArgs.length > 0) {
+      step(
+        "pointing DATABASE_URL in apps/api/.env at SCAFFOLD_DATABASE_SERVER"
+      );
+      await pointAtServer(dir, server);
+    }
+    run("pnpm", ["db:setup", ...setupArgs], dir);
   }
-  run("pnpm", ["db:setup", ...setupArgs], dir);
   await setupEnv(dir, env);
   run("pnpm", ["check"], dir);
 
   if (!keep) {
-    if (setupArgs.length === 0) {
+    if (usesContainer) {
       run("docker", ["compose", "down", "-v"], dir);
     }
     await rm(dir, { force: true, recursive: true });
-  } else if (setupArgs.length === 0) {
+  } else if (usesContainer) {
     run("docker", ["compose", "stop"], dir);
     step(
       `the Postgres container of ${project.name} is stopped; \`docker compose down -v\` in ${relative(root, dir)} deletes it.`
@@ -395,7 +416,7 @@ async function checkProject(
   }
   const seconds = Math.round((Date.now() - started) / 1000);
   step(
-    `${project.name}: a fresh scaffold with ${String(project.modules.length)} modules on database-postgres passes \`pnpm check\` (${String(seconds)}s).`
+    `${project.name}: a fresh scaffold with ${String(project.modules.length)} modules${hasDatabase ? " on database-postgres" : ""} passes \`pnpm check\` (${String(seconds)}s).`
   );
 }
 

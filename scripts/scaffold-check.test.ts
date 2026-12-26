@@ -10,7 +10,14 @@
 // Run it with `pnpm test:scripts`.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -19,6 +26,7 @@ import {
   MVP_MODULES,
   StepError,
   dbSetupArgs,
+  hasTables,
   parseArgs,
   plannedProjects,
   withDependencies,
@@ -75,6 +83,22 @@ describe("dbSetupArgs", () => {
       dbSetupArgs("postgres://postgres:postgres@127.0.0.1:5432/postgres"),
       ["--server"]
     );
+  });
+});
+
+describe("hasTables", () => {
+  it("is true only once a module adds a schema file", (t) => {
+    const dir = mkdtempSync(join(tmpdir(), "saasaloy-scaffold-check-"));
+    t.after(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
+    assert.equal(hasTables(dir), false);
+    const schema = join(dir, "packages/db/src/schema");
+    mkdirSync(schema, { recursive: true });
+    writeFileSync(join(schema, ".gitkeep"), "");
+    assert.equal(hasTables(dir), false);
+    writeFileSync(join(schema, "users.ts"), "");
+    assert.equal(hasTables(dir), true);
   });
 });
 
