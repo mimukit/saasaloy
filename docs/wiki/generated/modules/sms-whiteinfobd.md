@@ -44,6 +44,7 @@ pnpm install
 
 Files:
 - `@sms/providers/whiteinfobd.ts`
+- `@sms/providers/whiteinfobd.contract.test.ts`
 - `@sms/providers/whiteinfobd.test.ts`
 - `@sms/env/whiteinfobd.ts`
 - `@sms/env/whiteinfobd.test.ts`

@@ -5,7 +5,9 @@
   "description": "A waitlist form on the landing page, with its API route and table, to collect early sign-ups.",
   "stage": "validate",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": {
+    "saasaloy": ">=0.10.0"
+  },
   "dependsOn": ["api", "database", "validators"],
   "dependencies": [],
   "envVars": {
@@ -83,6 +85,13 @@
     {
       "path": "files/db/column-classes/waitlist-entries.ts",
       "target": "@db/column-classes/waitlist-entries.ts"
+    },
+    {
+      "path": "files/e2e/specs/waitlist.spec.ts",
+      "target": "@e2e/specs/waitlist.spec.ts",
+      "when": {
+        "installed": ["e2e"]
+      }
     }
   ],
   "agent": {

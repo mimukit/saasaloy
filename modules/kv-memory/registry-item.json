@@ -5,7 +5,9 @@
   "description": "A kv provider that keeps entries in memory, for local development and tests.",
   "stage": "scale",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": {
+    "saasaloy": ">=0.10.0"
+  },
   "dependsOn": ["kv"],
   "dependencies": [],
   "envVars": {},
@@ -13,6 +15,13 @@
     {
       "path": "files/memory.ts",
       "target": "@kv/providers/memory.ts"
+    },
+    {
+      "path": "files/memory.contract.vitest.ts",
+      "target": "@kv/providers/memory.contract.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/memory.vitest.ts",

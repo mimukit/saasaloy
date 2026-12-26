@@ -5,7 +5,9 @@
   "description": "A payment provider on bKash Tokenized Checkout V2: a hosted bKash page, settled by a status re-read, with refunds. Needs a bKash merchant account.",
   "stage": "money",
   "needs": ["vendor-account"],
-  "requires": { "saasaloy": ">=0.13.0" },
+  "requires": {
+    "saasaloy": ">=0.13.0"
+  },
   "dependsOn": ["payment", "kv", "queue"],
   "dependencies": [],
   "envVars": {
@@ -16,10 +18,22 @@
     "BKASH_MODE": "Which gateway host to use: `live` for https://tokenized.pay.bka.sh/v2, anything else for the sandbox at https://tokenized.sandbox.bka.sh/v2. Optional, and it fails safe: only the exact string `live` selects the live gateway, so a typo sends a test payment to the sandbox."
   },
   "envRequiredWhen": {
-    "BKASH_APP_KEY": { "key": "PAYMENT_PROVIDER", "is": "bkash" },
-    "BKASH_APP_SECRET": { "key": "PAYMENT_PROVIDER", "is": "bkash" },
-    "BKASH_USERNAME": { "key": "PAYMENT_PROVIDER", "is": "bkash" },
-    "BKASH_PASSWORD": { "key": "PAYMENT_PROVIDER", "is": "bkash" }
+    "BKASH_APP_KEY": {
+      "key": "PAYMENT_PROVIDER",
+      "is": "bkash"
+    },
+    "BKASH_APP_SECRET": {
+      "key": "PAYMENT_PROVIDER",
+      "is": "bkash"
+    },
+    "BKASH_USERNAME": {
+      "key": "PAYMENT_PROVIDER",
+      "is": "bkash"
+    },
+    "BKASH_PASSWORD": {
+      "key": "PAYMENT_PROVIDER",
+      "is": "bkash"
+    }
   },
   "envServices": {
     "default": ["api"]
@@ -82,13 +96,28 @@
     }
   ],
   "files": [
-    { "path": "files/bkash.ts", "target": "@payment/providers/bkash.ts" },
+    {
+      "path": "files/bkash.ts",
+      "target": "@payment/providers/bkash.ts"
+    },
+    {
+      "path": "files/bkash.contract.vitest.ts",
+      "target": "@payment/providers/bkash.contract.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
     {
       "path": "files/bkash.vitest.ts",
       "target": "@payment/providers/bkash.test.ts",
-      "when": { "testing": true }
+      "when": {
+        "testing": true
+      }
     },
-    { "path": "files/env.ts", "target": "@payment/env/bkash.ts" }
+    {
+      "path": "files/env.ts",
+      "target": "@payment/env/bkash.ts"
+    }
   ],
   "scaffolds": [],
   "agent": {

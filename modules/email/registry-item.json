@@ -5,7 +5,9 @@
   "description": "A packages/email workspace with the provider interface, the escaping html tag and safeUrl; add one email provider.",
   "stage": "mvp",
   "needs": [],
-  "requires": { "saasaloy": ">=0.13.0" },
+  "requires": {
+    "saasaloy": ">=0.13.0"
+  },
   "dependsOn": ["api"],
   "dependencies": [],
   "envVars": {
@@ -13,7 +15,10 @@
     "EMAIL_FROM": "Default sender address (e.g. hello@x.com), on a domain the selected provider is allowed to send from. Overridable per message. Required for every provider except `console`, which logs instead of sending and falls back to its own sender (`dev@localhost`) when EMAIL_FROM is blank."
   },
   "envRequiredWhen": {
-    "EMAIL_FROM": { "key": "EMAIL_PROVIDER", "isNot": "console" }
+    "EMAIL_FROM": {
+      "key": "EMAIL_PROVIDER",
+      "isNot": "console"
+    }
   },
   "envServices": {
     "default": ["api"]
@@ -25,6 +30,16 @@
       "section": "dependencies",
       "name": "@repo/email",
       "range": "workspace:*"
+    },
+    {
+      "file": "packages/email/package.json",
+      "kind": "package-json-dependency",
+      "section": "devDependencies",
+      "name": "@repo/workers-testing",
+      "range": "workspace:*",
+      "when": {
+        "testing": true
+      }
     }
   ],
   "tables": [
@@ -106,6 +121,13 @@
         {
           "path": "files/src/env-preset.ts",
           "target": "src/env-preset.ts"
+        },
+        {
+          "path": "files/src/testing/contract.ts",
+          "target": "src/testing/contract.ts",
+          "when": {
+            "testing": true
+          }
         }
       ]
     }

@@ -277,6 +277,20 @@ Contract notes:
 - Any npm dependency belongs in `packages/logger/package.json`, not in another workspace — only this
   package touches provider SDKs (ADR 0020).
 
+### Prove it with the contract suite
+
+A project with testing on has `packages/logger/src/testing/contract.ts`, the cases every `logger` provider passes. Call it from a test file beside your provider:
+
+```ts
+// packages/logger/src/providers/mine.contract.test.ts
+import { loggerContract } from "../testing/contract";
+import { mine } from "./mine";
+
+loggerContract("mine", () => mine());
+```
+
+The suite reads what your provider gives to `console`. For another sink, pass `written`, which returns every record so far. With testing off, run `saasaloy testing tests-after` to get the file.
+
 ## Removal
 
 You cannot remove `logger` from a normal project. The `api` module declares `dependsOn: ["logger", "logger-console"]`, so `remove logger` and `remove logger-console` both refuse while `api` is installed. `--force` does not override the refusal, because a module cannot render without its prerequisite.

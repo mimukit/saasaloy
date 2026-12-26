@@ -5,7 +5,9 @@
   "description": "An apps/api Hono Worker on Cloudflare, registered as the @api alias, with structured logging.",
   "stage": "validate",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": {
+    "saasaloy": ">=0.10.0"
+  },
   "dependsOn": ["logger", "logger-console"],
   "dependencies": [],
   "envVars": {
@@ -122,12 +124,16 @@
         {
           "path": "files/test/workers.vitest.ts",
           "target": "test/workers.test.ts",
-          "when": { "testing": true }
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/routes/cors.vitest.ts",
           "target": "src/routes/cors.test.ts",
-          "when": { "testing": true }
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/env.ts",
@@ -152,11 +158,46 @@
         {
           "path": "files/src/contract.vitest.ts",
           "target": "src/contract.test.ts",
-          "when": { "testing": true }
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/routes/health.ts",
           "target": "src/routes/health.ts"
+        }
+      ]
+    },
+    {
+      "workspace": "packages/workers-testing",
+      "files": [
+        {
+          "path": "files/workers-testing/package.json",
+          "target": "package.json",
+          "when": {
+            "testing": true
+          }
+        },
+        {
+          "path": "files/workers-testing/tsconfig.json",
+          "target": "tsconfig.json",
+          "when": {
+            "testing": true
+          }
+        },
+        {
+          "path": "files/workers-testing/src/index.ts",
+          "target": "src/index.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
+          "path": "files/workers-testing/src/paths.ts",
+          "target": "src/paths.ts",
+          "when": {
+            "testing": true
+          }
         }
       ]
     }

@@ -204,6 +204,20 @@ If a new provider would need more than one file and a registration patch, the co
 
 - There is no `saasaloy migrate storage`. Swapping providers copies bytes by hand, and no migration is promised (ADR 0037).
 
+### Prove it with the contract suite
+
+A project with testing on has `packages/storage/src/testing/contract.ts`, the cases every `storage` provider passes. Call it from a test file beside your provider:
+
+```ts
+// packages/storage/src/providers/mine.contract.test.ts
+import { storageContract } from "../testing/contract";
+import { mine } from "./mine";
+
+storageContract("mine", () => mine());
+```
+
+The third argument is optional. `env` returns the env your provider reads, `signingEnv` the keys it signs links with, and `failures` recorded vendor failures. `openBindings` from `@repo/workers-testing` gives a real local bucket: `cloudflare.contract.test.ts` shows it. With testing off, run `saasaloy testing tests-after` to get the file.
+
 ## Removal
 
 Remove the dependents first. `storage-cloudflare` and `storage-memory` depend on `storage`, and so does `file-uploads`. `remove storage` refuses while any of them is installed. `--force` overrides the refusal, and it leaves the dependents broken.

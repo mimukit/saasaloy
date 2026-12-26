@@ -50,6 +50,7 @@ Files:
 - `@db/seed/slices/api-keys.ts`
 - `@db/column-classes/api-keys.ts`
 - `@app/routes/api-keys.tsx`
+- `@e2e/specs/api-keys-journey.spec.ts`
 
 ## Patches it applies
 

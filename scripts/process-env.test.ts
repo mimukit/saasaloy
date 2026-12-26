@@ -52,6 +52,11 @@ const EXEMPT: readonly { path: RegExp; reason: string }[] = [
       "the test-database helper that only Vitest suites import; it reads VITEST_POOL_ID",
   },
   {
+    path: /^modules\/api\/files\/workers-testing\//,
+    reason:
+      "the workerd helper that only Vitest suites import; it starts Wrangler from Node and reads a live test's keys",
+  },
+  {
     path: /^modules\/command\/files\/ui\/containers\/command\/command-root\.tsx$/,
     reason:
       "browser code where Vite replaces `process.env.NODE_ENV` with a literal at build time",

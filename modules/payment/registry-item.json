@@ -5,7 +5,9 @@
   "description": "One-off payments in a packages/payment workspace: the provider contract, the status machine and staff review routes.",
   "stage": "money",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": {
+    "saasaloy": ">=0.10.0"
+  },
   "dependsOn": ["api", "database", "auth", "admin"],
   "dependencies": [],
   "envVars": {
@@ -41,6 +43,16 @@
       "section": "dependencies",
       "name": "zod",
       "range": "4.6.7"
+    },
+    {
+      "file": "packages/payment/package.json",
+      "kind": "package-json-dependency",
+      "section": "devDependencies",
+      "name": "@repo/workers-testing",
+      "range": "workspace:*",
+      "when": {
+        "testing": true
+      }
     }
   ],
   "tables": [
@@ -156,7 +168,10 @@
     {
       "path": "files/api/payment-store.vitest.ts",
       "target": "@api/payment-store.test.ts",
-      "when": { "testing": true, "installed": ["payment-console"] }
+      "when": {
+        "testing": true,
+        "installed": ["payment-console"]
+      }
     },
     {
       "path": "files/db/schema/payment.ts",
@@ -174,7 +189,9 @@
     {
       "path": "files/e2e/specs/payment-link.spec.ts",
       "target": "@e2e/specs/payment-link.spec.ts",
-      "when": { "installed": ["e2e"] }
+      "when": {
+        "installed": ["e2e"]
+      }
     },
     {
       "path": "files/db/seed/payments.ts",
@@ -250,6 +267,13 @@
         {
           "path": "files/src/providers/.gitkeep",
           "target": "src/providers/.gitkeep"
+        },
+        {
+          "path": "files/src/testing/contract.ts",
+          "target": "src/testing/contract.ts",
+          "when": {
+            "testing": true
+          }
         }
       ]
     }

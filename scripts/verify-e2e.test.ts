@@ -1,24 +1,33 @@
 import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
   CONTAINER_SERVER,
   argumentError,
   databaseServer,
+  expectedSpecs,
+  JOURNEY_MODULES,
+  offerCashOnDelivery,
   placeWaitlistForm,
   withDatabaseUrl,
-  withPaymentProvider,
+  withLocalValues,
 } from "./verify-e2e.ts";
 
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+
 describe("argumentError", () => {
-  it("takes no argument", () => {
+  it("takes no argument, or --core", () => {
     assert.equal(argumentError([]), undefined);
+    assert.equal(argumentError(["--core"]), undefined);
   });
 
   it("names an argument it does not take", () => {
     assert.equal(
       argumentError(["--drvier=postgres"]),
-      "unknown argument(s) --drvier=postgres. This command takes none."
+      "unknown argument(s) --drvier=postgres. This command takes --core only."
     );
   });
 });
@@ -88,11 +97,96 @@ describe("databaseServer", () => {
   });
 });
 
-describe("withPaymentProvider", () => {
-  it("fills the blank key and leaves the other lines alone", () => {
+describe("withLocalValues", () => {
+  it("fills each blank key it knows and leaves the other lines alone", () => {
     assert.equal(
-      withPaymentProvider("A=1\nPAYMENT_PROVIDER=\nB=2\n"),
-      "A=1\nPAYMENT_PROVIDER=console\nB=2\n"
+      withLocalValues("A=1\nPAYMENT_PROVIDER=\nB=\nKV_PROVIDER=upstash\n", []),
+      "A=1\nPAYMENT_PROVIDER=console\nB=\nKV_PROVIDER=upstash\n"
+    );
+  });
+
+  it("lists the manual provider when it is installed", () => {
+    assert.equal(
+      withLocalValues("PAYMENT_PROVIDER=\n", ["payment-manual"]),
+      "PAYMENT_PROVIDER=console,manual\n"
+    );
+  });
+});
+
+describe("offerCashOnDelivery", () => {
+  it("finds its anchors in the barrel payment ships", () => {
+    const barrel = readFileSync(
+      join(ROOT, "modules/payment/files/src/index.ts"),
+      "utf-8"
+    );
+    assert.match(
+      offerCashOnDelivery(barrel) ?? "",
+      /providers: \[manual\(\{ methods: \{ cod: \{\} \} \}\), \.\.\.paymentProviders\]/
+    );
+    assert.equal(offerCashOnDelivery("export {};"), undefined);
+  });
+});
+
+describe("the module set of a full run", () => {
+  const shipped = readdirSync(join(ROOT, "modules"))
+    .map((name) => join(ROOT, "modules", name))
+    .flatMap((dir) =>
+      ["files/e2e/specs", "files/specs"].map((folder) => join(dir, folder))
+    )
+    .filter((dir) => existsSync(dir))
+    .flatMap((dir) =>
+      readdirSync(dir)
+        .filter((file) => file.endsWith(".spec.ts"))
+        .map((file) => ({
+          file,
+          source: readFileSync(join(dir, file), "utf-8"),
+        }))
+    );
+
+  /** The set with what each module in it depends on, which `add` brings in. */
+  const installed = new Set<string>(["e2e"]);
+  const visit = (name: string): void => {
+    installed.add(name);
+    const { dependsOn = [] } = JSON.parse(
+      readFileSync(join(ROOT, "modules", name, "registry-item.json"), "utf-8")
+    ) as { dependsOn?: string[] };
+    for (const next of dependsOn.filter((item) => !installed.has(item))) {
+      visit(next);
+    }
+  };
+  for (const name of JOURNEY_MODULES) {
+    visit(name);
+  }
+
+  it("holds every spec a module ships", () => {
+    assert.deepEqual(
+      expectedSpecs([...installed].filter((name) => name !== "e2e")).toSorted(),
+      shipped.map(({ file }) => file).toSorted()
+    );
+  });
+
+  it("holds every module a spec's tags name", () => {
+    const tags = shipped.flatMap(({ source }) =>
+      [...source.matchAll(/"@(?<tag>[a-z-]+)"/g)].map(
+        (match) => match.groups?.tag ?? ""
+      )
+    );
+    assert.deepEqual(
+      [...new Set(tags)].filter((tag) => !installed.has(tag)),
+      []
+    );
+  });
+
+  it("gives each spec that opens a page an axe assertion", () => {
+    assert.deepEqual(
+      shipped
+        .filter(
+          ({ source }) =>
+            source.includes(".goto(") &&
+            !source.includes("await expectAccessible(")
+        )
+        .map(({ file }) => file),
+      []
     );
   });
 });

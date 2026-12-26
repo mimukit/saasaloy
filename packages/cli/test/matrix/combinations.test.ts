@@ -28,8 +28,8 @@ import { repoModulesDir } from "../support/cli.js";
 //
 // Depth here is the conflict report only (plan, 2026-09-01). Typechecking a scaffolded
 // project per pair needs an installed workspace and the `^build` chain, which is too
-// heavy for 120+ pairs in a PR gate; the nightly full run owns that, and it can be
-// promoted here if the timing turns out to be cheap.
+// heavy for 120+ pairs in a PR gate. The `project` job of `.github/workflows/modules.yml`
+// does it every night for a few projects that together hold every module.
 
 const MODULES_DIR = repoModulesDir();
 

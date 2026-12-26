@@ -5,7 +5,9 @@
   "description": "An sms provider on the Bulk SMS Dhaka gateway for Bangladeshi numbers; needs a Bulk SMS Dhaka account.",
   "stage": "scale",
   "needs": ["vendor-account"],
-  "requires": { "saasaloy": ">=0.13.0" },
+  "requires": {
+    "saasaloy": ">=0.13.0"
+  },
   "dependsOn": ["sms"],
   "dependencies": [],
   "envVars": {
@@ -13,7 +15,10 @@
     "BULKSMSDHAKA_API_URL": "Base URL of the Bulk SMS Dhaka gateway, host only, without a trailing path. Optional: it defaults to https://bulksmsdhaka.net, and the provider appends /api/v2/sms/send. Set it to a test host, or to a relay the project owns with a fixed egress IP when the account turns on IP whitelisting, because Cloudflare Workers have no fixed outbound IP and the gateway then rejects the send with providerCode \"IP_NOT_ALLOWED\". The provider sends the Bearer key to whatever host this names, so point it only at a host you trust."
   },
   "envRequiredWhen": {
-    "BULKSMSDHAKA_API_KEY": { "key": "SMS_PROVIDER", "is": "bulksmsdhaka" }
+    "BULKSMSDHAKA_API_KEY": {
+      "key": "SMS_PROVIDER",
+      "is": "bulksmsdhaka"
+    }
   },
   "envServices": {
     "default": ["api"]
@@ -23,6 +28,13 @@
     {
       "path": "files/bulksmsdhaka.ts",
       "target": "@sms/providers/bulksmsdhaka.ts"
+    },
+    {
+      "path": "files/bulksmsdhaka.contract.vitest.ts",
+      "target": "@sms/providers/bulksmsdhaka.contract.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/bulksmsdhaka.vitest.ts",

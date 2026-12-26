@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+import { expectAccessible } from "../lib/axe.ts";
 import { SEED_ADMIN, SEED_MEMBER, URLS } from "../lib/project.ts";
 
 // The docked detail panel of the shell's PageLayout, on admin's users and members screens:
@@ -105,6 +106,7 @@ test.describe("docked detail panel", { tag: ["@admin", "@auth"] }, () => {
     page,
   }) => {
     await openRow(page, SEED_MEMBER.email);
+    await expectAccessible(page);
     await openRow(page, SEED_ADMIN.email);
     await row(page, SEED_MEMBER.email).getByRole("button").first().click();
     await expect(dock(page)).toContainText(SEED_MEMBER.email);

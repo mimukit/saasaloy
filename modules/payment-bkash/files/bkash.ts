@@ -981,6 +981,9 @@ async function call<Body>(
         ...headers,
       },
       method: "POST",
+      // A followed redirect replays the credentials in these headers and this body at the host
+      // it names. Workers refuse `redirect: "error"`, so take the raw 3xx: it is not `ok`.
+      redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     payload = await response.text();
@@ -1135,6 +1138,8 @@ async function confirmSubscription(url: string | undefined): Promise<void> {
   try {
     await fetch(url, {
       method: "GET",
+      // The host check above holds for this URL only, not for one it redirects to.
+      redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {

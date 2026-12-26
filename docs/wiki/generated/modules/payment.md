@@ -54,7 +54,7 @@ PAYMENT_PROVIDER=sslcommerz  uses payment-sslcommerz
 
 ## Files and workspaces it writes
 
-- Workspace `packages/payment`, 10 files.
+- Workspace `packages/payment`, 11 files.
   - Alias `@payment` points at `packages/payment/src`.
 Files:
 - `@api/routes/payment.ts`
@@ -82,6 +82,7 @@ Files:
 | `apps/api/package.json` | `package-json-dependency` |
 | `apps/api/package.json` | `package-json-dependency` |
 | `apps/admin/package.json` | `package-json-dependency` |
+| `packages/payment/package.json` | `package-json-dependency` |
 
 ## Tables it owns
 
@@ -462,6 +463,33 @@ A provider is one file, `packages/payment/src/providers/<name>.ts`, exporting a 
 - `submit` is optional. Return `transactionIdNormalized`, because the duplicate check runs on it. Without `submit`, the core answers `invalid_request`.
 - `handleCallback(env, request, path, ctx)` gets the whole request and a read-only `ctx.payment(id)`. Verify every fact against your vendor before you return an `outcome`. Return `event`, `redirect`, `response` or `ignored`.
 - Normalize your failures into `PaymentError` with a code from the list above, the vendor's code in `providerCode`, and an honest `retryable`. The core wraps anything else as `provider_error`.
+
+##### Prove it with the contract suite
+
+A project with testing on has `packages/payment/src/testing/contract.ts`, the cases every `payment` provider passes. Call it from a test file beside your provider:
+
+```ts
+// packages/payment/src/providers/mine.contract.test.ts
+import { paymentContract } from "../testing/contract";
+import { mine } from "./mine";
+
+paymentContract("mine", () => mine(), {
+  env: () => ({ MINE_SECRET: "test" }),
+  http: {
+    accepted: { body: { checkoutUrl: "https://pay.example.com/1" } },
+    worker: {
+      make: (exports: { mine: typeof mine }) => exports.mine(),
+      module: new URL("mine.ts", import.meta.url),
+    },
+  },
+});
+```
+
+`accepted` is the reply your vendor gives to a request it takes, copied from its docs. The suite answers every request with it, so nothing reaches the vendor. Add the failures you know to `failures`, each with the status and body and the code it maps to. `callbackPaths` lists the paths `handleCallback` serves, and the suite checks that a forged request to each one moves no payment. `submissions` holds what a payer types for each manual method. A provider on a binding leaves `http` out and passes the binding in `env`.
+
+The cases under "in the Workers runtime" run your file in `workerd` through `@repo/workers-testing`. They catch what Node hides: Workers throw on `redirect: "error"`, and they follow a 3xx to another host with your credentials unless you set `redirect: "manual"` and refuse the 3xx. `make` is copied into the Worker, so it may use its argument and nothing else from your file.
+
+`liveKeys` names the env keys that reach the vendor's sandbox. That one case opens a payment and pays nothing, and it runs only when each key is set in the shell. With testing off, run `saasaloy testing tests-after` to get the file.
 
 #### Boundaries to honor
 

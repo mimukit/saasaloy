@@ -41,6 +41,7 @@ This module declares no environment variables.
 
 Files:
 - `@email/providers/cloudflare.ts`
+- `@email/providers/cloudflare.contract.test.ts`
 - `@email/providers/cloudflare.test.ts`
 
 ## Patches it applies

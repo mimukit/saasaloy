@@ -72,6 +72,7 @@ Files:
 - `@db/seed/slices/subscription-events.ts`
 - `@db/column-classes/subscription-events.ts`
 - `@db/column-classes/subscriptions.ts`
+- `@e2e/specs/subscription-checkout.spec.ts`
 
 ## Patches it applies
 

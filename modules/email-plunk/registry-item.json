@@ -5,7 +5,9 @@
   "description": "An email provider on Plunk over plain HTTP, with no SDK and no binding; needs a Plunk API key.",
   "stage": "mvp",
   "needs": ["vendor-account"],
-  "requires": { "saasaloy": ">=0.13.0" },
+  "requires": {
+    "saasaloy": ">=0.13.0"
+  },
   "dependsOn": ["email"],
   "dependencies": [],
   "envVars": {
@@ -17,12 +19,22 @@
   },
   "envOptional": ["PLUNK_API_URL"],
   "envRequiredWhen": {
-    "PLUNK_API_KEY": { "key": "EMAIL_PROVIDER", "is": "plunk" }
+    "PLUNK_API_KEY": {
+      "key": "EMAIL_PROVIDER",
+      "is": "plunk"
+    }
   },
   "files": [
     {
       "path": "files/plunk.ts",
       "target": "@email/providers/plunk.ts"
+    },
+    {
+      "path": "files/plunk.contract.vitest.ts",
+      "target": "@email/providers/plunk.contract.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/plunk.vitest.ts",

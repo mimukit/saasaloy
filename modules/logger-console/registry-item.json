@@ -5,7 +5,9 @@
   "description": "A logger provider that writes structured JSON to the Worker's console.",
   "stage": "validate",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": {
+    "saasaloy": ">=0.10.0"
+  },
   "dependsOn": ["logger"],
   "dependencies": [],
   "envVars": {},
@@ -14,6 +16,13 @@
       "path": "files/console.ts",
       "target": "@logger/providers/console.ts",
       "untested": "It prints one line, and define.test.ts tests the redaction before it."
+    },
+    {
+      "path": "files/console.contract.vitest.ts",
+      "target": "@logger/providers/console.contract.test.ts",
+      "when": {
+        "testing": true
+      }
     }
   ],
   "entries": [

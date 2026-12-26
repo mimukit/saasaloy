@@ -5,7 +5,9 @@
   "description": "A packages/e2e workspace with Playwright end-to-end flows that sign in as the seeded admin.",
   "stage": "mvp",
   "needs": [],
-  "requires": { "saasaloy": ">=0.7.0" },
+  "requires": {
+    "saasaloy": ">=0.7.0"
+  },
   "dependsOn": ["api"],
   "dependencies": [],
   "envVars": {},
@@ -27,55 +29,83 @@
       "kind": "package-json-script",
       "name": "ci:prepare:e2e",
       "value": "node packages/e2e/ci-prepare.ts && pnpm env:setup && pnpm e2e:install --with-deps",
-      "when": { "installed": ["ci"] }
+      "when": {
+        "installed": ["ci"]
+      }
     },
     {
       "file": "package.json",
       "kind": "package-json-script",
       "name": "ci:e2e",
       "value": "pnpm e2e",
-      "when": { "installed": ["ci"] }
+      "when": {
+        "installed": ["ci"]
+      }
     }
   ],
   "files": [
     {
       "path": "files/ci-prepare.ts",
       "target": "@e2e/ci-prepare.ts",
-      "when": { "installed": ["ci"] }
+      "when": {
+        "installed": ["ci"]
+      }
     }
   ],
   "scaffolds": [
     {
       "workspace": "packages/e2e",
-      "aliases": { "@e2e": "packages/e2e" },
+      "aliases": {
+        "@e2e": "packages/e2e"
+      },
       "files": [
-        { "path": "files/package.json", "target": "package.json" },
-        { "path": "files/tsconfig.json", "target": "tsconfig.json" },
+        {
+          "path": "files/package.json",
+          "target": "package.json"
+        },
+        {
+          "path": "files/tsconfig.json",
+          "target": "tsconfig.json"
+        },
         {
           "path": "files/playwright.config.ts",
           "target": "playwright.config.ts"
         },
-        { "path": "files/prepare.ts", "target": "prepare.ts" },
-        { "path": "files/global-teardown.ts", "target": "global-teardown.ts" },
-        { "path": "files/lib/project.ts", "target": "lib/project.ts" },
-        { "path": "files/lib/fixtures.ts", "target": "lib/fixtures.ts" },
-        { "path": "files/lib/tee-log.ts", "target": "lib/tee-log.ts" },
-        { "path": "files/.gitignore", "target": ".gitignore" },
+        {
+          "path": "files/prepare.ts",
+          "target": "prepare.ts"
+        },
+        {
+          "path": "files/global-teardown.ts",
+          "target": "global-teardown.ts"
+        },
+        {
+          "path": "files/lib/project.ts",
+          "target": "lib/project.ts"
+        },
+        {
+          "path": "files/lib/fixtures.ts",
+          "target": "lib/fixtures.ts"
+        },
+        {
+          "path": "files/lib/session.ts",
+          "target": "lib/session.ts"
+        },
+        {
+          "path": "files/lib/axe.ts",
+          "target": "lib/axe.ts"
+        },
+        {
+          "path": "files/lib/tee-log.ts",
+          "target": "lib/tee-log.ts"
+        },
+        {
+          "path": "files/.gitignore",
+          "target": ".gitignore"
+        },
         {
           "path": "files/specs/health.spec.ts",
           "target": "specs/health.spec.ts"
-        },
-        {
-          "path": "files/specs/waitlist.spec.ts",
-          "target": "specs/waitlist.spec.ts"
-        },
-        {
-          "path": "files/specs/admin-login.spec.ts",
-          "target": "specs/admin-login.spec.ts"
-        },
-        {
-          "path": "files/specs/admin-unauthenticated.spec.ts",
-          "target": "specs/admin-unauthenticated.spec.ts"
         }
       ]
     }
