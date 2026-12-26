@@ -18,7 +18,7 @@ import type {
 // encoding, the size cap, the TTL floor, policy resolution and error normalization — so
 // a provider module ships four small methods and nothing else.
 
-/** Workers KV's value cap, and the number every provider is held to. */
+/** The most any provider accepts. One with a smaller limit declares `maxValueBytes`. */
 export const MAX_VALUE_BYTES = 25 * 1024 * 1024;
 
 const encoder = new TextEncoder();
@@ -188,7 +188,7 @@ export function defineKv(config: KvConfig): KvRegistry {
           // never half-lands: nothing is stored and nothing is billed.
           assertKey(key);
           const ttlSeconds = assertTtl(provider, options.ttlSeconds);
-          const encoded = encode(key, value);
+          const encoded = encode(provider, key, value);
 
           await run(provider, "set", () =>
             provider.set(env, key, encoded, { ttlSeconds })
@@ -267,7 +267,7 @@ function assertTtl(
  * disagree about how a `Date` or a `Map` survives a round trip (they do not — JSON is
  * the contract).
  */
-function encode<T>(key: string, value: T): string {
+function encode<T>(provider: KvProvider, key: string, value: T): string {
   let encoded: string | undefined;
   try {
     encoded = JSON.stringify(value) as string | undefined;
@@ -292,11 +292,14 @@ function encode<T>(key: string, value: T): string {
   }
 
   const bytes = encoder.encode(encoded).length;
-  if (bytes > MAX_VALUE_BYTES) {
+  // Compared this way round so a `NaN` keeps the core's limit instead of removing it.
+  const declared = provider.maxValueBytes ?? MAX_VALUE_BYTES;
+  const limit = declared < MAX_VALUE_BYTES ? declared : MAX_VALUE_BYTES;
+  if (bytes > limit) {
     throw new KvError(
       "too_large",
       `The value for ${JSON.stringify(key)} is ${bytes} bytes, over the ` +
-        `${MAX_VALUE_BYTES}-byte limit. Put the blob in object storage and keep a ` +
+        `"${provider.name}" provider's ${limit}-byte limit. Put the blob in object storage and keep a ` +
         `reference here.`
     );
   }

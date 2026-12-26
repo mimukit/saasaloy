@@ -56,7 +56,7 @@ describe("memory kv provider", () => {
     assert.equal(await store.get(key), null);
   });
 
-  it("accepts a one-second TTL, because its floor is zero", async () => {
+  it("drops an expired entry instead of keeping it in memory", async () => {
     const store = client();
     const key = "ttl:short";
 
@@ -67,13 +67,6 @@ describe("memory kv provider", () => {
     assert.equal(await store.get(key), null);
     // The expired entry is dropped on the way past, not left to leak.
     assert.equal(provider.size(), 0);
-  });
-
-  it("keeps a value with no TTL", async () => {
-    const store = client();
-    await store.set("ttl:none", "kept");
-    await sleep(20);
-    assert.equal(await store.get("ttl:none"), "kept");
   });
 
   it("pages 2,500 keys with the cursor it issued", async () => {
@@ -174,47 +167,6 @@ describe("memory kv provider", () => {
     // A refusal is a value, never a throw.
     assert.equal(fourth.success, false);
     assert.equal(fourth.remaining, 0);
-  });
-
-  it("gives each key its own budget", async (t) => {
-    t.mock.timers.enable({ apis: ["Date"], now: MID_WINDOW });
-    const store = client();
-    for (let index = 0; index < 3; index += 1) {
-      await store.consume({ key: "1.2.3.4", policy: "strict" });
-    }
-    assert.equal(
-      (await store.consume({ key: "1.2.3.4", policy: "strict" })).success,
-      false
-    );
-    assert.equal(
-      (await store.consume({ key: "5.6.7.8", policy: "strict" })).success,
-      true
-    );
-  });
-
-  it("leaves the policy lookup to the core", async () => {
-    const store = client();
-    await assert.rejects(
-      () => store.consume({ key: "k", policy: "nope" }),
-      (error: unknown) => {
-        assert.ok(error instanceof KvError);
-        assert.equal(error.code, "not_supported");
-        return true;
-      }
-    );
-  });
-
-  it("still enforces the core's key and TTL rules", async () => {
-    const store = client();
-    await assert.rejects(() => store.set("", "x"), KvError);
-    await assert.rejects(
-      () => store.set("k", "x", { ttlSeconds: 0 }),
-      (error: unknown) => {
-        assert.ok(error instanceof KvError);
-        assert.equal(error.code, "invalid_ttl");
-        return true;
-      }
-    );
   });
 });
 

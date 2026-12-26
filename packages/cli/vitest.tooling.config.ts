@@ -34,6 +34,8 @@ import { defineConfig } from "vitest/config";
 //   template's `packages/ui/src`. The guard reads the template's files by path.
 // - `module-files`: a module's shipped Vitest tests outside the database drivers, stored as
 //   `*.vitest.ts` for the same reason as `db-scripts`, and importing only Vitest and Node.
+//   It also runs `kvContract` over each `kv` provider. Those files stay in this repo, and
+//   the shims beside each provider module resolve `../provider` and `../testing/contract`.
 //
 // The root `test:base` script runs the template's `node:test` files and skips
 // `packages/tooling`, `packages/config` and `packages/ui`, so each file runs on the one
@@ -118,6 +120,8 @@ export default defineConfig({
             "storage-cloudflare/files/**/*.vitest.ts",
             "mobile/files/**/*.vitest.ts",
             "mobile-eas/files/**/*.vitest.ts",
+            "kv/files/**/*.vitest.ts",
+            "kv-*/files/**/*.vitest.ts",
           ],
         },
       },

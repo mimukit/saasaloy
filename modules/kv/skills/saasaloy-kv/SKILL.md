@@ -16,20 +16,21 @@ Callers import `@repo/kv`, call `createKv(env)`, and never learn which provider 
 
 ## Providers
 
-| Module | `KV_PROVIDER` | `minTtlSeconds` | `consume` | Needs |
-|---|---|---|---|---|
-| `kv-cloudflare` | `cloudflare` | 60 | yes, through the Rate Limiting binding | a KV namespace, plus the `kv_namespaces` and `ratelimits` entries its patches add to `apps/api/wrangler.jsonc` |
-| `kv-upstash` | `upstash` | 1 | yes, one global fixed-window count with `remaining` and `resetAt` | an Upstash Redis database, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` and a non-empty `KV_KEY_PREFIX` |
-| `kv-memory` | `memory` | 0 | yes, a real fixed-window count | nothing — no account, no binding, no network |
+| Module | `KV_PROVIDER` | `minTtlSeconds` | Largest value | `consume` | Needs |
+|---|---|---|---|---|---|
+| `kv-cloudflare` | `cloudflare` | 60 | 25 MiB | yes, through the Rate Limiting binding | a KV namespace, plus the `kv_namespaces` and `ratelimits` entries its patches add to `apps/api/wrangler.jsonc` |
+| `kv-upstash` | `upstash` | 1 | 10 MiB, or the `maxValueBytes` option | yes, one global fixed-window count with `remaining` and `resetAt` | an Upstash Redis database, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` and a non-empty `KV_KEY_PREFIX` |
+| `kv-memory` | `memory` | 0 | 25 MiB | yes, a real fixed-window count | nothing — no account, no binding, no network |
 
 `kv-memory` is per-isolate. Two `wrangler dev` processes, or two isolates of one deployed Worker, hold two unrelated maps. Use it for development and tests, never for anything shared.
 
-They differ in four ways a test can see, and each one is a way to pass locally and fail in production:
+They differ in five ways a test can see, and each one is a way to pass locally and fail in production:
 
 - **Consistency.** `kv-memory` reads back a write on the next line, and so does `kv-upstash`. Workers KV takes up to 60 seconds to reach another location.
 - **The TTL floor.** `set(key, value, { ttlSeconds: 5 })` works on `kv-memory` and `kv-upstash`, and throws `invalid_ttl` on `kv-cloudflare`. Nothing rounds.
 - **How much `consume` reports.** `kv-memory` and `kv-upstash` fill in `remaining` and `resetAt`. Cloudflare's binding returns `{ success }` alone, so a test asserting on `remaining` is asserting about those two providers, not about the contract.
-- **What `list` pages over.** `kv-cloudflare` and `kv-memory` return a full page until the last one. `kv-upstash` passes Redis `SCAN` through, where `limit` is a hint and an empty page can carry a live cursor. Page until `complete` is true on every provider, never until a page comes back empty.
+- **The largest value.** A value between 10 and 25 MiB works on `kv-cloudflare` and `kv-memory`, and throws `too_large` on `kv-upstash`.
+- **What a `list` page holds.** `kv-memory` fills every page until the last one. `kv-upstash` passes Redis `SCAN` through, where an empty page can carry a live cursor and one key can come back twice. See "List keys" below.
 
 ## Read and write from a route
 
@@ -73,6 +74,26 @@ Rules the core enforces, all as `KvError` with code `invalid_key`:
 production Worker share one namespace. `kv-upstash` requires it: its preset in
 `packages/kv/src/env-preset.ts` sits after the core's own keys in `kvPreset.extends`, and the
 last declaration of a key wins, so a blank prefix fails `createEnv` once `kv-upstash` is in.
+
+## List keys
+
+```ts
+const prefix = store.key({ namespace: "session", parts: ["x"] }).slice(0, -1); // "app:session:"
+const keys = new Set<string>();
+let cursor: string | undefined;
+do {
+  const page = await store.list({ prefix, ...(cursor === undefined ? {} : { cursor }) });
+  for (const key of page.keys) {
+    keys.add(key);
+  }
+  cursor = page.cursor;
+} while (cursor !== undefined);
+```
+
+- **`prefix` is the start of the whole stored key, `KV_KEY_PREFIX` included.** Build it from `store.key()`. Nothing adds `KV_KEY_PREFIX` for you, so `list({ prefix: "session:" })` finds no key when the variable is `app:`. It is plain text, never a pattern.
+- **Without a `prefix`, the result depends on the provider.** It always holds every key under `KV_KEY_PREFIX`. `kv-cloudflare` returns the whole namespace, which includes the keys of another environment that shares it. `kv-upstash` stays inside `KV_KEY_PREFIX`. Pass a prefix when that matters.
+- **`limit` is a hint, never a page size to rely on.** A page can hold more keys, fewer, or none. A value over the provider's maximum is capped, not refused.
+- **Page until `complete` is true.** Never stop at an empty or a short page.
 
 ## The TTL floor, and why nothing rounds
 
@@ -133,7 +154,7 @@ One error type, `KvError`, with six codes:
 |---|---|
 | `invalid_key` | Empty key, a `:` in a namespace or part, or over 512 bytes. |
 | `invalid_ttl` | TTL below the provider's floor, or not a positive whole number. |
-| `too_large` | The encoded value is over 25 MiB. Raised in the core, before any provider call. |
+| `too_large` | The encoded value is over the provider's `maxValueBytes`, or over 25 MiB. Raised in the core, before any provider call. A provider also raises it when its store refuses a size. |
 | `rate_limited` | The provider refused for its own quota — not a `consume` refusal. |
 | `not_supported` | No `consume` on the provider, an unregistered policy, or an unstorable value. |
 | `provider_error` | Everything else, with the raw failure in `cause` and the vendor code in `providerCode`. |
@@ -227,7 +248,14 @@ KV_KEY_PREFIX=app:
 
 A `list` prefix is the one `client.key()` produced, so it already carries `KV_KEY_PREFIX`, the same as on the other providers. The provider keeps the `SCAN` glob inside `KV_KEY_PREFIX`: a shorter prefix, or none, scans the project's keys only, and a prefix outside it returns no keys without a request. It prepends `KV_KEY_PREFIX` to every limiter bucket, and escapes the glob characters, so a key holding a `*` or a `[` matches itself and nothing else.
 
-**3. Know the two size numbers disagree.** The core refuses a value over 25 MiB. Upstash caps one record at 1 MB on the free plan and 100 MB on paid, so a value can pass the core and still be refused. The provider maps that refusal to `too_large`, so a caller sees one code either way.
+**3. Know the value limit.** Upstash limits one request to 10 MB on the Free and Pay as you go plans, so the provider declares 10 MiB and the core refuses a larger value with `too_large` before a request leaves. The request escapes every quote in the value, so one just under the limit can still be refused by Upstash. That refusal is `too_large` too. On a plan with a larger max request size, register the provider yourself. This is the one entry of your own that goes before the generated rows, because the first provider with a name wins:
+
+```ts
+// packages/kv/src/index.ts
+import { upstash } from "./providers/upstash";
+
+providers: [upstash({ maxValueBytes: 20 * 1024 * 1024 }), ...kvProviders],
+```
 
 The limiter needs no setup. `consume` runs one Lua script holding `INCR`, `EXPIRE NX` and `PTTL`, atomically, against a bucket named `<KV_KEY_PREFIX>rl:<policy>:<key>`. It is a fixed window, the same shape `kv-memory` uses, and there is no 10-or-60 restriction on `periodSeconds` here — that rule is Cloudflare's binding alone.
 
@@ -245,8 +273,22 @@ after a write, or counted exactly, belongs in `database` instead.
 
 Follow `.agents/skills/create-provider/`. A provider is one file in `src/providers/` and one
 `kv.providers` row. It implements `name`, `minTtlSeconds`, `get`, `set`, `delete` and `list`, and
-optionally `consume`. It stores strings only — the core does the JSON encoding, the size cap, the
+optionally `maxValueBytes` and `consume`. It stores strings only — the core does the JSON encoding, the size cap, the
 key checks and the TTL floor, so none of that is re-implemented per vendor.
+
+Declare `maxValueBytes` when the store takes less than 25 MiB. The core then refuses a larger value before the call. Leave it out otherwise: it can lower the core's limit, never raise it.
+
+Prove the provider with the contract suite. A project with testing on has `packages/kv/src/testing/contract.ts`, which holds the cases every provider passes. Call it from a test file beside your provider:
+
+```ts
+// packages/kv/src/providers/mine.contract.test.ts
+import { kvContract } from "../testing/contract";
+import { mine } from "./mine";
+
+kvContract("mine", () => mine());
+```
+
+The third argument is optional. `env` returns the env the provider reads, such as a fake binding. `advance` moves a fake clock, so the TTL cases do not wait. `failures` takes recorded vendor failures (the `Error` a client throws, or a status and body for a provider on `fetch`) and the code each one maps to, so the error mapping is tested with no account and no network. With testing off, run `saasaloy testing tests-after` to get the file.
 
 Map every vendor failure onto a `KvError` code, keep the raw code in `providerCode`, and set
 `retryable` honestly. A caller's `catch` must only ever see one shape.
