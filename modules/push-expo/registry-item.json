@@ -1,0 +1,64 @@
+{
+  "$schema": "https://saasaloy.dev/schemas/registry-item.schema.json",
+  "name": "push-expo",
+  "type": "saasaloy:feature",
+  "description": "A push provider on the Expo Push Service, for Android through FCM and iOS through APNs, with a receipt check; needs an Expo project.",
+  "stage": "mvp",
+  "needs": ["vendor-account"],
+  "requires": {
+    "saasaloy": ">=0.17.0"
+  },
+  "dependsOn": ["push"],
+  "dependencies": [],
+  "envVars": {
+    "EXPO_ACCESS_TOKEN": "Expo access token of a robot user, from Access tokens in the Expo dashboard. The provider sends it as a Bearer header. Optional until you turn on enhanced push security for the project; from then on Expo refuses every send without it, and it surfaces as PushError(\"account_error\"). Turn that setting on for production: without it, anyone who learns a push token can push to that phone. Read from apps/api/.env in local dev and from a Workers secret (`wrangler secret put EXPO_ACCESS_TOKEN`) in production.",
+    "EXPO_PUSH_URL": "Origin of the Expo Push Service, with no path. Optional: it defaults to https://exp.host. Set it only to a test host. The provider sends the access token and the device tokens to whatever host this names."
+  },
+  "envServices": {
+    "default": ["api"]
+  },
+  "envOptional": ["EXPO_ACCESS_TOKEN", "EXPO_PUSH_URL"],
+  "files": [
+    {
+      "path": "files/expo.ts",
+      "target": "@push/providers/expo.ts"
+    },
+    {
+      "path": "files/expo.contract.vitest.ts",
+      "target": "@push/providers/expo.contract.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
+      "path": "files/expo.vitest.ts",
+      "target": "@push/providers/expo.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
+      "path": "files/env.ts",
+      "target": "@push/env/expo.ts"
+    }
+  ],
+  "entries": [
+    {
+      "table": "push.providers",
+      "call": "expoPush",
+      "import": {
+        "name": "expoPush",
+        "from": "./providers/expo"
+      }
+    },
+    {
+      "table": "push.envPresets",
+      "call": "expoPushEnv",
+      "import": {
+        "name": "expoPushEnv",
+        "from": "./env/expo"
+      }
+    }
+  ],
+  "scaffolds": []
+}

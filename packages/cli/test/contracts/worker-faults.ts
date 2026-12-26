@@ -18,7 +18,13 @@ function sending(redirect: "error" | "follow", result: unknown) {
     await response.text();
     return result;
   };
-  return { create: call, get: call, name: "fault", send: call };
+  return {
+    create: call,
+    get: call,
+    name: "fault",
+    receipts: call,
+    send: call,
+  };
 }
 
 const RESULT = {

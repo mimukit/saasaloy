@@ -14,6 +14,13 @@
     "The deployed notifications and notification_opt_outs tables survive this removal. Run db:generate and review the resulting drop migration before you apply it.",
     "Every notify() call you added to your own routes loses its import when this module goes. Search apps/api for \"lib/notify\" before you remove it."
   ],
+  "tables": [
+    {
+      "id": "notification.channels",
+      "file": "@api/lib/notification-channels.generated.ts",
+      "shape": "calls"
+    }
+  ],
   "files": [
     {
       "path": "files/config/notification.ts",
@@ -67,6 +74,21 @@
       "target": "@api/lib/notify.test.ts",
       "when": {
         "testing": true
+      }
+    },
+    {
+      "path": "files/api/lib/push-channel.ts",
+      "target": "@api/lib/push-channel.ts",
+      "when": {
+        "installed": ["push"]
+      }
+    },
+    {
+      "path": "files/api/lib/push-channel.vitest.ts",
+      "target": "@api/lib/push-channel.test.ts",
+      "when": {
+        "testing": true,
+        "installed": ["push"]
       }
     },
     {
@@ -137,6 +159,28 @@
     {
       "path": "files/app/routes/notification-settings.tsx",
       "target": "@app/routes/notification-settings.tsx"
+    },
+    {
+      "path": "files/mobile/notifications.tsx",
+      "target": "@mobile/app/(tabs)/notifications.tsx",
+      "when": {
+        "installed": ["mobile"]
+      }
+    },
+    {
+      "path": "files/mobile/notification-list.ts",
+      "target": "@mobile/lib/notification-list.ts",
+      "when": {
+        "installed": ["mobile"]
+      }
+    },
+    {
+      "path": "files/mobile/notification-list.vitest.ts",
+      "target": "@mobile/lib/notification-list.test.ts",
+      "when": {
+        "testing": true,
+        "installed": ["mobile"]
+      }
     }
   ],
   "entries": [
@@ -236,6 +280,28 @@
           "one": "unread notification",
           "other": "unread notifications"
         }
+      }
+    },
+    {
+      "table": "notification.channels",
+      "call": "pushChannel",
+      "import": {
+        "name": "pushChannel",
+        "from": "./push-channel"
+      },
+      "when": {
+        "installed": ["push"]
+      }
+    },
+    {
+      "table": "mobile.nav",
+      "entry": {
+        "name": "notifications",
+        "title": "Notifications",
+        "icon": "bell"
+      },
+      "when": {
+        "installed": ["mobile"]
       }
     }
   ],

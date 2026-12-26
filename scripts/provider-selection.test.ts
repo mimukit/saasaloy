@@ -59,6 +59,12 @@ const CORES: Core[] = [
     mode: "required",
   },
   {
+    module: "push",
+    envKey: "PUSH_PROVIDER",
+    factory: "definePush",
+    mode: "required",
+  },
+  {
     module: "queue",
     envKey: "QUEUE_PROVIDER",
     factory: "defineQueue",
@@ -219,8 +225,8 @@ describe("provider selection: the table", () => {
     );
   });
 
-  it("guards 9 cores", () => {
-    assert.equal(CORES.length, 9);
+  it("guards 10 cores", () => {
+    assert.equal(CORES.length, 10);
   });
 });
 

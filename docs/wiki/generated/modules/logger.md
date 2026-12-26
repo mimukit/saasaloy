@@ -31,7 +31,7 @@ pnpm install
 | Depends on | none |
 | Requires one of | none |
 | Conflicts with | none |
-| Depended on by | [`api`](api.md), [`logger-console`](logger-console.md) |
+| Depended on by | [`api`](api.md), [`logger-console`](logger-console.md), [`push`](push.md) |
 | Providers | [`logger-console`](logger-console.md) |
 
 ## Providers

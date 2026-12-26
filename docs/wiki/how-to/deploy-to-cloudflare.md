@@ -105,6 +105,7 @@ Two kinds of setup stay manual:
 - **`sms-whiteinfobd`** needs the caller's IP whitelisted at White Info BD. A deployed Worker has no fixed outbound IP, so every send fails with `account_error` and `providerCode: "2003"` until the account drops the whitelist or `WHITEINFOBD_API_URL` points at a relay with a fixed IP. The sms runbook's "Fixed egress IP" section has the steps.
 - **`sms-bulksmsdhaka`** needs IP whitelisting off on the Bulk SMS Dhaka account. A deployed Worker has no fixed outbound IP, so with the whitelist on every send fails with `account_error` and `providerCode: "IP_NOT_ALLOWED"`. The sms runbook's "IP whitelist" section has the steps.
 - **`sms-growaloy`** needs the Growaloy organization's verification (KYC) approved and wallet balance. Until Growaloy approves the organization, every real send fails with `account_error` and `providerCode: "verification_required"`. The sms runbook's "Growaloy (Bangladesh)" section has a dry run that checks the key first.
+- **`push-expo`** needs an EAS project, a Firebase project, and an app build that carries `google-services.json`. The push runbook's "Set up Expo push" section has the steps.
 - **`subscription-stripe`** needs a webhook endpoint registered at Stripe, pointing at `https://<your-api>/auth/stripe/webhook`, and its signing secret in `STRIPE_WEBHOOK_SECRET`.
 
 ## Environment variables and secrets

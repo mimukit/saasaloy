@@ -19,7 +19,8 @@ export const PROJECT_ONLY = [
   "database/files/src/column-classes.vitest.ts",
   "database/files/src/seed/completeness.vitest.ts",
   "ecommerce/files/api/lib/ecommerce/{admin-data,cart,catalog,orders,stock}.vitest.ts",
-  "notification/files/api/lib/notify.vitest.ts",
+  "notification/files/api/lib/{notify,push-channel}.vitest.ts",
   "payment/files/api/payment-store.vitest.ts",
+  "push/files/api/lib/{push-delivery,send-push}.vitest.ts",
   "subscription/files/api/subscription-store.vitest.ts",
 ];

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://saasaloy.dev/schemas/registry-item.schema.json",
+  "name": "push-console",
+  "type": "saasaloy:feature",
+  "description": "A push provider that logs each push notification instead of sending it.",
+  "stage": "mvp",
+  "needs": [],
+  "requires": {
+    "saasaloy": ">=0.17.0"
+  },
+  "dependsOn": ["push"],
+  "dependencies": [],
+  "envVars": {},
+  "files": [
+    {
+      "path": "files/console.ts",
+      "target": "@push/providers/console.ts"
+    },
+    {
+      "path": "files/console.contract.vitest.ts",
+      "target": "@push/providers/console.contract.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
+      "path": "files/console.vitest.ts",
+      "target": "@push/providers/console.test.ts",
+      "when": {
+        "testing": true
+      }
+    }
+  ],
+  "entries": [
+    {
+      "table": "push.providers",
+      "call": "consolePush",
+      "import": {
+        "name": "consolePush",
+        "from": "./providers/console"
+      }
+    }
+  ],
+  "scaffolds": []
+}
