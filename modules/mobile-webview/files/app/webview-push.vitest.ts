@@ -73,6 +73,15 @@ describe(openPushLink, () => {
     expect(markRead).toHaveBeenCalledExactlyOnceWith("n1");
   });
 
+  it("opens a path that holds a space", async () => {
+    const { open } = await tap({
+      notificationId: "n1",
+      path: "/search?q=red shoes",
+    });
+
+    expect(open).toHaveBeenCalledExactlyOnceWith("/search?q=red%20shoes");
+  });
+
   it("opens a push that came from no notification", async () => {
     const { markRead, open } = await tap({
       notificationId: null,

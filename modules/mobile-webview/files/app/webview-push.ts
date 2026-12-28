@@ -41,7 +41,8 @@ export async function openPushLink(
       return;
     }
     const { link } = await app.call(takeLink, {});
-    const path = toInternalPath(link?.path);
+    // `notify` takes a space in an `href`, and a path here cannot hold one.
+    const path = toInternalPath(link?.path.replaceAll(" ", "%20"));
     if (!link || path === undefined) {
       return;
     }

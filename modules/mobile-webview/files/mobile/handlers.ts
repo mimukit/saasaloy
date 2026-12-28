@@ -24,7 +24,7 @@ const session = handleBridgeCall(reportSession, async ({ userId }) => {
   return {};
 });
 
-export const bridgeHandlers: readonly BridgeHandler[] = [
+export const bridgeHandlers: readonly (BridgeHandler | null)[] = [
   camera,
   session,
   ...mobileWebviewHandlers,

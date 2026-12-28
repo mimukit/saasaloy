@@ -62,7 +62,8 @@ export interface BridgeOptions {
   origin: string;
   /** Random, and new for each WebView. */
   token: string;
-  handlers: readonly BridgeHandler[];
+  /** A `null` row is a call this app does not offer. */
+  handlers: readonly (BridgeHandler | null)[];
 }
 
 export interface Bridge {
@@ -76,7 +77,7 @@ export interface Bridge {
 /** Two handlers with one name throw here, when the app starts. */
 export function createBridge(options: BridgeOptions): Bridge {
   const handlers = new Map<string, BridgeHandler>();
-  for (const handler of options.handlers) {
+  for (const handler of options.handlers.filter((row) => row !== null)) {
     if (handlers.has(handler.name)) {
       throw new Error(
         `createBridge: two handlers share the name "${handler.name}".`

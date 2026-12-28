@@ -151,7 +151,7 @@ To keep the native sign-in and tabs, set this in `packages/config/src/project.ts
 router.push({ pathname: "/web", params: { path: "/orders" } });
 ```
 
-A path that leaves `apps/app` opens the home page. The WebView has its own cookies, which no native code reads.
+A path that leaves `apps/app` opens the home page. The screen reads `path` once, when it opens. The WebView has its own cookies, which no native code reads.
 
 #### Call native code from a page
 
@@ -199,7 +199,7 @@ Always ask `has` first. A deploy of `apps/app` reaches every phone at once, and 
 
 `call` throws a `NativeCallError` with a `code`: `not_in_app`, `unknown_handler`, `invalid_input`, `invalid_output`, `failed`, or a code your handler chose with `throw new BridgeError("permission_denied", "…")`. The text of any other error stays on the phone.
 
-A module adds a handler with a `mobileWebview.handlers` row, whose `from` is relative to `apps/mobile/src/lib/webview/`. Two handlers with one name stop the app at start.
+A module adds a handler with a `mobileWebview.handlers` row, whose `from` is relative to `apps/mobile/src/lib/webview/`. A row that gives `null` offers no call, for a handler that depends on the config. Two handlers with one name stop the app at start.
 
 When a handler's result belongs in the database, answer the page with it, and let the page call the api with its own cookie. The api must still check what it receives: a person can send any value from a browser.
 
@@ -231,11 +231,11 @@ List every origin the flow passes through. A page on the list gets no bridge. A 
 With `push` installed and the web session, the page takes over the two parts that need a session:
 
 - **Registration.** While a person is signed in, each page load asks the app for the phone's id and push token, and sends them to `POST /push/devices` with the page's own cookie. The first time, the phone asks for the permission.
-- **A tap.** The app opens `/web` and holds the link until the page takes it. The page opens the notification's own path of `apps/app`, and marks it read. Only the recipient can open it, and only a path of `apps/app` opens.
+- **A tap.** The app goes back to the open `/web` and holds the link until the page on the screen takes it. The page opens the notification's own path of `apps/app`, and marks it read. Only the recipient can open it, and only a path of `apps/app` opens.
 
 A sign-out on the page deletes the phone's row in the database, and the app deletes it too and clears the notifications on the phone. When the app starts and nobody is signed in on the page, it does the same. A sign-out that failed changes nothing.
 
-With `session: "native"`, push works as `saasaloy-push` says, and a tap opens a native screen.
+With `session: "native"`, push works as `saasaloy-push` says, a tap opens a native screen, and the page is not offered the push calls. A sign-in on `/web` then never takes the phone over from the person signed in to the app.
 
 #### Files and the camera
 

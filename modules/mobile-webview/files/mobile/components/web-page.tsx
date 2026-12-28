@@ -3,7 +3,6 @@ import { randomUUID } from "expo-crypto";
 import { useFocusEffect } from "expo-router";
 import {
   useCallback,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -49,11 +48,12 @@ function openOutside(url: string): void {
 }
 
 function WebPageView({
-  path,
+  uri,
   token,
   onRestart,
 }: {
-  path?: string;
+  /** The first page. */
+  uri: string;
   /** The bridge token of this WebView. */
   token: string;
   /** Replace this WebView with a new one. */
@@ -78,15 +78,20 @@ function WebPageView({
     }
   }
 
-  useEffect(
-    () =>
-      links.subscribe(() => {
+  // Only the page on the screen hears of a link, so a page under it cannot open it unseen.
+  useFocusEffect(
+    useCallback(() => {
+      const tell = () => {
         // The name is `LINK_EVENT` of the push calls, which ship only with `push`.
         webView.current?.injectJavaScript(
           replyScript(webOrigin, { name: "link", type: "event" })
         );
-      }),
-    []
+      };
+      if (links.waits()) {
+        tell();
+      }
+      return links.subscribe(tell);
+    }, [])
   );
 
   useFocusEffect(
@@ -120,7 +125,7 @@ function WebPageView({
     <>
       <WebView<object>
         ref={webView}
-        source={{ uri: pageUrl(webOrigin, path) }}
+        source={{ uri }}
         originWhitelist={EVERY_ORIGIN}
         allowsBackForwardNavigationGestures
         webviewDebuggingEnabled={__DEV__}
@@ -192,8 +197,13 @@ function CookieSaver() {
 
 /** The full screen WebView, inside the safe area and above the keyboard. */
 export function WebPage({ path }: { path?: string }) {
-  // A new token is also a new key, so it makes a new WebView on the first page.
-  const [token, setToken] = useState(() => randomUUID());
+  // A new token is also a new key, so it makes a new WebView on the first page. The address
+  // is read once: a new one loads the page again, and going back to this screen can drop
+  // `path`.
+  const [view, setView] = useState(() => ({
+    token: randomUUID(),
+    uri: pageUrl(webOrigin, path),
+  }));
   return (
     <SafeAreaView className="bg-background flex-1">
       <KeyboardAvoidingView
@@ -201,11 +211,11 @@ export function WebPage({ path }: { path?: string }) {
         className="flex-1"
       >
         <WebPageView
-          key={token}
-          path={path}
-          token={token}
+          key={view.token}
+          token={view.token}
+          uri={view.uri}
           onRestart={() => {
-            setToken(randomUUID());
+            setView(({ uri }) => ({ token: randomUUID(), uri }));
           }}
         />
       </KeyboardAvoidingView>

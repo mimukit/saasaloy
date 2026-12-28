@@ -8,6 +8,8 @@ import type { OwnerLink } from "@mobile/lib/session-owner";
 export interface LinkStore {
   /** Keep a link, in place of the one before it, and tell the page. */
   put: (link: OwnerLink) => void;
+  /** Whether a link waits. */
+  waits: () => boolean;
   /** The link, once. `null` when none waits, or it is for somebody else. */
   take: (userId: string | null | undefined) => OwnerLink | null;
   /** Hear that a link waits. Returns the way to stop. */
@@ -35,6 +37,7 @@ export function createLinkStore(): LinkStore {
       waiting = null;
       return link !== null && link.userId === userId ? link : null;
     },
+    waits: () => waiting !== null,
   };
 }
 

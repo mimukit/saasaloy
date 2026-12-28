@@ -11,8 +11,9 @@ export function webSessionOwner(): SessionOwner | null {
         Provider: PageSessionProvider,
         id: "mobile-webview",
         openLink: (link) => {
-          router.navigate("/web");
           links.put(link);
+          // Back to the open page. `navigate` would put a second one on top of it.
+          router.dismissTo("/web");
         },
         screen: "web",
       }

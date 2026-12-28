@@ -8,7 +8,9 @@ describe(createLinkStore, () => {
     const links = createLinkStore();
     links.put(link);
 
+    expect(links.waits()).toBe(true);
     expect(links.take("ana")).toBe(link);
+    expect(links.waits()).toBe(false);
     expect(links.take("ana")).toBeNull();
   });
 

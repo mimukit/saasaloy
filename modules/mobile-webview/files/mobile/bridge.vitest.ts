@@ -145,6 +145,14 @@ describe(createBridge, () => {
     expect(JSON.stringify(sent)).not.toContain("secret");
   });
 
+  it("does not offer a handler that is null", async () => {
+    const bridge = createBridge({ handlers: [null], origin, token });
+
+    await expect(
+      bridge.receive({ data: '{"type":"hello","id":"1"}', url })
+    ).resolves.toMatchObject({ handlers: [] });
+  });
+
   it("refuses two handlers with one name", () => {
     const handler = handleBridgeCall(double, ({ value }) => ({ value }));
 
