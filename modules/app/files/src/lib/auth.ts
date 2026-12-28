@@ -1,6 +1,7 @@
 import { createClient } from "@repo/auth/client";
 
 import { appEnv } from "@app/env";
+import { observeSession } from "@app/lib/session-observers";
 
 // The customer app's auth client and session cache. It signs in on the client instance at
 // `/auth`, the one every account signs up on, and holds the `client.session_token` cookie.
@@ -63,7 +64,13 @@ let cached: Promise<AppSession | null> | null = null;
 export function loadSession(): Promise<AppSession | null> {
   cached ??= auth
     .getSession()
-    .then(({ data }) => data ?? null)
+    .then(({ data, error }) => {
+      // A request that failed says nothing about the session, so no observer hears of it.
+      if (!error) {
+        void observeSession(data?.user.id ?? null);
+      }
+      return data ?? null;
+    })
     .catch(() => {
       cached = null;
       return null;

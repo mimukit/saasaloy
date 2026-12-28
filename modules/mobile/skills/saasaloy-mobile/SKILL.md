@@ -101,6 +101,14 @@ A module that needs to run beside the screens, not on one, adds a `mobile.sessio
 
 The CLI writes the rows into `src/lib/session-extensions.generated.ts`. Add one of your own to `SESSION_EXTENSIONS` in `src/lib/session-extensions.ts`, after the spread. `push` uses it to register the phone and to forget it at sign-out.
 
+## Who owns the session
+
+The app signs people in on its own screens. A module can take that over with one `mobile.sessionOwners` row, which names a function that answers with a `SessionOwner` from `src/lib/session-owner.ts`, or `null` to leave the session with the app. The root layout then mounts the owner's provider in place of `SessionProvider`, opens on the owner's screen, and closes the tabs, the sign-in and the sign-up screens. Two owners stop the app at start. `mobile-webview` uses it when the web page holds the session.
+
+A screen reads `useSession()` in both cases. Read `userId` for who is signed in: `session` is `null` while another module owns the session.
+
+A screen file directly under `src/app/` is open to everyone, signed in or not. To close it, put it in one of the `Stack.Protected` groups of `src/app/_layout.tsx`, or read `status` in the screen.
+
 ## App identity
 
 `packages/config/src/sections/mobile.ts` holds the identity, the same in every deployment of the project:

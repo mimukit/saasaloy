@@ -41,7 +41,7 @@ pnpm install
 
 ## Files and workspaces it writes
 
-- Workspace `apps/app`, 35 files.
+- Workspace `apps/app`, 37 files.
   - Alias `@app` points at `apps/app/src`.
 Files:
 - `@ui/styles/app.css`
@@ -62,6 +62,7 @@ The CLI writes each table in full on every run, from the rows of the installed m
 | `app.settings` | `@app/components/settings.generated.ts` | `nav` |
 | `app.shellExtensions` | `@app/components/shell-extensions.generated.ts` | `calls` |
 | `app.authScreens` | `@app/lib/redirect.generated.ts` | `objects` |
+| `app.sessionObservers` | `@app/lib/session-observers.generated.ts` | `calls` |
 
 ## Rows it adds to tables
 
@@ -388,6 +389,10 @@ export const Route = createFileRoute("/subscription")({
 An organization role from the `teams` module is a different question with its own helper, `can()` from `@repo/auth/permission-rules`; `saasaloy-teams` covers it.
 
 **The api is the real gate.** Hiding a screen protects nothing. Every api route the screen calls checks the session or the role itself, with `requireSession(c)` or `requireRole(c, …)` from `@repo/auth/server` (see `saasaloy-auth`). A request from `app` carries the client session, because `src/lib/api.ts` sends no `x-auth-audience` header.
+
+#### Follow the session
+
+A module that must know who is signed in, on the auth screens too, adds an `app.sessionObservers` row. It names a function that answers with a `SessionObserver` from `src/lib/session-observers.ts`. The observer gets the user's id, or `null`, each time `loadSession()` has an answer from the api: on the first load, after a sign-in and after a sign-out. A request that failed calls no observer, because it says nothing about the session. An observer never blocks the page. `mobile-webview` uses it to tell the mobile app who is signed in.
 
 #### Call the api
 

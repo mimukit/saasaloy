@@ -6,6 +6,7 @@ import { useColorScheme, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { VersionGate } from "@mobile/components/version-gate";
 import { SessionProvider, useSession } from "@mobile/lib/session";
+import { SESSION_OWNER } from "@mobile/lib/session-owner";
 import {
   beforeSignOut,
   SESSION_EXTENSIONS,
@@ -16,16 +17,31 @@ import {
 
 function Routes() {
   const { status } = useSession();
+  if (SESSION_OWNER) {
+    // The owner's screen loads the session, so it mounts while the status is still unknown.
+    return (
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name={SESSION_OWNER.screen} />
+        <Stack.Protected guard={false} redirectTo={`/${SESSION_OWNER.screen}`}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="sign-in" />
+          <Stack.Screen name="sign-up" />
+        </Stack.Protected>
+      </Stack>
+    );
+  }
   if (status === "loading") {
     return <View className="bg-background flex-1" />;
   }
   const signedIn = status === "signed-in";
+  // Without `redirectTo` a closed route goes to the first open one, which can be a screen a
+  // module or the project added.
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={signedIn}>
+      <Stack.Protected guard={signedIn} redirectTo="/sign-in">
         <Stack.Screen name="(tabs)" />
       </Stack.Protected>
-      <Stack.Protected guard={!signedIn}>
+      <Stack.Protected guard={!signedIn} redirectTo="/">
         <Stack.Screen name="sign-in" />
         <Stack.Screen name="sign-up" />
       </Stack.Protected>
@@ -39,6 +55,9 @@ function SessionExtensions() {
     Component ? <Component key={id} /> : null
   );
 }
+
+/** The app signs people in itself, unless an installed module owns the session. */
+const Session = SESSION_OWNER?.Provider ?? SessionProvider;
 
 export default function RootLayout() {
   const scheme = useColorScheme();
@@ -54,10 +73,10 @@ export default function RootLayout() {
         {/* oxlint-disable-next-line react/style-prop-object -- expo-status-bar's `style` is a string, not a style object. */}
         <StatusBar style="auto" />
         <VersionGate>
-          <SessionProvider beforeSignOut={beforeSignOut}>
+          <Session beforeSignOut={beforeSignOut}>
             <Routes />
             <SessionExtensions />
-          </SessionProvider>
+          </Session>
         </VersionGate>
       </View>
     </SafeAreaProvider>

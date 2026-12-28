@@ -312,6 +312,10 @@ An organization role from the `teams` module is a different question with its ow
 
 **The api is the real gate.** Hiding a screen protects nothing. Every api route the screen calls checks the session or the role itself, with `requireSession(c)` or `requireRole(c, …)` from `@repo/auth/server` (see `saasaloy-auth`). A request from `app` carries the client session, because `src/lib/api.ts` sends no `x-auth-audience` header.
 
+## Follow the session
+
+A module that must know who is signed in, on the auth screens too, adds an `app.sessionObservers` row. It names a function that answers with a `SessionObserver` from `src/lib/session-observers.ts`. The observer gets the user's id, or `null`, each time `loadSession()` has an answer from the api: on the first load, after a sign-in and after a sign-out. A request that failed calls no observer, because it says nothing about the session. An observer never blocks the page. `mobile-webview` uses it to tell the mobile app who is signed in.
+
 ## Call the api
 
 `src/lib/api.ts` exports `api`, an `hc<AppType>` client: `api.<route>.$get()` returns the route's own response type, with no hand-written fetch. It sends the session cookie (`credentials: "include"`) to `PUBLIC_API_URL`. Wrap each call in `queryOptions` for a read and `useMutation` for a write, as the recipes above do.
