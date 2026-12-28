@@ -22,7 +22,11 @@ import { WebLoading } from "@mobile/components/web-loading";
 import { WebOffline } from "@mobile/components/web-offline";
 import { createBridge, replyScript } from "@mobile/lib/webview/bridge";
 import { bridgeHandlers } from "@mobile/lib/webview/handlers";
-import { chooseNavigation, pageUrl } from "@mobile/lib/webview/navigation";
+import {
+  chooseNavigation,
+  chooseRequest,
+  pageUrl,
+} from "@mobile/lib/webview/navigation";
 import { pageSession } from "@mobile/lib/webview/page-session";
 import { webOrigin } from "@mobile/lib/webview/web-env";
 
@@ -111,11 +115,7 @@ function WebPageView({
           void onMessage(nativeEvent);
         }}
         onShouldStartLoadWithRequest={(request) => {
-          // iOS asks for each frame too. A frame gets no token, so it may load anything.
-          if (!request.isTopFrame) {
-            return true;
-          }
-          const choice = chooseNavigation(request.url, RULES);
+          const choice = chooseRequest(request, RULES);
           if (choice === "browser") {
             openOutside(request.url);
           }
@@ -126,7 +126,7 @@ function WebPageView({
           const choice = chooseNavigation(targetUrl, RULES);
           if (choice === "browser") {
             openOutside(targetUrl);
-          } else if (choice === "inside") {
+          } else if (choice === "inside" && !targetUrl.startsWith("about:")) {
             webView.current?.injectJavaScript(
               `window.location.assign(${JSON.stringify(targetUrl)}); true;`
             );

@@ -36,6 +36,17 @@ describe(createSessionReporter, () => {
     expect(call).not.toHaveBeenCalled();
   });
 
+  it("asks again when the app misses the first hello", async () => {
+    const { app, reported } = appThatTakes(true);
+    const has = vi
+      .fn<NativeApp["has"]>()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValue(true);
+    await createSessionReporter({ ...app, has })("ana");
+
+    expect(reported).toStrictEqual([{ userId: "ana" }]);
+  });
+
   it("keeps the order when a report is slow, and goes on past one that fails", async () => {
     const { app, call, reported } = appThatTakes(true);
     call.mockImplementationOnce(async (_call, input) => {

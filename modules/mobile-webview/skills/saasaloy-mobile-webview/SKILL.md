@@ -131,6 +131,8 @@ if (await nativeApp.has(requestCamera)) {
 }
 ```
 
+Once the person has granted the camera to the app, the library lets every page and iframe in the WebView use it through `getUserMedia`. List only origins you trust in `navigationOrigins`.
+
 ## Example: the phone's location, with the mock-location flag
 
 This module ships no location handler, because the permission shows on the store page of every app that declares it. To add one:

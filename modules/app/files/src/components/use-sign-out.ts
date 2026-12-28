@@ -2,13 +2,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { auth, forgetSession } from "@app/lib/auth";
+import { auth, endSession } from "@app/lib/auth";
 
 /**
  * Sign out, then send the visitor to /sign-in. The shell's account menu calls it.
  *
  * The order matters: the cookie goes first, then the cached session, then the root guard
- * runs again with nothing cached. Skipping `forgetSession()` would let the guard read the
+ * runs again with nothing cached. Skipping `endSession()` would let the guard read the
  * old session from memory and keep the shell open.
  *
  * A failed call leaves the visitor signed in and says so. It never pretends the sign-out
@@ -38,7 +38,7 @@ export function useSignOut() {
         signedOut = false;
         setError(SIGN_OUT_FAILED);
       } else {
-        forgetSession();
+        endSession();
         await router.invalidate();
         await router.navigate({ to: "/sign-in" });
         // Last, when the shell and its observers are gone: drop every cached query, so the

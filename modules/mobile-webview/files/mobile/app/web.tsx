@@ -6,6 +6,7 @@ import { WebPage } from "@mobile/components/web-page";
  * `router.push({ pathname: "/web", params: { path: "/orders" } })`.
  */
 export default function Web() {
-  const { path } = useLocalSearchParams<{ path?: string }>();
-  return <WebPage path={path} />;
+  const { path } = useLocalSearchParams<{ path?: string | string[] }>();
+  // A link that names `path` twice gives a list.
+  return <WebPage path={Array.isArray(path) ? path[0] : path} />;
 }

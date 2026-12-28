@@ -17,14 +17,21 @@ describe(createPageSession, () => {
 
   it("follows a sign-in and a sign-out", async () => {
     const { leave, seen, session } = setUp();
-    await session.report(null);
     await session.report("ana");
 
     expect(leave).not.toHaveBeenCalled();
 
     await session.report(null);
+    await session.report("ben");
 
-    expect(seen).toStrictEqual([null, "ana", null]);
+    expect(seen).toStrictEqual(["ana", null, "ben"]);
+    expect(leave).toHaveBeenCalledOnce();
+  });
+
+  it("runs the sign-out work when the app starts with nobody signed in", async () => {
+    const { leave, session } = setUp();
+    await session.report(null);
+
     expect(leave).toHaveBeenCalledOnce();
   });
 

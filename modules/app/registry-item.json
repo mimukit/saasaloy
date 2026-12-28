@@ -155,6 +155,17 @@
           "target": "src/lib/auth.ts"
         },
         {
+          "path": "files/src/lib/session-cache.ts",
+          "target": "src/lib/session-cache.ts"
+        },
+        {
+          "path": "files/src/lib/session-cache.vitest.ts",
+          "target": "src/lib/session-cache.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/lib/session-observers.ts",
           "target": "src/lib/session-observers.ts"
         },

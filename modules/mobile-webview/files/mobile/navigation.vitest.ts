@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { chooseNavigation, isOrigin, pageUrl } from "./navigation";
+import {
+  chooseNavigation,
+  chooseRequest,
+  isOrigin,
+  pageUrl,
+} from "./navigation";
 
 const origin = "https://app.x.com";
 const rules = { navigationOrigins: ["https://pay.example"], origin };
@@ -41,6 +46,22 @@ describe(chooseNavigation, () => {
     ["not a url", "refuse"],
   ])("%s goes %s", (url, choice) => {
     expect(chooseNavigation(url, rules)).toBe(choice);
+  });
+});
+
+describe(chooseRequest, () => {
+  it("holds a page to the rules, also when Android sends no frame flag", () => {
+    const url = "https://other.example/";
+
+    expect(chooseRequest({ url }, rules)).toBe("browser");
+    expect(chooseRequest({ isTopFrame: true, url }, rules)).toBe("browser");
+    expect(chooseRequest({ url: "intent://scan" }, rules)).toBe("refuse");
+  });
+
+  it("lets an iframe load, which only iOS asks about", () => {
+    expect(
+      chooseRequest({ isTopFrame: false, url: "https://other.example/" }, rules)
+    ).toBe("inside");
   });
 });
 

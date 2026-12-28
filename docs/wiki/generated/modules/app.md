@@ -41,7 +41,7 @@ pnpm install
 
 ## Files and workspaces it writes
 
-- Workspace `apps/app`, 37 files.
+- Workspace `apps/app`, 39 files.
   - Alias `@app` points at `apps/app/src`.
 Files:
 - `@ui/styles/app.css`

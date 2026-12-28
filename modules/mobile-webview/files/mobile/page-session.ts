@@ -34,7 +34,9 @@ export function createPageSession(): PageSession {
       if (userId === user) {
         return;
       }
-      const left = typeof user === "string";
+      // Also for a first report of nobody: the app may have closed right after a sign-out,
+      // before the page could report it.
+      const left = user !== null && (user !== undefined || userId === null);
       user = userId;
       for (const listener of listeners) {
         listener();

@@ -51,6 +51,18 @@ export function chooseNavigation(
   return WEB.has(protocol) || PHONE.has(protocol) ? "browser" : "refuse";
 }
 
+/**
+ * The choice for one `onShouldStartLoadWithRequest` event. iOS asks for each iframe too, and
+ * an iframe gets no token, so it may load anything. Android sends no `isTopFrame`, and does
+ * not ask for the web address of an iframe, so a missing flag is the page itself.
+ */
+export function chooseRequest(
+  { isTopFrame, url }: { isTopFrame?: boolean; url: string },
+  rules: NavigationRules
+): NavigationChoice {
+  return isTopFrame === false ? "inside" : chooseNavigation(url, rules);
+}
+
 /** The address of `path` on `origin`. A path that leaves the origin gives the home page. */
 export function pageUrl(origin: string, path = "/"): string {
   const home = `${origin}/`;
