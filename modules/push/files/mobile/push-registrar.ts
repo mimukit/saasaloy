@@ -32,7 +32,19 @@ export interface PushRegistrarDeps {
   releaseTimeoutMs?: number;
 }
 
+/** What the api needs to know this phone. */
+export interface PushClaim {
+  id: string;
+  token: string;
+}
+
 export interface PushRegistrar {
+  /**
+   * The id and the token, for another holder of the session to register the phone with. The id
+   * is saved first, so a sign-out can always delete the row. `null` when the phone has no
+   * token, or the person signed out in the meantime. Never throws.
+   */
+  claim: () => Promise<PushClaim | null>;
   /** Register the phone for the signed-in user. Never throws. */
   register: () => Promise<void>;
   /** Forget the phone, at sign-out. Never throws, and answers within the timeout. */
@@ -85,21 +97,27 @@ export function createPushRegistrar(deps: PushRegistrarDeps): PushRegistrar {
     }
   }
 
-  async function registerNow(): Promise<void> {
-    const startedAt = signOuts;
-    const isStale = (): boolean => startedAt !== signOuts;
-
+  /** Name the row and save its id. `null` for a phone with no token, or a stale call. */
+  async function nameRow(isStale: () => boolean): Promise<PushClaim | null> {
     // Outside every time limit: it can wait for the person to answer the permission question.
     const token = await deps.getToken();
     await creating;
     if (token === null || isStale()) {
-      return;
+      return null;
     }
     await update((from) => (from.id ? from : { ...from, id: deps.newId() }));
     const { id } = await current();
-    if (id === null || isStale()) {
+    return id === null || isStale() ? null : { id, token };
+  }
+
+  async function registerNow(): Promise<void> {
+    const startedAt = signOuts;
+    const isStale = (): boolean => startedAt !== signOuts;
+    const row = await nameRow(isStale);
+    if (row === null) {
       return;
     }
+    const { id, token } = row;
     creating = inTime(
       (signal) => deps.create(id, token, signal),
       requestTimeoutMs
@@ -113,6 +131,15 @@ export function createPushRegistrar(deps: PushRegistrarDeps): PushRegistrar {
         pending: [...new Set([...from.pending, id])],
       }));
       await flush();
+    }
+  }
+
+  async function claim(): Promise<PushClaim | null> {
+    const startedAt = signOuts;
+    try {
+      return await nameRow(() => startedAt !== signOuts);
+    } catch {
+      return null;
     }
   }
 
@@ -137,7 +164,7 @@ export function createPushRegistrar(deps: PushRegistrarDeps): PushRegistrar {
     ).catch(() => null);
   }
 
-  return { flush, register, release };
+  return { claim, flush, register, release };
 }
 
 /**

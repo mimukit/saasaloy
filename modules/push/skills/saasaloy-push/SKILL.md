@@ -123,6 +123,8 @@ Two gaps remain, and no server can close them:
 
 The push's `data.url` is an Expo Router path. `push-extension.tsx` waits for the session, checks the recipient, and navigates. A tap also works when it starts the app. A path with no screen shows Expo Router's not-found page, so send a path that is a file under `apps/mobile/src/app/`.
 
+With `mobile-webview` and its web session, the app shows `apps/app`, so a tap opens a path of `apps/app` in place of a native screen. The app takes `data.href`, which `notify` fills from the notification, and falls back to `data.url`. The page opens the path, marks the notification read, and registers the phone with its own session. From your own route, pass a path of `apps/app` as `url`.
+
 ## Set up Expo push
 
 You need a person, a browser, and the accounts of the `saasaloy-mobile-eas` skill, steps 1 to 3. Expo Go cannot receive a push, so use a development, preview or production build.

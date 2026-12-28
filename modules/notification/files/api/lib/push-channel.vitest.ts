@@ -96,7 +96,11 @@ describe("notify with push", () => {
 
     expect(enqueue).toHaveBeenCalledExactlyOnceWith("push.send", {
       body: "Two of three files went through.",
-      data: { url: `/notifications?open=${id}` },
+      data: {
+        href: "/files",
+        notificationId: id,
+        url: `/notifications?open=${id}`,
+      },
       id,
       title: "Your upload finished",
       userId: member,

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { pickSessionOwner } from "./session-owner";
-import type { SessionOwner } from "./session-owner";
+import { pickSessionOwner } from "./session-owner-rule";
+import type { SessionOwner } from "./session-owner-rule";
 
 const owner = (id: string): SessionOwner => ({
   Provider: () => null,
   id,
+  openLink: () => null,
   screen: "web",
 });
 

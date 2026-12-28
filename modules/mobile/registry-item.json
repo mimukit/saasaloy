@@ -329,8 +329,12 @@
           "target": "src/lib/session-owner.ts"
         },
         {
-          "path": "files/src/lib/session-owner.vitest.ts",
-          "target": "src/lib/session-owner.test.ts",
+          "path": "files/src/lib/session-owner-rule.ts",
+          "target": "src/lib/session-owner-rule.ts"
+        },
+        {
+          "path": "files/src/lib/session-owner-rule.vitest.ts",
+          "target": "src/lib/session-owner-rule.test.ts",
           "when": {
             "testing": true
           }
