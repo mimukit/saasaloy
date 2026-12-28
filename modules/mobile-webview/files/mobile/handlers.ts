@@ -1,8 +1,9 @@
-import { requestCamera } from "@repo/validators/mobile-webview";
+import { reportSession, requestCamera } from "@repo/validators/mobile-webview";
 import { PermissionsAndroid, Platform } from "react-native";
 import { handleBridgeCall } from "./bridge";
 import type { BridgeHandler } from "./bridge";
 import { mobileWebviewHandlers } from "./handlers.generated";
+import { pageSession } from "./page-session";
 import { projectHandlers } from "./project-handlers";
 
 // Every call a page can make: the ones this module ships, the ones of the installed modules
@@ -18,8 +19,14 @@ const camera = handleBridgeCall(requestCamera, async () => {
   return { granted: result === "granted" };
 });
 
+const session = handleBridgeCall(reportSession, async ({ userId }) => {
+  await pageSession.report(userId);
+  return {};
+});
+
 export const bridgeHandlers: readonly BridgeHandler[] = [
   camera,
+  session,
   ...mobileWebviewHandlers,
   ...projectHandlers,
 ];

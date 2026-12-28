@@ -5,7 +5,9 @@
   "description": "Shows apps/app inside the mobile app in a WebView: a loading and a no-internet screen, a typed bridge that lets a page call native handlers, and links outside the app opened in the phone's browser.",
   "stage": "mvp",
   "needs": [],
-  "requires": { "saasaloy": ">=0.17.0" },
+  "requires": {
+    "saasaloy": ">=0.17.0"
+  },
   "dependsOn": ["app", "mobile", "validators"],
   "dependencies": [],
   "envVars": {
@@ -69,6 +71,22 @@
         "name": "mobileWebviewConfig",
         "from": "./sections/mobile-webview"
       }
+    },
+    {
+      "table": "mobile.sessionOwners",
+      "call": "webSessionOwner",
+      "import": {
+        "name": "webSessionOwner",
+        "from": "./webview/session-owner"
+      }
+    },
+    {
+      "table": "app.sessionObservers",
+      "call": "webviewSession",
+      "import": {
+        "name": "webviewSession",
+        "from": "./webview-session"
+      }
     }
   ],
   "files": [
@@ -83,13 +101,20 @@
     {
       "path": "files/validators/mobile-webview.vitest.ts",
       "target": "@validators/mobile-webview.test.ts",
-      "when": { "testing": true }
+      "when": {
+        "testing": true
+      }
     },
-    { "path": "files/app/native-app.ts", "target": "@app/lib/native-app.ts" },
+    {
+      "path": "files/app/native-app.ts",
+      "target": "@app/lib/native-app.ts"
+    },
     {
       "path": "files/app/native-app.vitest.ts",
       "target": "@app/lib/native-app.test.ts",
-      "when": { "testing": true }
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/src/env-preset.ts",
@@ -106,7 +131,9 @@
     {
       "path": "files/mobile/navigation.vitest.ts",
       "target": "@mobile/lib/webview/navigation.test.ts",
-      "when": { "testing": true }
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/mobile/bridge.ts",
@@ -115,7 +142,9 @@
     {
       "path": "files/mobile/bridge.vitest.ts",
       "target": "@mobile/lib/webview/bridge.test.ts",
-      "when": { "testing": true }
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/mobile/handlers.ts",
@@ -138,7 +167,42 @@
       "path": "files/mobile/components/web-page.tsx",
       "target": "@mobile/components/web-page.tsx"
     },
-    { "path": "files/mobile/app/web.tsx", "target": "@mobile/app/web.tsx" }
+    {
+      "path": "files/mobile/app/web.tsx",
+      "target": "@mobile/app/web.tsx"
+    },
+    {
+      "path": "files/app/webview-session.ts",
+      "target": "@app/lib/webview-session.ts"
+    },
+    {
+      "path": "files/app/webview-session.vitest.ts",
+      "target": "@app/lib/webview-session.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
+      "path": "files/mobile/page-session.ts",
+      "target": "@mobile/lib/webview/page-session.ts"
+    },
+    {
+      "path": "files/mobile/page-session.vitest.ts",
+      "target": "@mobile/lib/webview/page-session.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
+      "path": "files/mobile/session-owner.ts",
+      "target": "@mobile/lib/webview/session-owner.ts"
+    },
+    {
+      "path": "files/mobile/components/page-session-provider.tsx",
+      "target": "@mobile/components/page-session-provider.tsx"
+    }
   ],
-  "agent": { "skills": ["skills/saasaloy-mobile-webview"] }
+  "agent": {
+    "skills": ["skills/saasaloy-mobile-webview"]
+  }
 }

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { appMessage, pageMessage, requestCamera } from "./mobile-webview";
+import {
+  appMessage,
+  pageMessage,
+  reportSession,
+  requestCamera,
+} from "./mobile-webview";
 
 describe("page messages", () => {
   it("accepts a hello and a call", () => {
@@ -52,6 +57,19 @@ describe("app messages", () => {
     expect(
       appMessage.safeParse({ id: "3", message: "No.", type: "failure" }).success
     ).toBe(false);
+  });
+});
+
+describe("the session report", () => {
+  it("takes an id or null, and nothing beside it", () => {
+    const accepts = (input: unknown) =>
+      reportSession.input.safeParse(input).success;
+
+    expect(accepts({ userId: "ana" })).toBe(true);
+    expect(accepts({ userId: null })).toBe(true);
+    expect(accepts({})).toBe(false);
+    expect(accepts({ userId: "" })).toBe(false);
+    expect(accepts({ token: "secret", userId: "ana" })).toBe(false);
   });
 });
 

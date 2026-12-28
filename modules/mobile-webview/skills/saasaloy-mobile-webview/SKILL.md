@@ -17,7 +17,24 @@ description: Runbook for the mobile-webview feature, which shows apps/app inside
 | The list of handlers, and your own | `apps/mobile/src/lib/webview/handlers.ts`, `project-handlers.ts` |
 | The page's end of the bridge | `apps/app/src/lib/native-app.ts` |
 | The message schemas and `defineBridgeCall` | `packages/validators/src/mobile-webview.ts` |
+| Who is signed in on the page: the page's report, the app's copy, and the provider for native screens | `apps/app/src/lib/webview-session.ts`, `apps/mobile/src/lib/webview/page-session.ts`, `apps/mobile/src/components/page-session-provider.tsx` |
 | The `mobile-webview` config section | `packages/config/src/sections/mobile-webview.ts` |
+
+## Who signs a person in
+
+By default the web page does. The app opens on `apps/app`, a person signs in there, with a phone code when `auth-phone` is installed, and the native tabs, sign-in and sign-up screens are closed. The page tells the app the user's id after each sign-in and sign-out. No cookie, token, name or contact detail crosses the bridge. The version gate works as before, because it needs no session.
+
+A native screen beside the WebView is a file under `apps/mobile/src/app/`, such as `scanner.tsx`. Open it from a handler or another native screen with `router.push("/scanner")`. In it, `useSession()` gives `status` and `userId`, `session` is `null`, and `signOut()` throws: the page holds the session, so sign out on the page. `status` is `loading` until the page has loaded. The `api` client of `mobile` has no cookie in this mode. Hand the result to the page, and let the page call the api.
+
+A sign-out with no network fails on the page with a message, and the person stays signed in.
+
+To keep the native sign-in and tabs, set this in `packages/config/src/project.ts`:
+
+```ts
+"mobile-webview": { session: "native" },
+```
+
+`/web` is then a screen beside the tabs, and its page has a sign-in of its own.
 
 ## Open a page
 
@@ -27,7 +44,7 @@ description: Runbook for the mobile-webview feature, which shows apps/app inside
 router.push({ pathname: "/web", params: { path: "/orders" } });
 ```
 
-A path that leaves `apps/app` opens the home page. The WebView has its own cookies. The native sign-in of `mobile` does not reach it, so a person signs in on the web page too.
+A path that leaves `apps/app` opens the home page. The WebView has its own cookies, which no native code reads.
 
 ## Call native code from a page
 
@@ -77,7 +94,7 @@ Always ask `has` first. A deploy of `apps/app` reaches every phone at once, and 
 
 A module adds a handler with a `mobileWebview.handlers` row, whose `from` is relative to `apps/mobile/src/lib/webview/`. Two handlers with one name stop the app at start.
 
-A handler has no session. When its result belongs in the database, answer the page with it, and let the page call the api with its own cookie. The api must still check what it receives: a person can send any value from a browser.
+When a handler's result belongs in the database, answer the page with it, and let the page call the api with its own cookie. The api must still check what it receives: a person can send any value from a browser.
 
 ## Who may use the bridge
 
@@ -200,6 +217,9 @@ Release builds need `https://` addresses.
 `saasaloy remove mobile-webview` deletes the files above and takes its packages out of `apps/mobile`. It keeps `project-handlers.ts` once you changed it. Delete that file, the calls you declared in `packages/validators/src/`, each import of `@app/lib/native-app`, and any `mobile-webview` override in `packages/config/src/project.ts`, or `pnpm typecheck` fails.
 
 ## Failure modes
+
+- **A person signs in, closes the app at once, and is signed out at the next start.** Android writes the cookie to disk when a page of `apps/app` loads and can see that cookie. After a sign-in the app loads one page in the background for this. The cookie must reach `apps/app`: put the app and the api on sibling subdomains and set `COOKIE_DOMAIN`, as `saasaloy-app` says.
+- **A native screen shows nobody signed in while the page shows a person.** `apps/app` was deployed before this module, or `has(reportSession)` is `false`.
 
 - **The app stays on "No internet" and the phone is online.** The phone cannot reach `EXPO_PUBLIC_APP_URL`. Open the address in the phone's browser. The screen shows for every page that does not load.
 - **`has` answers `false` inside the app.** The page's origin differs from `EXPO_PUBLIC_APP_URL`, `www.` and the port included, or the installed build is older than the handler.

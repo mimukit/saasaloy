@@ -68,6 +68,16 @@ export const appMessage = z.discriminatedUnion("type", [
 export type AppMessage = z.infer<typeof appMessage>;
 
 /**
+ * Tell the app who is signed in on the page: the user's id, or `null`. The id is all that
+ * crosses. The cookie stays in the WebView.
+ */
+export const reportSession = defineBridgeCall({
+  input: z.strictObject({ userId: z.string().min(1).nullable() }),
+  name: "session.report",
+  output: z.object({}),
+});
+
+/**
  * Ask Android for the camera before a page opens `<input type="file" capture>`. Needed only
  * when the app's manifest declares `CAMERA`: the input then does nothing until it is granted.
  */

@@ -1,12 +1,19 @@
 import { config } from "@repo/config";
 import { randomUUID } from "expo-crypto";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   BackHandler,
   KeyboardAvoidingView,
   Linking,
   Platform,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
@@ -16,6 +23,7 @@ import { WebOffline } from "@mobile/components/web-offline";
 import { createBridge, replyScript } from "@mobile/lib/webview/bridge";
 import { bridgeHandlers } from "@mobile/lib/webview/handlers";
 import { chooseNavigation, pageUrl } from "@mobile/lib/webview/navigation";
+import { pageSession } from "@mobile/lib/webview/page-session";
 import { webOrigin } from "@mobile/lib/webview/web-env";
 
 // `apps/app` in a WebView. The rules are in `src/lib/webview/navigation.ts` and `bridge.ts`;
@@ -147,6 +155,28 @@ function WebPageView({
   );
 }
 
+/**
+ * Android keeps a new cookie in memory for a while, and react-native-webview writes the
+ * cookies to disk only when a page has loaded. A sign-in inside a single-page app loads no
+ * page, so a person who closes the app at once would be signed out. This hidden WebView loads
+ * one page, with no script, for each sign-in.
+ */
+function CookieSaver() {
+  const user = useSyncExternalStore(pageSession.subscribe, pageSession.get);
+  if (Platform.OS !== "android" || !user) {
+    return null;
+  }
+  return (
+    <View aria-hidden className="absolute h-0 w-0 overflow-hidden">
+      <WebView<object>
+        key={user}
+        source={{ uri: pageUrl(webOrigin) }}
+        javaScriptEnabled={false}
+      />
+    </View>
+  );
+}
+
 /** The full screen WebView, inside the safe area and above the keyboard. */
 export function WebPage({ path }: { path?: string }) {
   // A new token is also a new key, so it makes a new WebView on the first page.
@@ -166,6 +196,7 @@ export function WebPage({ path }: { path?: string }) {
           }}
         />
       </KeyboardAvoidingView>
+      <CookieSaver />
     </SafeAreaView>
   );
 }
