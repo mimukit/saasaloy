@@ -41,16 +41,17 @@ describe("page messages", () => {
 });
 
 describe("app messages", () => {
-  it("accepts a welcome, an answer and a failure", () => {
+  it("accepts a welcome, an answer, an event and a failure", () => {
     const messages = [
       { handlers: ["camera.request"], id: "1", token: "t", type: "welcome" },
       { id: "2", output: { granted: true }, type: "answer" },
+      { name: "link", type: "event" },
       { code: "failed", id: "3", message: "No.", type: "failure" },
     ];
 
     expect(
       messages.map((message) => appMessage.safeParse(message).success)
-    ).toStrictEqual([true, true, true]);
+    ).toStrictEqual([true, true, true, true]);
   });
 
   it("refuses a failure with no code", () => {

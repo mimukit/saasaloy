@@ -11,11 +11,12 @@ function appThatTakes(known: boolean) {
       return Promise.resolve({});
     }
   );
-  const app = {
-    call,
+  const app: NativeApp = {
+    call: call as NativeApp["call"],
     has: () => Promise.resolve(known),
     isInApp: () => Promise.resolve(known),
-  } as NativeApp;
+    on: () => () => null,
+  };
   return { app, call, reported };
 }
 

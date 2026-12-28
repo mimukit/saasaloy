@@ -36,7 +36,7 @@ Target: in a `.dev` project with `auth-phone`, the owner's Android phone signs i
 | Web session, how it plugs in | `mobile.sessionOwners` takes one provider that feeds the same `useSession()` context. The web owner's provider starts at `loading` and follows the page's `session` messages. With an owner present, the root layout's guards close `(tabs)`, `sign-in` and `sign-up`, and the `web` screen is the first screen. |
 | Session owner by default | Settled by the owner on 2026-12-28. `mobile-webview` has a `session` value in its config section, `"web"` by default. `"native"` keeps the native sign-in and tabs, and the WebView is then a screen beside them. This changes the issue, which made the web session an option to turn on. `mobile` without the module does not change. |
 | PR #493 | Settled by the owner on 2026-12-28. It merges with no change for this plan, and Phase 3 changes push later. `POST /push/devices` accepts the web cookie, `DELETE /push/devices/:id` needs no session, and the tap path is one more field in the push data, so no table and no route changes. |
-| Sign-out with no network | Settled by the owner on 2026-12-28. The rule of `apps/app` stays: the sign-out fails with a message, the person stays signed in, and the phone stays registered. The release runs only after a sign-out that succeeded. This corrects the issue, which asks for a release with no network. A release whose own delete call fails stays on the registrar's retry list. |
+| Sign-out with no network | Settled by the owner on 2026-12-28. The rule of `apps/app` stays: the sign-out fails with a message, the person stays signed in, and the phone stays registered. The release runs only after a sign-out that succeeded. This corrects the issue, which asks for a release with no network. A release whose own delete call fails stays on the registrar's retry list. The build added one case on 2026-12-28: the release also runs when the app starts and the page reports that nobody is signed in, because the app can close right after a sign-out, or the session can end elsewhere. A request that failed reports nothing, so a network error never releases the phone. |
 | Location | Settled by the owner on 2026-12-28. The module ships no location handler and no location permission. Its skill has a complete example for the project's seed file, with `expo-location` and the mock-location flag. |
 | First phone build | Settled by the owner on 2026-12-28. One `development` build goes on the owner's phone after Phase 1, and it tests the base of `mobile` and the WebView together. The Expo account and the Firebase project do not exist yet, so the check waits for the Expo account, and Phase 2 does not wait for the check. The push checks of Phase 4 also need the Firebase project. |
 | What the page reports | The user id, or `null`. No cookie, token, name or contact detail crosses the bridge. A native screen that needs the api hands its result to the page, and the page makes the call with its own cookie. |
@@ -88,7 +88,7 @@ Done when: the repo's done-gate passes; in a `.dev` project `saasaloy add mobile
 
 **Phone check after Phase 1.** Attended: the owner creates the Expo account and installs a `development` build. The app starts, the web page loads, and the bridge answers a call. A fault found here is fixed before Phase 4. Phase 2 can start without it.
 
-### Phase 2: The web session as the session of the app
+### Phase 2: The web session as the session of the app (built 2026-12-28)
 
 - Add `mobile.sessionOwners` to `mobile`, with the root layout guards.
 - Add the web session provider, and the `apps/app` shell extension that reports the user id on load, on sign-in and on sign-out.
@@ -98,7 +98,7 @@ Done when: the repo's done-gate passes; in a `.dev` project `saasaloy add mobile
 
 Done when: the repo's done-gate passes; vitest covers the session messages, sign-out included; with a session owner the native tabs and sign-in screens cannot be opened, and with `session: "native"` they work as before; without `mobile-webview`, the scaffolded `mobile` app behaves as in v0.17.0.
 
-### Phase 3: Push in web session mode
+### Phase 3: Push in web session mode (built 2026-12-28)
 
 Blocked by #438.
 

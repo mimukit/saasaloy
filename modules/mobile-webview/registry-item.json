@@ -87,6 +87,39 @@
         "name": "webviewSession",
         "from": "./webview-session"
       }
+    },
+    {
+      "table": "mobileWebview.handlers",
+      "call": "pushDeviceHandler",
+      "import": {
+        "name": "pushDeviceHandler",
+        "from": "./push-handlers"
+      },
+      "when": {
+        "installed": ["push"]
+      }
+    },
+    {
+      "table": "mobileWebview.handlers",
+      "call": "pushLinkHandler",
+      "import": {
+        "name": "pushLinkHandler",
+        "from": "./push-handlers"
+      },
+      "when": {
+        "installed": ["push"]
+      }
+    },
+    {
+      "table": "app.shellExtensions",
+      "call": "webviewPushExtension",
+      "import": {
+        "name": "webviewPushExtension",
+        "from": "./webview-push-extension"
+      },
+      "when": {
+        "installed": ["push"]
+      }
     }
   ],
   "files": [
@@ -200,6 +233,53 @@
     {
       "path": "files/mobile/components/page-session-provider.tsx",
       "target": "@mobile/components/page-session-provider.tsx"
+    },
+    {
+      "path": "files/mobile/links.ts",
+      "target": "@mobile/lib/webview/links.ts"
+    },
+    {
+      "path": "files/mobile/links.vitest.ts",
+      "target": "@mobile/lib/webview/links.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
+      "path": "files/validators/mobile-webview-push.ts",
+      "target": "@validators/mobile-webview-push.ts",
+      "when": {
+        "installed": ["push"]
+      }
+    },
+    {
+      "path": "files/mobile/push-handlers.ts",
+      "target": "@mobile/lib/webview/push-handlers.ts",
+      "when": {
+        "installed": ["push"]
+      }
+    },
+    {
+      "path": "files/app/webview-push.ts",
+      "target": "@app/lib/webview-push.ts",
+      "when": {
+        "installed": ["push"]
+      }
+    },
+    {
+      "path": "files/app/webview-push.vitest.ts",
+      "target": "@app/lib/webview-push.test.ts",
+      "when": {
+        "testing": true,
+        "installed": ["push"]
+      }
+    },
+    {
+      "path": "files/app/webview-push-extension.tsx",
+      "target": "@app/components/webview-push-extension.tsx",
+      "when": {
+        "installed": ["push"]
+      }
     }
   ],
   "agent": {

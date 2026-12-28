@@ -188,7 +188,7 @@ A row written for the user who made the request shows on the next count fetch, a
 
 #### Push
 
-With the `push` module installed, `notify` also queues a push to the user's phones. It does so only for a notification it wrote, so a user who turned the category off gets neither. The push carries the title, the body and a link to `/notifications?open=<id>`. A tap opens the Notifications tab and marks that notification read. The row's `href` is not in the push, because it is a path of `apps/app`.
+With the `push` module installed, `notify` also queues a push to the user's phones. It does so only for a notification it wrote, so a user who turned the category off gets neither. The push carries the title, the body and a link to `/notifications?open=<id>`. A tap opens the Notifications tab and marks that notification read. The row's `href` is not in the push, because it is a path of `apps/app`. It also carries the row's id and `href`, which `mobile-webview` uses to open the row's own page of `apps/app`.
 
 A queue that refuses the push is logged. `notify` still answers `{ written: true, id }`.
 

@@ -107,4 +107,23 @@ describe(createNativeApp, () => {
       createNativeApp(page).call(double, { value: 2 })
     ).rejects.toMatchObject({ code: "invalid_output" });
   });
+
+  it("tells its listeners about an event until they stop", () => {
+    const { page } = pageWith(() => null);
+    const heard: string[] = [];
+    const app = createNativeApp(page);
+    const stop = app.on("link", () => heard.push("link"));
+    app.on("other", () => heard.push("other"));
+    const raise = () =>
+      page.dispatchEvent(
+        new CustomEvent(BRIDGE_EVENT, {
+          detail: JSON.stringify({ name: "link", type: "event" }),
+        })
+      );
+    raise();
+    stop();
+    raise();
+
+    expect(heard).toStrictEqual(["link"]);
+  });
 });

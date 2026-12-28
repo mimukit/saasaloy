@@ -45,6 +45,8 @@ export interface NativeApp {
     call: BridgeCall<Input, Output>,
     input: z.input<Input>
   ) => Promise<z.output<Output>>;
+  /** Hear an event of the app, such as `link`. Returns the way to stop. */
+  on: (event: string, listener: () => void) => () => void;
 }
 
 type Welcome = Extract<AppMessage, { type: "welcome" }>;
@@ -57,6 +59,7 @@ export function createNativeApp(
   helloTimeoutMs = HELLO_TIMEOUT_MS
 ): NativeApp {
   const waiting = new Map<string, (message: AppMessage) => void>();
+  const listeners = new Map<string, Set<() => void>>();
   let listening = false;
   let welcome: Promise<Welcome | null> | null = null;
 
@@ -67,7 +70,11 @@ export function createNativeApp(
     listening = true;
     page.addEventListener(BRIDGE_EVENT, (event) => {
       const message = parseAppMessage((event as CustomEvent<unknown>).detail);
-      if (message) {
+      if (message?.type === "event") {
+        for (const listener of listeners.get(message.name) ?? []) {
+          listener();
+        }
+      } else if (message) {
         waiting.get(message.id)?.(message);
         waiting.delete(message.id);
       }
@@ -151,6 +158,16 @@ export function createNativeApp(
       return app?.handlers.includes(call.name) ?? false;
     },
     isInApp: async () => (await connect()) !== null,
+    on: (event, listener) => {
+      if (target?.ReactNativeWebView) {
+        listen(target);
+      }
+      const heard = listeners.get(event) ?? new Set();
+      listeners.set(event, heard.add(listener));
+      return () => {
+        heard.delete(listener);
+      };
+    },
   };
 }
 

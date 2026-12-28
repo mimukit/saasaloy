@@ -18,6 +18,7 @@ description: Runbook for the mobile-webview feature, which shows apps/app inside
 | The page's end of the bridge | `apps/app/src/lib/native-app.ts` |
 | The message schemas and `defineBridgeCall` | `packages/validators/src/mobile-webview.ts` |
 | Who is signed in on the page: the page's report, the app's copy, and the provider for native screens | `apps/app/src/lib/webview-session.ts`, `apps/mobile/src/lib/webview/page-session.ts`, `apps/mobile/src/components/page-session-provider.tsx` |
+| Push from the page, only with `push` | `apps/app/src/components/webview-push-extension.tsx`, `apps/app/src/lib/webview-push.ts`, `apps/mobile/src/lib/webview/links.ts`, `push-handlers.ts`, `packages/validators/src/mobile-webview-push.ts` |
 | The `mobile-webview` config section | `packages/config/src/sections/mobile-webview.ts` |
 
 ## Who signs a person in
@@ -118,6 +119,17 @@ To keep a hosted page inside the app, such as a payment page that returns to `ap
 ```
 
 List every origin the flow passes through. A page on the list gets no bridge. A form that posts to an origin that is not on the list sends the person back to the first page.
+
+## Push
+
+With `push` installed and the web session, the page takes over the two parts that need a session:
+
+- **Registration.** While a person is signed in, each page load asks the app for the phone's id and push token, and sends them to `POST /push/devices` with the page's own cookie. The first time, the phone asks for the permission.
+- **A tap.** The app opens `/web` and holds the link until the page takes it. The page opens the notification's own path of `apps/app`, and marks it read. Only the recipient can open it, and only a path of `apps/app` opens.
+
+A sign-out on the page deletes the phone's row in the database, and the app deletes it too and clears the notifications on the phone. When the app starts and nobody is signed in on the page, it does the same. A sign-out that failed changes nothing.
+
+With `session: "native"`, push works as `saasaloy-push` says, and a tap opens a native screen.
 
 ## Files and the camera
 

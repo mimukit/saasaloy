@@ -42,7 +42,7 @@ pnpm install
 
 ## Files and workspaces it writes
 
-- Workspace `apps/mobile`, 49 files.
+- Workspace `apps/mobile`, 50 files.
   - Alias `@mobile` points at `apps/mobile/src`.
 Files:
 - `@config/sections/mobile.ts`
@@ -188,7 +188,7 @@ The CLI writes the rows into `src/lib/session-extensions.generated.ts`. Add one 
 
 #### Who owns the session
 
-The app signs people in on its own screens. A module can take that over with one `mobile.sessionOwners` row, which names a function that answers with a `SessionOwner` from `src/lib/session-owner.ts`, or `null` to leave the session with the app. The root layout then mounts the owner's provider in place of `SessionProvider`, opens on the owner's screen, and closes the tabs, the sign-in and the sign-up screens. Two owners stop the app at start. `mobile-webview` uses it when the web page holds the session.
+The app signs people in on its own screens. A module can take that over with one `mobile.sessionOwners` row, which names a function that answers with a `SessionOwner` from `src/lib/session-owner.ts`, or `null` to leave the session with the app. The root layout then mounts the owner's provider in place of `SessionProvider`, opens on the owner's screen, and closes the tabs, the sign-in and the sign-up screens. A tapped push goes to the owner's `openLink`, with the path, the notification and the recipient. Two owners stop the app at start. `mobile-webview` uses it when the web page holds the session.
 
 A screen reads `useSession()` in both cases. Read `userId` for who is signed in: `session` is `null` while another module owns the session.
 

@@ -3,6 +3,7 @@ import { randomUUID } from "expo-crypto";
 import { useFocusEffect } from "expo-router";
 import {
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -27,6 +28,7 @@ import {
   chooseRequest,
   pageUrl,
 } from "@mobile/lib/webview/navigation";
+import { links } from "@mobile/lib/webview/links";
 import { pageSession } from "@mobile/lib/webview/page-session";
 import { webOrigin } from "@mobile/lib/webview/web-env";
 
@@ -75,6 +77,17 @@ function WebPageView({
       webView.current?.injectJavaScript(replyScript(webOrigin, reply));
     }
   }
+
+  useEffect(
+    () =>
+      links.subscribe(() => {
+        // The name is `LINK_EVENT` of the push calls, which ship only with `push`.
+        webView.current?.injectJavaScript(
+          replyScript(webOrigin, { name: "link", type: "event" })
+        );
+      }),
+    []
+  );
 
   useFocusEffect(
     useCallback(() => {

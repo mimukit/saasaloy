@@ -47,7 +47,10 @@ export const pageMessage = z.discriminatedUnion("type", [
 ]);
 export type PageMessage = z.infer<typeof pageMessage>;
 
-/** App to page. Each one answers the page message with the same `id`. */
+/**
+ * App to page. Each one answers the page message with the same `id`, except `event`: it says
+ * that something waits in the app, and carries nothing.
+ */
 export const appMessage = z.discriminatedUnion("type", [
   z.object({
     /** The names of the calls this installed app can answer. */
@@ -57,6 +60,7 @@ export const appMessage = z.discriminatedUnion("type", [
     type: z.literal("welcome"),
   }),
   z.object({ id: z.string(), output: z.unknown(), type: z.literal("answer") }),
+  z.object({ name: z.string().min(1), type: z.literal("event") }),
   z.object({
     /** `unknown_handler`, `invalid_input`, `failed`, or a code the handler chose. */
     code: z.string(),
