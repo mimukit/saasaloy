@@ -129,7 +129,7 @@ Modules come in tiers. A **capability** scaffolds a workspace and sets conventio
 | Tier | Modules |
 |---|---|
 | Capability | `api`, `database`, `validators`, `logger`, `auth`, `admin`, `mobile`, `agent`, `email`, `sms`, `queue`, `kv`, `storage`, `subscription`, `payment`, `push`, `ai` |
-| Feature | `waitlist`, `teams`, `multitenant`, `api-keys`, `email-react`, `ratelimit`, `feature-flags`, `command`, `notification`, `mobile-eas` |
+| Feature | `waitlist`, `teams`, `multitenant`, `api-keys`, `email-react`, `ratelimit`, `feature-flags`, `command`, `notification`, `mobile-eas`, `mobile-webview` |
 | Provider | `email-console`, `email-cloudflare`, `email-plunk`, `email-reloop`, `email-resend`, `email-ses`, `logger-console`, `sms-console`, `sms-khudebarta`, `sms-whiteinfobd`, `sms-bulksmsdhaka`, `sms-growaloy`, `queue-cloudflare`, `queue-memory`, `kv-cloudflare`, `kv-upstash`, `kv-memory`, `storage-cloudflare`, `storage-memory`, `billing-console`, `billing-stripe`, `payment-console`, `payment-manual`, `payment-bkash`, `payment-sslcommerz`, `push-console`, `push-expo`, `ai-gateway`, `ai-mock` |
 | Driver | `database-postgres`, `api-keys-organization`, `api-keys-user`, `ai-sdk` |
 

@@ -1,0 +1,171 @@
+import { config } from "@repo/config";
+import { randomUUID } from "expo-crypto";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useMemo, useRef, useState } from "react";
+import {
+  BackHandler,
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { WebView } from "react-native-webview";
+import type { WebViewNavigation } from "react-native-webview";
+import { WebLoading } from "@mobile/components/web-loading";
+import { WebOffline } from "@mobile/components/web-offline";
+import { createBridge, replyScript } from "@mobile/lib/webview/bridge";
+import { bridgeHandlers } from "@mobile/lib/webview/handlers";
+import { chooseNavigation, pageUrl } from "@mobile/lib/webview/navigation";
+import { webOrigin } from "@mobile/lib/webview/web-env";
+
+// `apps/app` in a WebView. The rules are in `src/lib/webview/navigation.ts` and `bridge.ts`;
+// this file connects them to react-native-webview.
+
+const RULES = {
+  navigationOrigins: config["mobile-webview"].navigationOrigins,
+  origin: webOrigin,
+};
+
+/** Every address reaches `chooseNavigation`. The library's own list matches by prefix. */
+const EVERY_ORIGIN = ["*"];
+
+function openOutside(url: string): void {
+  // A phone with no app for the address stays on the page.
+  Linking.openURL(url).catch(() => null);
+}
+
+function WebPageView({
+  path,
+  token,
+  onRestart,
+}: {
+  path?: string;
+  /** The bridge token of this WebView. */
+  token: string;
+  /** Replace this WebView with a new one. */
+  onRestart: () => void;
+}) {
+  // `<object>`: the library's type defaults its extra props to `undefined`, and then no prop fits.
+  const webView = useRef<WebView<object>>(null);
+  const canGoBack = useRef(false);
+  const [status, setStatus] = useState<"loading" | "offline" | "ready">(
+    "loading"
+  );
+
+  const bridge = useMemo(
+    () => createBridge({ handlers: bridgeHandlers, origin: webOrigin, token }),
+    [token]
+  );
+
+  async function onMessage(event: { data: string; url: string }) {
+    const reply = await bridge.receive(event);
+    if (reply) {
+      webView.current?.injectJavaScript(replyScript(webOrigin, reply));
+    }
+  }
+
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => {
+          if (!canGoBack.current) {
+            return false;
+          }
+          webView.current?.goBack();
+          return true;
+        }
+      );
+      return () => {
+        subscription.remove();
+      };
+    }, [])
+  );
+
+  function onNavigation(event: WebViewNavigation) {
+    ({ canGoBack: canGoBack.current } = event);
+    // Android loads a page by itself when a form posts to it, and when the answer to
+    // `onShouldStartLoadWithRequest` comes late. This is the second check.
+    if (event.url !== "" && chooseNavigation(event.url, RULES) !== "inside") {
+      onRestart();
+    }
+  }
+
+  return (
+    <>
+      <WebView<object>
+        ref={webView}
+        source={{ uri: pageUrl(webOrigin, path) }}
+        originWhitelist={EVERY_ORIGIN}
+        allowsBackForwardNavigationGestures
+        webviewDebuggingEnabled={__DEV__}
+        onMessage={({ nativeEvent }) => {
+          void onMessage(nativeEvent);
+        }}
+        onShouldStartLoadWithRequest={(request) => {
+          // iOS asks for each frame too. A frame gets no token, so it may load anything.
+          if (!request.isTopFrame) {
+            return true;
+          }
+          const choice = chooseNavigation(request.url, RULES);
+          if (choice === "browser") {
+            openOutside(request.url);
+          }
+          return choice === "inside";
+        }}
+        onOpenWindow={({ nativeEvent: { targetUrl } }) => {
+          // `target="_blank"`. A page of the app opens in place, because there are no tabs.
+          const choice = chooseNavigation(targetUrl, RULES);
+          if (choice === "browser") {
+            openOutside(targetUrl);
+          } else if (choice === "inside") {
+            webView.current?.injectJavaScript(
+              `window.location.assign(${JSON.stringify(targetUrl)}); true;`
+            );
+          }
+        }}
+        onNavigationStateChange={onNavigation}
+        onLoad={() => {
+          setStatus("ready");
+        }}
+        onError={() => {
+          setStatus("offline");
+        }}
+        onRenderProcessGone={onRestart}
+        onContentProcessDidTerminate={onRestart}
+      />
+      {status === "loading" ? <WebLoading /> : null}
+      {status === "offline" ? (
+        <WebOffline
+          onRetry={() => {
+            setStatus("loading");
+            webView.current?.reload();
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** The full screen WebView, inside the safe area and above the keyboard. */
+export function WebPage({ path }: { path?: string }) {
+  // A new token is also a new key, so it makes a new WebView on the first page.
+  const [token, setToken] = useState(() => randomUUID());
+  return (
+    <SafeAreaView className="bg-background flex-1">
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        className="flex-1"
+      >
+        <WebPageView
+          key={token}
+          path={path}
+          token={token}
+          onRestart={() => {
+            setToken(randomUUID());
+          }}
+        />
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}

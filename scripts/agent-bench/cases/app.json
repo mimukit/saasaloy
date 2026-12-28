@@ -18,6 +18,12 @@
     "env": ["EXPO_PUBLIC_API_URL"]
   },
   {
+    "id": "web-screens-in-phone-app",
+    "need": "Show the signed-in web pages we already have inside our Android program, and let a page there open the phone's barcode scanner and get the code back.",
+    "modules": ["app", "mobile", "mobile-webview"],
+    "env": ["EXPO_PUBLIC_API_URL", "EXPO_PUBLIC_APP_URL"]
+  },
+  {
     "id": "phone-push-local",
     "need": "Let our api alert people on their phones when something happens. While I build, run the background work inside the api process and only print each alert to the terminal on my machine.",
     "modules": ["queue", "queue-memory", "push", "push-console"],

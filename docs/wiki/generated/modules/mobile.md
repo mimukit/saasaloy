@@ -31,7 +31,7 @@ pnpm install
 | Depends on | [`api`](api.md), [`auth`](auth.md), [`validators`](validators.md) |
 | Requires one of | none |
 | Conflicts with | none |
-| Depended on by | [`mobile-eas`](mobile-eas.md) |
+| Depended on by | [`mobile-eas`](mobile-eas.md), [`mobile-webview`](mobile-webview.md) |
 
 ## Environment variables
 
