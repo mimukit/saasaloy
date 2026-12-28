@@ -333,8 +333,20 @@ The real `apps/app` and api, connected to the app's own bridge, session, link an
 - ✅ An iframe of another origin sends `hello` → no answer.
 - ✅ No page error in the whole run.
 
+### Emulator checks
+_The debug APK on the emulator `devaloy-35` (Android 15, WebView 124) at `86f6b1a3`, on 2026-12-28. The agent used key presses, taps and the debugger of the WebView. The manual cases stay open for a phone._
+
+- ✅ TC-1.1 · first start → the web sign-in, below the status bar, no tab bar, no crash in the whole run.
+- ✅ TC-1.2 · sign-in with phone and password, app killed 0.3 s after the home page showed → still signed in after the restart. ❌ Killed earlier, before the home page had content → signed out. The app saves the cookies with one page load, and that load was not done.
+- ✅ TC-1.3 · back button → Security, Profile, Home. Links to another site, with and without a new tab → Chrome. `tel:` → the dialer. `mailto:` → Gmail. The page stayed on `/qa` each time, and an iframe of another site stayed inside.
+- ✅ The bridge → `isInApp()` is true, and `camera.request` answers.
+- ✅ TC-1.5 · no network → "No internet". Network on, "Try again" → the home page, still signed in. The `wifi-off` icon was missing, with a font error: a debug build loads its icon font from Metro over the network. Check it in a release build.
+- ✅ TC-1.7 · sign-out with no network → the message, still signed in. With network → the sign-in page, also after a restart.
+- ❌ TC-1.6 · a switch between light and dark while the app runs → the app loads the web page again, so text in an open form is lost. The loading screen itself is dark and matches the mockup.
+- Not run: TC-1.4 (files, camera, keyboard) and Scenario 2 (push).
+
 ## Not covered / needs human judgment
-- Everything on a device. The WebView itself, the back button, uploads, the keyboard, the cookie on disk and a real push are open. The devaloy box has an emulator, but on 2026-12-28 it could not start: the host gives the box no access to `/dev/kvm`. The first version of this plan said that the box has no emulator, which was wrong.
+- Everything on a real phone, and uploads, the camera, the keyboard and a real push on any device.
 - The screenshots of the loading and no-internet screens come from the components in a browser. Their text and layout match the mockup; the font is the browser's. (C12)
 - One error can show "No internet" while the phone is online: the screen covers every page that does not load.
 - A link that starts the app on a project's own native screen mounts no web page. The session stays `loading`, and a tapped push waits, until something opens `/web`. A review read this in the code; nobody ran it.
