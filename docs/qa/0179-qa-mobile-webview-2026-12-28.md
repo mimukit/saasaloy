@@ -10,8 +10,8 @@ _Generated 2026-12-28 · against `badaec51` (clean) · covers issue #496, Phases
 True for the whole plan. Do this once, before Scenario 1.
 
 - Branch under test: `issue-496-show-the-web-app-in-a-webview-with-a-typed-bridge` at `badaec51` or later. It sits on the branch of PR #493.
-- An Expo account, for the development build. It does not exist yet.
-- A Firebase project and its `google-services.json`, for the push cases only. It does not exist yet.
+- The Android SDK and JDK 17, which the devaloy box has. Scenario 1 needs no Expo account.
+- For Scenario 2 only: a Firebase project with its `google-services.json`, and an Expo account, because the app takes its push token from Expo. Neither exists yet.
 - The phone and this machine on one tailnet.
 - Screenshots: local to this run at `badaec51` and not committed. A browser rendered them. They do not prove the look on a phone.
 
@@ -31,6 +31,12 @@ Set the values. Follow "Run it on a phone" in `.agents/skills/saasaloy-mobile-we
 
 ```sh
 cd .dev/phone-496 && ./saasaloy env && pnpm env:setup && pnpm --filter @repo/db db:generate && pnpm db:setup && pnpm db:seed
+```
+
+Until the `mobile` module pins them, set the three native packages to the versions Expo 58 lists. Without them the Android build fails:
+
+```sh
+cd .dev/phone-496 && pnpm --filter @repo/mobile add react-native-worklets@0.13.0 react-native-reanimated@4.7.1 react-native-gesture-handler@3.3.0
 ```
 
 - [ ] Environment ready
@@ -61,10 +67,10 @@ Priority legend: 🔴 Critical · 🟡 Normal · 🟢 Low
    cd .dev/phone-496 && pnpm dev
    ```
 
-2. Make a development build and install it on the phone.
+2. Make a development build on this machine. Install `android/app/build/outputs/apk/debug/app-debug.apk` on the phone.
 
    ```sh
-   cd .dev/phone-496/apps/mobile && pnpm exec eas init && pnpm exec eas build --profile development --platform android
+   cd .dev/phone-496/apps/mobile && export APP_VARIANT=development && pnpm exec expo prebuild --platform android && devaloy android build -- ./android/gradlew -p android app:assembleDebug -PreactNativeArchitectures=arm64-v8a,x86_64
    ```
 
 3. Start Metro on the tailnet address.
@@ -231,7 +237,7 @@ cd .dev/phone-496 && pnpm dev:stop
 
 **Setup.** Run once, for every case in this scenario.
 
-1. Put `google-services.json` in `apps/mobile/`, and set `PUSH_PROVIDER=expo`. The skill `saasaloy-push` lists each step.
+1. Link the Expo project with `eas init`. Put `google-services.json` in `apps/mobile/`, and set `PUSH_PROVIDER=expo`. The skill `saasaloy-push` lists each step.
 2. Make and install a new development build with the command of Scenario 1.
 3. Sign in on the page, and allow notifications when the phone asks.
 
@@ -292,6 +298,11 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm verify:content && pnpm verify:p
 
 - ✅ Every script of the gate → exit 0. When the CLI suite ran beside other suites, one test passed its 5 second limit; alone, the suite passed. (C1)
 
+The first native build, on the devaloy box on 2026-12-28, with the modules of this branch:
+
+- ❌ `gradlew app:assembleDebug` in a new project → fails. pnpm took the newest `react-native-worklets` (0.15.0), `react-native-reanimated` (4.9.0) and `react-native-gesture-handler` (3.5.2), because `mobile` pins none of them. The first two each stopped a build. The fault is in `mobile` on `main`, not in this branch.
+- ✅ The same build with the versions Expo 58 lists → exit 0 in 525 s, a 161 MB APK `com.example.phone496.dev` for arm64 and x86_64. Metro serves the Android bundle, and it holds the WebView.
+
 New projects under `.dev/`, made with the CLI of this branch:
 
 - ✅ `saasaloy add mobile-webview` in a project with no `push` → exit 0. Type check and lint → exit 0. vitest over `apps/mobile`, `apps/app` and `packages/validators` → 170 passed. `expo export --platform android` → exit 0, and the bundle holds the compiled styles. (C2, C3, C8)
@@ -323,7 +334,7 @@ The real `apps/app` and api, connected to the app's own bridge, session, link an
 - ✅ No page error in the whole run.
 
 ## Not covered / needs human judgment
-- Everything on a phone: this machine has no emulator, and no EAS build of `mobile` ever ran. The WebView itself, the back button, uploads, the keyboard, the cookie on disk and a real push are open.
+- Everything on a device. The WebView itself, the back button, uploads, the keyboard, the cookie on disk and a real push are open. The devaloy box has an emulator, but on 2026-12-28 it could not start: the host gives the box no access to `/dev/kvm`. The first version of this plan said that the box has no emulator, which was wrong.
 - The screenshots of the loading and no-internet screens come from the components in a browser. Their text and layout match the mockup; the font is the browser's. (C12)
 - One error can show "No internet" while the phone is online: the screen covers every page that does not load.
 - A link that starts the app on a project's own native screen mounts no web page. The session stays `loading`, and a tapped push waits, until something opens `/web`. A review read this in the code; nobody ran it.
