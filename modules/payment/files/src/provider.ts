@@ -168,19 +168,30 @@ export interface PaymentInstructions {
 }
 
 /**
- * What the payer does next. `create` answers one of three kinds:
+ * What the payer does next. `create` answers one of four kinds:
  *
  * - `instructions`: a manual method. Show the account, then call `submit`.
  * - `redirect`: a hosted checkout. Send the browser to `url`.
  * - `client`: an embedded form. Hand `token` to the vendor's browser SDK.
+ * - `settled`: nothing. The provider settled the payment at create, e.g. from a balance
+ *   the shop holds for the payer, and the row comes back already moved.
  */
 export type PaymentNext =
   | { kind: "instructions"; instructions: PaymentInstructions }
   | { kind: "redirect"; url: string }
-  | { kind: "client"; token: string };
+  | { kind: "client"; token: string }
+  | { kind: "settled" };
 
-/** What a provider's `create` returns: the next step, plus anything it wants kept on the row. */
-export type CreateResult = PaymentNext & { providerData?: ProviderData };
+/**
+ * What a provider's `create` returns: the next step, plus anything it wants kept on the
+ * row. `outcome` is a verdict the provider already has at create, such as a payment from a
+ * balance the shop holds. The core applies it in the same store call with the same
+ * conditional move a callback's outcome takes, so the row never waits in `pending`.
+ */
+export type CreateResult = PaymentNext & {
+  providerData?: ProviderData;
+  outcome?: Omit<PaymentOutcome, "paymentId">;
+};
 
 /** What a caller passes `createPayment(env).create`. */
 export interface CreateInput {

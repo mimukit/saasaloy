@@ -3,7 +3,10 @@
 import { manual } from "../../../../modules/payment-manual/files/manual.ts";
 import { sslcommerz } from "../../../../modules/payment-sslcommerz/files/sslcommerz.ts";
 import { PaymentError } from "../../../../modules/payment/files/src/provider.ts";
-import type { PaymentProvider } from "../../../../modules/payment/files/src/provider.ts";
+import type {
+  CreateResult,
+  PaymentProvider,
+} from "../../../../modules/payment/files/src/provider.ts";
 import { paymentContract } from "../../../../modules/payment/files/src/testing/contract.ts";
 import type { PaymentContractOptions } from "../../../../modules/payment/files/src/testing/contract.ts";
 import { prove, settle, WORKER_FAULTS } from "./prove.ts";
@@ -228,6 +231,95 @@ prove(
       plantByHand({
         refund: () =>
           Promise.reject(new PaymentError("provider_error", "by hand")),
+      }),
+    ],
+  ]
+);
+
+// No shipped provider settles at create, so this one stands in: a method for each form of
+// verdict the core takes.
+const VERDICTS: Record<string, CreateResult> = {
+  declined: {
+    kind: "settled",
+    outcome: { settledAmount: 0, status: "failed" },
+  },
+  voucher: {
+    kind: "settled",
+    outcome: {
+      settledAmount: 100,
+      status: "successful",
+      transactionId: "v-1",
+      transactionIdNormalized: "V-1",
+    },
+  },
+  wallet: { kind: "settled", outcome: { status: "successful" } },
+};
+const atCreate: PaymentProvider = {
+  create: (_env, { payment }) =>
+    Promise.resolve(VERDICTS[payment.method] as CreateResult),
+  methods: () =>
+    Object.keys(VERDICTS).map((id) => ({ available: true, id, label: id })),
+  name: "at-create",
+  refund: () => Promise.resolve({}),
+};
+const plantAtCreate = (change: Partial<PaymentProvider>) => () =>
+  paymentContract("fault", () => ({ ...atCreate, ...change }));
+const answering = (result: CreateResult) =>
+  plantAtCreate({ create: () => Promise.resolve(result) });
+const receiving = (settledAmount: unknown) =>
+  answering({
+    kind: "settled",
+    outcome: { settledAmount: settledAmount as number, status: "successful" },
+  });
+
+prove(
+  "payment settled at create",
+  () => paymentContract("good", () => atCreate),
+  [
+    ["declares a name", plantAtCreate({ name: " " })],
+    [
+      "lists each method once, with a label, and can take one of them",
+      plantAtCreate({ methods: () => [] }),
+    ],
+    [
+      "lists its methods with no env, and does not throw",
+      plantAtCreate({
+        methods: (env) =>
+          env.PAYMENT_PROVIDER === undefined ? [] : atCreate.methods(env),
+      }),
+    ],
+    [
+      "answers a next step for wallet",
+      answering({ kind: "settled" }),
+      "settled with no outcome",
+    ],
+    ["answers a next step for voucher", receiving(10.5), "a part of a unit"],
+    ["answers a next step for voucher", receiving(Number.NaN), "no number"],
+    ["answers a next step for voucher", receiving(null), "null"],
+    ["answers a next step for voucher", receiving("100"), "text"],
+    ["answers a next step for voucher", receiving(-1), "less than nothing"],
+    ["answers a next step for voucher", receiving(0), "a success for nothing"],
+    [
+      "answers a next step for voucher",
+      answering({
+        kind: "redirect",
+        outcome: { settledAmount: 0, status: "successful" },
+        url: "https://pay.example.test/1",
+      }),
+      "a wrong amount beside a redirect",
+    ],
+    [
+      "answers a next step for declined",
+      answering({
+        kind: "settled",
+        outcome: { settledAmount: -1, status: "failed" },
+      }),
+      "a failure below zero",
+    ],
+    [
+      "records a refund and says so",
+      plantAtCreate({
+        refund: () => Promise.reject(new PaymentError("provider_error", "no")),
       }),
     ],
   ]

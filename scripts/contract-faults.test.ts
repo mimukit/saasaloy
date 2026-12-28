@@ -29,6 +29,8 @@ const NO_FAULT = new Set([
 interface Case {
   /** `good`, or the case title a fault names. */
   fault: string | undefined;
+  /** What tells two faults for one case apart. */
+  label: string | undefined;
   suite: string;
   title: string;
   status: string;
@@ -48,11 +50,11 @@ function readReport(path: string): Case[] {
   return report.testResults.flatMap(({ assertionResults, message }) => {
     assert.ok(assertionResults.length > 0, `no case ran: ${message ?? ""}`);
     return assertionResults.map(({ ancestorTitles, status, title }) => {
-      const [kind = "", suite = "", fault] = (ancestorTitles[0] ?? "").split(
-        " | "
-      );
+      const [kind = "", suite = "", fault, label] = (
+        ancestorTitles[0] ?? ""
+      ).split(" | ");
       assert.ok(kind === "good" || fault !== undefined, ancestorTitles[0]);
-      return { fault, status, suite, title };
+      return { fault, label, status, suite, title };
     });
   });
 }
@@ -94,7 +96,8 @@ describe("the provider contract suites", () => {
   });
 
   it("fail for the fault planted against each case", () => {
-    const nameOf = ({ fault = "", suite }: Case) => `${suite} | ${fault}`;
+    const nameOf = ({ fault = "", label = "", suite }: Case) =>
+      `${suite} | ${fault} | ${label}`;
     const ran = cases.filter(({ fault }) => fault !== undefined);
     const planted = new Set(ran.map(nameOf));
     assert.ok(planted.size > 60, `found only ${String(planted.size)} faults`);

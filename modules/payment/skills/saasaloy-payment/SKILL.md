@@ -98,11 +98,12 @@ export const checkoutRoute = new Hono<{ Bindings: PaymentBindings }>().post(
 
 The core writes a status change and its `payment_events` row in one transaction, through `PaymentStore.transaction(body)`. A failed event insert rolls the status back, so a payment never shows a status with no history row. The transaction covers only those two writes and never a provider call. `transaction(body)` is a required method of the port: `apps/api/src/payment-store.ts` opens it with `transaction(db, …)` from `@repo/db/client`, and inside `staffWrite` it becomes a savepoint in the `adminWrite` transaction. A fake store in your own tests implements it as `transaction(body) { return body(store) }`.
 
-`next` is one of three kinds:
+`next` is one of four kinds:
 
 - `{ kind: "redirect", url }`: a hosted checkout. Send the browser to `url`. The gateway calls back to `/payment/callback/<provider>/...`, and the browser comes back to `returnUrl`.
 - `{ kind: "instructions", instructions }`: a manual method. Show `instructions.account` and the `instructions.fields`, then post what the payer types to your own route, which calls `createPayment(c.env).submit(paymentId, { transactionId, senderAccount, amount })`. Authorize that route the same way.
 - `{ kind: "client", token }`: an embedded form. Hand `token` to the vendor's browser SDK.
+- `{ kind: "settled" }`: nothing is left for the payer to do. The provider settled the payment at create, for example from a balance the shop holds. Read `payment.status` before you show a success, because the verdict may be `failed` or `cancelled`.
 
 Amounts are integers in the currency's minor unit. `125000` with `BDT` is 1,250.00 taka.
 
@@ -351,6 +352,7 @@ A provider is one file, `packages/payment/src/providers/<name>.ts`, exporting a 
 - Every method takes `env` whole. Read your secrets off it, never `process.env`.
 - `methods(env)` lists what you know, with `available: false` for a method you cannot take here. The core skips an unavailable method when it picks a provider.
 - `create(env, { payment, callbackUrl })` runs after the core wrote the `pending` row. Use `callbackUrl("path")` for the URL your gateway calls back. Return `providerData` for anything you need on a later call; the core merges it into the row.
+- When you already have the verdict at `create`, such as a payment from a balance the shop holds, return an `outcome`: `{ kind: "settled", outcome: { status: "successful" } }`. The core moves the row out of `pending` in the same store call, writes the event and calls the listeners. `settledAmount` defaults to the payment's `amount` on `successful`. A row that already left `pending` answers `conflict`. The core refuses a `settledAmount` that is not a whole number of minor units received, and `settled` with no `outcome`, with `provider_error`, and closes the row as `failed`. A transaction ID another payment holds answers `duplicate_transaction` and closes the row too.
 - `submit` is optional. Return `transactionIdNormalized`, because the duplicate check runs on it. Without `submit`, the core answers `invalid_request`.
 - `handleCallback(env, request, path, ctx)` gets the whole request and a read-only `ctx.payment(id)`. Verify every fact against your vendor before you return an `outcome`. Return `event`, `redirect`, `response` or `ignored`.
 - Normalize your failures into `PaymentError` with a code from the list above, the vendor's code in `providerCode`, and an honest `retryable`. The core wraps anything else as `provider_error`.
@@ -376,7 +378,7 @@ paymentContract("mine", () => mine(), {
 });
 ```
 
-`accepted` is the reply your vendor gives to a request it takes, copied from its docs. The suite answers every request with it, so nothing reaches the vendor. Add the failures you know to `failures`, each with the status and body and the code it maps to. `callbackPaths` lists the paths `handleCallback` serves, and the suite checks that a forged request to each one moves no payment. `submissions` holds what a payer types for each manual method. A provider on a binding leaves `http` out and passes the binding in `env`.
+`accepted` is the reply your vendor gives to a request it takes, copied from its docs. The suite answers every request with it, so nothing reaches the vendor. Add the failures you know to `failures`, each with the status and body and the code it maps to. `callbackPaths` lists the paths `handleCallback` serves, and the suite checks that a forged request to each one moves no payment. `submissions` holds what a payer types for each manual method. A `settled` answer passes only with an `outcome`, and any `settledAmount` must be a whole number of minor units, at least 1 on `successful`. A provider on a binding leaves `http` out and passes the binding in `env`.
 
 The cases under "in the Workers runtime" run your file in `workerd` through `@repo/workers-testing`. They catch what Node hides: Workers throw on `redirect: "error"`, and they follow a 3xx to another host with your credentials unless you set `redirect: "manual"` and refuse the 3xx. `make` is copied into the Worker, so it may use its argument and nothing else from your file.
 

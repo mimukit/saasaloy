@@ -2,6 +2,7 @@ import { PaymentError, REJECT_REASONS } from "./provider";
 import type {
   CallbackContext,
   CreateInput,
+  CreateResult,
   Payment,
   PaymentEnv,
   PaymentListener,
@@ -33,7 +34,10 @@ export interface ListedMethod extends PaymentMethod {
   provider: string;
 }
 
-/** What `create` answers: the row as written, and what the payer does next. */
+/**
+ * What `create` answers: the row as written, and what the payer does next. After
+ * `settled`, read `payment.status`: the provider's verdict may be `failed`.
+ */
 export interface CreatedPayment {
   payment: Payment;
   next: PaymentNext;
@@ -306,6 +310,7 @@ export function definePayment(config: PaymentConfig): PaymentRegistry {
                   payment: opened,
                 })
               );
+              checkCreateResult(provider.name, result);
             } catch (error) {
               // The row exists and nobody can pay it, so close it rather than leave a
               // `pending` row no provider will ever move.
@@ -323,21 +328,67 @@ export function definePayment(config: PaymentConfig): PaymentRegistry {
               throw error;
             }
 
-            const { providerData, ...next } = result;
+            const { providerData, outcome, ...next } = result;
             const keep = {
               ...providerData,
               ...(next.kind === "instructions"
                 ? { instructions: next.instructions }
                 : {}),
             };
-            const payment =
+            const kept =
               Object.keys(keep).length > 0
                 ? ((await store.updatePayment(opened.id, {
                     providerData: keep,
                   })) ?? opened)
                 : opened;
 
-            return { next: next as PaymentNext, payment };
+            if (!outcome) {
+              return { next: next as PaymentNext, payment: kept };
+            }
+
+            // A provider that settles at create (a balance the shop holds) moves the row
+            // here, in the same store call, so it does not wait in `pending` for a callback
+            // that will not come.
+            let settled;
+            try {
+              settled = await move(store, kept, ["pending"], outcome.status, {
+                providerData: merge(kept, outcome.providerData),
+                ...(outcome.settledAmount === undefined
+                  ? outcome.status === "successful"
+                    ? { settledAmount: kept.amount }
+                    : {}
+                  : { settledAmount: outcome.settledAmount }),
+                ...(outcome.transactionId === undefined
+                  ? {}
+                  : { transactionId: outcome.transactionId }),
+                ...(outcome.transactionIdNormalized === undefined
+                  ? {}
+                  : {
+                      transactionIdNormalized: outcome.transactionIdNormalized,
+                    }),
+              });
+            } catch (error) {
+              // Another payment holds the transaction id for good, so no later verdict can
+              // move this row either. Close it, as for a `create` that throws.
+              if (
+                error instanceof PaymentError &&
+                error.code === "duplicate_transaction"
+              ) {
+                await move(
+                  store,
+                  kept,
+                  ["pending"],
+                  "failed",
+                  {},
+                  { note: error.message.slice(0, 500) }
+                );
+              }
+              throw error;
+            }
+            if (!settled) {
+              throw await lost(store, kept.id, `mark ${outcome.status}`);
+            }
+            return { next: next as PaymentNext, payment: settled };
           }),
 
         get: (id) => inPaymentStore((store) => load(store, id)),
@@ -741,4 +792,32 @@ export function normalize(error: unknown, message: string): PaymentError {
     cause: error,
     retryable: false,
   });
+}
+
+/**
+ * Refuse a `create` answer that would record wrong money or strand the row: a settled
+ * amount that is no amount, or the `settled` kind with no verdict behind it.
+ */
+function checkCreateResult(provider: string, result: CreateResult): void {
+  const { kind, outcome } = result;
+  if (!outcome) {
+    if (kind === "settled") {
+      throw new PaymentError(
+        "provider_error",
+        `${provider}: create answered "settled" with no outcome, so nothing would ever move the payment out of "pending".`
+      );
+    }
+    return;
+  }
+  const { settledAmount, status } = outcome;
+  if (
+    settledAmount !== undefined &&
+    (!Number.isSafeInteger(settledAmount) ||
+      settledAmount < (status === "successful" ? 1 : 0))
+  ) {
+    throw new PaymentError(
+      "provider_error",
+      `${provider}: create returned a "${status}" outcome with a "settledAmount" that is not a whole number of minor units received. Leave it out to settle on the payment's amount.`
+    );
+  }
 }

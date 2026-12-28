@@ -734,7 +734,14 @@ That resolves `email` first, scaffolds `packages/email`, drops your file, applie
 4. Run `pnpm --filter saasaloy exec vitest run --config vitest.modules.config.ts <capability>-<provider>`. No case reaches the network.
 5. Keep facts about your vendor alone in `files/<provider>.vitest.ts`.
 
-A new shared case needs a fault that proves it can fail. Add one to `packages/cli/test/contracts/<capability>.vitest.ts`: `scripts/contract-faults.test.ts` fails on a case with none.
+A `payment` provider that already has the verdict at `create`, such as one that spends a balance the shop holds, answers `{ kind: "settled", outcome: { status: "successful" } }`. The suite and the core both hold it to two rules:
+
+- `settled` always carries an `outcome`. Without one the payment stays `pending` and no callback comes.
+- `settledAmount` is a whole number of minor units: at least 1 on `successful`, and never negative. Leave it out to settle on the payment's amount.
+
+The core refuses a wrong answer with `provider_error` and closes the payment as `failed`. It cannot give money back that your provider already took, so check before you charge.
+
+A new shared case needs a fault that proves it can fail. Add one to `packages/cli/test/contracts/<capability>.vitest.ts`: `scripts/contract-faults.test.ts` fails on a case with none. Give each fault a label when one case has several, or a caught fault hides a missed one.
 
 ## After you add or remove a descriptor
 

@@ -285,7 +285,7 @@ The order number comes from the `order_numbers` sequence, from 1001, shown with 
 
 #### Checkout and the payment listener
 
-`POST /shop/checkout` needs a client session (401) whose user has a verified phone, or a verified email while `requirePhoneOtp` is false (403 `phone_unverified`). It places the order from the caller's cart, then calls `createPayment(env).create({ referenceType: "order", referenceId, amount, currency, method, userId })` with the amount from the order row. When the payment cannot start, the system cancels the order and the error goes on to the caller. The answer carries `next` from `payment`: instructions for a manual method, a redirect for a hosted one.
+`POST /shop/checkout` needs a client session (401) whose user has a verified phone, or a verified email while `requirePhoneOtp` is false (403 `phone_unverified`). It places the order from the caller's cart, then calls `createPayment(env).create({ referenceType: "order", referenceId, amount, currency, method, userId })` with the amount from the order row. When the payment cannot start, the system cancels the order and the error goes on to the caller. The answer carries `next` from `payment`: instructions for a manual method, a redirect for a hosted one, or `settled` when the provider settled the payment at once. A `settled` payment has already confirmed the order, or offers "Pay again" when its status is `failed`; the storefront opens the order page either way.
 
 Checkout sends no `returnUrl`, because `payment` checks it against `PAYMENT_APP_URL` even for a manual method. A hosted gateway returns the buyer to its own default address.
 

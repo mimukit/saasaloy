@@ -13,7 +13,6 @@ import type {
   Payment,
   PaymentEnv,
   PaymentErrorCode,
-  PaymentNext,
   PaymentProvider,
   SubmitInput,
 } from "../provider";
@@ -398,9 +397,12 @@ function expectNoVerdict(answer: {
   }
 }
 
-/** Check that a payer can act on what `create` answered. */
-function checkNext(next: PaymentNext): void {
-  expect(["client", "instructions", "redirect"]).toContain(next.kind);
+/** Check that a payer can act on what `create` answered, and the core can record it. */
+function checkNext(next: CreateResult): void {
+  expect(["client", "instructions", "redirect", "settled"]).toContain(
+    next.kind
+  );
+  checkOutcome(next);
   if (next.kind === "redirect") {
     expect(new URL(next.url).protocol).toMatch(/^https?:$/);
   }
@@ -413,6 +415,27 @@ function checkNext(next: PaymentNext): void {
     expect(new Set(ids).size).toBe(ids.length);
     // With no account, the note is all a payer has to go on.
     expect(account?.number ?? note).toMatch(/\S/);
+  }
+}
+
+/**
+ * Check a verdict `create` answered. The core refuses the same wrong forms and closes the
+ * payment as `failed`, by which time the provider may hold the money.
+ */
+function checkOutcome({ kind, outcome }: CreateResult): void {
+  if (kind === "settled") {
+    // Nothing else would ever move the payment out of `pending`.
+    expect(outcome, "`settled` needs an `outcome`").toBeDefined();
+  }
+  // Left out, a `successful` payment settles on its own amount.
+  if (outcome?.settledAmount !== undefined) {
+    expect(outcome.settledAmount).toSatisfy(
+      Number.isSafeInteger,
+      "`settledAmount` is a whole number of minor units"
+    );
+    expect(outcome.settledAmount).toBeGreaterThanOrEqual(
+      outcome.status === "successful" ? 1 : 0
+    );
   }
 }
 

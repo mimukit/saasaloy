@@ -1,7 +1,7 @@
 import { paymentEvents, payments } from "@repo/db/schema/payment";
 import type { Db } from "@repo/db/client";
 import { testDatabase } from "@repo/db/testing";
-import { createPayment } from "@repo/payment";
+import { createPayment, definePayment } from "@repo/payment";
 import type { PaymentEnv } from "@repo/payment";
 import { asc, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -117,6 +117,75 @@ describe("a payment status change over the Postgres store", () => {
     ).resolves.toBe("pending");
     await expect(eventsOf(id)).resolves.toStrictEqual([
       { fromStatus: null, toStatus: "pending" },
+    ]);
+  });
+});
+
+describe("an outcome at create over the Postgres store", () => {
+  /** Open a payment that its provider settles at once, under a transaction id. */
+  function settleAtCreate(transactionId: string) {
+    const client = definePayment({
+      listeners: [],
+      providers: [
+        {
+          create: () =>
+            Promise.resolve({
+              kind: "settled",
+              outcome: {
+                status: "successful",
+                transactionId,
+                transactionIdNormalized: transactionId,
+              },
+            }),
+          methods: () => [{ available: true, id: "wallet", label: "Wallet" }],
+          name: "test-wallet",
+          refund: () => Promise.resolve({}),
+        },
+      ],
+    }).create({ PAYMENT_PROVIDER: "test-wallet" });
+    return withPaymentStore(store(), () =>
+      client.create({
+        amount: 125_000,
+        currency: "BDT",
+        method: "wallet",
+        referenceId: "order_332",
+        referenceType: "order",
+      })
+    );
+  }
+
+  it("settles the row and writes both events", async () => {
+    const { next, payment } = await settleAtCreate("WAL-332");
+
+    expect(next).toStrictEqual({ kind: "settled" });
+    expect(payment).toMatchObject({
+      settledAmount: 125_000,
+      status: "successful",
+    });
+    await expect(statusOf(payment.id)).resolves.toBe("successful");
+    await expect(eventsOf(payment.id)).resolves.toStrictEqual([
+      { fromStatus: null, toStatus: "pending" },
+      { fromStatus: "pending", toStatus: "successful" },
+    ]);
+  });
+
+  // The unique index refuses the write inside a transaction. The close that follows must
+  // still reach the database, and the first payment must stand.
+  it("closes a second payment under a transaction id already claimed", async () => {
+    await settleAtCreate("WAL-332");
+
+    await expect(settleAtCreate("WAL-332")).rejects.toMatchObject({
+      code: "duplicate_transaction",
+    });
+
+    const rows = await database.db
+      .select({ status: payments.status })
+      .from(payments)
+      .where(eq(payments.provider, "test-wallet"));
+
+    expect(rows.map((row) => row.status).toSorted()).toStrictEqual([
+      "failed",
+      "successful",
     ]);
   });
 });
