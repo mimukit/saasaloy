@@ -10,7 +10,10 @@
 // suites. Run it with `pnpm test:scripts`.
 
 import assert from "node:assert/strict";
+import { globSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   checkRule,
   isExactVersion,
@@ -18,6 +21,8 @@ import {
   readPin,
 } from "./verify-pins.ts";
 import type { PinnedManifest } from "./verify-pins.ts";
+
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 function manifest(file: string, json: Record<string, unknown>): PinnedManifest {
   return { file, json };
@@ -162,15 +167,23 @@ describe("PIN_RULES", () => {
     );
   });
 
-  it("covers @types/react across the same two manifests", () => {
+  it("covers @types/react in every manifest a project can hold", () => {
     const types = PIN_RULES.find((rule) => rule.dep === "@types/react");
-    assert.ok(types !== undefined);
-    assert.ok(types.files.includes("modules/email-react/files/package.json"));
-    assert.ok(
-      types.files.includes(
-        "packages/cli/templates/base/packages/ui/package.json"
-      )
-    );
+    const pinned = [
+      ...globSync("modules/*/files/package.json", { cwd: ROOT }),
+      ...globSync(
+        "packages/cli/templates/base/{apps,packages}/*/package.json",
+        {
+          cwd: ROOT,
+        }
+      ),
+    ].filter((file) => {
+      const json = JSON.parse(
+        readFileSync(join(ROOT, file), "utf-8")
+      ) as Record<string, unknown>;
+      return readPin(json, "@types/react") !== undefined;
+    });
+    assert.deepEqual(types?.files.toSorted(), pinned.toSorted());
   });
 
   // Issue #186. `@astrojs/cloudflare` takes the vite plugin through a range, and the

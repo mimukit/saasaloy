@@ -54,10 +54,19 @@ export const PIN_RULES: readonly PinRule[] = [
   // The types package is coupled the same way and for the same reason: two copies of
   // `@types/react` in one project surface as cross-workspace type errors on identical
   // component types. `react-dom` needs no rule — `ui` pins react-dom nowhere.
+  //
+  // Every workspace that pins it is here. `mobile` stayed on 19.3.0 while `app` moved to
+  // 19.3.4, and the next `pnpm add` in `apps/mobile` made `apps/app` fail its typecheck: a
+  // package with no types dependency of its own then took the other copy.
   {
     dep: "@types/react",
     files: [
+      "modules/admin/files/package.json",
+      "modules/app/files/package.json",
+      "modules/cms/files/package.json",
       "modules/email-react/files/package.json",
+      "modules/mobile/files/package.json",
+      "packages/cli/templates/base/apps/web/package.json",
       "packages/cli/templates/base/packages/ui/package.json",
     ],
   },
