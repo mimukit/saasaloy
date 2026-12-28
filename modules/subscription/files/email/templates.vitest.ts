@@ -1,4 +1,4 @@
-// Tests that the three subscription emails render, and that each one carries the fact it
+// Tests that the four subscription emails render, and that each one carries the fact it
 // exists to deliver.
 //
 // They let these templates be exercised in place, against the real renderer from
@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { accountLocked } from "./templates/account-locked";
 import { paymentFailed } from "./templates/payment-failed";
+import { renewalDue } from "./templates/renewal-due";
 import { trialEnding } from "./templates/trial-ending";
 
 const SUBSCRIPTION_URL = "https://admin.example.com/subscription";
@@ -74,10 +75,35 @@ describe(accountLocked, () => {
   });
 });
 
+describe(renewalDue, () => {
+  it("asks for the next period and claims no declined card", () => {
+    const message = renewalDue({
+      appName: "Acme",
+      subscriptionUrl: SUBSCRIPTION_URL,
+      lockoutOn: "2026-10-14",
+      name: "Ada",
+      planName: "Pro",
+    });
+
+    expect(message.html).toMatch(/2026-10-14/u);
+    expect(message.html).toMatch(/do not\s+charge you automatically/u);
+    expect(message.html).not.toMatch(/declined|card/u);
+    expect(() =>
+      renewalDue({
+        appName: "Acme",
+        subscriptionUrl: "javascript:alert(1)",
+        lockoutOn: "2026-10-14",
+        name: "Ada",
+        planName: "Pro",
+      })
+    ).toThrow("Unsafe link");
+  });
+});
+
 describe("every subscription template", () => {
   it("refuses a link that is not an absolute https URL", () => {
     // `safeUrl` throws rather than render a link an inbox cannot resolve or should not
-    // follow. Checked here because all three templates put a caller's URL in an `href`.
+    // follow. Checked here because all four templates put a caller's URL in an `href`.
     for (const url of [
       "/subscription",
       "javascript:alert(1)",

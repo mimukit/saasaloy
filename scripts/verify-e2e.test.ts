@@ -10,8 +10,9 @@ import {
   databaseServer,
   expectedSpecs,
   JOURNEY_MODULES,
-  offerCashOnDelivery,
+  offerManualMethods,
   placeWaitlistForm,
+  sellPlanByHand,
   withDatabaseUrl,
   withLocalValues,
 } from "./verify-e2e.ts";
@@ -113,17 +114,35 @@ describe("withLocalValues", () => {
   });
 });
 
-describe("offerCashOnDelivery", () => {
+describe("offerManualMethods", () => {
   it("finds its anchors in the barrel payment ships", () => {
     const barrel = readFileSync(
       join(ROOT, "modules/payment/files/src/index.ts"),
       "utf-8"
     );
     assert.match(
-      offerCashOnDelivery(barrel) ?? "",
-      /providers: \[manual\(\{ methods: \{ cod: \{\} \} \}\), \.\.\.paymentProviders\]/
+      offerManualMethods(barrel) ?? "",
+      /providers: \[manual\(\{ methods: \{ bkash: \{.*\}, cod: \{\} \} \}\), \.\.\.paymentProviders\]/
     );
-    assert.equal(offerCashOnDelivery("export {};"), undefined);
+    assert.equal(offerManualMethods("export {};"), undefined);
+  });
+});
+
+describe("sellPlanByHand", () => {
+  it("adds one plan at the end of the list subscription ships", () => {
+    const shipped = readFileSync(
+      join(ROOT, "modules/subscription/files/src/plans.ts"),
+      "utf-8"
+    );
+    const wired = sellPlanByHand(shipped) ?? "";
+    const at = wired.indexOf('  {\n    id: "by-hand"');
+    const end = shipped.lastIndexOf("]);");
+    assert.equal(wired.slice(0, at), shipped.slice(0, end));
+    assert.match(
+      wired.slice(at),
+      /renewal: "payment",\n {4}trialDays: 3,\n {2}\},\n\]\);/
+    );
+    assert.equal(sellPlanByHand("export {};"), undefined);
   });
 });
 

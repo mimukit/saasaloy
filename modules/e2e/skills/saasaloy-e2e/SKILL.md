@@ -131,6 +131,7 @@ Every **other** row a spec writes is unique, with `uniqueEmail()` from `lib/fixt
 | `teams-invite.spec.ts` | `@teams` `@admin` `@auth` | Shipped by `teams`. An owner makes an organization and an invitation, and the invited person accepts and shows up as a member. |
 | `api-keys-journey.spec.ts` | `@api-keys-user` `@file-uploads` `@app` `@auth` | Shipped by `api-keys-user`. A user makes a key, the api knows it, and a revoke ends it. |
 | `subscription-checkout.spec.ts` | `@subscription` `@subscription-console` `@queue-memory` `@admin` `@auth` | Shipped by `subscription`. An account with no subscription buys a plan through the console provider. |
+| `subscription-renewal.spec.ts` | `@subscription` `@subscription-console` `@queue-memory` `@payment-manual` `@admin` `@auth` | Shipped by `subscription`. A subscriber renews by bKash, staff confirm, and the paid date moves one month. |
 | `storage-upload.spec.ts` | `@storage` `@file-uploads` `@admin` `@auth` | Shipped by `storage`. A file goes up, comes back whole and is deleted. |
 | `feature-flags-toggle.spec.ts` | `@feature-flags` `@admin` `@auth` | Shipped by `feature-flags`. An admin flips a flag and it stays flipped. |
 | `auth-phone-journey.spec.ts` | `@app` `@auth-phone` `@sms-console` | Shipped by `auth-phone`. A new number signs up with the SMS code, sets a password, signs in, and resets the password with a code, on `apps/app`. |
@@ -138,7 +139,7 @@ Every **other** row a spec writes is unique, with `uniqueEmail()` from `lib/fixt
 
 `admin-unauthenticated.spec.ts` is its own flow rather than a second assertion, because the admin SPA's guard runs in the browser and would hide a server that stopped checking.
 
-**`storage-upload.spec.ts` needs `STORAGE_PROXY_URL`** in `apps/api/.env` under `storage-memory`: the api's origin, `http://localhost:4000` on the pinned ports. **`subscription-checkout.spec.ts` needs `SUBSCRIPTION_APP_URL`** when the admin does not answer on `http://localhost:3001`, as in a linked worktree.
+**`storage-upload.spec.ts` needs `STORAGE_PROXY_URL`** in `apps/api/.env` under `storage-memory`: the api's origin, `http://localhost:4000` on the pinned ports. **`subscription-checkout.spec.ts` needs `SUBSCRIPTION_APP_URL`** when the admin does not answer on `http://localhost:3001`, as in a linked worktree. **`subscription-renewal.spec.ts` needs a plan** with `renewal: "payment"` and a trial of 7 days or less, and skips without one, because such a project has no Renewal card. With one, it needs bKash on in `payment-manual`; its header shows both.
 
 **`waitlist.spec.ts` needs the form on a page.** `saasaloy add waitlist` writes the block and the island and then stops; the `saasaloy-waitlist` skill's Wire-up section has the two lines that place it. The spec says so in its failure message rather than skipping.
 

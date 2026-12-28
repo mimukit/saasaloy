@@ -233,6 +233,9 @@ export function consoleSubscription(): SubscriptionProvider {
 
     name: PROVIDER_NAME,
 
+    // It charges nothing, so a plan with `renewal: "payment"` renews through `payment`.
+    renewsByPayment: true,
+
     restore(
       _env: SubscriptionEnv,
       _ctx: HostContext,
@@ -294,6 +297,7 @@ function carried(input: SubjectInput): SubscriptionInput {
     customerType: _customerType,
     id: _id,
     lockedAt: _lockedAt,
+    provider: _provider,
     referenceId: _referenceId,
     reminderSentAt: _reminderSentAt,
     updatedAt: _updatedAt,

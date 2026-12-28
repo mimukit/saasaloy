@@ -1,9 +1,13 @@
 import type {
   BillableSubject,
+  NewRenewal,
+  Renewal,
+  RenewalPatch,
+  RenewalStatus,
   SubscriptionEventRecord,
   SubscriptionStore,
   Subscription,
-  SubscriptionInput,
+  SubscriptionWrite,
   SubscriptionPatch,
   SubscriptionNotification,
 } from "@repo/subscription";
@@ -11,16 +15,21 @@ import {
   SUBSCRIPTION_EVENT_JOB,
   defaultPlan,
   findPlan,
+  inSubscriptionStore,
   plans,
+  requireSubscriptionStore,
+  setRenewalPaymentHandler,
   setSubscriptionEnqueuer,
   setSubscriptionNotifier,
   setSubscriptionStoreResolver,
   setSubscriptionStoreRunner,
+  settleRenewalPayment,
 } from "@repo/subscription";
 import { config } from "@repo/config";
 import { createEmail } from "@repo/email";
 import { accountLocked } from "@repo/email/templates/account-locked";
 import { paymentFailed } from "@repo/email/templates/payment-failed";
+import { renewalDue } from "@repo/email/templates/renewal-due";
 import { trialEnding } from "@repo/email/templates/trial-ending";
 import type { EmailEnv } from "@repo/email";
 import type { Db, DbBindings } from "@repo/db/client";
@@ -28,13 +37,17 @@ import { transaction, withDb } from "@repo/db/client";
 import { users } from "@repo/db/schema/auth";
 import {
   subscriptionEvents,
+  subscriptionRenewals,
   subscriptions,
 } from "@repo/db/schema/subscription";
 import { createQueue } from "@repo/queue";
 import type { QueueEnv } from "@repo/queue";
 import { env } from "cloudflare:workers";
-import { and, desc, eq, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt, lte, or } from "drizzle-orm";
 import { AsyncLocalStorage } from "node:async_hooks";
+
+import { currentAdminWrite } from "./lib/admin-write";
+import { paymentsForRenewal } from "./lib/subscription-payments";
 
 // The `SubscriptionStore` port, built over this request's Drizzle client, and the scope a job
 // handler reads it back out of.
@@ -103,6 +116,26 @@ setSubscriptionEnqueuer(async (event) => {
   );
 });
 
+// What a renewal payment's result does, once it is certain. A staff confirm runs payment
+// listeners inside the `adminWrite` transaction, which can still roll back, so the work waits
+// for the commit: a message on the queue cannot be taken back. Every other caller has
+// committed the change before the listener runs.
+setRenewalPaymentHandler(async (change) => {
+  const write = currentAdminWrite();
+  if (write) {
+    write.afterCommit((db) => {
+      const store = createSubscriptionStore(db);
+      return withSubscriptionStore(store, () =>
+        settleRenewalPayment(store, change)
+      );
+    });
+    return;
+  }
+  await inSubscriptionStore(() =>
+    settleRenewalPayment(requireSubscriptionStore(), change)
+  );
+});
+
 // What the subscription emails call the project, and where they send the reader.
 //
 // The name is a `config` value: two deployments of this project call it the same thing, so
@@ -147,6 +180,15 @@ function content(notification: SubscriptionNotification) {
         planName,
       });
     }
+    case "renewal.due": {
+      return renewalDue({
+        appName,
+        lockoutOn: lockoutDay(subscription),
+        name,
+        planName,
+        subscriptionUrl,
+      });
+    }
     case "payment.failed": {
       return paymentFailed({
         appName,
@@ -157,12 +199,7 @@ function content(notification: SubscriptionNotification) {
         // reads the row instead of upserting it and `updatedAt` keeps the timestamp from
         // when the status first turned `past_due`. Off the clock the email would name a
         // date later than the one the job acts on.
-        lockoutOn: day(
-          new Date(
-            subscription.updatedAt.getTime() +
-              config.subscription.lockoutDays * 24 * 60 * 60 * 1000
-          )
-        ),
+        lockoutOn: lockoutDay(subscription),
         name,
         planName,
       });
@@ -177,6 +214,16 @@ function content(notification: SubscriptionNotification) {
       });
     }
   }
+}
+
+/** The day the lockout sweep would lock this `past_due` row. */
+function lockoutDay(subscription: { updatedAt: Date }): string {
+  return day(
+    new Date(
+      subscription.updatedAt.getTime() +
+        config.subscription.lockoutDays * 24 * 60 * 60 * 1000
+    )
+  );
 }
 
 /** A plan's display name, or its raw id when the project has since dropped the tier. */
@@ -211,6 +258,69 @@ export function withSubscriptionStore<T>(
 /** Build the port over `db`. Call it inside `withDb`, and hand it to `withSubscriptionStore`. */
 export function createSubscriptionStore(db: Db): SubscriptionStore {
   return {
+    findRenewal(id: string) {
+      return db
+        .select()
+        .from(subscriptionRenewals)
+        .where(eq(subscriptionRenewals.id, id))
+        .limit(1)
+        .then((rows) => rows.at(0) as Renewal | undefined);
+    },
+
+    findSubscription(id: string) {
+      return db
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.id, id))
+        .limit(1)
+        .then((rows) => rows.at(0) as Subscription | undefined);
+    },
+
+    // The partial unique index refuses a second open row, so the loser of a race inserts
+    // nothing and reads nothing back.
+    insertRenewal(input: NewRenewal) {
+      const now = new Date();
+      return db
+        .insert(subscriptionRenewals)
+        .values({
+          ...input,
+          createdAt: now,
+          id: crypto.randomUUID(),
+          status: "open",
+          updatedAt: now,
+        })
+        .onConflictDoNothing()
+        .returning()
+        .then((rows) => rows.at(0) as Renewal | undefined);
+    },
+
+    latestRenewal(subscriptionId: string) {
+      return db
+        .select()
+        .from(subscriptionRenewals)
+        .where(eq(subscriptionRenewals.subscriptionId, subscriptionId))
+        .orderBy(desc(subscriptionRenewals.createdAt))
+        .limit(1)
+        .then((rows) => rows.at(0) as Renewal | undefined);
+    },
+
+    lockSubscription(by) {
+      return db
+        .select()
+        .from(subscriptions)
+        .where(
+          "id" in by
+            ? eq(subscriptions.id, by.id)
+            : eq(
+                subscriptions.providerSubscriptionId,
+                by.providerSubscriptionId
+              )
+        )
+        .limit(1)
+        .for("update")
+        .then((rows) => rows.at(0) as Subscription | undefined);
+    },
+
     latestSubscription(subject: BillableSubject) {
       return (
         db
@@ -290,13 +400,75 @@ export function createSubscriptionStore(db: Db): SubscriptionStore {
         .then((rows) => rows.length > 0);
     },
 
+    renewalPayment(paymentId: string) {
+      return (
+        paymentsForRenewal()?.payment(db, paymentId) ??
+        Promise.resolve(undefined)
+      );
+    },
+
+    renewalsDue(
+      at: Date,
+      planIds: readonly string[],
+      providers: readonly string[]
+    ) {
+      const ended = lte(subscriptions.periodEnd, at);
+      return db
+        .select()
+        .from(subscriptions)
+        .where(
+          and(
+            inArray(subscriptions.plan, [...planIds]),
+            inArray(subscriptions.provider, [...providers]),
+            or(
+              and(eq(subscriptions.status, "active"), ended),
+              and(
+                eq(subscriptions.status, "trialing"),
+                or(
+                  lte(subscriptions.trialEnd, at),
+                  and(isNull(subscriptions.trialEnd), ended)
+                )
+              ),
+              and(
+                eq(subscriptions.status, "past_due"),
+                eq(subscriptions.cancelAtPeriodEnd, true),
+                ended
+              )
+            )
+          )
+        )
+        .then((rows) => rows as Subscription[]);
+    },
+
+    unsettledRenewals() {
+      return paymentsForRenewal()?.unsettled(db) ?? Promise.resolve([]);
+    },
+
+    async updateRenewal(
+      id: string,
+      from: readonly RenewalStatus[],
+      patch: RenewalPatch
+    ) {
+      const rows = await db
+        .update(subscriptionRenewals)
+        .set({ ...patch, updatedAt: new Date() })
+        .where(
+          and(
+            eq(subscriptionRenewals.id, id),
+            inArray(subscriptionRenewals.status, [...from])
+          )
+        )
+        .returning({ id: subscriptionRenewals.id });
+      return rows.length > 0;
+    },
+
     // One Postgres transaction, with a store over its client. Under a route test `db` is
     // the test's own transaction, so this opens a savepoint inside it.
     transaction(body) {
       return transaction(db, (tx) => body(createSubscriptionStore(tx)));
     },
 
-    upsertSubscription(subject: BillableSubject, input: SubscriptionInput) {
+    upsertSubscription(subject: BillableSubject, input: SubscriptionWrite) {
       const now = new Date();
       // `provider_subscription_id` is unique, so a redelivered vendor state converges on
       // the one row instead of inserting a second. `lockedAt` and `reminderSentAt` are
@@ -310,10 +482,10 @@ export function createSubscriptionStore(db: Db): SubscriptionStore {
           customerType: subject.customerType,
           id: crypto.randomUUID(),
           referenceId: subject.referenceId,
-          updatedAt: now,
+          updatedAt: input.updatedAt ?? now,
         })
         .onConflictDoUpdate({
-          set: { ...input, updatedAt: now },
+          set: { ...input, updatedAt: input.updatedAt ?? now },
           target: subscriptions.providerSubscriptionId,
         })
         .returning()

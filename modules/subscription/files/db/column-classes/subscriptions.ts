@@ -17,6 +17,7 @@ export const subscriptions = defineColumnClasses(subscriptionsTable, {
   periodEnd: "plain",
   periodStart: "plain",
   plan: "plain",
+  provider: "plain",
   providerCustomerId: "plain",
   providerScheduleId: "plain",
   providerSubscriptionId: "plain",

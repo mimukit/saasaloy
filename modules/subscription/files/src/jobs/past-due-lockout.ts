@@ -92,7 +92,24 @@ export async function runPastDueLockout(
     // owes an email and a bulk write would leave the sweep unable to say which rows it
     // actually changed. The set is small by construction: it is the rows that failed a
     // charge more than `lockoutDays` ago and have not paid since.
-    await db.patchSubscription(row.id, { lockedAt: now });
+    //
+    // The row is read again under its lock. A renewal payment that landed since the query
+    // has already extended it, and only the next payment would clear a lock written now.
+    const locked = await db.transaction(async (tx) => {
+      const current = await tx.lockSubscription({ id: row.id });
+      if (
+        current?.status !== "past_due" ||
+        current.lockedAt ||
+        current.updatedAt >= before
+      ) {
+        return false;
+      }
+      await tx.patchSubscription(row.id, { lockedAt: now });
+      return true;
+    });
+    if (!locked) {
+      continue;
+    }
     result.locked += 1;
 
     const subject = {

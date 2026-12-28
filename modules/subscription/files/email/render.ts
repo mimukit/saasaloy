@@ -1,5 +1,5 @@
 // Test-only resolution shim, the same one `modules/subscription-console` carries. Not shipped:
-// the descriptor's `files` list names the three templates in `./templates/` and nothing
+// the descriptor's `files` list names the four templates in `./templates/` and nothing
 // else.
 //
 // `files/email/templates/*.ts` land at `packages/email/src/templates/*.ts` in a generated

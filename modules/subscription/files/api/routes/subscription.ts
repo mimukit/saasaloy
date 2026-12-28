@@ -1,23 +1,32 @@
 import {
   SUBSCRIPTION_EVENT_JOB,
   SubscriptionError,
+  assertPlanChange,
+  assertSubject,
   createSubscription,
   currentSubscription,
   defaultPlan,
   findPlan,
   plans,
+  readRenewal,
   resolveSubject,
+  startRenewal,
+  submitRenewal,
 } from "@repo/subscription";
 import type {
   BillableSubject,
   SubscriptionEvent,
   HostContext,
+  Plan,
   PlanInterval,
+  RenewalPayments,
   SubjectUser,
 } from "@repo/subscription";
 import { authFor, withAuthScope } from "@repo/auth/server";
 import type { AuthDbBindings } from "@repo/auth/server";
+import { config } from "@repo/config";
 import { withDb } from "@repo/db/client";
+import type { Db } from "@repo/db/client";
 import { createQueue } from "@repo/queue";
 import { Hono } from "hono";
 import type { Context } from "hono";
@@ -27,8 +36,9 @@ import {
   withSubscriptionStore,
 } from "../subscription-store";
 import { declare } from "../contract";
+import { paymentsForRenewal } from "../lib/subscription-payments";
 
-// The seven subscription endpoints, mounted at `/subscription` by this module's `api.routes`
+// The nine subscription endpoints, mounted at `/subscription` by this module's `api.routes`
 // row. Paths here are relative to that mount, so `post("/checkout")` serves
 // `POST /subscription/checkout`.
 //
@@ -69,7 +79,7 @@ type SubscriptionContext = Context<{
 }>;
 
 /** Every status a `SubscriptionError` renders as. Never 200; see `statusFor`. */
-type SubscriptionErrorStatus = 400 | 402 | 404 | 429 | 502;
+type SubscriptionErrorStatus = 400 | 402 | 404 | 409 | 429 | 502;
 
 /** What `guard` hands a handler: everything it would otherwise re-derive. */
 interface Scope {
@@ -79,6 +89,8 @@ interface Scope {
   host: HostContext;
   /** Who the bill is addressed to. `subject.ts` decides; this file never looks inside. */
   subject: BillableSubject;
+  /** This request's database client, for the payment half of a renewal. */
+  db: Db;
   /** The projection port, already in scope for anything the request enqueues inline. */
   store: ReturnType<typeof createSubscriptionStore>;
 }
@@ -110,13 +122,23 @@ export const subscriptionRoute = new Hono<{
 
         // Throws `not_found` naming the registered ids, so a typo in the plan picker is a
         // 404 with the answer in it rather than an empty price id reaching the vendor.
-        findPlan(plans, planId);
+        requireSellable(client, findPlan(plans, planId), interval);
 
         const live = await currentSubscription(store, subject);
         if (live) {
           throw new SubscriptionError(
             "invalid_request",
             `Already subscribed to "${live.plan}". Change or cancel it through the subscription portal (POST /subscription/portal) — a second live subscription is not supported.`
+          );
+        }
+
+        // A locked subscriber is not live here, and still has a row with rules of its own.
+        if (client.renewsByPayment) {
+          await assertPlanChange(
+            store,
+            subject,
+            planId,
+            config.subscription.renewalWindowDays
           );
         }
 
@@ -170,9 +192,16 @@ export const subscriptionRoute = new Hono<{
       },
     }),
     (c) =>
-      guard(c, async ({ store, subject }) => {
+      guard(c, async ({ db, store, subject }) => {
         const live = await currentSubscription(store, subject);
         const plan = live ? findPlan(plans, live.plan) : defaultPlan(plans);
+        // Read from the latest row, not the live one: a subscriber the lockout sweep has
+        // locked is the one who most needs to see what they owe.
+        const renewal = await readRenewal(
+          store,
+          subject,
+          config.subscription.renewalWindowDays
+        );
 
         return c.json(
           {
@@ -189,15 +218,23 @@ export const subscriptionRoute = new Hono<{
               id: candidate.id,
               intervals: [
                 ...new Set(
-                  Object.values(candidate.providerIds).flatMap((byInterval) =>
-                    Object.keys(byInterval)
-                  )
+                  [
+                    ...Object.values(candidate.providerIds),
+                    candidate.price,
+                  ].flatMap((byInterval) => Object.keys(byInterval))
                 ),
               ],
               isDefault: candidate.isDefault,
               name: candidate.name,
+              renewal: candidate.renewal,
               trialDays: candidate.trialDays ?? null,
             })),
+            // Null unless the subscription renews by payment. `methods` is empty when
+            // `payment` is not installed or offers nothing a renewal can use.
+            renewal: renewal && {
+              ...renewal,
+              methods: paymentsForRenewal()?.client(c.env, db).methods() ?? [],
+            },
             subscription: live
               ? {
                   cancelAtPeriodEnd: live.cancelAtPeriodEnd ?? false,
@@ -209,6 +246,68 @@ export const subscriptionRoute = new Hono<{
           },
           200
         );
+      })
+  )
+
+  // Pay for the next period of a plan with `renewal: "payment"`. The body names the payment
+  // method and nothing else: the subscription comes from the session's own subject, and the
+  // price from `plans.ts`. Calling it again hands back the payment already open.
+  .post(
+    "/renew",
+    declare({
+      name: "subscription_renew",
+      description: "Start a payment for the next subscription period.",
+      agent: {
+        callable: false,
+        reason: "Billing moves money and stays with a person in the app.",
+      },
+    }),
+    (c) =>
+      guard(c, async ({ db, store, subject }) => {
+        const user = c.get("user");
+        assertSubject(user, subject, "manage");
+        const body = await readJson(c);
+        const { next, renewalId } = await startRenewal(
+          store,
+          requirePayments(c, db),
+          {
+            method: requireString(body, "method"),
+            returnUrl: requireUrl(c, body, "returnUrl"),
+            subject,
+            userId: user.id,
+            windowDays: config.subscription.renewalWindowDays,
+          }
+        );
+        return c.json({ next, renewalId }, 200);
+      })
+  )
+
+  // Send the transaction id of a manual renewal payment to staff for review.
+  .post(
+    "/renew/submit",
+    declare({
+      name: "subscription_renew_submit",
+      description: "Submit the transaction id of a renewal payment.",
+      agent: {
+        callable: false,
+        reason: "Billing moves money and stays with a person in the app.",
+      },
+    }),
+    (c) =>
+      guard(c, async ({ db, store, subject }) => {
+        assertSubject(c.get("user"), subject, "manage");
+        const body = await readJson(c);
+        const { amount, senderAccount, transactionId } = body;
+        await submitRenewal(store, requirePayments(c, db), {
+          renewalId: requireString(body, "renewalId"),
+          subject,
+          submission: {
+            ...(typeof amount === "number" ? { amount } : {}),
+            ...(typeof senderAccount === "string" ? { senderAccount } : {}),
+            ...(typeof transactionId === "string" ? { transactionId } : {}),
+          },
+        });
+        return c.json({ submitted: true }, 200);
       })
   )
 
@@ -283,12 +382,19 @@ export const subscriptionRoute = new Hono<{
         const successUrl = requireUrl(c, body, "successUrl");
         const cancelUrl = requireUrl(c, body, "cancelUrl");
 
-        findPlan(plans, planId);
+        requireSellable(client, findPlan(plans, planId), interval);
 
         // The live row travels with the change for the same reason `cancel` and `restore`
         // carry it: a provider gets no database, and a local one has to keep what the change
         // does not touch — the trial above all.
         const current = await currentSubscription(store, subject);
+
+        await assertPlanChange(
+          store,
+          subject,
+          planId,
+          config.subscription.renewalWindowDays
+        );
 
         const result = await client.changePlan(host, {
           cancelUrl,
@@ -347,7 +453,7 @@ export const subscriptionRoute = new Hono<{
  * Generic in what the handler returns, and deliberately not annotated `Promise<Response>`.
  * `hc<AppType>` reads each route's response type off the chain, and widening it to
  * `Response` here would erase every body shape — the admin app would see `{}` from
- * `res.json()` on all seven routes. The union it infers instead is the honest one: the
+ * `res.json()` on all nine routes. The union it infers instead is the honest one: the
  * handler's own answer, plus the 401 and the `SubscriptionError` envelope below.
  */
 function guard<T>(c: SubscriptionContext, body: (scope: Scope) => Promise<T>) {
@@ -380,6 +486,7 @@ function guard<T>(c: SubscriptionContext, body: (scope: Scope) => Promise<T>) {
         try {
           return await body({
             client: createSubscription(c.env),
+            db,
             host: { auth: instance, headers: c.req.raw.headers },
             store,
             subject,
@@ -396,6 +503,45 @@ function guard<T>(c: SubscriptionContext, body: (scope: Scope) => Promise<T>) {
       });
     });
   });
+}
+
+/** The payment half of a renewal, or a refusal that names the missing module. */
+function requirePayments(c: SubscriptionContext, db: Db): RenewalPayments {
+  const payments = paymentsForRenewal();
+  if (!payments) {
+    throw new SubscriptionError(
+      "invalid_request",
+      "Renewing by payment needs the payment capability. Run `saasaloy add payment` and a payment provider."
+    );
+  }
+  return payments.client(c.env, db);
+}
+
+/**
+ * Refuse a plan the selected provider cannot sell correctly. A plan that renews by payment
+ * needs a provider that never bills on its own, and a price for the interval the subscriber
+ * would owe.
+ */
+function requireSellable(
+  client: Scope["client"],
+  plan: Plan,
+  interval: PlanInterval
+): void {
+  if (plan.renewal !== "payment") {
+    return;
+  }
+  if (!client.renewsByPayment) {
+    throw new SubscriptionError(
+      "invalid_request",
+      `Plan "${plan.id}" renews by payment, and the subscription provider "${client.provider}" charges on its own.`
+    );
+  }
+  if (!plan.price[interval]) {
+    throw new SubscriptionError(
+      "invalid_request",
+      `Plan "${plan.id}" has no ${interval} price.`
+    );
+  }
 }
 
 /**
@@ -524,6 +670,9 @@ function statusFor(error: SubscriptionError): SubscriptionErrorStatus {
     }
     case "card_declined": {
       return 402;
+    }
+    case "conflict": {
+      return 409;
     }
     case "rate_limited": {
       return 429;

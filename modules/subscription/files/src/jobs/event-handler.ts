@@ -51,6 +51,7 @@ export interface SubscriptionEventPayload {
   occurredAt: WireDate;
   subject: BillableSubject;
   subscription?: WireSubscription;
+  renewal?: { id: string };
 }
 
 /**
@@ -97,6 +98,7 @@ export function reviveEvent(
     providerEventId: payload.providerEventId,
     subject: payload.subject,
     type: payload.type as SubscriptionEventType,
+    ...(payload.renewal === undefined ? {} : { renewal: payload.renewal }),
     ...(subscription === undefined
       ? {}
       : {

@@ -46,7 +46,7 @@ saasaloy remove waitlist --diff
 A module descriptor may carry a `removeWarnings` array. `remove` prints each entry before the plan. `subscription` declares three, one of which reads:
 
 ```text
-The deployed subscriptions and subscription_events tables survive this removal, and so does the users.subscription_customer_id column the schema file loses. Run db:generate and review the resulting drop migration before you apply it.
+The deployed subscriptions, subscription_events and subscription_renewals tables survive this removal, and so does the users.subscription_customer_id column the schema file loses. Run db:generate and review the resulting drop migration before you apply it.
 ```
 
 The other two say that the removal cancels nothing at the payment provider, and that a route still wrapped in `requireFeature()` or `requireWithinLimit()` loses its import. A warning never blocks the removal. Read it and act on it yourself.

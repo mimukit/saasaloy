@@ -47,6 +47,20 @@ export interface BillableSubject {
 /** The subscription intervals a plan can carry a price for. */
 export type PlanInterval = "monthly" | "yearly";
 
+/** What a plan costs for one interval, for a renewal the project charges itself. */
+export interface PlanPrice {
+  /** In the currency's minor unit: 499 BDT is `49900`. A positive whole number. */
+  amount: number;
+  /** ISO 4217, upper case, e.g. `BDT`. */
+  currency: string;
+}
+
+/**
+ * Who charges for the next period. `vendor`: the subscription provider does, on its own
+ * schedule. `payment`: the subscriber pays each period through the `payment` capability.
+ */
+export type PlanRenewal = "vendor" | "payment";
+
 /** What a caller passes `definePlans`. See CONTEXT.md → "Plan". */
 export interface PlanConfig {
   /** Stable identifier, stored in `subscriptions.plan` and read by entitlements. */
@@ -65,6 +79,10 @@ export interface PlanConfig {
    * none, which is how `definePlans` finds it.
    */
   providerIds?: Record<string, Partial<Record<PlanInterval, string>>>;
+  /** What a period costs. Required with `renewal: "payment"`, which charges it. */
+  price?: Partial<Record<PlanInterval, PlanPrice>>;
+  /** Who charges for the next period. `"vendor"` when unset. */
+  renewal?: PlanRenewal;
 }
 
 /** A registered plan. Same shape as its config, with the maps and the default resolved. */
@@ -77,7 +95,12 @@ export interface Plan {
   readonly providerIds: Readonly<
     Record<string, Partial<Record<PlanInterval, string>>>
   >;
-  /** True for the one plan with no `providerIds` — what an unsubscribed subject resolves to. */
+  readonly price: Readonly<Partial<Record<PlanInterval, PlanPrice>>>;
+  readonly renewal: PlanRenewal;
+  /**
+   * True for the one plan with neither `providerIds` nor a `price` — what an unsubscribed
+   * subject resolves to.
+   */
   readonly isDefault: boolean;
 }
 
@@ -146,11 +169,24 @@ export interface SubscriptionInput {
   metadata?: Record<string, unknown> | null;
 }
 
+/** What the core writes: a provider's projection, plus the columns only the core fills. */
+export interface SubscriptionWrite extends SubscriptionInput {
+  /** The provider the event came from. Left out by a write that is not a provider's. */
+  provider?: string | null;
+  /** Set only to keep the lockout clock running across a write. Defaults to now. */
+  updatedAt?: Date;
+}
+
 /** A `subscriptions` row as the core reads it back. See CONTEXT.md → "Subscription". */
 export interface Subscription extends SubscriptionInput {
   id: string;
   referenceId: string;
   customerType: string;
+  /**
+   * The provider whose event wrote this row. Null on a row no event has written yet, and
+   * such a row never renews by payment.
+   */
+  provider?: string | null;
   /** Set by the lockout job once a `past_due` row has run past `config.subscription.lockoutDays`. */
   lockedAt?: Date | null;
   /** Set when the trial-ending reminder went out, so a redelivery sends no second one. */
@@ -168,7 +204,9 @@ export type SubscriptionEventType =
   | "subscription.deleted"
   | "trial.ending"
   | "payment.failed"
-  | "payment.succeeded";
+  | "payment.succeeded"
+  /** The renewal job's own: a payment-renewed period ended. No vendor sends it. */
+  | "renewal.due";
 
 /**
  * One normalized event, as the provider's webhook hands it to the `subscription.event` job.
@@ -186,6 +224,14 @@ export interface SubscriptionEvent {
   subject: BillableSubject;
   /** The projected row, on every event that carries subscription state. */
   subscription?: SubscriptionInput;
+  /**
+   * On a `payment.succeeded` that a renewal payment produced: the renewal it paid. The
+   * event carries no projected row, because `applyEvent` computes the new period from the
+   * row it holds locked. `providerEventId` is the payment id.
+   */
+  renewal?: { id: string };
+  /** On `renewal.due`: which row, and the due date the job saw. */
+  due?: { subscriptionId: string; dueAt: Date };
 }
 
 /** What `createCheckout` returns. */
@@ -273,6 +319,12 @@ export interface QuantityInput extends SubjectInput {
 export interface SubscriptionProvider {
   /** The value `SUBSCRIPTION_PROVIDER` must hold to select this provider (e.g. "stripe"). */
   name: string;
+  /**
+   * True when this provider never charges for a next period itself, so a plan with
+   * `renewal: "payment"` may renew through the `payment` capability on its rows. Leave it
+   * out for a vendor that bills on its own schedule: a renewal payment would charge twice.
+   */
+  renewsByPayment?: boolean;
   /** Start a purchase. Returns where to send the browser. */
   createCheckout(
     env: SubscriptionEnv,
@@ -330,6 +382,8 @@ export interface SubscriptionProvider {
 export type SubscriptionErrorCode =
   /** The caller asked for something the state does not allow — a second live subscription, an unknown plan. */
   | "invalid_request"
+  /** The state moved, or another request holds it — a renewal payment already under review. */
+  | "conflict"
   /** No subscription, customer or invoice under that id. */
   | "not_found"
   /** The payment instrument was refused. Never retryable by the core. */

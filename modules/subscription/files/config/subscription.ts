@@ -17,8 +17,8 @@ import { defineSection } from "@repo/config/define";
 export function subscriptionConfigSection() {
   return defineSection("subscription", {
     /**
-     * What the three subscription emails call this project — the trial reminder, the
-     * payment-failed notice and the account-locked notice.
+     * What the four subscription emails call this project — the trial reminder, the
+     * payment-failed notice, the renewal-due notice and the account-locked notice.
      *
      * Empty means "use `config.app.name`", which is what almost every project wants and
      * the reason this is not a second copy of the product name. Set it only when subscription
@@ -41,5 +41,14 @@ export function subscriptionConfigSection() {
      * the next sweep.
      */
     lockoutDays: 14,
+    /**
+     * Days before a period ends that a plan with `renewal: "payment"` can be renewed. The
+     * subscription screen shows its Renew action from then on.
+     *
+     * What a change costs: a longer window lets a subscriber pay further ahead at today's
+     * price; a shorter one leaves less time for a manual payment to be reviewed before the
+     * period ends. `0` opens renewal only once the period is over.
+     */
+    renewalWindowDays: 7,
   });
 }

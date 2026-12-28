@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -65,6 +66,12 @@ export const subscriptions = pgTable(
     periodStart: timestamptz("period_start"),
     /** The plan id from `packages/subscription/src/plans.ts`, not a vendor price id. */
     plan: text("plan").notNull(),
+    /**
+     * The provider whose event wrote this row, matching `SubscriptionProvider.name`. The
+     * core fills it, never a provider. Null until the first event, and on rows from before
+     * the column existed: such a row never renews by payment.
+     */
+    provider: text("provider"),
     providerCustomerId: text("provider_customer_id").notNull(),
     /** The vendor's id for a pending plan change, when it schedules one. */
     providerScheduleId: text("provider_schedule_id"),
@@ -117,5 +124,54 @@ export const subscriptionEvents = pgTable(
     // The table is never pruned. It grows by a handful of rows per subscription per month,
     // which is the price of the dedupe guarantee surviving a vendor's redelivery window.
     primaryKey({ columns: [table.provider, table.providerEventId] }),
+  ]
+);
+
+// One attempt to renew a plan with `renewal: "payment"`. Not a projection: the project is the
+// only record of what a subscriber was quoted. `payments.reference_id` holds this row's id.
+// It is separate from the payment because the quote has to exist before the payment does, and
+// `subscription` does not depend on `payment`, so there is no foreign key to it.
+export const subscriptionRenewals = pgTable(
+  "subscription_renewals",
+  {
+    /** The quote in minor units, as it stood when the subscriber asked. */
+    amount: integer("amount").notNull(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    currency: text("currency").notNull(),
+    /** The end of the period this renewal follows. */
+    dueAt: timestamptz("due_at").notNull(),
+    id: text("id").primaryKey(),
+    /** monthly | yearly. */
+    interval: text("interval").notNull(),
+    method: text("method").notNull(),
+    /** What the payer does next, as `payment` answered it, so a reload shows it again. */
+    next: jsonb("next"),
+    /** The `payments` row, once `payment` has created it. */
+    paymentId: text("payment_id"),
+    plan: text("plan").notNull(),
+    /** Why it closed or was refused. */
+    reason: text("reason"),
+    /** open | closed | applied | refused. */
+    status: text("status").notNull(),
+    /** Set under the row lock when the payer sends a transaction id. */
+    submittedAt: timestamptz("submitted_at"),
+    subscriptionId: text("subscription_id")
+      .notNull()
+      .references(() => subscriptions.id),
+    updatedAt: timestamptz("updated_at")
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    // One open attempt per subscription. This index, not a read, is what stops two requests
+    // from opening two payments for one period.
+    uniqueIndex("subscription_renewals_open_uidx")
+      .on(table.subscriptionId)
+      .where(sql`status = 'open'`),
+    index("subscription_renewals_subscription_id_idx").on(
+      table.subscriptionId,
+      table.createdAt
+    ),
   ]
 );

@@ -114,7 +114,7 @@ Attended: needs bKash sandbox credentials from the owner.
 
 Done when: against the bKash sandbox, a `.dev` project with `kv` installed completes a payment, a cancelled checkout leaves the payment `cancelled`, the token refresh job runs on its schedule, and a refund succeeds.
 
-### Phase 6: subscription renewal through `payment` (#216)
+### Phase 6: subscription renewal through `payment` (#216) (built 2026-12-26)
 
 - `PlanConfig.price` per interval in minor units plus a currency, and `renewal: "vendor" | "payment"`, from #169.
 - A renewal-due job, a `POST /subscription/renew` route that calls `payment.create` with `reference_type = "subscription"`, and a payment listener that turns a successful renewal payment into the existing period-extending event.

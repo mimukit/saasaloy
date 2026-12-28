@@ -82,9 +82,14 @@
   ],
   "files": [
     {
+      "path": "files/stripe.vitest.ts",
+      "target": "@subscription/providers/stripe.test.ts",
+      "when": { "testing": true }
+    },
+    {
       "path": "files/stripe.ts",
       "target": "@subscription/providers/stripe.ts",
-      "untested": "No test yet: it imports cloudflare:workers, which Vitest in packages/subscription does not provide."
+      "untested": "stripe.test.ts covers only who charges for a renewal, over a stub of cloudflare:workers. Checkout and the webhook need a Stripe account."
     },
     {
       "path": "files/env.ts",
