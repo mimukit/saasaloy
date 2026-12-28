@@ -133,7 +133,9 @@ With `session: "native"`, push works as `saasaloy-push` says, a tap opens a nati
 
 ## Files and the camera
 
-`<input type="file">` works with no permission. When something in the app declares the `CAMERA` permission, such as a scanner, Android opens no camera for `<input capture>` until the person grants it, and the input shows nothing. Ask first:
+`<input type="file">` works with no permission, and `<input capture>` opens the camera. Android 11 and later hide the camera app from an app that does not ask for it in its manifest, so `src/lib/webview/webview-config.ts` adds that entry. It is native code: an installed app gets it with a new build, never with an EAS Update.
+
+When something in the app declares the `CAMERA` permission, such as a scanner, Android opens no camera for `<input capture>` until the person grants it, and the input shows nothing. Ask first:
 
 ```ts
 import { requestCamera } from "@repo/validators/mobile-webview";
@@ -232,11 +234,13 @@ Release builds need `https://` addresses.
 
 ## Failure modes
 
-- **A person signs in, closes the app at once, and is signed out at the next start.** Android writes the cookie to disk when a page of `apps/app` loads and can see that cookie. After a sign-in the app loads one page in the background for this. The cookie must reach `apps/app`: put the app and the api on sibling subdomains and set `COOKIE_DOMAIN`, as `saasaloy-app` says.
+- **A person signs in, closes the app at once, and is signed out at the next start.** Android writes the cookie to disk when a page of `apps/app` loads and can see that cookie. After a sign-in the app loads one empty page with that address in the background for this. It takes less than a second and needs no network. The cookie must reach `apps/app`: put the app and the api on sibling subdomains and set `COOKIE_DOMAIN`, as `saasaloy-app` says.
 - **A native screen shows nobody signed in while the page shows a person.** `apps/app` was deployed before this module, or `has(reportSession)` is `false`.
 
 - **The app stays on "No internet" and the phone is online.** The phone cannot reach `EXPO_PUBLIC_APP_URL`. Open the address in the phone's browser. The screen shows for every page that does not load.
 - **`has` answers `false` inside the app.** The page's origin differs from `EXPO_PUBLIC_APP_URL`, `www.` and the port included, or the installed build is older than the handler.
+- **In development, a photo from the camera is gone and the page starts again.** The Vite dev server drops its connection while the camera is in front, and its client then reloads the page. A built page does not do this. To test the camera, serve `apps/app` with `pnpm build` and `pnpm preview --port 3002`.
+- **`<input capture>` does nothing.** The installed build is older than `webview-config.ts`, or something in the app declares `CAMERA`. See "Files and the camera".
 - **The app returns to the first page during a payment.** An origin of the payment flow is not in `navigationOrigins`.
 - **`EXPO_PUBLIC_APP_URL ... missing` on launch.** Set it, run `pnpm env:setup`, and restart Metro with `--clear`.
 - **`Invariant Violation: "RNCWebView" was not found`.** The installed build is older than this module. Make a new development build.

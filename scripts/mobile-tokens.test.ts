@@ -87,3 +87,42 @@ describe("the mobile app's source", () => {
     assert.deepEqual(found, []);
   });
 });
+
+// Two traps of react-native-css that no type check and no render in a browser shows.
+describe("the mobile app's layout", () => {
+  // `.dark` sets variables and is a named container. The library wraps a view in one provider
+  // for each, only while a class asks for it, so a class that comes and goes mounts everything
+  // under the root again. It also turns a container `View` into a button, and then no WebView
+  // under it scrolls. `Root` drops the press handlers.
+  it("keeps one root in light and dark mode, and never as a plain View", () => {
+    const layout = readFileSync(join(SOURCE, "app/_layout.tsx"), "utf-8");
+
+    assert.match(
+      layout,
+      /const ROOT_CLASS =\s*"will-change-variable will-change-container [^"]*";/
+    );
+    assert.match(
+      layout,
+      /<Root className=\{scheme === "dark" \? `dark \$\{ROOT_CLASS\}` : ROOT_CLASS\}>/
+    );
+    assert.match(layout, /const Root = styled\(RootView,/);
+  });
+
+  // The `height` behaviour sets `flex: 0`. The class `flex-1` compiles to `flexGrow` and
+  // `flexBasis`, which win, so the keyboard covers the field.
+  it("moves content above the keyboard with padding", () => {
+    const webview = join(ROOT, "modules/mobile-webview/files/mobile");
+    const files = [...codeFiles(SOURCE), ...codeFiles(webview)].filter((path) =>
+      readFileSync(path, "utf-8").includes("<KeyboardAvoidingView")
+    );
+
+    assert.ok(files.length >= 3);
+    for (const path of files) {
+      assert.match(
+        readFileSync(path, "utf-8"),
+        /behavior="padding"/,
+        relative(ROOT, path)
+      );
+    }
+  });
+});

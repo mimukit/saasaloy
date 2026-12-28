@@ -151,11 +151,12 @@ Priority legend: 🔴 Critical · 🟡 Normal · 🟢 Low
 
 **Steps**
 
-1. Add `<input type="file" accept="image/*">` and `<input type="file" accept="image/*" capture>` to a page. Pick a photo with the first one.
+1. Serve the built page, because the dev server reloads it while the camera is open: stop the web app, then run `pnpm build` and `pnpm preview --port 3002` in `apps/app`.
+2. Add `<input type="file" accept="image/*">` and `<input type="file" accept="image/*" capture>` to a page. Pick a photo with the first one.
    - [ ] The page has the photo
-2. Take a photo with the second one.
+3. Take a photo with the second one.
    - [ ] The camera opens, and the page has the photo
-3. Tap a text field at the bottom of a long form.
+4. Tap a text field at the bottom of a long form.
    - [ ] The field stays visible above the keyboard
 
 **Result**
@@ -196,8 +197,11 @@ Priority legend: 🔴 Critical · 🟡 Normal · 🟢 Low
 
 1. Set the phone to dark mode. Open the app.
    - [ ] The loading screen is dark, with no white flash before the page
+   - [ ] A long page scrolls with a swipe
 2. Set the theme of the page to "System" in the account menu.
    - [ ] The page is dark, and the status bar is readable
+3. Type text in a form. Switch the phone between light and dark.
+   - [ ] The text is still there
 
 **Result**
 
@@ -343,10 +347,22 @@ _The debug APK on the emulator `devaloy-35` (Android 15, WebView 124) at `86f6b1
 - ✅ TC-1.5 · no network → "No internet". Network on, "Try again" → the home page, still signed in. The `wifi-off` icon was missing, with a font error: a debug build loads its icon font from Metro over the network. Check it in a release build.
 - ✅ TC-1.7 · sign-out with no network → the message, still signed in. With network → the sign-in page, also after a restart.
 - ❌ TC-1.6 · a switch between light and dark while the app runs → the app loads the web page again, so text in an open form is lost. The loading screen itself is dark and matches the mockup.
-- Not run: TC-1.4 (files, camera, keyboard) and Scenario 2 (push).
+- Not run: Scenario 2 (push). TC-1.4 ran later, see below.
+
+### Emulator checks, second run
+_The same emulator on 2026-12-28, with the fixes for the first run. Each defect was reproduced on the old code first, unless a line says how it was shown._
+
+- ✅ TC-1.6 · light, dark and light again while text is in a form → the page and the text stay, on the web page and on the native sign-up screen. Before: the whole app mounted again.
+- ✅ TC-1.2 · the web server stopped right after the sign-in answer → the cookie is on disk 0.35 to 0.86 s after that answer, in 3 of 3 runs. Before: not written within 5 s, in 3 of 3 runs. On a fast network both versions need about 0.25 s, and a kill inside that time still loses the sign-in.
+- ✅ TC-1.4 · pick a photo → the page has the file (163,630 bytes).
+- ✅ TC-1.4 · take a photo with `capture` → the camera opens and the page has the file. Cancel → the page stays, and the next picker opens. Before: nothing opened on Android 15, and every later file input on the page was dead.
+- ✅ TC-1.4 · a field at the bottom of a long form → above the keyboard. Before: the keyboard covered it, because the page kept its full height.
+- ✅ Swipes scroll the page in light and in dark mode. Before: in dark mode a swipe moved it 0 to 29 px.
+- ✅ TC-1.5 · a release build in airplane mode → "No internet" with its icon. Only a debug build misses the icon.
+- With the Vite dev server, the page reloads after some seconds in the camera and the photo is lost. With the built page (`pnpm build`, `pnpm preview --port 3002`) it stays, also after 7 s.
 
 ## Not covered / needs human judgment
-- Everything on a real phone, and uploads, the camera, the keyboard and a real push on any device.
+- Everything on a real phone, and a real push on any device.
 - The screenshots of the loading and no-internet screens come from the components in a browser. Their text and layout match the mockup; the font is the browser's. (C12)
 - One error can show "No internet" while the phone is online: the screen covers every page that does not load.
 - A link that starts the app on a project's own native screen mounts no web page. The session stays `loading`, and a tapped push waits, until something opens `/web`. A review read this in the code; nobody ran it.

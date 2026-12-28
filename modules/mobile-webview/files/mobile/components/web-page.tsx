@@ -177,7 +177,9 @@ function WebPageView({
  * Android keeps a new cookie in memory for a while, and react-native-webview writes the
  * cookies to disk only when a page has loaded. A sign-in inside a single-page app loads no
  * page, so a person who closes the app at once would be signed out. This hidden WebView loads
- * one page, with no script, for each sign-in.
+ * one tiny page for each sign-in. The page has the address of the app, because the library
+ * first looks for a cookie there, and it comes from here, so a slow network does not delay
+ * the write.
  */
 function CookieSaver() {
   const user = useSyncExternalStore(pageSession.subscribe, pageSession.get);
@@ -188,7 +190,7 @@ function CookieSaver() {
     <View aria-hidden className="absolute h-0 w-0 overflow-hidden">
       <WebView<object>
         key={user}
-        source={{ uri: pageUrl(webOrigin) }}
+        source={{ baseUrl: pageUrl(webOrigin), html: "<p></p>" }}
         javaScriptEnabled={false}
       />
     </View>
@@ -207,7 +209,8 @@ export function WebPage({ path }: { path?: string }) {
   return (
     <SafeAreaView className="bg-background flex-1">
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        // "height" does nothing here: the `flex-1` class wins over the `flex: 0` it sets.
+        behavior="padding"
         className="flex-1"
       >
         <WebPageView

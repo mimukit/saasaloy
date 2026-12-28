@@ -65,6 +65,14 @@
   ],
   "entries": [
     {
+      "table": "mobile.expoConfig",
+      "call": "webviewExpoConfig",
+      "import": {
+        "name": "webviewExpoConfig",
+        "from": "./src/lib/webview/webview-config"
+      }
+    },
+    {
       "table": "config.sections",
       "call": "mobileWebviewConfig",
       "import": {
@@ -156,6 +164,21 @@
     {
       "path": "files/mobile/web-env.ts",
       "target": "@mobile/lib/webview/web-env.ts"
+    },
+    {
+      "path": "files/mobile/webview-config.ts",
+      "target": "@mobile/lib/webview/webview-config.ts"
+    },
+    {
+      "path": "files/mobile/capture-queries.ts",
+      "target": "@mobile/lib/webview/capture-queries.ts"
+    },
+    {
+      "path": "files/mobile/capture-queries.vitest.ts",
+      "target": "@mobile/lib/webview/capture-queries.test.ts",
+      "when": {
+        "testing": true
+      }
     },
     {
       "path": "files/mobile/navigation.ts",
