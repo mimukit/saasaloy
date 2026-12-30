@@ -85,6 +85,11 @@
       "id": "mobile.sessionExtensions",
       "file": "@mobile/lib/session-extensions.generated.ts",
       "shape": "calls"
+    },
+    {
+      "id": "mobile.sessionOwners",
+      "file": "@mobile/lib/session-owners.generated.ts",
+      "shape": "calls"
     }
   ],
   "entries": [
@@ -318,6 +323,21 @@
         {
           "path": "files/src/lib/session.tsx",
           "target": "src/lib/session.tsx"
+        },
+        {
+          "path": "files/src/lib/session-owner.ts",
+          "target": "src/lib/session-owner.ts"
+        },
+        {
+          "path": "files/src/lib/session-owner-rule.ts",
+          "target": "src/lib/session-owner-rule.ts"
+        },
+        {
+          "path": "files/src/lib/session-owner-rule.vitest.ts",
+          "target": "src/lib/session-owner-rule.test.ts",
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/lib/utils.ts",

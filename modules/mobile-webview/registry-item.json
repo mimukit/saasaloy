@@ -1,0 +1,311 @@
+{
+  "$schema": "https://saasaloy.dev/schemas/registry-item.schema.json",
+  "name": "mobile-webview",
+  "type": "saasaloy:feature",
+  "description": "Shows apps/app inside the mobile app in a WebView: a loading and a no-internet screen, a typed bridge that lets a page call native handlers, and links outside the app opened in the phone's browser.",
+  "stage": "mvp",
+  "needs": [],
+  "requires": {
+    "saasaloy": ">=0.17.0"
+  },
+  "dependsOn": ["app", "mobile", "validators"],
+  "dependencies": [],
+  "envVars": {
+    "EXPO_PUBLIC_APP_URL": "Origin of apps/app that the mobile app shows in its WebView (e.g. https://app.x.com). Expo inlines it into the app bundle at build time, so it is never a secret. The bridge answers pages of this origin only. A phone cannot reach localhost: in dev, set it to the app on this machine's tailnet address (http://<tailnet-ip>:3002)."
+  },
+  "envServices": {
+    "EXPO_PUBLIC_APP_URL": ["mobile"]
+  },
+  "devVars": {
+    "EXPO_PUBLIC_APP_URL": "http://localhost:3002"
+  },
+  "patches": [
+    {
+      "file": "apps/mobile/package.json",
+      "kind": "package-json-dependency",
+      "section": "dependencies",
+      "name": "react-native-webview",
+      "range": "14.0.1"
+    },
+    {
+      "file": "apps/mobile/package.json",
+      "kind": "package-json-dependency",
+      "section": "dependencies",
+      "name": "expo-crypto",
+      "range": "58.0.9"
+    },
+    {
+      "file": "apps/mobile/package.json",
+      "kind": "package-json-dependency",
+      "section": "dependencies",
+      "name": "zod",
+      "range": "4.6.7"
+    },
+    {
+      "file": "apps/app/package.json",
+      "kind": "package-json-dependency",
+      "section": "dependencies",
+      "name": "@repo/validators",
+      "range": "workspace:*"
+    },
+    {
+      "file": "apps/app/package.json",
+      "kind": "package-json-dependency",
+      "section": "dependencies",
+      "name": "zod",
+      "range": "4.6.7"
+    }
+  ],
+  "tables": [
+    {
+      "id": "mobileWebview.handlers",
+      "file": "@mobile/lib/webview/handlers.generated.ts",
+      "shape": "calls"
+    }
+  ],
+  "entries": [
+    {
+      "table": "mobile.expoConfig",
+      "call": "webviewExpoConfig",
+      "import": {
+        "name": "webviewExpoConfig",
+        "from": "./src/lib/webview/webview-config"
+      }
+    },
+    {
+      "table": "config.sections",
+      "call": "mobileWebviewConfig",
+      "import": {
+        "name": "mobileWebviewConfig",
+        "from": "./sections/mobile-webview"
+      }
+    },
+    {
+      "table": "mobile.sessionOwners",
+      "call": "webSessionOwner",
+      "import": {
+        "name": "webSessionOwner",
+        "from": "./webview/session-owner"
+      }
+    },
+    {
+      "table": "app.sessionObservers",
+      "call": "webviewSession",
+      "import": {
+        "name": "webviewSession",
+        "from": "./webview-session"
+      }
+    },
+    {
+      "table": "mobileWebview.handlers",
+      "call": "pushDeviceHandler",
+      "import": {
+        "name": "pushDeviceHandler",
+        "from": "./push-handlers"
+      },
+      "when": {
+        "installed": ["push"]
+      }
+    },
+    {
+      "table": "mobileWebview.handlers",
+      "call": "pushLinkHandler",
+      "import": {
+        "name": "pushLinkHandler",
+        "from": "./push-handlers"
+      },
+      "when": {
+        "installed": ["push"]
+      }
+    },
+    {
+      "table": "app.shellExtensions",
+      "call": "webviewPushExtension",
+      "import": {
+        "name": "webviewPushExtension",
+        "from": "./webview-push-extension"
+      },
+      "when": {
+        "installed": ["push"]
+      }
+    }
+  ],
+  "files": [
+    {
+      "path": "files/config/mobile-webview.ts",
+      "target": "@config/sections/mobile-webview.ts"
+    },
+    {
+      "path": "files/validators/mobile-webview.ts",
+      "target": "@validators/mobile-webview.ts"
+    },
+    {
+      "path": "files/validators/mobile-webview.vitest.ts",
+      "target": "@validators/mobile-webview.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
+      "path": "files/app/native-app.ts",
+      "target": "@app/lib/native-app.ts"
+    },
+    {
+      "path": "files/app/native-app.vitest.ts",
+      "target": "@app/lib/native-app.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
+      "path": "files/src/env-preset.ts",
+      "target": "@mobile/lib/webview/env-preset.ts"
+    },
+    {
+      "path": "files/mobile/web-env.ts",
+      "target": "@mobile/lib/webview/web-env.ts"
+    },
+    {
+      "path": "files/mobile/webview-config.ts",
+      "target": "@mobile/lib/webview/webview-config.ts"
+    },
+    {
+      "path": "files/mobile/capture-queries.ts",
+      "target": "@mobile/lib/webview/capture-queries.ts"
+    },
+    {
+      "path": "files/mobile/capture-queries.vitest.ts",
+      "target": "@mobile/lib/webview/capture-queries.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
+      "path": "files/mobile/navigation.ts",
+      "target": "@mobile/lib/webview/navigation.ts"
+    },
+    {
+      "path": "files/mobile/navigation.vitest.ts",
+      "target": "@mobile/lib/webview/navigation.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
+      "path": "files/mobile/bridge.ts",
+      "target": "@mobile/lib/webview/bridge.ts"
+    },
+    {
+      "path": "files/mobile/bridge.vitest.ts",
+      "target": "@mobile/lib/webview/bridge.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
+      "path": "files/mobile/handlers.ts",
+      "target": "@mobile/lib/webview/handlers.ts"
+    },
+    {
+      "path": "files/mobile/project-handlers.ts",
+      "target": "@mobile/lib/webview/project-handlers.ts",
+      "seed": true
+    },
+    {
+      "path": "files/mobile/components/web-loading.tsx",
+      "target": "@mobile/components/web-loading.tsx"
+    },
+    {
+      "path": "files/mobile/components/web-offline.tsx",
+      "target": "@mobile/components/web-offline.tsx"
+    },
+    {
+      "path": "files/mobile/components/web-page.tsx",
+      "target": "@mobile/components/web-page.tsx"
+    },
+    {
+      "path": "files/mobile/app/web.tsx",
+      "target": "@mobile/app/web.tsx"
+    },
+    {
+      "path": "files/app/webview-session.ts",
+      "target": "@app/lib/webview-session.ts"
+    },
+    {
+      "path": "files/app/webview-session.vitest.ts",
+      "target": "@app/lib/webview-session.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
+      "path": "files/mobile/page-session.ts",
+      "target": "@mobile/lib/webview/page-session.ts"
+    },
+    {
+      "path": "files/mobile/page-session.vitest.ts",
+      "target": "@mobile/lib/webview/page-session.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
+      "path": "files/mobile/session-owner.ts",
+      "target": "@mobile/lib/webview/session-owner.ts"
+    },
+    {
+      "path": "files/mobile/components/page-session-provider.tsx",
+      "target": "@mobile/components/page-session-provider.tsx"
+    },
+    {
+      "path": "files/mobile/links.ts",
+      "target": "@mobile/lib/webview/links.ts"
+    },
+    {
+      "path": "files/mobile/links.vitest.ts",
+      "target": "@mobile/lib/webview/links.test.ts",
+      "when": {
+        "testing": true
+      }
+    },
+    {
+      "path": "files/validators/mobile-webview-push.ts",
+      "target": "@validators/mobile-webview-push.ts",
+      "when": {
+        "installed": ["push"]
+      }
+    },
+    {
+      "path": "files/mobile/push-handlers.ts",
+      "target": "@mobile/lib/webview/push-handlers.ts",
+      "when": {
+        "installed": ["push"]
+      }
+    },
+    {
+      "path": "files/app/webview-push.ts",
+      "target": "@app/lib/webview-push.ts",
+      "when": {
+        "installed": ["push"]
+      }
+    },
+    {
+      "path": "files/app/webview-push.vitest.ts",
+      "target": "@app/lib/webview-push.test.ts",
+      "when": {
+        "testing": true,
+        "installed": ["push"]
+      }
+    },
+    {
+      "path": "files/app/webview-push-extension.tsx",
+      "target": "@app/components/webview-push-extension.tsx",
+      "when": {
+        "installed": ["push"]
+      }
+    }
+  ],
+  "agent": {
+    "skills": ["skills/saasaloy-mobile-webview"]
+  }
+}

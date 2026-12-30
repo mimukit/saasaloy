@@ -31,7 +31,7 @@ pnpm install
 | Depends on | [`api`](api.md), [`auth`](auth.md), [`validators`](validators.md) |
 | Requires one of | none |
 | Conflicts with | none |
-| Depended on by | [`mobile-eas`](mobile-eas.md) |
+| Depended on by | [`mobile-eas`](mobile-eas.md), [`mobile-webview`](mobile-webview.md) |
 
 ## Environment variables
 
@@ -42,7 +42,7 @@ pnpm install
 
 ## Files and workspaces it writes
 
-- Workspace `apps/mobile`, 47 files.
+- Workspace `apps/mobile`, 50 files.
   - Alias `@mobile` points at `apps/mobile/src`.
 Files:
 - `@config/sections/mobile.ts`
@@ -68,6 +68,7 @@ The CLI writes each table in full on every run, from the rows of the installed m
 | `mobile.nav` | `@mobile/navigation/nav.generated.ts` | `objects` |
 | `mobile.expoConfig` | `apps/mobile/expo-config.generated.ts` | `calls` |
 | `mobile.sessionExtensions` | `@mobile/lib/session-extensions.generated.ts` | `calls` |
+| `mobile.sessionOwners` | `@mobile/lib/session-owners.generated.ts` | `calls` |
 
 ## Rows it adds to tables
 
@@ -185,6 +186,14 @@ A module that needs to run beside the screens, not on one, adds a `mobile.sessio
 
 The CLI writes the rows into `src/lib/session-extensions.generated.ts`. Add one of your own to `SESSION_EXTENSIONS` in `src/lib/session-extensions.ts`, after the spread. `push` uses it to register the phone and to forget it at sign-out.
 
+#### Who owns the session
+
+The app signs people in on its own screens. A module can take that over with one `mobile.sessionOwners` row, which names a function that answers with a `SessionOwner` from `src/lib/session-owner.ts`, or `null` to leave the session with the app. The root layout then mounts the owner's provider in place of `SessionProvider`, opens on the owner's screen, and closes the tabs, the sign-in and the sign-up screens. A tapped push goes to the owner's `openLink`, with the path, the notification and the recipient. Two owners stop the app at start. `mobile-webview` uses it when the web page holds the session.
+
+A screen reads `useSession()` in both cases. Read `userId` for who is signed in: `session` is `null` while another module owns the session.
+
+A screen file directly under `src/app/` is open to everyone, signed in or not. To close it, put it in one of the `Stack.Protected` groups of `src/app/_layout.tsx`, or read `status` in the screen.
+
 #### App identity
 
 `packages/config/src/sections/mobile.ts` holds the identity, the same in every deployment of the project:
@@ -264,6 +273,8 @@ A project made with an older CLI may lack them. Copy the entries from a new proj
 - **`failed to deserialize; expected an object-like struct named Specifier`.** lightningcss above 1.30.1 reached react-native-css. Check that `pnpm-workspace.yaml` has the `"@expo/metro-config>lightningcss": "1.30.1"` override, then run `pnpm install`.
 - **The Android build stops in `expo-modules-core` with `Define WORKLETS_STABLE_API_TARGET`, or in `assertWorkletsVersionTask`.** `react-native-worklets` or `react-native-reanimated` is newer than the Expo SDK supports. No file of the app imports them or `react-native-gesture-handler`, but Expo and NativeWind take them as peers, and pnpm installs the newest one when `apps/mobile/package.json` names none. Keep all three there at the versions of the SDK, which `pnpm exec expo install --check` prints.
 - **The app throws `EXPO_PUBLIC_API_URL ... missing` on launch.** `apps/mobile/.env` has no value. Set it, run `pnpm env:setup`, and restart Metro with `--clear`.
+- **A swipe does not scroll a WebView or another native view.** A `View` above it has a container class, such as `group`, `@container` or `dark`. react-native-css turns that `View` into a button, which takes the swipe. Put the class on a component that passes on only `style` and `children`, as `Root` in `src/app/_layout.tsx` does.
+- **The keyboard covers a field on Android.** Use `<KeyboardAvoidingView behavior="padding">` on both platforms. With `flex-1`, `behavior="height"` does nothing.
 - **The phone shows a network error.** It cannot reach the api: check the tailnet address in `EXPO_PUBLIC_API_URL`, and that a release build uses `https://`.
 - **A file that runs in plain Node belongs to `tsconfig.node.json`.** `app.config.ts` and `scripts/` compile there, without React Native's and Expo's globals, and `pnpm typecheck` runs both programs. Never import a Node-only source, such as `@repo/env/sources`, from `src/`.
 - **`expo start` rewrites `tsconfig.json`.** Run `pnpm format` once and commit the result.

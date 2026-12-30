@@ -5,7 +5,9 @@
   "description": "An apps/app TanStack Router SPA on port 3002 for every signed-in user: the shell frame with the web brand, sign-in and sign-up, and a home screen.",
   "stage": "mvp",
   "needs": [],
-  "requires": { "saasaloy": ">=0.10.0" },
+  "requires": {
+    "saasaloy": ">=0.10.0"
+  },
   "dependsOn": ["api", "auth", "shell"],
   "dependencies": [],
   "envVars": {
@@ -58,6 +60,11 @@
       "id": "app.authScreens",
       "file": "@app/lib/redirect.generated.ts",
       "shape": "objects"
+    },
+    {
+      "id": "app.sessionObservers",
+      "file": "@app/lib/session-observers.generated.ts",
+      "shape": "calls"
     }
   ],
   "entries": [
@@ -148,9 +155,33 @@
           "target": "src/lib/auth.ts"
         },
         {
+          "path": "files/src/lib/session-cache.ts",
+          "target": "src/lib/session-cache.ts"
+        },
+        {
+          "path": "files/src/lib/session-cache.vitest.ts",
+          "target": "src/lib/session-cache.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
+          "path": "files/src/lib/session-observers.ts",
+          "target": "src/lib/session-observers.ts"
+        },
+        {
+          "path": "files/src/lib/session-observers.vitest.ts",
+          "target": "src/lib/session-observers.test.ts",
+          "when": {
+            "testing": true
+          }
+        },
+        {
           "path": "files/src/lib/auth-env.vitest.ts",
           "target": "src/lib/auth-env.test.ts",
-          "when": { "testing": true }
+          "when": {
+            "testing": true
+          }
         },
         {
           "path": "files/src/lib/api.ts",

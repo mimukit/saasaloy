@@ -183,6 +183,58 @@ describe(createPushRegistrar, () => {
     await expect(registrar.release()).resolves.toBeUndefined();
   });
 
+  describe("when another holder of the session registers the phone", () => {
+    it("saves the id before it hands it out, and keeps it on the next launch", async () => {
+      const { start, world } = phone();
+      const claim = await start().claim();
+
+      expect(claim).toStrictEqual({ id: "id-1", token: "token-1" });
+      expect(world.stored()).toStrictEqual({ id: "id-1", pending: [] });
+      expect(world.created).toBe(0);
+      await expect(start().claim()).resolves.toStrictEqual(claim);
+    });
+
+    it("deletes that row at sign-out, and names a new one for the next person", async () => {
+      const { start, world } = phone();
+      const registrar = start();
+      const claim = await registrar.claim();
+      world.rows.set("token-1", { id: claim?.id ?? "", session: "ana-1" });
+      await registrar.release();
+
+      expect(world.rows.size).toBe(0);
+      await expect(registrar.claim()).resolves.toMatchObject({ id: "id-2" });
+    });
+
+    it("hands out nothing without a token", async () => {
+      const { start, world } = phone();
+      world.token = null;
+
+      await expect(start().claim()).resolves.toBeNull();
+      expect(world.stored().id).toBeNull();
+    });
+
+    it("hands out nothing when the person leaves while the phone asks", async () => {
+      const token = Promise.withResolvers<string>();
+      const save = vi.fn<() => Promise<void>>().mockResolvedValue();
+      const registrar = createPushRegistrar({
+        create: () => Promise.resolve(),
+        getToken: () => token.promise,
+        load: () => Promise.resolve({ id: null, pending: [] }),
+        newId: () => "id-1",
+        remove: () => Promise.resolve(),
+        save,
+      });
+      const claim = registrar.claim();
+      await registrar.release();
+      token.resolve("token-1");
+
+      await expect(claim).resolves.toBeNull();
+      expect(save).not.toHaveBeenCalledWith(
+        expect.objectContaining({ id: "id-1" })
+      );
+    });
+  });
+
   // Review finding R1: the api wrote the row, its answer never came, and the network dropped
   // before the sign-out.
   describe("when the answer to a registration is lost", () => {

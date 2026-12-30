@@ -2,12 +2,7 @@ import { config } from "@repo/config";
 import { email as emailSchema } from "@repo/validators/common";
 import { Link } from "expo-router";
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  View,
-} from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, View } from "react-native";
 import { ErrorBanner } from "@mobile/components/error-banner";
 import { Screen } from "@mobile/components/screen";
 import { TextField } from "@mobile/components/text-field";
@@ -64,7 +59,8 @@ export default function SignUp() {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      // "height" does nothing here: the `flex-1` class wins over the `flex: 0` it sets.
+      behavior="padding"
       className="bg-background flex-1"
     >
       <Screen>

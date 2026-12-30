@@ -16,14 +16,18 @@ import type { MobileSession } from "@mobile/lib/auth";
 
 export type SessionStatus = "loading" | "signed-in" | "anonymous";
 
-interface SessionValue {
+export interface SessionValue {
   status: SessionStatus;
+  /** The signed-in person, whoever owns the session. */
+  userId: string | null;
+  /** Always `null` while a session owner holds the session (`./session-owner.ts`). */
   session: MobileSession | null;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
 }
 
-const SessionContext = createContext<SessionValue | null>(null);
+/** A session owner provides it. A screen reads it with `useSession()`. */
+export const SessionContext = createContext<SessionValue | null>(null);
 
 export function SessionProvider({
   children,
@@ -63,7 +67,13 @@ export function SessionProvider({
   }, []);
 
   const value = useMemo(
-    () => ({ status, session, refresh, signOut }),
+    () => ({
+      refresh,
+      session,
+      signOut,
+      status,
+      userId: session?.user.id ?? null,
+    }),
     [status, session, refresh, signOut]
   );
   return <SessionContext value={value}>{children}</SessionContext>;

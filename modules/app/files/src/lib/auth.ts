@@ -1,6 +1,8 @@
 import { createClient } from "@repo/auth/client";
 
 import { appEnv } from "@app/env";
+import { createSessionCache } from "@app/lib/session-cache";
+import { observeSession } from "@app/lib/session-observers";
 
 // The customer app's auth client and session cache. It signs in on the client instance at
 // `/auth`, the one every account signs up on, and holds the `client.session_token` cookie.
@@ -51,7 +53,12 @@ function readApiBaseUrl(): string {
 /** The signed-in session. */
 export type AppSession = typeof auth.$Infer.Session;
 
-let cached: Promise<AppSession | null> | null = null;
+const sessions = createSessionCache<AppSession>(
+  () => auth.getSession(),
+  (session) => {
+    void observeSession(session?.user.id ?? null);
+  }
+);
 
 /**
  * Read the current session, once per page load. Returns `null` when anonymous.
@@ -61,17 +68,18 @@ let cached: Promise<AppSession | null> | null = null;
  * anonymous, which sends the visitor to sign in rather than to an error screen.
  */
 export function loadSession(): Promise<AppSession | null> {
-  cached ??= auth
-    .getSession()
-    .then(({ data }) => data ?? null)
-    .catch(() => {
-      cached = null;
-      return null;
-    });
-  return cached;
+  return sessions.load();
 }
 
-/** Drop the cached session. Call after any sign-in or sign-out, before `router.invalidate()`. */
+/** Drop the cached session. Call after any sign-in, before `router.invalidate()`. */
 export function forgetSession(): void {
-  cached = null;
+  sessions.forget();
+}
+
+/**
+ * Drop the cached session after a sign-out the api confirmed, before `router.invalidate()`.
+ * It tells the session observers at once, because the next `get-session` may fail.
+ */
+export function endSession(): void {
+  sessions.end();
 }

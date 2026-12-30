@@ -45,6 +45,8 @@ export interface WrittenNotification {
   category: string;
   title: string;
   body: string | null;
+  /** The path in `apps/app` the row opens. */
+  href: string | null;
 }
 
 /**
@@ -107,10 +109,11 @@ export async function notify(
     // A blank body is no body, so the page draws no empty second line.
     body: input.body?.trim() ? input.body : null,
     category: category.id,
+    href: input.href ?? null,
     title,
     userId: input.userId,
   };
-  const id = await insertNotification(db, { ...row, href: input.href ?? null });
+  const id = await insertNotification(db, row);
   for (const channel of CHANNELS) {
     await channel(db, { ...row, id });
   }

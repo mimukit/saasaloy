@@ -62,7 +62,7 @@ const EXEMPT: readonly { path: RegExp; reason: string }[] = [
       "browser code where Vite replaces `process.env.NODE_ENV` with a literal at build time",
   },
   {
-    path: /^modules\/mobile\/files\/src\/env\.ts$/,
+    path: /^modules\/(?:mobile\/files\/src\/env|mobile-webview\/files\/mobile\/web-env)\.ts$/,
     reason:
       "app bundle code where Metro replaces each `process.env.EXPO_PUBLIC_*` member with a literal at bundle time",
   },
