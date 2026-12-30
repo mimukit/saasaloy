@@ -38,7 +38,7 @@ These are the reasons behind the born of Saasaloy.
 
 - **You own the code.** Nothing is imported from a Saasaloy package at runtime. The CLI writes files into your repo and gets out of the way. Edit anything.
 - **Start small, add on demand.** `saasaloy init` gives you an Astro landing page and a UI package. Everything else arrives with `saasaloy add <module>`, with its dependencies resolved and installed first.
-- **Swappable providers.** `email`, `sms`, `queue`, `kv`, `storage`, `logger` and `subscription` each expose one interface. Pick the vendor with a `*_PROVIDER` env var, or drop in a `-console` or `-memory` provider for local work.
+- **Swappable providers.** `email`, `sms`, `push`, `queue`, `kv`, `storage`, `logger` and `subscription` each expose one interface. Pick the vendor with a `*_PROVIDER` env var, or drop in a `-console` or `-memory` provider for local work.
 - **Agent-native.** Every generated project ships `AGENTS.md`, `CLAUDE.md`, a `DESIGN.md` contract, and a skill per installed module for Claude Code and other coding agents.
 - **Reversible and updatable.** `saasaloy remove` renders the project without a module and deletes the files you never edited. `saasaloy update` moves the base and every module to a newer release and merges the files you edited three ways, with conflict markers where both sides changed the same lines.
 
@@ -128,9 +128,9 @@ Modules come in tiers. A **capability** scaffolds a workspace and sets conventio
 
 | Tier | Modules |
 |---|---|
-| Capability | `api`, `database`, `validators`, `logger`, `auth`, `admin`, `mobile`, `agent`, `email`, `sms`, `queue`, `kv`, `storage`, `subscription`, `payment`, `ai` |
+| Capability | `api`, `database`, `validators`, `logger`, `auth`, `admin`, `mobile`, `agent`, `email`, `sms`, `queue`, `kv`, `storage`, `subscription`, `payment`, `push`, `ai` |
 | Feature | `waitlist`, `teams`, `multitenant`, `api-keys`, `email-react`, `ratelimit`, `feature-flags`, `command`, `notification`, `mobile-eas` |
-| Provider | `email-console`, `email-cloudflare`, `email-plunk`, `email-reloop`, `email-resend`, `email-ses`, `logger-console`, `sms-console`, `sms-khudebarta`, `sms-whiteinfobd`, `sms-bulksmsdhaka`, `sms-growaloy`, `queue-cloudflare`, `queue-memory`, `kv-cloudflare`, `kv-upstash`, `kv-memory`, `storage-cloudflare`, `storage-memory`, `billing-console`, `billing-stripe`, `payment-console`, `payment-manual`, `payment-bkash`, `payment-sslcommerz`, `ai-gateway`, `ai-mock` |
+| Provider | `email-console`, `email-cloudflare`, `email-plunk`, `email-reloop`, `email-resend`, `email-ses`, `logger-console`, `sms-console`, `sms-khudebarta`, `sms-whiteinfobd`, `sms-bulksmsdhaka`, `sms-growaloy`, `queue-cloudflare`, `queue-memory`, `kv-cloudflare`, `kv-upstash`, `kv-memory`, `storage-cloudflare`, `storage-memory`, `billing-console`, `billing-stripe`, `payment-console`, `payment-manual`, `payment-bkash`, `payment-sslcommerz`, `push-console`, `push-expo`, `ai-gateway`, `ai-mock` |
 | Driver | `database-postgres`, `api-keys-organization`, `api-keys-user`, `ai-sdk` |
 
 What each module gives you and what it depends on is on the [Modules](docs/wiki/modules.md) page. Which ones need a paid Cloudflare plan or a third-party account is in the [Reference](docs/wiki/reference.md#email-providers). The short version: the base, `api`, `database-postgres`, `auth`, `admin`, `waitlist` and `teams` run on the Cloudflare and Neon free tiers, and every local provider runs with no account at all.

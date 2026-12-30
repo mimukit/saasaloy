@@ -315,6 +315,8 @@ describe("the real registry", () => {
       "payment-console",
       "payment-manual",
       "payment-sslcommerz",
+      "push-console",
+      "push-expo",
       "queue-cloudflare",
       "queue-memory",
       "sms-bulksmsdhaka",

@@ -31,7 +31,7 @@ pnpm install
 | Depends on | [`api`](api.md) |
 | Requires one of | none |
 | Conflicts with | none |
-| Depended on by | [`payment-bkash`](payment-bkash.md), [`queue-cloudflare`](queue-cloudflare.md), [`queue-memory`](queue-memory.md), [`subscription`](subscription.md) |
+| Depended on by | [`payment-bkash`](payment-bkash.md), [`push`](push.md), [`queue-cloudflare`](queue-cloudflare.md), [`queue-memory`](queue-memory.md), [`subscription`](subscription.md) |
 | Providers | [`queue-cloudflare`](queue-cloudflare.md), [`queue-memory`](queue-memory.md) |
 
 ## Providers

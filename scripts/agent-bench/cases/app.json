@@ -18,6 +18,28 @@
     "env": ["EXPO_PUBLIC_API_URL"]
   },
   {
+    "id": "phone-push-local",
+    "need": "Let our api alert people on their phones when something happens. While I build, run the background work inside the api process and only print each alert to the terminal on my machine.",
+    "modules": ["queue", "queue-memory", "push", "push-console"],
+    "allowed": ["mobile", "notification"],
+    "provider": {
+      "key": "PUSH_PROVIDER",
+      "value": "console"
+    },
+    "env": ["PUSH_PROVIDER", "QUEUE_PROVIDER"]
+  },
+  {
+    "id": "phone-push",
+    "need": "Alert people on their Android phones and iPhones from our api through our Expo project, stop alerting a phone once the app is uninstalled from it, and run that background work on Cloudflare.",
+    "modules": ["queue", "queue-cloudflare", "push", "push-expo"],
+    "allowed": ["mobile", "mobile-eas", "notification"],
+    "provider": {
+      "key": "PUSH_PROVIDER",
+      "value": "expo"
+    },
+    "env": ["PUSH_PROVIDER", "QUEUE_PROVIDER"]
+  },
+  {
     "id": "staff-back-office",
     "need": "Give our staff a separate back office behind sign-in where they look up users and read the audit trail.",
     "modules": ["admin"],

@@ -64,7 +64,7 @@ The test database needs the database driver's setup. Read the `saasaloy-database
 
 ### A provider
 
-Seven capabilities ship a contract suite, the cases every provider of that capability passes: `email`, `sms`, `queue`, `kv`, `storage`, `payment` and `logger`. Call it from `packages/<capability>/src/providers/<name>.contract.test.ts`, as in `emailContract("mine", () => mine(), { … })`. A provider that calls its vendor over HTTP also passes `http`, and the suite then sends once from the Workers runtime against a recorded reply. The capability's own skill has the options.
+Eight capabilities ship a contract suite, the cases every provider of that capability passes: `email`, `sms`, `push`, `queue`, `kv`, `storage`, `payment` and `logger`. Call it from `packages/<capability>/src/providers/<name>.contract.test.ts`, as in `emailContract("mine", () => mine(), { … })`. A provider that calls its vendor over HTTP also passes `http`, and the suite then sends once from the Workers runtime against a recorded reply. The capability's own skill has the options.
 
 Keep a second file, `<name>.test.ts`, for facts about your vendor alone: its field names, its limits, and the rest of its error codes.
 

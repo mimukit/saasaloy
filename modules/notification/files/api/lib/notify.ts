@@ -3,6 +3,7 @@ import {
   insertNotification,
   isOptedOut,
 } from "@repo/db/repositories/notifications";
+import { notificationChannels } from "./notification-channels.generated";
 import { isAppPath } from "./notification-href";
 import type { Db } from "@repo/db/client";
 
@@ -36,6 +37,29 @@ export interface NotifyInput {
   /** An app-relative path the row opens when clicked, such as `/settings/billing`. */
   href?: string;
 }
+
+/** The notification `notify` wrote, as a channel gets it. */
+export interface WrittenNotification {
+  id: string;
+  userId: string;
+  category: string;
+  title: string;
+  body: string | null;
+}
+
+/**
+ * Carries a written notification further than the app, such as to the user's phone. A
+ * module adds one as a `notification.channels` row, and the CLI writes the rows into
+ * `./notification-channels.generated.ts`. It runs only for a notification that was written,
+ * so never for a category the user turned off.
+ */
+export type NotificationChannel = (
+  db: Db,
+  notification: WrittenNotification
+) => Promise<void>;
+
+/** One of your own goes after the spread. */
+const CHANNELS: readonly NotificationChannel[] = [...notificationChannels];
 
 /** What `notify` did: wrote a row with this id, or skipped it for an opt-out. */
 export type NotifyResult =
@@ -79,13 +103,16 @@ export async function notify(
     return { reason: "opted_out", written: false };
   }
 
-  const id = await insertNotification(db, {
+  const row = {
     // A blank body is no body, so the page draws no empty second line.
     body: input.body?.trim() ? input.body : null,
     category: category.id,
-    href: input.href ?? null,
     title,
     userId: input.userId,
-  });
+  };
+  const id = await insertNotification(db, { ...row, href: input.href ?? null });
+  for (const channel of CHANNELS) {
+    await channel(db, { ...row, id });
+  }
   return { id, written: true };
 }

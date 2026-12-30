@@ -6,6 +6,10 @@ import { useColorScheme, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { VersionGate } from "@mobile/components/version-gate";
 import { SessionProvider, useSession } from "@mobile/lib/session";
+import {
+  beforeSignOut,
+  SESSION_EXTENSIONS,
+} from "@mobile/lib/session-extensions";
 
 // The root of the app. `brand.css` keys its dark tokens to a `.dark` class, so the root
 // view carries that class while the device is in dark mode.
@@ -29,6 +33,13 @@ function Routes() {
   );
 }
 
+/** The components of the installed modules' session extensions. They draw no screen. */
+function SessionExtensions() {
+  return SESSION_EXTENSIONS.map(({ Component, id }) =>
+    Component ? <Component key={id} /> : null
+  );
+}
+
 export default function RootLayout() {
   const scheme = useColorScheme();
   return (
@@ -43,8 +54,9 @@ export default function RootLayout() {
         {/* oxlint-disable-next-line react/style-prop-object -- expo-status-bar's `style` is a string, not a style object. */}
         <StatusBar style="auto" />
         <VersionGate>
-          <SessionProvider>
+          <SessionProvider beforeSignOut={beforeSignOut}>
             <Routes />
+            <SessionExtensions />
           </SessionProvider>
         </VersionGate>
       </View>

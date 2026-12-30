@@ -149,7 +149,7 @@ Done when: the repo's done-gate passes; a tag on a fresh `.dev` project, with on
 
 - `push` core: provider contract, `definePush`, `createPush(env)`, a `PushError` with stable codes, the `push_devices` table (`user_id`, `token` unique, `provider`, `platform`, timestamps), `POST /push/devices` (upsert by token) and `DELETE /push/devices/:id` routes, and a `sendPush(db, { userId, title, body, data })` helper that enqueues one queue job per send.
 - `push-console`: logs each send, for development and tests.
-- `push-expo`: calls the Expo Push Service, maps its errors onto `PushError`, and owns a scheduled receipt job that deletes tokens Expo reports as `DeviceNotRegistered`.
+- `push-expo`: calls the Expo Push Service, maps its errors onto `PushError`, and owns a scheduled receipt job that deletes tokens Expo reports as `DeviceNotRegistered`. The #438 build amended this on 2026-12-26: the core owns the job, queued 15 minutes after each send, and `push-expo` implements `receipts()` ([ADR 0085](../adr/0085-adr-a-push-device-follows-its-session-and-the-core-checks-receipts-2026-12-26.md)).
 - On the app side, when `mobile` is installed: a row in the `mobile` tables that asks for permission, reads the Expo push token, registers it on each launch, and deletes it on sign-out.
 
 Done when: the repo's done-gate passes; vitest covers the core, `push-console`, the token upsert that moves a token to a new user, and the receipt job that deletes a `DeviceNotRegistered` token.

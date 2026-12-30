@@ -52,7 +52,7 @@ const BUDGET: Readonly<Record<string, Counts>> = {
     "as any": 0,
   },
   "modules/*/files": {
-    "oxlint-disable": 59,
+    "oxlint-disable": 62,
     "as unknown as": 52,
     "@ts-expect-error": 7,
     "@ts-ignore": 0,

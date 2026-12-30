@@ -1,0 +1,21 @@
+{
+  "name": "@repo/push",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "clean": "rimraf -g dist \"*.tsbuildinfo\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./env-preset": "./src/env-preset.ts"
+  },
+  "dependencies": {
+    "@repo/env": "workspace:*"
+  },
+  "devDependencies": {
+    "@repo/tsconfig": "workspace:*",
+    "rimraf": "6.1.6",
+    "typescript": "7.1.2"
+  }
+}

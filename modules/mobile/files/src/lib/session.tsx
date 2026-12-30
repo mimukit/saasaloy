@@ -25,7 +25,14 @@ interface SessionValue {
 
 const SessionContext = createContext<SessionValue | null>(null);
 
-export function SessionProvider({ children }: { children: ReactNode }) {
+export function SessionProvider({
+  children,
+  beforeSignOut,
+}: {
+  children: ReactNode;
+  /** Awaited before each sign-out, while the session still exists. */
+  beforeSignOut?: () => Promise<void>;
+}) {
   const [session, setSession] = useState<MobileSession | null>(null);
   const [status, setStatus] = useState<SessionStatus>("loading");
 
@@ -36,10 +43,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    await beforeSignOut?.();
     await signOutOnApi();
     setSession(null);
     setStatus("anonymous");
-  }, []);
+  }, [beforeSignOut]);
 
   useEffect(() => {
     let active = true;

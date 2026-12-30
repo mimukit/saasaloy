@@ -3,7 +3,8 @@
 // project with testing on. A provider with no such test passes its own tests and still breaks
 // the rule a caller relies on.
 //
-// The capabilities come from the descriptors, so a new suite brings its providers in with it.
+// The capabilities come from the descriptors: a module that declares its own `<name>.providers`
+// table ships a suite, or has a reason in `NO_SUITE`. So a new capability cannot skip it.
 // Run it with `pnpm test:scripts`.
 
 import assert from "node:assert/strict";
@@ -21,6 +22,22 @@ const read = (path: string) => readFileSync(join(ROOT, path), "utf-8");
 
 const descriptors = readDescriptors();
 const files = shippedFiles(descriptors);
+
+/** Capabilities with providers and no suite yet. Take a row out when its suite lands. */
+const NO_SUITE: Record<string, string> = {
+  ai: "Plan 0080 names no suite for it, and #245 built none.",
+  subscription: "Plan 0080 names no suite for it, and #245 built none.",
+};
+
+/** The capabilities that take providers, by the table each one declares. */
+const withProviders = descriptors
+  .filter(({ name }) => {
+    const { tables = [] } = JSON.parse(
+      read(`modules/${name}/registry-item.json`)
+    ) as { tables?: { id: string }[] };
+    return tables.some(({ id }) => id === `${name}.providers`);
+  })
+  .map(({ name }) => name);
 
 /** The capabilities with a suite, such as `email`. */
 const capabilities = files.flatMap(
@@ -41,19 +58,22 @@ const providers = capabilities.flatMap((capability) =>
 );
 
 describe("the provider contract suites", () => {
-  it("cover the capabilities of plan 0080", () => {
-    for (const name of [
-      "email",
-      "kv",
-      "logger",
-      "payment",
-      "queue",
-      "sms",
-      "storage",
-    ]) {
-      assert.ok(capabilities.includes(name), `${name} ships no suite`);
-    }
-    assert.ok(providers.length >= 23, `found only ${providers.length}`);
+  it("cover every capability that takes providers", () => {
+    assert.deepEqual(
+      withProviders.filter(
+        (name) => !capabilities.includes(name) && NO_SUITE[name] === undefined
+      ),
+      [],
+      "ship src/testing/contract.ts, as modules/sms does"
+    );
+    assert.deepEqual(
+      Object.keys(NO_SUITE).filter(
+        (name) => !withProviders.includes(name) || capabilities.includes(name)
+      ),
+      [],
+      "a reason names a capability that needs none"
+    );
+    assert.ok(providers.length >= 25, `found only ${providers.length}`);
   });
 
   it("are called by each provider in a test it ships", () => {
